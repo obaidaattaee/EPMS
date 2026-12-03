@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New tenant · EPMS Operator</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="tenant-new" data-console="operator">
+<div class="page max-w-[1100px]">
+  <section class="card" x-show="!done">
+    <div class="stepper"><template x-for="(s,i) in steps"><div class="contents"><div class="step" :class="step===i?'on':step>i?'done':''"><span class="n"><span x-show="step<=i" x-text="i+1"></span><span x-show="step>i" class="ic" x-icon="'check'"></span></span><span class="hidden md:inline" x-text="t(s)"></span></div><div class="step-line" :class="step>i&&'done'" x-show="i<steps.length-1"></div></div></template></div>
+    <div class="card-b !p-6 grid sm:grid-cols-2 gap-4" x-show="step===0">
+      <div class="field"><label class="label"><span x-text="t('name')"></span><span class="req">*</span></label><input class="input" :placeholder="t('namePh')"></div>
+      <div class="field"><label class="label"><span x-text="t('legal')"></span><span class="req">*</span></label><input class="input" :placeholder="t('legalPh')"></div>
+      <div class="field"><label class="label" x-text="t('contact')"></label><input class="input ltr" placeholder="it.director@company.com"></div>
+      <div class="field"><label class="label" x-text="t('lang')"></label><select class="input"><option>English</option><option>العربية</option></select></div>
+    </div>
+    <div class="card-b !p-6" x-show="step===1">
+      <div class="grid sm:grid-cols-3 gap-3"><template x-for="r in regions"><div class="option-card" :class="region===r.k&&'on'" @click="region=r.k"><div class="text-[26px]" x-text="r.f"></div><div class="font-bold mt-1" x-text="t('r.'+r.k)"></div><div class="text-[12px] muted" x-text="t('r.'+r.k+'D')"></div></div></template></div>
+      <div class="callout mt-4 text-[13px] flex gap-2" style="--info:var(--warning);background:var(--warning-soft)"><span class="ic c-warning shrink-0" x-icon="'lock'"></span><span x-text="t('immutable')"></span></div>
+    </div>
+    <div class="card-b !p-6 flex flex-col gap-5" x-show="step===2">
+      <div class="grid sm:grid-cols-3 gap-3"><template x-for="e in eds"><div class="option-card" :class="ed===e.k&&'on'" @click="ed=e.k"><span class="tile" :class="e.tone"><span class="ic" x-icon="e.i"></span></span><div class="font-bold mt-2" x-text="t('ed.'+e.k)"></div><div class="text-[12px] muted" x-text="t('ed.'+e.k+'D')"></div></div></template></div>
+      <div class="grid sm:grid-cols-3 gap-3"><template x-for="p in plans"><div class="option-card text-center" :class="plan===p.n&&'on'" @click="plan=p.n"><div class="font-bold" x-text="p.n"></div><div class="text-[12px] muted" x-text="p.u"></div></div></template></div>
+    </div>
+    <div class="card-b !p-6 grid sm:grid-cols-2 gap-4" x-show="step===3">
+      <div class="field"><label class="label"><span x-text="t('sub')"></span><span class="req">*</span></label><div class="flex items-center gap-2"><input class="input ltr" value="acme"><span class="muted ltr text-[13px]">.epms.example</span></div><span class="help c-success" x-text="t('avail')"></span></div>
+      <div class="field"><label class="label" x-text="t('admin')"></label><input class="input ltr" placeholder="admin@company.com"><span class="help" x-text="t('adminH')"></span></div>
+    </div>
+    <div class="card-b !p-6" x-show="step===4"><div class="grid sm:grid-cols-2 gap-3"><template x-for="s in summary"><div class="p-4 rounded-2xl bg-[var(--surface-2)]"><div class="text-[12px] muted" x-text="t(s[0])"></div><div class="font-bold" x-text="s[1]"></div></div></template></div></div>
+    <div class="sticky-bar"><button class="btn btn-ghost" @click="step>0?step--:go('tenants.html')" x-text="step>0?t('w.back'):t('w.cancel')"></button><button class="btn btn-primary" @click="step<4?step++:done=true" x-text="step===4?t('create'):t('w.next')"></button></div>
+  </section>
+  <section class="card p-10 text-center" x-show="done"><div x-html="ART.done"></div><div class="text-[22px] font-bold mt-2" x-text="t('done')"></div><div class="muted mt-1" x-text="t('doneD')"></div><a href="tenants.html" class="btn btn-primary mt-5" x-text="t('nav.tenants')"></a></section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  s1: ['Organization', 'المنشأة'], s2: ['Data region', 'منطقة البيانات'], s3: ['Edition & plan', 'النسخة والباقة'], s4: ['Domain & admin', 'النطاق والمدير'], s5: ['Confirm', 'التأكيد'],
+  name: ['Tenant name', 'اسم المنشأة'], namePh: ['e.g. Acme Industries', 'مثال: شركة أكمي'], legal: ['Legal entity', 'الكيان القانوني'], legalPh: ['e.g. Acme Industries LLC', 'مثال: شركة أكمي ذ.م.م'], contact: ['Primary contact', 'جهة الاتصال'], lang: ['Default language', 'اللغة الافتراضية'],
+  'r.ksa': ['Saudi Arabia', 'السعودية'], 'r.ksaD': ['Riyadh · CST-registered', 'الرياض · مسجّل لدى الهيئة'], 'r.uae': ['UAE', 'الإمارات'], 'r.uaeD': ['Dubai', 'دبي'], 'r.eu': ['European Union', 'الاتحاد الأوروبي'], 'r.euD': ['Frankfurt · GDPR', 'فرانكفورت · GDPR'],
+  immutable: ['The data region cannot be changed later except by an audited operator migration.', 'لا يمكن تغيير منطقة البيانات لاحقاً إلا بترحيل مدقق من المشغّل.'],
+  'ed.shared': ['Shared SaaS', 'سحابية مشتركة'], 'ed.sharedD': ['Logical isolation, per-tenant keys', 'عزل منطقي ومفاتيح لكل منشأة'], 'ed.dedicated': ['Dedicated', 'مخصصة'], 'ed.dedicatedD': ['Own database & compute', 'قاعدة بيانات وموارد مستقلة'], 'ed.onprem': ['On-premises', 'محلية'], 'ed.onpremD': ['Customer data centre', 'مركز بيانات العميل'],
+  sub: ['Subdomain', 'النطاق الفرعي'], avail: ['Available ✓', 'متاح ✓'], admin: ['First administrator email', 'بريد المدير الأول'], adminH: ['They receive the onboarding wizard link', 'يستلم رابط معالج التهيئة'],
+  'sm.n': ['Tenant', 'المنشأة'], 'sm.r': ['Region', 'المنطقة'], 'sm.e': ['Edition', 'النسخة'], 'sm.p': ['Plan', 'الباقة'],
+  create: ['Create tenant', 'إنشاء المنشأة'], done: ['Tenant created', 'تم إنشاء المنشأة'], doneD: ['Encryption keys provisioned in-region. Invitation sent to the first administrator.', 'تم توفير مفاتيح التشفير داخل المنطقة وإرسال الدعوة للمدير الأول.']
+});
+function page() {
+  return { step: 0, done: false, region: 'ksa', ed: 'shared', plan: 'Enterprise', steps: ['s1', 's2', 's3', 's4', 's5'],
+    regions: [{ k: 'ksa', f: '🇸🇦' }, { k: 'uae', f: '🇦🇪' }, { k: 'eu', f: '🇪🇺' }],
+    eds: [{ k: 'shared', i: 'cloud', tone: 't-navy' }, { k: 'dedicated', i: 'server', tone: 't-violet' }, { k: 'onprem', i: 'building', tone: 't-gold' }],
+    plans: [{ n: 'Business', u: '≤ 1,000 users' }, { n: 'Enterprise', u: '≤ 25,000 users' }, { n: 'Government', u: 'Unlimited · on-prem' }],
+    get summary() { return [['sm.n', 'Acme Industries'], ['sm.r', t('r.' + this.region)], ['sm.e', t('ed.' + this.ed)], ['sm.p', this.plan]]; } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

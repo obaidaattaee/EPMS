@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New document · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="new">
+<div class="page max-w-[1100px]">
+  <section class="card">
+    <div class="stepper">
+      <template x-for="(s,i) in steps"><div class="contents"><div class="step" :class="step===i?'on':step>i?'done':''"><span class="n"><span x-show="step<=i" x-text="i+1"></span><span x-show="step>i" class="ic" x-icon="'check'"></span></span><span class="hidden sm:inline" x-text="t(s)"></span></div><div class="step-line" :class="step>i&&'done'" x-show="i<steps.length-1"></div></div></template>
+    </div>
+
+    <div class="card-b !p-6" x-show="step===0">
+      <div class="font-bold text-[17px]" x-text="t('pickType')"></div><div class="muted text-[13px] mb-4" x-text="t('pickTypeD')"></div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <template x-for="ty in M.docTypes"><div class="option-card" :class="f.type===ty.code&&'on'" @click="f.type=ty.code">
+          <div class="flex items-center gap-3"><span class="tile t-navy"><span class="ic" x-icon="ty.icon"></span></span><div><div class="font-bold" x-text="L(ty)"></div><div class="text-[12px] muted ltr" x-text="ty.pattern"></div></div></div>
+          <div class="flex flex-wrap gap-1.5 mt-3 text-[11.5px]"><span class="tag" x-text="t('review',{n:ty.review})"></span><span class="tag" x-text="t('retention',{n:ty.retention})"></span><span class="tag" x-text="t('inUse',{n:ty.count})"></span></div>
+        </div></template>
+      </div>
+      <div class="mt-5 p-4 rounded-2xl bg-[var(--surface-2)]"><div class="text-[12px] font-bold muted uppercase tracking-wide mb-2" x-text="t('templateSecs')"></div>
+        <div class="flex flex-wrap gap-2"><template x-for="s in secs"><span class="tag"><span class="ic c-success" x-icon="'check'"></span><span x-text="t(s)"></span></span></template></div></div>
+    </div>
+
+    <div class="card-b !p-6 flex flex-col gap-5" x-show="step===1">
+      <div class="flex items-center gap-3 p-3 rounded-2xl bg-[var(--brand-soft)]"><span class="ic c-brand" x-icon="'hash'"></span><span class="text-[13px]" x-text="t('idPreview')"></span><span class="font-mono font-bold c-brand ltr" x-text="genId"></span><span class="text-[11.5px] muted ms-auto" x-text="t('neverReused')"></span></div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="field"><label class="label"><span x-text="t('titleEn')"></span><span class="req">*</span></label><input class="input" :class="tried&&!f.en&&'is-err'" x-model="f.en" :placeholder="t('titleEnPh')" dir="ltr"><span class="err" x-show="tried&&!f.en" x-text="t('req')"></span></div>
+        <div class="field"><label class="label"><span x-text="t('titleAr')"></span></label><input class="input" x-model="f.ar" :placeholder="t('titleArPh')" dir="rtl"></div>
+        <div class="field"><label class="label"><span x-text="t('w.category')"></span><span class="req">*</span></label><select class="input" x-model="f.cat"><option value="" x-text="t('w.select')"></option><template x-for="c in M.categories"><option :value="c.id" x-text="L(c)"></option></template></select></div>
+        <div class="field"><label class="label"><span x-text="t('w.department')"></span><span class="req">*</span></label><select class="input" x-model="f.unit"><option value="" x-text="t('w.select')"></option><template x-for="u in M.orgUnits"><option :value="u.id" x-text="L(u)"></option></template></select></div>
+        <div class="field"><label class="label"><span x-text="t('w.owner')"></span><span class="req">*</span></label><select class="input"><option value="" x-text="t('w.select')"></option><template x-for="u in M.users.filter(u=>u.roles.includes('author'))"><option x-text="L(u,'name')"></option></template></select></div>
+        <div class="field"><label class="label"><span x-text="t('w.classification')"></span><span class="req">*</span></label><div class="seg w-full"><template x-for="c in ['public','internal','confidential','restricted']"><button class="flex-1" :class="f.cls===c&&'on'" @click="f.cls=c" x-text="t('cls.'+c)"></button></template></div></div>
+        <div class="field"><label class="label" x-text="t('masterLang')"></label><div class="seg w-full"><button class="flex-1" :class="f.master==='en'&&'on'" @click="f.master='en'">English</button><button class="flex-1" :class="f.master==='ar'&&'on'" @click="f.master='ar'">العربية</button></div></div>
+        <div class="field"><label class="label" x-text="t('reviewFreq')"></label><select class="input"><option x-text="t('m12')"></option><option x-text="t('m24')"></option><option x-text="t('m36')"></option></select><span class="help" x-text="t('reviewHelp')"></span></div>
+      </div>
+      <div class="field"><label class="label" x-text="t('w.frameworks')"></label><div class="flex flex-wrap gap-2"><template x-for="fx in M.frameworks.filter(x=>x.active)"><label class="tag !h-8 !px-3 cursor-pointer" :class="f.fws.includes(fx.id)&&'!bg-[var(--brand-soft)] c-brand'"><input type="checkbox" class="check" :value="fx.id" x-model="f.fws"><span x-text="L(fx)"></span></label></template></div></div>
+    </div>
+
+    <div class="card-b !p-6" x-show="step===2">
+      <div class="font-bold text-[17px]" x-text="t('source')"></div><div class="muted text-[13px] mb-4" x-text="t('sourceD')"></div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <template x-for="s in sources"><div class="option-card" :class="f.src===s.k&&'on'" @click="f.src=s.k"><span class="tile" :class="s.tone"><span class="ic" x-icon="s.i"></span></span><div class="font-bold mt-3" x-text="t('src.'+s.k)"></div><div class="text-[12.5px] muted mt-1" x-text="t('src.'+s.k+'D')"></div>
+          <span x-show="s.k==='ai'" class="ai-label mt-2"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('ai.generated')"></span></span></div></template>
+      </div>
+      <div class="mt-4 border-2 border-dashed border-[var(--border-strong)] rounded-2xl p-8 text-center" x-show="f.src==='upload'"><span class="ic mx-auto c-brand" style="width:28px;height:28px" x-icon="'file-up'"></span><div class="font-semibold mt-2" x-text="t('drop')"></div><div class="text-[12.5px] muted" x-text="t('dropD')"></div></div>
+      <div class="mt-4 field" x-show="f.src==='ai'"><label class="label" x-text="t('prompt')"></label><textarea class="input" :placeholder="t('promptPh')"></textarea><span class="help" x-text="t('aiHelp')"></span></div>
+    </div>
+
+    <div class="sticky-bar">
+      <button class="btn btn-ghost" @click="step>0 ? step-- : go('documents.html')"><span class="ic flip-rtl" x-icon="'arrow-left'"></span><span x-text="step>0?t('w.back'):t('w.cancel')"></span></button>
+      <div class="flex gap-2 items-center"><span class="text-[12px] muted hidden sm:inline" x-text="t('autosave')"></span>
+        <button class="btn btn-primary" @click="next()"><span x-text="step===2?t('create'):t('w.next')"></span><span class="ic flip-rtl" x-icon="'arrow-right'"></span></button></div>
+    </div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  's1': ['Document type', 'نوع الوثيقة'], 's2': ['Details', 'البيانات'], 's3': ['Content', 'المحتوى'],
+  pickType: ['What are you creating?', 'ماذا تريد أن تنشئ؟'], pickTypeD: ['The type sets the ID pattern, template, workflow and review cycle.', 'يحدد النوع نمط المعرّف والقالب ومسار الاعتماد ودورة المراجعة.'],
+  review: ['Review {n} mo', 'مراجعة كل {n} شهراً'], retention: ['Keep {n} yrs', 'احتفاظ {n} سنوات'], inUse: ['{n} in library', '{n} في المكتبة'],
+  templateSecs: ['Template sections (mandatory)', 'أقسام القالب (إلزامية)'],
+  sc1: ['Purpose', 'الغرض'], sc2: ['Scope', 'النطاق'], sc3: ['Roles', 'الأدوار'], sc4: ['Statements', 'البنود'], sc5: ['Compliance', 'الالتزام'], sc6: ['Exceptions', 'الاستثناءات'], sc7: ['Related documents', 'وثائق مرتبطة'], sc8: ['Revision history', 'سجل المراجعات'],
+  idPreview: ['ID will be', 'سيكون المعرّف'], neverReused: ['Unique and never reused', 'فريد ولا يُعاد استخدامه'],
+  titleEn: ['Title (English)', 'العنوان (إنجليزي)'], titleEnPh: ['e.g. Mobile Device Policy', 'e.g. Mobile Device Policy'], titleAr: ['Title (Arabic)', 'العنوان (عربي)'], titleArPh: ['مثال: سياسة الأجهزة المحمولة', 'مثال: سياسة الأجهزة المحمولة'],
+  req: ['Enter a title so people can find this document.', 'أدخل عنواناً ليتمكن الآخرون من إيجاد الوثيقة.'], masterLang: ['Master language', 'اللغة الأصلية'], reviewFreq: ['Review frequency', 'دورية المراجعة'],
+  m12: ['Every 12 months (type default)', 'كل 12 شهراً (افتراضي النوع)'], m24: ['Every 24 months', 'كل 24 شهراً'], m36: ['Every 36 months', 'كل 36 شهراً'], reviewHelp: ['Next review date is calculated from the effective date.', 'يُحسب موعد المراجعة القادمة من تاريخ السريان.'],
+  source: ['How do you want to start?', 'كيف تريد أن تبدأ؟'], sourceD: ['You can always edit everything in the editor.', 'يمكنك تعديل كل شيء لاحقاً في المحرّر.'],
+  'src.blank': ['Blank template', 'قالب فارغ'], 'src.blankD': ['Start from the type template with guidance text', 'ابدأ من قالب النوع مع نصوص إرشادية'],
+  'src.upload': ['Upload Word or PDF', 'رفع ملف Word أو PDF'], 'src.uploadD': ['Use an existing file as the source', 'استخدم ملفاً موجوداً كمصدر'],
+  'src.clone': ['Clone a document', 'نسخ وثيقة'], 'src.cloneD': ['Copy an existing document as a starting point', 'انسخ وثيقة قائمة كنقطة بداية'],
+  'src.fw': ['From a framework template', 'من قالب إطار'], 'src.fwD': ['Pre-structured to cover mapped controls', 'مهيكل مسبقاً لتغطية الضوابط'],
+  'src.ai': ['Draft with AI', 'صياغة بالذكاء الاصطناعي'], 'src.aiD': ['Describe what you need; review every suggestion', 'صف ما تحتاجه وراجع كل اقتراح'],
+  drop: ['Drop a .docx or .pdf here', 'اسحب ملف .docx أو .pdf هنا'], dropD: ['Up to 50 MB · text is extracted for search', 'حتى 50 ميجابايت · يُستخرج النص للبحث'],
+  prompt: ['What should the draft cover?', 'ماذا يجب أن تغطي المسودة؟'], promptPh: ['e.g. A policy for company and personal mobile devices covering enrolment, encryption and lost devices', 'مثال: سياسة للأجهزة المحمولة تغطي التسجيل والتشفير وفقدان الأجهزة'],
+  aiHelp: ['AI text is inserted as tracked suggestions and labelled until you accept it.', 'يُدرج نص الذكاء الاصطناعي كاقتراحات متتبعة ويبقى موسوماً حتى تقبله.'],
+  autosave: ['Draft saved automatically', 'تُحفظ المسودة تلقائياً'], create: ['Create & open editor', 'إنشاء وفتح المحرّر']
+});
+function page() {
+  return {
+    step: 0, tried: false, steps: ['s1', 's2', 's3'], secs: ['sc1', 'sc2', 'sc3', 'sc4', 'sc5', 'sc6', 'sc7', 'sc8'],
+    f: { type: 'POL', en: '', ar: '', cat: '', unit: 'IT', cls: 'internal', master: 'en', fws: ['f1'], src: 'blank' },
+    sources: [{ k: 'blank', i: 'file-plus-2', tone: 't-navy' }, { k: 'upload', i: 'file-up', tone: 't-sky' }, { k: 'clone', i: 'copy', tone: 't-teal' }, { k: 'fw', i: 'landmark', tone: 't-gold' }, { k: 'ai', i: 'sparkles', tone: 't-violet' }],
+    get genId() { return this.f.type + '-' + (this.f.unit || 'XX') + '-' + '0016'; },
+    next() { if (this.step === 1 && !this.f.en) { this.tried = true; return; } if (this.step < 2) this.step++; else go('editor.html?id=POL-IT-0015'); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

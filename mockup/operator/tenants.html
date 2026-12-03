@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tenants · EPMS Operator</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="tenants" data-console="operator">
+<div class="page">
+  <section class="hero fade-in"><div class="flex flex-col lg:flex-row gap-6 lg:items-center">
+    <div class="flex-1"><div class="text-[12px] uppercase tracking-wider text-[#E7CF7A] font-semibold" x-text="t('app.operator')"></div><div class="text-[26px] font-bold" x-text="t('h')"></div><div class="text-[#C9D5EE] text-[13px]" x-text="t('hd')"></div></div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 flex-1"><template x-for="s in stats"><div class="hero-stat"><div class="v num" x-text="s.v"></div><div class="l" x-text="t(s.l)"></div></div></template></div>
+  </div></section>
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('byRegion')"></div></div><div class="card-b"><div class="chart-box" style="height:220px"><canvas x-chart="region()"></canvas></div></div></section>
+    <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('byEdition')"></div></div><div class="card-b"><div class="chart-box" style="height:220px"><canvas x-chart="edition()"></canvas></div></div></section>
+    <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('growth')"></div></div><div class="card-b"><div class="chart-box" style="height:220px"><canvas x-chart="growth()"></canvas></div></div></section>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'building-2'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('nav.tenants')"></span><span class="card-count" x-text="'· '+M.tenants.length"></span></div><div class="card-sub" x-text="t('noContent')"></div></div></div>
+    <div x-html="ui.toolbar({add:'nav.tenant-new', addClick:&quot;go('tenant-new.html')&quot;, noFilter:true})"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('tenant')"></th><th x-text="t('region')"></th><th class="hidden md:table-cell" x-text="t('edition')"></th><th class="hidden md:table-cell" x-text="t('plan')"></th><th x-text="t('users')"></th><th class="hidden lg:table-cell" x-text="t('storage')"></th><th class="hidden lg:table-cell" x-text="t('health')"></th><th x-text="t('w.status')"></th></tr></thead>
+      <tbody><template x-for="tn in rows" :key="tn.id"><tr class="cursor-pointer" @click="go('tenant.html?id='+tn.id)">
+        <td><div class="flex items-center gap-3"><span class="tile sm t-navy font-bold text-[12px]" x-text="tn.name[0]"></span><div class="min-w-0"><div class="strong truncate" x-text="isAr()?tn.ar:tn.name"></div><div class="text-[11.5px] muted ltr" x-text="tn.sub+'.epms.example'"></div></div></div></td>
+        <td><span class="tag" x-text="tn.region"></span></td><td class="hidden md:table-cell" x-text="t('ed.'+tn.edition)"></td><td class="hidden md:table-cell" x-text="tn.plan"></td>
+        <td class="num" x-text="num(tn.users)"></td><td class="hidden lg:table-cell num" x-text="tn.storage+' GB'"></td>
+        <td class="hidden lg:table-cell"><span x-show="tn.health" class="text-[12.5px] font-semibold c-success" x-text="tn.health+'%'"></span><span x-show="!tn.health" class="muted">—</span></td>
+        <td><span class="chip" :class="stc(tn.status)" x-text="t('st.'+tn.status)"></span></td>
+      </tr></template></tbody></table></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  h: ['Platform overview', 'نظرة عامة على المنصة'], hd: ['All tenants across regions and editions — no tenant content is visible here', 'كل المنشآت عبر المناطق والنسخ — لا يظهر هنا أي محتوى للمنشآت'],
+  's.t': ['Tenants', 'المنشآت'], 's.u': ['Users', 'المستخدمون'], 's.up': ['Uptime (30 d)', 'التوفر (30 يوماً)'], 's.ai': ['AI tokens (month)', 'رموز الذكاء (شهرياً)'],
+  byRegion: ['Users by region', 'المستخدمون حسب المنطقة'], byEdition: ['Tenants by edition', 'المنشآت حسب النسخة'], growth: ['Platform users', 'مستخدمو المنصة'],
+  noContent: ['Usage metrics only. Tenant data needs the tenant\'s approval.', 'مقاييس الاستخدام فقط. بيانات المنشأة تتطلب موافقتها.'],
+  tenant: ['Tenant', 'المنشأة'], region: ['Region', 'المنطقة'], edition: ['Edition', 'النسخة'], plan: ['Plan', 'الباقة'], users: ['Users', 'المستخدمون'], storage: ['Storage', 'التخزين'], health: ['Health', 'الصحة'],
+  'ed.shared': ['Shared SaaS', 'سحابية مشتركة'], 'ed.dedicated': ['Dedicated', 'مخصصة'], 'ed.onprem': ['On-premises', 'محلية']
+});
+function page() {
+  return { q: '', showFilters: false,
+    get rows() { const q = this.q.toLowerCase(); return M.tenants.filter(x => !q || x.name.toLowerCase().includes(q) || x.ar.includes(this.q)); },
+    get stats() { return [{ v: M.tenants.length, l: 's.t' }, { v: num(M.tenants.reduce((s, x) => s + x.users, 0)), l: 's.u' }, { v: '99.97%', l: 's.up' }, { v: '14.9M', l: 's.ai' }]; },
+    region() { const r = ['KSA', 'UAE', 'EU']; return { type: 'doughnut', data: { labels: r, datasets: [{ data: r.map(x => M.tenants.filter(t => t.region === x).reduce((s, t) => s + t.users, 0)), backgroundColor: ['#1E3A8A', '#C9A227', '#14B8A6'] }] }, options: { cutout: '66%', plugins: { legend: { display: true, position: 'right' } } } }; },
+    edition() { const e = ['shared', 'dedicated', 'onprem']; return { type: 'bar', data: { labels: e.map(x => t('ed.' + x)), datasets: [{ data: e.map(x => M.tenants.filter(t => t.edition === x).length), backgroundColor: ['#1E3A8A', '#7C3AED', '#C9A227'], borderRadius: 8, barThickness: 36 }] } }; },
+    growth() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: [18, 21, 25, 28, 31, 34, 38, 41, 44, 48, 51, 54].map(x => x * 1000), borderColor: '#C9A227', backgroundColor: c => grad(c, '#C9A227', .3), fill: true, tension: .4, borderWidth: 3, pointRadius: 0 }] } }; } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

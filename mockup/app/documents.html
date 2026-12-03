@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Documents · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="documents">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('title')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+    <template x-for="s in statusTiles"><button class="card lift p-3.5 text-start fade-in" :class="fSt===s.k && '!border-[var(--brand)] ring-2 ring-[var(--brand-soft)]'" @click="fSt = fSt===s.k?'':s.k">
+      <div class="flex items-center justify-between"><span class="chip" :class="stc(s.k)" x-text="t('st.'+s.k)"></span></div>
+      <div class="text-[26px] font-bold mt-2 num" x-text="s.n"></div>
+      <div class="bar thin mt-2"><span :style="'width:'+(s.n/docs.length*100)+'%;background:'+s.c"></span></div></button></template>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'files'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('title')"></span><span class="card-count" x-text="'· '+filtered.length"></span></div><div class="card-sub" x-text="t('cardSub')"></div></div></div>
+    <div x-html="ui.toolbar(can('readonly') ? {} : {add:'nav.new', addClick:&quot;go('new.html')&quot;, extra:can('import')?'<a href=&quot;import.html&quot; class=&quot;btn btn-secondary btn-sm&quot;><span class=&quot;ic&quot; x-icon=&quot;\'upload-cloud\'&quot;></span><span class=&quot;hidden sm:inline&quot; x-text=&quot;t(\'nav.import\')&quot;></span></a>':''})"></div>
+    <div class="filter-panel" x-show="showFilters" x-cloak>
+      <div class="field"><label class="label" x-text="t('w.type')"></label><select class="input input-sm" x-model="fType"><option value="" x-text="t('w.anyValue')"></option><template x-for="ty in M.docTypes"><option :value="ty.code" x-text="L(ty)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.owner')"></label><select class="input input-sm" x-model="fOwner"><option value="" x-text="t('w.anyValue')"></option><template x-for="u in owners"><option :value="u" x-text="uname(u)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('tr')"></label><select class="input input-sm" x-model="fTr"><option value="" x-text="t('w.anyValue')"></option><template x-for="s in ['current','outdated','missing']"><option :value="s" x-text="t('st.'+s)"></option></template></select></div>
+    </div>
+    <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(8)"></div></template>
+    <template x-if="$store.app.st==='empty' || ($store.app.st==='ready' && !filtered.length)"><div x-html="ui.empty()"></div></template>
+    <template x-if="$store.app.st==='ready' && filtered.length"><div><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.title')"></th><th class="hidden md:table-cell" x-text="t('w.owner')"></th><th x-text="t('w.status')"></th><th class="hidden lg:table-cell" x-text="t('w.version')"></th><th class="hidden lg:table-cell" x-text="t('tr')"></th><th class="hidden md:table-cell" x-text="t('w.nextReview')"></th><th class="hidden xl:table-cell" x-text="t('att')"></th><th></th></tr></thead>
+      <tbody><template x-for="d in filtered" :key="d.id"><tr>
+        <td class="max-w-[320px]"><a :href="'document.html?id='+d.id" class="flex items-center gap-3"><span class="tile sm" :class="cat(d.cat).tone"><span class="ic" x-icon="cat(d.cat).icon"></span></span><div class="min-w-0"><div class="strong truncate hover:underline" x-text="L(d,'title')"></div><div class="id" x-text="d.id"></div></div></a></td>
+        <td class="hidden md:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(d.owner,'sm')"></span><span class="truncate" x-text="uname(d.owner)"></span></div></td>
+        <td><span class="chip" :class="stc(d.status)" x-text="t('st.'+d.status)"></span></td>
+        <td class="hidden lg:table-cell num" x-text="'v'+d.version"></td>
+        <td class="hidden lg:table-cell"><span class="chip nodot" :class="stc(d.translation)"><span class="ic" x-icon="'languages'"></span><span x-text="t('st.'+d.translation)"></span></span></td>
+        <td class="hidden md:table-cell"><template x-if="d.nextReview"><span class="text-[12.5px]" :class="days(d.nextReview)<0?'flag':days(d.nextReview)<45?'c-warning font-semibold':''"><span x-show="days(d.nextReview)<0" class="ic" x-icon="'flag'"></span> <span x-text="fmtDate(d.nextReview)"></span></span></template><span x-show="!d.nextReview" class="muted">—</span></td>
+        <td class="hidden xl:table-cell" style="min-width:120px"><template x-if="d.attestRate!=null"><div class="flex items-center gap-2"><div class="bar thin flex-1"><span :class="pctTone(d.attestRate)" :style="'width:'+d.attestRate+'%'"></span></div><span class="text-[12px] num" x-text="d.attestRate+'%'"></span></div></template><span x-show="d.attestRate==null" class="muted">—</span></td>
+        <td><div class="actions">
+          <a class="icon-btn" :href="'editor.html?id='+d.id" :title="t('w.edit')" x-show="!can('readonly') && !['retired','archived'].includes(d.status)"><span class="ic" x-icon="'pen-line'"></span></a>
+          <a class="icon-btn" :href="'translate.html?id='+d.id" :title="t('tr')" x-show="!can('readonly')"><span class="ic" x-icon="'languages'"></span></a>
+          <a class="icon-btn" :href="'versions.html?id='+d.id" :title="t('nav.versions')"><span class="ic" x-icon="'git-compare'"></span></a>
+          <a class="icon-btn" :href="'publish.html?id='+d.id" :title="t('nav.publish')" x-show="can('publish') && d.status==='approved'"><span class="ic c-success" x-icon="'send'"></span></a>
+          <button class="icon-btn danger" :title="t('w.delete')" x-show="d.status==='draft' && !can('readonly')" @click="openModal('del')"><span class="ic" x-icon="'trash-2'"></span></button>
+        </div></td>
+      </tr></template></tbody></table></div><div x-html="ui.pager('filtered.length')"></div></div></template>
+  </section>
+</div>
+<template x-if="$store.app.modal==='del'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-red"><span class="ic" x-icon="'trash-2'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('confirm.delete.t')"></div><div class="text-[12.5px] muted" x-text="t('delD')"></div></div></div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-danger" @click="closeModal();toast(t('toast.deleted'))" x-text="t('w.delete')"></button></div></div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  title: ['Documents', 'الوثائق'], sub: ['Every governed document across its lifecycle', 'كل الوثائق المحكومة عبر دورة حياتها'], cardSub: ['Drafts, reviews, approvals, published and retired', 'المسودات والمراجعات والمعتمدة والمنشورة والملغاة'],
+  tr: ['Translation', 'الترجمة'], att: ['Attestation', 'الإقرار'], delD: ['Only drafts that were never approved can be deleted.', 'لا يمكن حذف إلا المسودات التي لم تُعتمد قط.']
+});
+function page() {
+  return {
+    q: '', showFilters: false, fSt: qs('status') || '', fType: '', fOwner: '', fTr: '',
+    activeFilters() { return [this.fType, this.fOwner, this.fTr].filter(Boolean).length; },
+    get docs() { return role() === 'author' ? M.documents.filter(d => d.owner === me().id || d.unit === 'IT') : M.documents; },
+    get owners() { return [...new Set(this.docs.map(d => d.owner))]; },
+    get statusTiles() { const C = { draft: '#94A3B8', in_review: '#D97706', approved: '#0284C7', published: '#16A34A', under_revision: '#7C3AED', retired: '#64748B', archived: '#334155' }; return Object.keys(C).map(k => ({ k, n: this.docs.filter(d => d.status === k).length, c: C[k] })); },
+    get filtered() { const q = this.q.toLowerCase(); return this.docs.filter(d => (!q || d.id.toLowerCase().includes(q) || L(d, 'title').toLowerCase().includes(q)) && (!this.fSt || d.status === this.fSt) && (!this.fType || d.type === this.fType) && (!this.fOwner || d.owner === this.fOwner) && (!this.fTr || d.translation === this.fTr)); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

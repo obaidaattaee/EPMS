@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy Library · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="library">
+<div class="page">
+  <div class="page-h">
+    <div><div class="page-title" x-text="t('nav.library')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <div class="seg" x-show="role()!=='external'"><button :class="scope==='mine' && 'on'" @click="scope='mine'" x-text="t('forMe')"></button><button :class="scope==='all' && 'on'" @click="scope='all'" x-text="t('allPermitted')"></button></div>
+  </div>
+
+  <!-- Category tiles -->
+  <div class="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
+    <template x-for="c in M.categories" :key="c.id"><button class="card lift p-3.5 text-start flex flex-col gap-3 fade-in" :class="fCat===c.id && '!border-[var(--brand)] ring-2 ring-[var(--brand-soft)]'" @click="fCat = fCat===c.id ? '' : c.id">
+      <span class="tile" :class="c.tone"><span class="ic" x-icon="c.icon"></span></span>
+      <div><div class="font-semibold text-[13px] leading-tight" x-text="L(c)"></div><div class="text-[12px] muted mt-0.5" x-text="t('nDocs',{n: base.filter(d=>d.cat===c.id).length})"></div></div>
+    </button></template>
+  </div>
+
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'library-big'"></span></span>
+      <div class="flex-1 min-w-0"><div class="card-title"><span x-text="t('docs')"></span><span class="card-count num" x-text="'· '+filtered.length"></span></div><div class="card-sub" x-text="t('docsSub')"></div></div></div>
+    <div x-html="ui.toolbar({ph:'ph'})"></div>
+    <div class="filter-panel" x-show="showFilters" x-transition x-cloak>
+      <div class="field"><label class="label" x-text="t('w.type')"></label><select class="input input-sm" x-model="fType"><option value="" x-text="t('w.anyValue')"></option><template x-for="ty in M.docTypes"><option :value="ty.code" x-text="L(ty)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.department')"></label><select class="input input-sm" x-model="fUnit"><option value="" x-text="t('w.anyValue')"></option><template x-for="u in M.orgUnits"><option :value="u.id" x-text="L(u)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.classification')"></label><select class="input input-sm" x-model="fCls"><option value="" x-text="t('w.anyValue')"></option><template x-for="c in ['public','internal','confidential','restricted']"><option :value="c" x-text="t('cls.'+c)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.frameworks')"></label><select class="input input-sm" x-model="fFw"><option value="" x-text="t('w.anyValue')"></option><template x-for="f in M.frameworks"><option :value="f.id" x-text="f.short"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.status')"></label><select class="input input-sm" x-model="fSt"><option value="" x-text="t('w.anyValue')"></option><option value="published" x-text="t('st.published')"></option><option value="retired" x-text="t('st.retired')"></option></select></div>
+      <div class="field justify-end"><button class="btn btn-ghost btn-sm" @click="fType=fUnit=fCls=fFw=fSt=fCat=''" x-text="t('w.reset')"></button></div>
+    </div>
+    <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(8)"></div></template>
+    <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+    <template x-if="$store.app.st==='empty' || ($store.app.st==='ready' && !filtered.length)"><div x-html="ui.empty('noRes.t','noRes.d')"></div></template>
+    <template x-if="$store.app.st==='ready' && filtered.length"><div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th style="width:36px"></th><th x-text="t('w.title')"></th><th class="hidden md:table-cell" x-text="t('w.type')"></th><th class="hidden xl:table-cell" x-text="t('w.owner')"></th><th class="hidden lg:table-cell" x-text="t('w.version')"></th><th class="hidden lg:table-cell" x-text="t('w.effective')"></th><th class="hidden md:table-cell" x-text="t('w.classification')"></th><th x-text="t('w.status')"></th><th class="hidden sm:table-cell" x-text="t('myAtt')"></th></tr></thead>
+        <tbody><template x-for="d in filtered" :key="d.id"><tr class="cursor-pointer" @click="go('document.html?id='+d.id)">
+          <td><button class="icon-btn" @click.stop="toggleFav(d.id)" :title="t('fav')"><span class="ic" :class="favs.includes(d.id)?'c-gold':''" x-icon="favs.includes(d.id)?'star':'star'" :style="favs.includes(d.id)?'fill:currentColor':''"></span></button></td>
+          <td class="max-w-[360px]"><div class="flex items-center gap-3"><span class="tile sm" :class="cat(d.cat).tone"><span class="ic" x-icon="cat(d.cat).icon"></span></span><div class="min-w-0"><div class="strong truncate" x-text="L(d,'title')" :title="L(d,'summary')"></div><div class="id" x-text="d.id"></div></div></div></td>
+          <td class="hidden md:table-cell"><span class="tag" x-text="t('type.'+d.type)"></span></td>
+          <td class="hidden xl:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(d.owner,'sm')"></span><span class="truncate" x-text="uname(d.owner)"></span></div></td>
+          <td class="hidden lg:table-cell num" x-text="'v'+d.version"></td>
+          <td class="hidden lg:table-cell" x-text="fmtDate(d.effective)"></td>
+          <td class="hidden md:table-cell"><span class="chip nodot" :class="clsc(d.cls)"><span class="ic" x-icon="d.cls==='restricted'?'lock':d.cls==='confidential'?'eye-off':'globe'" x-show="d.cls!=='internal'"></span><span x-text="t('cls.'+d.cls)"></span></span></td>
+          <td><span class="chip" :class="stc(d.status)" x-text="t('st.'+d.status)"></span></td>
+          <td class="hidden sm:table-cell"><template x-if="myState(d.id)"><span class="flex items-center gap-1.5 text-[12.5px] font-semibold" :class="myState(d.id).c"><span class="ic" x-icon="myState(d.id).i"></span><span x-text="t(myState(d.id).l)"></span></span></template><span class="muted" x-show="!myState(d.id)">—</span></td>
+        </tr></template></tbody></table></div>
+      <div x-html="ui.pager('filtered.length')"></div>
+    </div></template>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Find, read and acknowledge the documents that govern your work', 'ابحث عن الوثائق التي تنظم عملك واقرأها وأقرّ بها'],
+  forMe: ['Applicable to me', 'تخصّني'], allPermitted: ['All I can access', 'كل ما يُسمح لي به'],
+  nDocs: ['{n} documents', '{n} وثائق'], docs: ['Documents', 'الوثائق'], docsSub: ['Published and retired documents you are permitted to see', 'الوثائق المنشورة والملغاة المسموح لك برؤيتها'],
+  ph: ['Search by title or ID, e.g. POL-IT-0012', 'ابحث بالعنوان أو المعرّف، مثل POL-IT-0012'], myAtt: ['My acknowledgment', 'إقراري'],
+  'ma.done': ['Acknowledged', 'تم الإقرار'], 'ma.todo': ['To acknowledge', 'بانتظار الإقرار'], 'ma.over': ['Overdue', 'متأخر'], fav: ['Favourite', 'المفضلة'],
+  'noRes.t': ['No documents match', 'لا توجد وثائق مطابقة'], 'noRes.d': ['Try another keyword, clear the filters, or switch to "All I can access".', 'جرّب كلمة أخرى، أو امسح عوامل التصفية، أو انتقل إلى "كل ما يُسمح لي به".']
+});
+function page() {
+  return {
+    q: qs('q') || '', showFilters: false, scope: 'mine', fType: '', fUnit: '', fCls: '', fFw: '', fSt: '', fCat: qs('cat') || '', favs: ['POL-IT-0012', 'POL-FN-0005'],
+    activeFilters() { return [this.fType, this.fUnit, this.fCls, this.fFw, this.fSt].filter(Boolean).length; },
+    get base() {
+      let d = M.documents.filter(x => ['published', 'retired'].includes(x.status));
+      if (role() === 'external') d = d.filter(x => ['POL-IT-0012', 'POL-HR-0003', 'POL-LG-0004', 'STD-IS-0004', 'POL-PR-0002'].includes(x.id));
+      d = d.filter(x => x.cls !== 'restricted' || ['manager', 'policy_admin', 'compliance', 'auditor'].includes(role()));
+      if (this.scope === 'mine' && role() !== 'external') d = d.filter(x => x.attest || x.cat === 'fin' || x.cat === 'hr');
+      return d;
+    },
+    get filtered() {
+      const q = this.q.toLowerCase();
+      return this.base.filter(d => (!q || d.id.toLowerCase().includes(q) || d.title_en.toLowerCase().includes(q) || d.title_ar.includes(this.q))
+        && (!this.fType || d.type === this.fType) && (!this.fUnit || d.unit === this.fUnit) && (!this.fCls || d.cls === this.fCls)
+        && (!this.fFw || d.frameworks.includes(this.fFw)) && (!this.fSt || d.status === this.fSt) && (!this.fCat || d.cat === this.fCat));
+    },
+    myState(id) {
+      const a = M.myAttest.find(x => x.doc === id);
+      if (a) return days(a.due) < 0 ? { l: 'ma.over', c: 'c-danger', i: 'flag' } : { l: 'ma.todo', c: 'c-warning', i: 'clock' };
+      if (M.myHistory.find(x => x.doc === id)) return { l: 'ma.done', c: 'c-success', i: 'circle-check' };
+      return null;
+    },
+    toggleFav(id) { this.favs = this.favs.includes(id) ? this.favs.filter(x => x !== id) : [...this.favs, id]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

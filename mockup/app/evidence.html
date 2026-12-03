@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evidence packs · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="evidence">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.evidence')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_400px] gap-4">
+    <section class="card">
+      <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'package-plus'"></span></span><div class="flex-1"><div class="card-title" x-text="t('build')"></div><div class="card-sub" x-text="t('buildD')"></div></div></div>
+      <div class="card-b flex flex-col gap-5">
+        <div class="field"><label class="label" x-text="t('scope')"></label><div class="grid sm:grid-cols-3 gap-2"><template x-for="s in ['docs','fw','camp']"><div class="option-card !p-3" :class="scope===s&&'on'" @click="scope=s"><span class="ic c-brand" x-icon="s==='docs'?'files':s==='fw'?'landmark':'megaphone'"></span><div class="font-semibold text-[13px] mt-1" x-text="t('sc.'+s)"></div></div></template></div></div>
+        <div class="field" x-show="scope==='fw'"><label class="label"><span x-text="t('pickFw')"></span><span class="req">*</span></label><select class="input"><template x-for="f in M.frameworks.filter(f=>f.active)"><option x-text="L(f)"></option></template></select></div>
+        <div class="field" x-show="scope==='docs'"><label class="label"><span x-text="t('w.documents')"></span><span class="req">*</span></label><div class="flex flex-wrap gap-1.5 p-2 rounded-xl border border-[var(--border-strong)] min-h-[44px]"><template x-for="d in ['POL-IT-0012','POL-IS-0001','STD-IS-0004']"><span class="tag !bg-[var(--brand-soft)] c-brand ltr" x-text="d+' ×'"></span></template><input class="flex-1 bg-transparent outline-none text-[13px] min-w-[120px]" :placeholder="t('addDoc')"></div></div>
+        <div class="field" x-show="scope==='camp'"><label class="label" x-text="t('nav.campaign')"></label><select class="input"><template x-for="c in M.campaigns"><option x-text="L(c)"></option></template></select></div>
+        <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('w.from')"></label><input type="date" class="input" value="2026-01-01"></div><div class="field"><label class="label" x-text="t('w.to')"></label><input type="date" class="input" value="2026-12-03"></div></div>
+        <div class="field"><label class="label" x-text="t('contents')"></label><div class="grid sm:grid-cols-2 gap-2"><template x-for="c in contents"><label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--border)] text-[13px]"><input type="checkbox" class="check" x-model="c.on"><span class="ic muted" x-icon="c.i"></span><span x-text="t(c.k)"></span></label></template></div></div>
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-[var(--surface-2)] text-[12.5px]"><span class="ic c-success" x-icon="'file-lock-2'"></span><span x-text="t('signed')"></span></div>
+      </div>
+      <div class="sticky-bar"><span class="text-[12.5px] muted self-center" x-text="t('logged')"></span><button class="btn btn-primary" @click="gen()" :disabled="running"><span class="ic" :class="running&&'pulse'" x-icon="running?'loader':'package-check'"></span><span x-text="running?t('generating'):t('generate')"></span></button></div>
+    </section>
+    <section class="card h-fit">
+      <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'history'"></span></span><div class="flex-1"><div class="card-title" x-text="t('history')"></div><div class="card-sub" x-text="t('historyD')"></div></div></div>
+      <div class="card-b !p-2">
+        <template x-for="h in hist"><div class="flex items-center gap-3 p-3 rounded-xl hover:bg-[var(--surface-2)]">
+          <span class="tile sm" :class="h.st==='running'?'t-amber':'t-green'"><span class="ic" :class="h.st==='running'&&'pulse'" x-icon="h.st==='running'?'loader':'file-archive'"></span></span>
+          <div class="flex-1 min-w-0"><div class="text-[13px] font-semibold truncate" x-text="h.n"></div><div class="text-[11.5px] muted"><span x-text="h.by"></span> · <span x-text="h.at"></span> · <span x-text="h.size"></span></div></div>
+          <div class="flex gap-1" x-show="h.st!=='running'"><button class="icon-btn" title="PDF" @click="exportX()"><span class="ic" x-icon="'file-text'"></span></button><button class="icon-btn" title="ZIP" @click="exportX()"><span class="ic" x-icon="'folder-archive'"></span></button></div>
+          <span x-show="h.st==='running'" class="chip chip-amber" x-text="t('st.running')"></span>
+        </div></template>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Audit-ready bundles: versions, approvals, attestations, exceptions and mappings in one signed package', 'حزم جاهزة للتدقيق: الإصدارات والاعتمادات والإقرارات والاستثناءات والروابط في حزمة موقّعة'],
+  build: ['Build an evidence pack', 'إنشاء حزمة أدلة'], buildD: ['Choose scope, period and contents', 'اختر النطاق والفترة والمحتويات'], scope: ['Scope', 'النطاق'],
+  'sc.docs': ['Selected documents', 'وثائق محددة'], 'sc.fw': ['Framework / control set', 'إطار / مجموعة ضوابط'], 'sc.camp': ['Campaign', 'حملة'], pickFw: ['Framework', 'الإطار'], addDoc: ['Type an ID or title…', 'اكتب معرّفاً أو عنواناً…'],
+  contents: ['Contents', 'المحتويات'], 'c.ver': ['Versions & change summaries', 'الإصدارات وملخصات التغيير'], 'c.app': ['Approval records (with hashes)', 'سجلات الاعتماد (مع البصمات)'], 'c.att': ['Attestation statistics & records', 'إحصاءات وسجلات الإقرار'],
+  'c.exc': ['Exceptions in period', 'الاستثناءات في الفترة'], 'c.map': ['Control mappings', 'روابط الضوابط'], 'c.aud': ['Audit log extract', 'مقتطف سجل التدقيق'],
+  signed: ['Output: digitally signed PDF report + ZIP with CSV files and original documents.', 'المخرجات: تقرير PDF موقّع رقمياً + ملف ZIP يحتوي ملفات CSV والوثائق الأصلية.'], logged: ['This export is recorded in the audit log.', 'يُسجَّل هذا التصدير في سجل التدقيق.'],
+  generate: ['Generate pack', 'إنشاء الحزمة'], generating: ['Generating…', 'جارٍ الإنشاء…'], history: ['Export history', 'سجل التصدير'], historyD: ['Packs are kept for 90 days', 'تُحفظ الحزم 90 يوماً'],
+  ready: ['Evidence pack ready', 'حزمة الأدلة جاهزة']
+});
+function page() {
+  return {
+    scope: 'fw', running: false,
+    contents: [{ k: 'c.ver', i: 'git-branch', on: true }, { k: 'c.app', i: 'stamp', on: true }, { k: 'c.att', i: 'badge-check', on: true }, { k: 'c.exc', i: 'file-warning', on: true }, { k: 'c.map', i: 'grid-3x3', on: true }, { k: 'c.aud', i: 'scroll-text', on: false }],
+    hist: [{ n: 'CSCF · Governance · 2026 YTD', by: 'Lina Haddad', at: '2h', size: '18.4 MB', st: 'done' }, { n: 'Annual Code of Conduct 2026', by: 'Omar Al-Zahrani', at: '3d', size: '6.1 MB', st: 'done' }, { n: 'POL-IT-0012 · all versions', by: 'Reem Al-Dosari', at: '1w', size: '2.8 MB', st: 'done' }],
+    gen() { this.running = true; this.hist.unshift({ n: 'CSCF · 2026-01-01 → 2026-12-03', by: L(me(), 'name'), at: t('t.now'), size: '—', st: 'running' }); setTimeout(() => { this.running = false; this.hist[0].st = 'done'; this.hist[0].size = '21.7 MB'; toast(t('ready')); }, 2500); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

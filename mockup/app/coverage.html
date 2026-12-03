@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coverage & mapping · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="coverage">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.coverage')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4">
+    <nav class="secmenu"><template x-for="s in secs"><a href="#" :class="sec===s.id&&'on'" @click.prevent="sec=s.id"><span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t('s.'+s.id)"></span><span class="d block" x-text="t('s.'+s.id+'D')"></span></span><span class="n" x-text="s.n"></span></a></template></nav>
+    <div class="min-w-0">
+      <section class="card" x-show="sec==='heat'">
+        <div class="card-h"><span class="tile t-teal"><span class="ic" x-icon="'grid-3x3'"></span></span><div class="flex-1"><div class="card-title" x-text="t('heatT')"></div><div class="card-sub" x-text="t('heatD')"></div></div>
+          <div class="legend hidden md:flex"><template x-for="v in [0,40,70,100]"><span><i class="w-3 h-3 rounded-sm inline-block" :style="'background:'+hc(v)"></i><span x-text="v+'%'"></span></span></template></div></div>
+        <div class="card-b flex flex-col gap-6">
+          <template x-for="f in M.frameworks.filter(x=>x.active)"><div>
+            <div class="flex items-center gap-2 mb-2"><i class="dot-s" :style="'background:'+f.color"></i><a :href="'framework.html?id='+f.id" class="font-semibold text-[13.5px] hover:underline" x-text="L(f)"></a><span class="muted text-[12px]" x-text="f.pct+'%'"></span></div>
+            <div class="heat" :style="'grid-template-columns:repeat('+f.domains.length+',minmax(0,1fr))'">
+              <template x-for="d in f.domains"><a :href="'framework.html?id='+f.id" class="cell !min-h-[64px] flex-col !gap-0.5 px-2 text-center" :style="'background:'+hc(d.m/d.c*100)+';color:'+(d.m/d.c>0.6?'#fff':'var(--text)')">
+                <span class="text-[11.5px] font-semibold leading-tight" x-text="L(d)"></span><span class="text-[17px] font-bold" x-text="Math.round(d.m/d.c*100)+'%'"></span><span class="text-[10.5px] opacity-80" x-text="d.m+'/'+d.c"></span></a></template>
+            </div></div></template>
+        </div>
+      </section>
+      <section class="card" x-show="sec==='gaps'">
+        <div class="grid md:grid-cols-2">
+          <div class="md:border-e border-[var(--border)]"><div class="card-h"><span class="tile t-red"><span class="ic" x-icon="'shield-off'"></span></span><div><div class="card-title" x-text="t('noDoc')"></div><div class="card-sub" x-text="t('noDocD')"></div></div></div>
+            <template x-for="c in M.controls.filter(c=>c.coverage==='none')"><a :href="'control.html?id='+c.code" class="flex items-center gap-3 px-5 py-3 border-b border-[var(--border)] hover:bg-[var(--surface-2)]"><span class="id" x-text="c.code"></span><span class="flex-1 text-[13px] truncate" x-text="L(c,'title')"></span><span class="tag" x-text="fw(c.fw).short"></span></a></template></div>
+          <div><div class="card-h"><span class="tile t-amber"><span class="ic" x-icon="'unlink'"></span></span><div><div class="card-title" x-text="t('noMap')"></div><div class="card-sub" x-text="t('noMapD')"></div></div></div>
+            <template x-for="d in M.documents.filter(d=>!d.frameworks.length && d.status==='published').slice(0,8)"><a :href="'document.html?id='+d.id" class="flex items-center gap-3 px-5 py-3 border-b border-[var(--border)] hover:bg-[var(--surface-2)]"><span class="id" x-text="d.id"></span><span class="flex-1 text-[13px] truncate" x-text="L(d,'title')"></span><span class="ic muted flip-rtl" x-icon="'arrow-right'"></span></a></template></div>
+        </div>
+      </section>
+      <section class="card" x-show="sec==='cross'">
+        <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'git-merge'"></span></span><div class="flex-1"><div class="card-title" x-text="t('crossT')"></div><div class="card-sub" x-text="t('crossD')"></div></div><button class="btn btn-secondary btn-sm" x-show="can('map')"><span class="ic" x-icon="'plus'"></span><span x-text="t('addLink')"></span></button></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>CSCF</th><th></th><th>PDP</th><th>ITC</th><th x-text="t('basis')"></th></tr></thead>
+          <tbody><template x-for="r in cross"><tr><td><span class="id" x-text="r[0]"></span></td><td><span class="ic c-brand" x-icon="'arrow-left-right'"></span></td><td><span class="id" x-text="r[1]||'—'"></span></td><td><span class="id" x-text="r[2]||'—'"></span></td><td x-text="t(r[3])"></td></tr></template></tbody></table></div>
+      </section>
+      <section class="card" x-show="sec==='ai'">
+        <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'sparkles'"></span></span><div class="flex-1"><div class="card-title" x-text="t('aiT')"></div><div class="card-sub" x-text="t('aiD')"></div></div><button class="btn btn-secondary btn-sm" @click="sugg.forEach(s=>s.st='ok');toast(t('accAll'))" x-show="can('map')" x-text="t('acceptHigh')"></button></div>
+        <template x-for="s in sugg"><div class="flex flex-wrap items-center gap-3 px-5 py-3.5 border-b border-[var(--border)]" :class="s.st==='ok'&&'bg-[var(--success-soft)]'">
+          <div class="min-w-[180px]"><div class="text-[12px] muted" x-text="dtitle(s.doc)"></div><div class="font-semibold text-[13px]"><span class="clause-n" x-text="'§'+s.cl"></span> <span x-text="t(s.txt)"></span></div></div>
+          <span class="ic muted flip-rtl" x-icon="'arrow-right'"></span>
+          <div class="flex-1 min-w-[160px]"><span class="id" x-text="s.ctrl"></span> <span class="text-[12.5px]" x-text="L(M.controls.find(c=>c.code===s.ctrl),'title')"></span></div>
+          <div class="w-32"><div class="flex justify-between text-[11px]"><span class="muted" x-text="t('ai.confidence')"></span><b x-text="s.conf+'%'"></b></div><div class="bar thin"><span :class="s.conf>85?'bg-success':s.conf>70?'bg-warning':'bg-danger'" :style="'width:'+s.conf+'%'"></span></div></div>
+          <div class="flex gap-1" x-show="s.st==='new' && can('map')"><button class="icon-btn c-success" @click="s.st='ok'"><span class="ic" x-icon="'check'"></span></button><button class="icon-btn danger" @click="s.st='no'"><span class="ic" x-icon="'x'"></span></button></div>
+          <span x-show="s.st==='ok'" class="chip chip-green" x-text="t('accepted')"></span><span x-show="s.st==='no'" class="chip chip-slate" x-text="t('dismissed')"></span>
+        </div></template>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['See which controls are covered by approved documents — and close the gaps', 'اعرف الضوابط المغطاة بوثائق معتمدة — وأغلق الفجوات'],
+  's.heat': ['Heatmap', 'خريطة حرارية'], 's.heatD': ['Domain × framework', 'المجال × الإطار'], 's.gaps': ['Gaps', 'الفجوات'], 's.gapsD': ['Unmapped both ways', 'غير مربوط في الاتجاهين'],
+  's.cross': ['Cross-framework', 'بين الأطر'], 's.crossD': ['Equivalent controls', 'ضوابط مكافئة'], 's.ai': ['AI suggestions', 'اقتراحات ذكية'], 's.aiD': ['Clause → control', 'بند ← ضابط'],
+  heatT: ['Coverage heatmap', 'خريطة التغطية الحرارية'], heatD: ['Share of controls in each domain covered by at least one approved document', 'نسبة ضوابط كل مجال المغطاة بوثيقة معتمدة واحدة على الأقل'],
+  noDoc: ['Controls with no document', 'ضوابط بلا وثيقة'], noDocD: ['Highest audit risk', 'أعلى مخاطر التدقيق'], noMap: ['Documents with no mapping', 'وثائق بلا ربط'], noMapD: ['Published but not linked to any control', 'منشورة لكن غير مربوطة بأي ضابط'],
+  crossT: ['Cross-framework mapping', 'الربط بين الأطر'], crossD: ['One control satisfies equivalent controls in other frameworks', 'ضابط واحد يحقق ضوابط مكافئة في أطر أخرى'], addLink: ['Add equivalence', 'إضافة تكافؤ'], basis: ['Basis', 'الأساس'],
+  b1: ['Same requirement — access management', 'نفس المتطلب — إدارة الصلاحيات'], b2: ['Encryption of personal data', 'تشفير البيانات الشخصية'], b3: ['Incident & breach handling', 'معالجة الحوادث والاختراقات'], b4: ['Data classification', 'تصنيف البيانات'],
+  aiT: ['AI mapping suggestions', 'اقتراحات الربط الذكية'], aiD: ['Review and confirm — nothing is mapped without a human', 'راجع وأكّد — لا يُربط شيء دون إنسان'], acceptHigh: ['Accept all ≥ 85%', 'قبول كل ما ≥ 85%'], accAll: ['High-confidence suggestions accepted', 'تم قبول الاقتراحات عالية الثقة'],
+  accepted: ['Mapped', 'تم الربط'], dismissed: ['Dismissed', 'تم التجاهل'], x1: ['Approved AI tools only', 'أدوات ذكاء اصطناعي معتمدة فقط'], x2: ['Report lost devices', 'الإبلاغ عن فقدان الأجهزة'], x3: ['Retention schedule', 'جدول الاحتفاظ'], x4: ['Encrypt data in transit', 'تشفير البيانات أثناء النقل']
+});
+function page() {
+  return {
+    sec: qs('section') || 'heat',
+    get secs() { return [{ id: 'heat', icon: 'grid-3x3', tone: 't-teal', n: '' }, { id: 'gaps', icon: 'shield-off', tone: 't-red', n: M.controls.filter(c => c.coverage === 'none').length }, { id: 'cross', icon: 'git-merge', tone: 't-navy', n: 4 }, { id: 'ai', icon: 'sparkles', tone: 't-violet', n: this.sugg.filter(s => s.st === 'new').length }]; },
+    hc(v) { return v < 40 ? hexA('#DC2626', .25 + v / 160) : v < 70 ? hexA('#D97706', .4 + (v - 40) / 100) : hexA('#0D9488', .45 + (v - 70) / 55); },
+    cross: [['CSC-2-1', '', 'ITC-A-01', 'b1'], ['CSC-2-3', 'PDP-3-1', '', 'b2'], ['CSC-3-1', 'PDP-3-1', '', 'b3'], ['CSC-2-6', 'PDP-3-1', '', 'b4']],
+    sugg: [{ doc: 'POL-IT-0012', cl: '3.5', txt: 'x1', ctrl: 'CSC-1-4', conf: 92, st: 'new' }, { doc: 'POL-IT-0012', cl: '3.6', txt: 'x2', ctrl: 'CSC-3-1', conf: 88, st: 'new' }, { doc: 'STD-IT-0011', cl: '2.1', txt: 'x3', ctrl: 'CSC-3-3', conf: 76, st: 'new' }, { doc: 'STD-IS-0002', cl: '4.1', txt: 'x4', ctrl: 'PDP-3-1', conf: 64, st: 'new' }]
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

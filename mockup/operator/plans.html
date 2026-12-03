@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plans & features · EPMS Operator</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="plans" data-console="operator">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.plans')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid md:grid-cols-3 gap-4">
+    <template x-for="(p,i) in plans"><section class="card overflow-hidden lift" :class="i===1 && 'ring-2 ring-[var(--gold)]'">
+      <div class="p-5" :style="i===1?'background:linear-gradient(135deg,#0B1B3F,#1E3A8A);color:#fff':''"><div class="flex items-center justify-between"><div class="text-[20px] font-bold" x-text="p.n"></div><span x-show="i===1" class="chip nodot" style="background:#E7CF7A;color:#0B1B3F" x-text="t('popular')"></span></div>
+        <div class="text-[13px] mt-1" :class="i===1?'text-[#C9D5EE]':'muted'" x-text="t(p.d)"></div>
+        <div class="grid grid-cols-3 gap-2 mt-4 text-center text-[11.5px]"><div><div class="font-bold text-[15px]" x-text="p.u"></div><span x-text="t('users')"></span></div><div><div class="font-bold text-[15px]" x-text="p.s"></div><span x-text="t('storage')"></span></div><div><div class="font-bold text-[15px]" x-text="p.t"></div><span x-text="t('tenants')"></span></div></div></div>
+      <div class="p-5 flex flex-col gap-2"><template x-for="(f,fi) in feats"><div class="flex items-center gap-2 text-[13px]"><span class="ic" :class="p.f[fi]?'c-success':'muted'" x-icon="p.f[fi]?'circle-check':'circle-minus'"></span><span :class="!p.f[fi]&&'muted line-through'" x-text="t(f)"></span></div></template></div>
+    </section></template>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Feature flags, user limits and storage quotas per subscription plan', 'مفاتيح الميزات وحدود المستخدمين وحصص التخزين لكل باقة'], popular: ['Most tenants', 'الأكثر استخداماً'], users: ['users', 'مستخدم'], storage: ['storage', 'تخزين'], tenants: ['tenants', 'منشأة'],
+  d1: ['Core policy lifecycle for mid-market', 'دورة السياسات الأساسية للشركات المتوسطة'], d2: ['Full platform with AI and frameworks', 'المنصة كاملة مع الذكاء والأطر'], d3: ['Sovereign & air-gapped deployments', 'نشر سيادي ومعزول'],
+  f1: ['Authoring, approval & attestation', 'التأليف والاعتماد والإقرار'], f2: ['Frameworks & coverage', 'الأطر والتغطية'], f3: ['Exceptions & violations', 'الاستثناءات والمخالفات'], f4: ['AI assistant & authoring', 'المساعد والتأليف الذكي'], f5: ['External partner portal', 'بوابة الشركاء'], f6: ['Dedicated or on-prem hosting', 'استضافة مخصصة أو محلية'], f7: ['Customer-managed keys (BYOK)', 'مفاتيح يديرها العميل']
+});
+function page() { return { feats: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'],
+  plans: [{ n: 'Business', d: 'd1', u: '1k', s: '50 GB', t: 3, f: [1, 1, 0, 0, 0, 0, 0] }, { n: 'Enterprise', d: 'd2', u: '25k', s: '200 GB', t: 4, f: [1, 1, 1, 1, 1, 0, 0] }, { n: 'Government', d: 'd3', u: '∞', s: '∞', t: 1, f: [1, 1, 1, 1, 1, 1, 1] }] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Integrations & API · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="integrations">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.integrations')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4">
+    <nav class="secmenu"><template x-for="s in secs"><a href="#" :class="sec===s.id&&'on'" @click.prevent="sec=s.id"><span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t('s.'+s.id)"></span><span class="d block" x-text="t('s.'+s.id+'D')"></span></span><span class="n" x-text="s.n"></span></a></template></nav>
+    <div class="min-w-0">
+      <div class="grid sm:grid-cols-2 2xl:grid-cols-3 gap-3" x-show="sec==='apps'">
+        <template x-for="a in apps"><div class="card p-4 flex flex-col gap-3"><div class="flex items-center gap-3"><span class="tile" :class="a.tone"><span class="ic" x-icon="a.i"></span></span><div class="flex-1 min-w-0"><div class="font-bold text-[14px]" x-text="a.n"></div><div class="text-[11.5px] muted" x-text="t(a.d)"></div></div></div>
+          <div class="flex items-center justify-between"><span class="chip" :class="a.on?'chip-green':'chip-grey'" x-text="a.on?t('connected'):t('notConn')"></span><button class="btn btn-sm" :class="a.on?'btn-ghost':'btn-secondary'" @click="a.on=!a.on" x-text="a.on?t('configure'):t('connect')"></button></div></div></template>
+      </div>
+      <section class="card" x-show="sec==='api'">
+        <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'key-square'"></span></span><div class="flex-1"><div class="card-title" x-text="t('s.api')"></div><div class="card-sub" x-text="t('apiD')"></div></div><button class="btn btn-primary btn-sm" @click="toast(t('created'))"><span class="ic" x-icon="'plus'"></span><span x-text="t('newClient')"></span></button></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('w.name')"></th><th x-text="t('clientId')"></th><th x-text="t('secret')"></th><th class="hidden md:table-cell" x-text="t('scopes')"></th><th class="hidden lg:table-cell" x-text="t('calls')"></th><th></th></tr></thead>
+          <tbody><template x-for="c in clients"><tr><td class="strong" x-text="c[0]"></td><td><span class="font-mono text-[12px] ltr" x-text="c[1]"></span></td><td><span class="font-mono text-[12px] ltr">••••••••<span x-text="c[2]"></span></span></td><td class="hidden md:table-cell"><div class="flex gap-1 flex-wrap"><template x-for="s in c[3]"><span class="tag ltr" x-text="s"></span></template></div></td><td class="hidden lg:table-cell num" x-text="c[4]"></td>
+            <td><div class="actions"><button class="icon-btn" :title="t('rotate')" @click="toast(t('rotated'))"><span class="ic" x-icon="'refresh-ccw'"></span></button><button class="icon-btn danger" :title="t('revoke')"><span class="ic" x-icon="'ban'"></span></button></div></td></tr></template></tbody></table></div>
+        <div class="p-4 text-[12px] muted flex gap-2 border-t border-[var(--border)]"><span class="ic" x-icon="'info'"></span><span x-text="t('rate')"></span></div>
+      </section>
+      <section class="card" x-show="sec==='hooks'">
+        <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'webhook'"></span></span><div class="flex-1"><div class="card-title" x-text="t('s.hooks')"></div><div class="card-sub" x-text="t('hooksD')"></div></div></div>
+        <div class="card-b"><div class="chart-box" style="height:160px"><canvas x-chart="deliv()"></canvas></div></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>URL</th><th x-text="t('events')"></th><th x-text="t('success')"></th><th></th></tr></thead>
+          <tbody><template x-for="h in hooks"><tr><td><span class="font-mono text-[12px] ltr" x-text="h[0]"></span></td><td><div class="flex gap-1 flex-wrap"><template x-for="e in h[1]"><span class="tag ltr" x-text="e"></span></template></div></td><td><span class="chip" :class="h[2]>98?'chip-green':'chip-amber'" x-text="h[2]+'%'"></span></td><td><div class="actions"><button class="icon-btn" :title="t('replay')" @click="toast(t('replayed'))"><span class="ic" x-icon="'rotate-ccw'"></span></button></div></td></tr></template></tbody></table></div>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Connect collaboration, document, HR, ITSM and BI tools — plus your own API clients and webhooks', 'اربط أدوات التعاون والمستندات والموارد البشرية وITSM وBI — مع عملاء API وWebhooks'],
+  's.apps': ['Connected apps', 'التطبيقات المتصلة'], 's.appsD': ['Ready-made connectors', 'موصلات جاهزة'], 's.api': ['API clients', 'عملاء API'], 's.apiD': ['OAuth 2.0 credentials', 'بيانات OAuth 2.0'], 's.hooks': ['Webhooks', 'Webhooks'], 's.hooksD': ['Signed event delivery', 'تسليم أحداث موقّعة'],
+  d1: ['Tasks, reminders, approve in chat', 'المهام والتذكيرات والاعتماد في المحادثة'], d2: ['Notifications & approvals', 'الإشعارات والاعتمادات'], d3: ['Import documents', 'استيراد الوثائق'], d4: ['Import documents', 'استيراد الوثائق'], d5: ['Exceptions & cases', 'الاستثناءات والقضايا'], d6: ['Course links & completion', 'روابط الدورات والإكمال'], d7: ['Formal signatures (optional)', 'توقيعات رسمية (اختياري)'], d8: ['Audit log streaming', 'بث سجل التدقيق'], d9: ['Analytics feed', 'تغذية التحليلات'],
+  connected: ['Connected', 'متصل'], notConn: ['Not connected', 'غير متصل'], configure: ['Configure', 'ضبط'], connect: ['Connect', 'ربط'],
+  apiD: ['Secrets are shown once at creation — only the last 4 characters are kept visible', 'تُعرض الأسرار مرة واحدة عند الإنشاء — يظهر آخر 4 أحرف فقط'], newClient: ['New client', 'عميل جديد'], created: ['Client created — copy the secret now', 'تم إنشاء العميل — انسخ السر الآن'],
+  clientId: ['Client ID', 'معرّف العميل'], secret: ['Secret', 'السر'], scopes: ['Scopes', 'النطاقات'], calls: ['Calls (30 d)', 'الطلبات (30 يوماً)'], rotate: ['Rotate secret', 'تدوير السر'], rotated: ['Secret rotated', 'تم تدوير السر'], revoke: ['Revoke', 'إلغاء'],
+  rate: ['Rate limit: 600 requests/minute per client · cursor pagination · idempotency keys on POST', 'حد الطلبات: 600/دقيقة لكل عميل · ترقيم بالمؤشر · مفاتيح تكرار في POST'],
+  hooksD: ['HMAC-SHA256 signed · retries with backoff for 24 h · replay any delivery', 'موقّعة HMAC-SHA256 · إعادة المحاولة 24 ساعة · إعادة إرسال أي تسليم'], events: ['Events', 'الأحداث'], success: ['Success', 'النجاح'], replay: ['Replay failed', 'إعادة الفاشلة'], replayed: ['Failed deliveries re-queued', 'أُعيدت جدولة التسليمات الفاشلة'],
+  ok: ['Delivered', 'مُسلّم'], fail: ['Failed', 'فاشل']
+});
+function page() {
+  return { sec: qs('section') || 'apps',
+    get secs() { return [{ id: 'apps', icon: 'blocks', tone: 't-teal', n: this.apps.filter(a => a.on).length + '/' + this.apps.length }, { id: 'api', icon: 'key-square', tone: 't-navy', n: 3 }, { id: 'hooks', icon: 'webhook', tone: 't-violet', n: 2 }]; },
+    apps: [{ n: 'Microsoft Teams', d: 'd1', i: 'message-square', tone: 't-violet', on: true }, { n: 'Slack', d: 'd2', i: 'hash', tone: 't-rose', on: false }, { n: 'SharePoint', d: 'd3', i: 'share-2', tone: 't-sky', on: true }, { n: 'Google Drive', d: 'd4', i: 'hard-drive', tone: 't-gold', on: false }, { n: 'ServiceNow', d: 'd5', i: 'life-buoy', tone: 't-green', on: true }, { n: 'LMS (LTI 1.3)', d: 'd6', i: 'graduation-cap', tone: 't-amber', on: false }, { n: 'DocuSign', d: 'd7', i: 'pen-tool', tone: 't-navy', on: false }, { n: 'SIEM (syslog)', d: 'd8', i: 'radar', tone: 't-red', on: true }, { n: 'Power BI', d: 'd9', i: 'bar-chart-3', tone: 't-gold', on: true }],
+    clients: [['GRC sync', 'cl_7f3a92c1', 'k9Qz', ['documents.read', 'mappings.read'], '41,208'], ['ServiceNow', 'cl_2b8e11d4', 'P4mX', ['exceptions.write', 'cases.write'], '8,912'], ['BI feed', 'cl_c41d07aa', 'r2Lw', ['reports.read'], '1,260']],
+    hooks: [['https://grc.nour.example/epms', ['document.published', 'exception.*'], 99.8], ['https://hooks.servicenow.example/epms', ['violation.created'], 97.1]],
+    deliv() { return { type: 'bar', data: { labels: Array.from({ length: 14 }, (_, i) => i + 1), datasets: [{ label: t('ok'), data: [320, 410, 380, 290, 450, 470, 210, 190, 430, 460, 440, 480, 300, 260], backgroundColor: '#16A34A', borderRadius: 3 }, { label: t('fail'), data: [2, 0, 1, 6, 0, 0, 0, 0, 3, 0, 1, 0, 0, 2], backgroundColor: '#DC2626', borderRadius: 3 }] }, options: { plugins: { legend: { display: true } }, scales: { x: { stacked: true }, y: { stacked: true } } } }; } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HR sync · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="hr-sync">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.hr-sync')"></div><div class="page-sub" x-text="t('sub')"></div></div><button class="btn btn-primary" @click="toast(t('started'),'info')"><span class="ic" x-icon="'refresh-cw'"></span><span x-text="t('run')"></span></button></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-4">
+    <section class="card p-5"><div class="flex items-center gap-3"><span class="tile lg t-green"><span class="ic" x-icon="'circle-check'"></span></span><div><div class="font-bold text-[16px]" x-text="t('last')"></div><div class="text-[12.5px] muted" x-text="t('lastD')"></div></div></div>
+      <div class="grid grid-cols-3 gap-2 mt-4 text-center"><div class="p-2.5 rounded-xl bg-[var(--success-soft)]"><div class="font-bold text-[20px] c-success">12</div><div class="text-[11px]" x-text="t('joiners')"></div></div><div class="p-2.5 rounded-xl bg-[var(--info-soft)]"><div class="font-bold text-[20px] c-info">7</div><div class="text-[11px]" x-text="t('movers')"></div></div><div class="p-2.5 rounded-xl bg-[var(--danger-soft)]"><div class="font-bold text-[20px] c-danger">3</div><div class="text-[11px]" x-text="t('leavers')"></div></div></div>
+      <div class="text-[12px] muted mt-4 flex items-center gap-2"><span class="ic" x-icon="'plug'"></span><span x-text="t('conn')"></span></div></section>
+    <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('trend')"></div></div><div class="card-b"><div class="chart-box" style="height:200px"><canvas x-chart="trend()"></canvas></div></div></section>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'list'"></span></span><div class="flex-1"><div class="card-title" x-text="t('log')"></div><div class="card-sub" x-text="t('logD')"></div></div></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('w.date')"></th><th x-text="t('event')"></th><th x-text="t('w.user')"></th><th class="hidden md:table-cell" x-text="t('effect')"></th><th x-text="t('w.status')"></th><th></th></tr></thead>
+      <tbody><template x-for="r in log"><tr><td x-text="r[0]"></td><td><span class="chip nodot" :class="{join:'chip-green',move:'chip-sky',leave:'chip-red'}[r[1]]" x-text="t('e.'+r[1])"></span></td><td class="strong" x-text="r[2]"></td><td class="hidden md:table-cell text-[12.5px]" x-text="t(r[3])"></td><td><span class="chip" :class="stc(r[4])" x-text="t('st.'+r[4])"></span></td><td><div class="actions"><button class="icon-btn" x-show="r[4]==='failed'" :title="t('override')"><span class="ic" x-icon="'wrench'"></span></button></div></td></tr></template></tbody></table></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Joiners, movers and leavers from your HR system keep audiences and ownership correct', 'المنضمون والمنتقلون والمغادرون من نظام الموارد البشرية يحافظون على دقة الجماهير والملكية'], run: ['Run sync now', 'تشغيل المزامنة الآن'], started: ['Sync started', 'بدأت المزامنة'],
+  last: ['Last sync succeeded', 'نجحت آخر مزامنة'], lastD: ['Today 06:00 · 2,480 records · 1 warning', 'اليوم 06:00 · 2,480 سجلاً · تحذير واحد'], joiners: ['Joiners', 'منضمون'], movers: ['Movers', 'منتقلون'], leavers: ['Leavers', 'مغادرون'],
+  conn: ['Source: SFTP CSV (Workday export) · daily 06:00', 'المصدر: CSV عبر SFTP (تصدير Workday) · يومياً 06:00'], trend: ['Changes per week', 'التغييرات أسبوعياً'], log: ['Sync log', 'سجل المزامنة'], logD: ['Errors can be fixed with a manual override', 'يمكن إصلاح الأخطاء بتعديل يدوي'],
+  event: ['Event', 'الحدث'], effect: ['Effect in EPMS', 'الأثر في النظام'], override: ['Manual override', 'تعديل يدوي'], 'e.join': ['Joiner', 'منضم'], 'e.move': ['Mover', 'منتقل'], 'e.leave': ['Leaver', 'مغادر'],
+  f1: ['14 onboarding documents assigned (due in 14 days)', 'أُسندت 14 وثيقة تهيئة (خلال 14 يوماً)'], f2: ['Audience updated: +3 IT documents', 'تحديث الجمهور: +3 وثائق تقنية'], f3: ['Access removed; 2 open attestations cancelled', 'أُزيل الوصول وأُلغي إقراران مفتوحان'], f4: ['Ownership of 3 documents → department head', 'نقل ملكية 3 وثائق إلى رئيس الإدارة'], f5: ['Manager not found in directory', 'المدير غير موجود في الدليل']
+});
+function page() {
+  return { log: [['03 Dec 06:00', 'join', 'Ahmed Al-Salem', 'f1', 'success'], ['03 Dec 06:00', 'move', 'Mishal Al-Enezi', 'f2', 'success'], ['03 Dec 06:00', 'leave', 'Maha Al-Tamimi', 'f3', 'success'], ['02 Dec 06:00', 'leave', 'Badr Al-Qahtani', 'f4', 'success'], ['02 Dec 06:00', 'join', 'Yara Al-Otaibi', 'f5', 'failed']],
+    trend() { return { type: 'bar', data: { labels: ['W40', 'W41', 'W42', 'W43', 'W44', 'W45', 'W46', 'W47', 'W48', 'W49'], datasets: [{ label: t('joiners'), data: [8, 12, 6, 10, 14, 9, 11, 7, 13, 12], backgroundColor: '#16A34A', borderRadius: 4 }, { label: t('movers'), data: [4, 3, 6, 2, 5, 4, 7, 3, 4, 7], backgroundColor: '#0284C7', borderRadius: 4 }, { label: t('leavers'), data: [2, 4, 3, 5, 2, 3, 4, 6, 2, 3], backgroundColor: '#DC2626', borderRadius: 4 }] }, options: { plugins: { legend: { display: true } }, scales: { x: { stacked: true }, y: { stacked: true } } } }; } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

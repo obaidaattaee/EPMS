@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reports · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="reports">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.reports')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <section class="card">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'file-bar-chart'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('saved')"></span><span class="card-count" x-text="'· '+reps.length"></span></div><div class="card-sub" x-text="t('savedD')"></div></div></div>
+    <div x-html="ui.toolbar(can('readonly')?{noFilter:true}:{add:'newR', noFilter:true})"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.name')"></th><th class="hidden md:table-cell" x-text="t('src')"></th><th class="hidden lg:table-cell" x-text="t('w.owner')"></th><th x-text="t('sched')"></th><th class="hidden md:table-cell" x-text="t('last')"></th><th></th></tr></thead>
+      <tbody><template x-for="r in reps"><tr>
+        <td><div class="flex items-center gap-3"><span class="tile sm" :class="r.tone"><span class="ic" x-icon="r.icon"></span></span><span class="strong" x-text="t(r.n)"></span></div></td>
+        <td class="hidden md:table-cell"><span class="tag" x-text="t(r.src)"></span></td>
+        <td class="hidden lg:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(r.o,'sm')"></span><span x-text="uname(r.o)"></span></div></td>
+        <td><span class="chip nodot" :class="r.s?'chip-sky':'chip-grey'"><span class="ic" x-icon="r.s?'calendar-clock':'minus'"></span><span x-text="r.s?t(r.s):t('w.none')"></span></span></td>
+        <td class="hidden md:table-cell" x-text="r.l"></td>
+        <td><div class="actions"><button class="icon-btn" @click="openModal('add')" :title="t('w.open')"><span class="ic" x-icon="'eye'"></span></button><button class="icon-btn" @click="exportX()" title="PDF"><span class="ic" x-icon="'file-text'"></span></button><button class="icon-btn" @click="exportX()" title="Excel"><span class="ic" x-icon="'sheet'"></span></button><button class="icon-btn danger" x-show="!can('readonly')" :title="t('w.delete')"><span class="ic" x-icon="'trash-2'"></span></button></div></td>
+      </tr></template></tbody></table></div>
+  </section>
+  <div class="grid md:grid-cols-3 gap-4 mt-4">
+    <template x-for="a in apis"><div class="card p-4 flex items-start gap-3"><span class="tile t-teal"><span class="ic" x-icon="a.i"></span></span><div><div class="font-semibold text-[13.5px]" x-text="t(a.t)"></div><div class="text-[12px] muted mt-0.5" x-text="t(a.d)"></div></div></div></template>
+  </div>
+</div>
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal xl fade-in">
+  <div class="modal-h"><span class="tile t-navy"><span class="ic" x-icon="'file-bar-chart'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('builder')"></div><div class="text-[12.5px] muted" x-text="t('builderD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b"><div class="grid lg:grid-cols-[280px_1fr] gap-5">
+    <div class="flex flex-col gap-4">
+      <div class="field"><label class="label" x-text="t('src')"></label><select class="input"><option x-text="t('s.att')"></option><option x-text="t('s.doc')"></option><option x-text="t('s.exc')"></option></select></div>
+      <div class="field"><label class="label" x-text="t('groupBy')"></label><select class="input" x-model="gb"><option value="unit" x-text="t('w.department')"></option><option value="type" x-text="t('w.type')"></option></select></div>
+      <div class="field"><label class="label" x-text="t('fields')"></label><div class="flex flex-wrap gap-1.5"><template x-for="f in ['f1','f2','f3','f4','f5']"><span class="tag !bg-[var(--brand-soft)] c-brand" x-text="t(f)"></span></template></div></div>
+      <div class="field"><label class="label" x-text="t('chart')"></label><div class="seg w-full"><template x-for="c in ['bar','line','doughnut']"><button class="flex-1" :class="ct===c&&'on'" @click="ct=c"><span class="ic" x-icon="c==='bar'?'bar-chart-3':c==='line'?'line-chart':'pie-chart'"></span></button></template></div></div>
+      <div class="field"><label class="label" x-text="t('sched')"></label><select class="input"><option x-text="t('w.none')"></option><option x-text="t('weekly')"></option><option x-text="t('monthly')"></option></select></div>
+    </div>
+    <div class="rounded-2xl border border-[var(--border)] p-4"><div class="text-[12px] font-bold muted mb-2" x-text="t('w.preview')"></div><div class="chart-box" style="height:320px"><canvas x-chart="prev()"></canvas></div></div>
+  </div></div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('toast.saved'))" x-text="t('saveR')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Saved custom reports, scheduled delivery and BI data feeds', 'تقارير مخصصة محفوظة وإرسال مجدول وتغذية بيانات لأدوات BI'], saved: ['Saved reports', 'التقارير المحفوظة'], savedD: ['Filter, drill down, export to PDF / Excel / CSV', 'تصفية وتعمق وتصدير PDF / Excel / CSV'],
+  newR: ['New report', 'تقرير جديد'], src: ['Source', 'المصدر'], sched: ['Schedule', 'الجدولة'], last: ['Last run', 'آخر تشغيل'],
+  r1: ['Board compliance pack — monthly', 'حزمة الامتثال للمجلس — شهرياً'], r2: ['Overdue attestations by manager', 'الإقرارات المتأخرة حسب المدير'], r3: ['Exceptions expiring next 60 days', 'الاستثناءات المنتهية خلال 60 يوماً'], r4: ['Documents without owner review', 'وثائق دون مراجعة المالك'], r5: ['AI questions by topic', 'أسئلة المساعد حسب الموضوع'],
+  's.att': ['Attestations', 'الإقرارات'], 's.doc': ['Documents', 'الوثائق'], 's.exc': ['Exceptions', 'الاستثناءات'], 's.ai': ['AI interactions', 'تفاعلات المساعد'],
+  weekly: ['Weekly · Sun 08:00', 'أسبوعياً · الأحد 08:00'], monthly: ['Monthly · 1st', 'شهرياً · اليوم الأول'],
+  builder: ['Report builder', 'منشئ التقارير'], builderD: ['Pick a source, fields and a chart — preview updates live', 'اختر المصدر والحقول والرسم — تتحدث المعاينة مباشرة'], groupBy: ['Group by', 'التجميع حسب'], fields: ['Fields', 'الحقول'], chart: ['Chart', 'الرسم'],
+  f1: ['Department', 'الإدارة'], f2: ['Assigned', 'المُسند'], f3: ['Completed', 'المكتمل'], f4: ['Overdue', 'المتأخر'], f5: ['Rate %', 'النسبة %'], saveR: ['Save report', 'حفظ التقرير'],
+  a1: ['BI export API', 'واجهة تصدير BI'], a1d: ['REST endpoint with cursor paging for Power BI / Tableau', 'واجهة REST مع ترقيم للمؤشر لـ Power BI / Tableau'], a2: ['Scheduled data feed', 'تغذية بيانات مجدولة'], a2d: ['Nightly CSV to SFTP or cloud storage', 'CSV ليلي إلى SFTP أو التخزين السحابي'], a3: ['Data scope respected', 'احترام نطاق البيانات'], a3d: ['Managers see their team only, everywhere', 'يرى المدراء فريقهم فقط في كل مكان']
+});
+function page() {
+  return {
+    q: '', showFilters: false, gb: 'unit', ct: 'bar',
+    reps: [{ n: 'r1', src: 's.att', o: 'u06', s: 'monthly', l: '1 Dec', icon: 'presentation', tone: 't-gold' }, { n: 'r2', src: 's.att', o: 'u05', s: 'weekly', l: '30 Nov', icon: 'users', tone: 't-red' }, { n: 'r3', src: 's.exc', o: 'u06', s: 'weekly', l: '30 Nov', icon: 'file-warning', tone: 't-amber' }, { n: 'r4', src: 's.doc', o: 'u05', s: null, l: '22 Nov', icon: 'calendar-x', tone: 't-violet' }, { n: 'r5', src: 's.ai', o: 'u06', s: null, l: '18 Nov', icon: 'sparkles', tone: 't-sky' }],
+    apis: [{ i: 'plug', t: 'a1', d: 'a1d' }, { i: 'calendar-sync', t: 'a2', d: 'a2d' }, { i: 'shield-check', t: 'a3', d: 'a3d' }],
+    prev() { const D = this.gb === 'unit' ? M.deptAttest.map(d => ({ l: unit(d.unit), v: Math.round(d.done / (d.done + d.prog + d.over) * 100) })) : M.docTypes.map(x => ({ l: L(x), v: x.count })); return { type: this.ct, data: { labels: D.map(d => d.l), datasets: [{ data: D.map(d => d.v), backgroundColor: this.ct === 'doughnut' ? PAL : hexA('#1E3A8A', .8), borderColor: this.ct === 'line' ? '#1E3A8A' : undefined, borderRadius: 6, tension: .35, fill: this.ct === 'line' }] }, options: this.ct === 'doughnut' ? { plugins: { legend: { display: true, position: 'right' } } } : {} }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="search">
+<div class="page">
+  <form class="card p-3 flex gap-2 items-center fade-in" @submit.prevent>
+    <span class="ic muted ms-2" style="width:20px;height:20px" x-icon="'search'"></span>
+    <input class="flex-1 bg-transparent outline-none text-[16px] py-2" x-model="q" :placeholder="t('hdr.search')" autofocus>
+    <span class="chip chip-navy nodot hidden md:inline-flex" x-text="t('norm')"></span>
+    <button class="btn btn-primary" x-text="t('w.search')"></button>
+  </form>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4 mt-4">
+    <aside class="card p-4 h-fit flex flex-col gap-5">
+      <template x-for="f in facets"><div>
+        <div class="text-[12px] font-bold muted uppercase tracking-wide mb-2" x-text="t(f.l)"></div>
+        <template x-for="o in f.o"><label class="flex items-center gap-2.5 py-1.5 text-[13px] cursor-pointer"><input type="checkbox" class="check" :value="o.v" x-model="sel[f.k]"><span class="flex-1" x-text="o.l"></span><span class="text-[11.5px] muted num" x-text="o.n"></span></label></template>
+      </div></template>
+    </aside>
+    <div class="flex flex-col gap-4 min-w-0">
+      <section class="card ai-glow p-4 fade-in" x-show="ai">
+        <div class="flex items-center gap-2 mb-2"><span class="ai-label"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiAnswer')"></span></span><span class="text-[11.5px] muted" x-text="ai && (t('ai.confidence')+' '+ai.conf+'%')"></span></div>
+        <p class="text-[14px] leading-relaxed" x-text="ai && L(ai,'a')"></p>
+        <div class="flex flex-wrap gap-1.5 mt-3"><template x-for="c in (ai?ai.cites:[])"><a class="cite" :href="'document.html?id='+c[0]+'#c'+c[2]"><span class="ic" x-icon="'file-text'"></span><span class="ltr" x-text="c[0]+' · §'+c[2]"></span></a></template></div>
+      </section>
+      <div class="text-[13px] muted" x-text="t('results',{n:results.length, q:q})"></div>
+      <template x-if="!results.length"><div class="card" x-html="ui.empty('noRes.t','noRes.d')"></div></template>
+      <template x-for="r in results" :key="r.d.id"><a :href="'document.html?id='+r.d.id+(r.clause?'#c'+r.clause.n:'')" class="card lift p-4 flex gap-4 fade-in">
+        <span class="tile" :class="cat(r.d.cat).tone"><span class="ic" x-icon="cat(r.d.cat).icon"></span></span>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-[15px]" x-html="hl(L(r.d,'title'))"></span><span class="chip" :class="stc(r.d.status)" x-text="t('st.'+r.d.status)"></span></div>
+          <div class="text-[12px] muted mt-0.5 flex gap-2 flex-wrap"><span class="id" x-text="r.d.id"></span><span x-text="t('type.'+r.d.type)"></span><span x-text="'v'+r.d.version"></span><span x-text="unit(r.d.unit)"></span></div>
+          <p class="text-[13px] text-2 mt-2 leading-relaxed line-clamp-2" x-html="(r.clause ? '<b class=&quot;c-brand&quot;>§'+r.clause.n+'</b> ' : '') + hl(r.clause ? L(r.clause) : L(r.d,'summary'))"></p>
+        </div>
+        <div class="hidden md:flex flex-col items-end gap-1 text-[11.5px] muted"><span x-text="t('match')"></span><div class="bar thin w-20"><span :style="'width:'+r.score+'%'"></span></div></div>
+      </a></template>
+    </div>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  norm: ['Arabic normalization on', 'تطبيع العربية مفعّل'], aiAnswer: ['Assistant answer', 'إجابة المساعد'],
+  results: ['{n} results for “{q}”', '{n} نتيجة لـ «{q}»'], match: ['Relevance', 'الصلة'],
+  'noRes.t': ['No results', 'لا توجد نتائج'], 'noRes.d': ['Try fewer words, check spelling, or ask the assistant.', 'جرّب كلمات أقل أو تحقق من الإملاء أو اسأل المساعد.'],
+  'fc.type': ['Type', 'النوع'], 'fc.cat': ['Category', 'الفئة'], 'fc.lang': ['Language', 'اللغة']
+});
+function page() {
+  return {
+    q: qs('q') || 'email', sel: { type: [], cat: [], lang: [] },
+    norm(s) { return (s || '').toLowerCase().replace(/[ً-ْ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه'); },
+    get ai() { return this.q.length > 2 ? aiMatch(this.q) : null; },
+    get results() {
+      const q = this.norm(this.q); if (!q) return [];
+      const out = [];
+      M.documents.filter(d => d.status === 'published').forEach(d => {
+        const inTitle = this.norm(d.title_en + ' ' + d.title_ar + ' ' + d.id).includes(q);
+        const clause = d.id === 'POL-IT-0012' ? M.clauses.find(c => !c.h && this.norm(c.en + ' ' + c.ar).includes(q)) : null;
+        if ((inTitle || clause) && (!this.sel.type.length || this.sel.type.includes(d.type)) && (!this.sel.cat.length || this.sel.cat.includes(d.cat)))
+          out.push({ d, clause, score: inTitle ? 95 : 78 });
+      });
+      return out.sort((a, b) => b.score - a.score);
+    },
+    get facets() {
+      return [
+        { k: 'type', l: 'fc.type', o: M.docTypes.map(t => ({ v: t.code, l: L(t), n: M.documents.filter(d => d.type === t.code && d.status === 'published').length })) },
+        { k: 'cat', l: 'fc.cat', o: M.categories.slice(0, 6).map(c => ({ v: c.id, l: L(c), n: M.documents.filter(d => d.cat === c.id).length })) },
+        { k: 'lang', l: 'fc.lang', o: [{ v: 'en', l: 'English', n: 24 }, { v: 'ar', l: 'العربية', n: 22 }] }
+      ];
+    },
+    hl(text) { const q = this.q.trim(); if (!q) return text; const i = this.norm(text).indexOf(this.norm(q)); if (i < 0) return text; return text.slice(0, i) + '<mark>' + text.slice(i, i + q.length) + '</mark>' + text.slice(i + q.length); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

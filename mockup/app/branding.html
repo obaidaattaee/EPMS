@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Branding · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="branding">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.branding')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_460px] gap-4">
+    <section class="card">
+      <div class="card-b flex flex-col gap-6">
+        <div><div class="card-title mb-3" x-text="t('logo')"></div><div class="flex items-center gap-4"><div class="w-20 h-20 rounded-2xl grid place-items-center text-white text-3xl font-bold" :style="'background:'+primary">ن</div><div><button class="btn btn-secondary btn-sm"><span class="ic" x-icon="'upload'"></span><span x-text="t('upload')"></span></button><div class="text-[12px] muted mt-1" x-text="t('logoHelp')"></div></div></div></div>
+        <div class="divider"></div>
+        <div><div class="card-title mb-3" x-text="t('colors')"></div><div class="flex flex-wrap gap-3"><template x-for="c in palette"><button class="w-12 h-12 rounded-2xl border-4" :style="'background:'+c+';border-color:'+(primary===c?'var(--text)':'transparent')" @click="primary=c"></button></template></div></div>
+        <div class="divider"></div>
+        <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('latin')"></label><select class="input"><option>Inter</option><option>Roboto</option></select></div><div class="field"><label class="label" x-text="t('arabic')"></label><select class="input"><option>IBM Plex Sans Arabic</option><option>Tajawal</option><option>Noto Kufi Arabic</option></select></div></div>
+        <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('wm')"></label><input class="input" :value="t('wmV')"></div><div class="field"><label class="label" x-text="t('footer')"></label><input class="input" :value="t('footV')"></div></div>
+        <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('sub2')"></label><input class="input ltr" value="nour.epms.example"></div><div class="field"><label class="label" x-text="t('custom')"></label><input class="input ltr" placeholder="policies.nour.example"><span class="help" x-text="t('tls')"></span></div></div>
+      </div>
+      <div class="sticky-bar"><button class="btn btn-ghost" x-text="t('w.reset')"></button><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div>
+    </section>
+    <section class="card h-fit xl:sticky xl:top-20 overflow-hidden">
+      <div class="card-h"><div class="card-title" x-text="t('preview')"></div></div>
+      <div class="p-4 bg-[var(--surface-2)]"><div class="rounded-xl overflow-hidden border border-[var(--border)] shadow-sm bg-[var(--surface)]">
+        <div class="flex"><div class="w-24 p-2 flex flex-col gap-1.5" :style="'background:'+primary"><div class="w-7 h-7 rounded-lg bg-white/90 mb-2"></div><template x-for="i in 5"><div class="h-2 rounded bg-white/30"></div></template></div>
+          <div class="flex-1 p-3"><div class="h-14 rounded-lg mb-2 p-2 text-white text-[11px] font-bold" :style="'background:linear-gradient(135deg,'+primary+','+hexA(primary,.7)+')'" x-text="t('greet')"></div><div class="grid grid-cols-3 gap-1.5"><template x-for="i in 3"><div class="h-10 rounded-md bg-[var(--surface-3)]"></div></template></div><div class="h-16 rounded-md bg-[var(--surface-3)] mt-1.5"></div><div class="mt-2 inline-block px-3 py-1 rounded-md text-white text-[10px] font-bold" :style="'background:'+primary" x-text="t('btn')"></div></div></div></div></div>
+      <div class="p-4"><div class="text-[12px] font-bold muted mb-2" x-text="t('pdf')"></div><div class="rounded-xl border border-[var(--border)] p-4 relative overflow-hidden bg-white text-[#0F172A]"><div class="absolute inset-0 grid place-items-center text-[28px] font-bold text-black/5 -rotate-12" x-text="t('wmV')"></div><div class="flex justify-between text-[10px]"><b :style="'color:'+primary">Nour Holding Co.</b><span>POL-IT-0012 · v3.1</span></div><div class="h-2 rounded bg-black/10 mt-3 w-2/3"></div><div class="h-2 rounded bg-black/5 mt-1.5"></div><div class="h-2 rounded bg-black/5 mt-1.5 w-5/6"></div><div class="text-[9px] mt-4 text-black/50" x-text="t('footV')"></div></div></div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Your logo, colours, fonts, export watermark and domain', 'شعارك وألوانك وخطوطك وعلامة التصدير المائية والنطاق'], logo: ['Logo', 'الشعار'], upload: ['Upload', 'رفع'], logoHelp: ['SVG or PNG · used in the app, emails and exports', 'SVG أو PNG · يُستخدم في التطبيق والبريد والتصدير'],
+  colors: ['Primary colour', 'اللون الأساسي'], latin: ['Latin font', 'الخط اللاتيني'], arabic: ['Arabic font', 'الخط العربي'], wm: ['Export watermark', 'العلامة المائية للتصدير'], wmV: ['Controlled copy', 'نسخة خاضعة للرقابة'],
+  footer: ['Export footer', 'تذييل التصدير'], footV: ['Uncontrolled when printed · Nour Holding Co.', 'غير خاضعة للرقابة عند الطباعة · شركة نور القابضة'], sub2: ['Subdomain', 'النطاق الفرعي'], custom: ['Custom domain', 'نطاق مخصص'], tls: ['Managed TLS certificate issued automatically', 'تُصدر شهادة TLS تلقائياً'],
+  preview: ['Live preview', 'معاينة حية'], greet: ['Good morning, Sara', 'صباح الخير، سارة'], btn: ['Acknowledge', 'إقرار'], pdf: ['PDF export', 'تصدير PDF']
+});
+function page() { return { primary: '#1E3A8A', palette: ['#1E3A8A', '#0F766E', '#7C2D12', '#4C1D95', '#0369A1', '#14532D', '#9F1239'] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

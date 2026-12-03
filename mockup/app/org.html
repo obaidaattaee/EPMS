@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Organization · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="org">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.org')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div x-html="ui.kpis('kpis')"></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4 mt-4">
+    <nav class="secmenu"><template x-for="s in secs"><a href="#" :class="sec===s.id&&'on'" @click.prevent="sec=s.id"><span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t('s.'+s.id)"></span><span class="d block" x-text="t('s.'+s.id+'D')"></span></span><span class="n" x-text="s.n"></span></a></template></nav>
+    <section class="card min-w-0">
+      <div x-html="ui.toolbar({add:'add', noFilter:true})"></div>
+      <template x-if="sec==='units'"><div class="grid xl:grid-cols-[320px_1fr]">
+        <div class="p-4 xl:border-e border-[var(--border)]">
+          <div class="flex items-center gap-2 p-2 rounded-lg font-bold text-[13px]"><span class="ic c-gold" x-icon="'building'"></span><span x-text="L(M.tenant)"></span></div>
+          <template x-for="u in M.orgUnits"><button class="w-full flex items-center gap-2 p-2 ps-6 rounded-lg text-[13px] hover:bg-[var(--surface-2)]" :class="selU===u.id&&'bg-[var(--brand-soft)] c-brand font-semibold'" @click="selU=u.id"><span class="ic muted" x-icon="'corner-down-right'"></span><span class="flex-1 text-start truncate" x-text="L(u)"></span><span class="text-[11px] muted num" x-text="u.headcount"></span></button></template>
+        </div>
+        <div class="p-5">
+          <div class="flex items-center gap-3"><span class="tile lg t-teal"><span class="ic" x-icon="'building-2'"></span></span><div><div class="font-bold text-[17px]" x-text="L(unitO)"></div><div class="text-[12px] muted ltr" x-text="unitO.id"></div></div></div>
+          <div class="grid sm:grid-cols-3 gap-3 mt-4"><div class="p-3 rounded-xl bg-[var(--surface-2)]"><div class="text-[11.5px] muted" x-text="t('head')"></div><div class="flex items-center gap-2 mt-1"><span x-html="avatar(unitO.head,'sm')"></span><b class="text-[13px]" x-text="uname(unitO.head)"></b></div></div><div class="p-3 rounded-xl bg-[var(--surface-2)]"><div class="text-[11.5px] muted" x-text="t('people')"></div><div class="font-bold text-[18px]" x-text="num(unitO.headcount)"></div></div><div class="p-3 rounded-xl bg-[var(--surface-2)]"><div class="text-[11.5px] muted" x-text="t('src')"></div><div class="font-semibold text-[13px] mt-1">HR sync · SCIM</div></div></div>
+          <div class="text-[12px] font-bold muted mt-5 mb-2" x-text="t('members')"></div>
+          <div class="flex flex-wrap gap-2"><template x-for="u in M.users.filter(x=>x.unit===selU).slice(0,12)"><span class="tag !h-8 !ps-1 !pe-3"><span x-html="avatar(u.id,'sm')"></span><span x-text="L(u,'name')"></span></span></template></div>
+        </div></div></template>
+      <template x-if="sec!=='units'"><div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('w.name')"></th><th class="hidden md:table-cell">العربية</th><th x-text="t('people')"></th><th></th></tr></thead>
+        <tbody><template x-for="r in lists[sec]"><tr><td class="strong" x-text="r[0]"></td><td class="hidden md:table-cell" dir="rtl" x-text="r[1]"></td><td class="num" x-text="r[2]"></td><td><div class="actions"><button class="icon-btn"><span class="ic" x-icon="'pen-line'"></span></button><button class="icon-btn danger"><span class="ic" x-icon="'trash-2'"></span></button></div></td></tr></template></tbody></table></div></template>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Org units, locations, job titles and groups — synced from HR, editable here', 'الإدارات والمواقع والمسميات والمجموعات — مزامنة من الموارد البشرية وقابلة للتعديل'], add: ['Add', 'إضافة'],
+  's.units': ['Org units', 'الإدارات'], 's.unitsD': ['Hierarchy', 'الهيكل'], 's.loc': ['Locations', 'المواقع'], 's.locD': ['Offices & sites', 'المكاتب والمواقع'], 's.titles': ['Job titles', 'المسميات'], 's.titlesD': ['From HR', 'من الموارد البشرية'], 's.groups': ['Groups', 'المجموعات'], 's.groupsD': ['For audiences', 'للجماهير'],
+  head: ['Unit head', 'رئيس الإدارة'], people: ['People', 'الأشخاص'], src: ['Source', 'المصدر'], members: ['Members', 'الأعضاء'],
+  'k.users': ['Active users', 'المستخدمون النشطون'], 'k.units': ['Org units', 'الإدارات'], 'k.loc': ['Locations', 'المواقع'], 'k.sync': ['Last HR sync', 'آخر مزامنة']
+});
+function page() {
+  return { sec: qs('section') || 'units', selU: 'FIN', q: '', showFilters: false,
+    get unitO() { return M.orgUnits.find(u => u.id === this.selU); },
+    get secs() { return [{ id: 'units', icon: 'network', tone: 't-teal', n: M.orgUnits.length }, { id: 'loc', icon: 'map-pin', tone: 't-red', n: 4 }, { id: 'titles', icon: 'briefcase', tone: 't-navy', n: 6 }, { id: 'groups', icon: 'users-round', tone: 't-violet', n: 5 }]; },
+    lists: { loc: [['Riyadh HQ', 'المقر الرئيسي - الرياض', 1620], ['Jeddah', 'جدة', 482], ['Dammam', 'الدمام', 310], ['Remote', 'عن بعد', 68]], titles: [['Accountant', 'محاسب', 64], ['Engineer', 'مهندس', 212], ['Manager', 'مدير', 148], ['Specialist', 'أخصائي', 690], ['Agent', 'وكيل خدمة', 512], ['Director', 'مدير إدارة', 24]], groups: [['IT contractors', 'متعاقدو التقنية', 38], ['People managers', 'المدراء', 172], ['Finance approvers', 'معتمدو المالية', 18], ['Interns', 'المتدربون', 46], ['Field staff', 'الموظفون الميدانيون', 640]] },
+    get kpis() { return [{ icon: 'users', tone: 't-navy', v: num(2480), l: t('k.users'), trend: '+34', spark: [2380, 2400, 2410, 2430, 2445, 2460, 2480], color: '#1E3A8A' }, { icon: 'network', tone: 't-teal', v: M.orgUnits.length, l: t('k.units') }, { icon: 'map-pin', tone: 't-red', v: 4, l: t('k.loc') }, { icon: 'refresh-cw', tone: 't-green', v: '06:00', l: t('k.sync'), trend: 'OK', good: true }]; } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

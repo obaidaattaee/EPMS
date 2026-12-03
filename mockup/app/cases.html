@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Violation cases · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="cases">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.cases')"></div><div class="page-sub flex items-center gap-1.5"><span class="ic c-danger" x-icon="'lock'"></span><span x-text="t('sub')"></span></div></div></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-4">
+    <div x-html="ui.kpis('kpis','xl:grid-cols-2')"></div>
+    <section class="card p-4"><div class="font-semibold text-[13.5px]" x-text="t('byStatus')"></div><div class="chart-box" style="height:170px"><canvas x-chart="donut()"></canvas></div></section>
+  </div>
+  <section class="card mt-4">
+    <div x-html="ui.toolbar({})"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('key')"></th><th x-text="t('w.category')"></th><th class="hidden md:table-cell" x-text="t('w.document')"></th><th x-text="t('reporter')"></th><th class="hidden md:table-cell" x-text="t('sev')"></th><th class="hidden lg:table-cell" x-text="t('age')"></th><th x-text="t('w.status')"></th></tr></thead>
+      <tbody><template x-for="c in rows" :key="c.key"><tr class="cursor-pointer" @click="go('case.html?id='+c.key)">
+        <td><span class="id" x-text="c.key"></span></td><td class="strong" x-text="L(c,'cat')"></td><td class="hidden md:table-cell"><span class="id" x-text="c.doc"></span></td>
+        <td><span class="chip nodot" :class="c.anon?'chip-violet':'chip-slate'"><span class="ic" x-icon="c.anon?'venetian-mask':'user'"></span><span x-text="c.anon?t('anon'):t('named')"></span></span></td>
+        <td class="hidden md:table-cell"><span class="chip" :class="{low:'chip-green',medium:'chip-amber',high:'chip-red',critical:'chip-dark'}[c.sev]" x-text="t('risk.'+c.sev)"></span></td>
+        <td class="hidden lg:table-cell" x-text="t('w.daysAgo',{n:-days(c.opened)})"></td>
+        <td><span class="chip" :class="stc(c.status)" x-text="t('st.'+c.status)"></span></td>
+      </tr></template></tbody></table></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Restricted — visible only to the assigned case team', 'مقيّد — يظهر لفريق القضية المُسند فقط'], byStatus: ['Cases by status', 'القضايا حسب الحالة'],
+  key: ['Case key', 'مفتاح القضية'], reporter: ['Reporter', 'المبلّغ'], sev: ['Severity', 'الخطورة'], age: ['Opened', 'فُتحت'], anon: ['Anonymous', 'مجهول'], named: ['Named', 'معروف'],
+  'k.open': ['Open cases', 'قضايا مفتوحة'], 'k.new': ['New — needs triage', 'جديدة — تحتاج فرز'], 'k.age': ['Avg. days to close', 'متوسط أيام الإغلاق'], 'k.sub': ['Substantiated (12 mo)', 'ثابتة (12 شهراً)']
+});
+function page() {
+  return {
+    q: '', showFilters: false,
+    get rows() { const q = this.q.toLowerCase(); return M.cases.filter(c => !q || c.key.toLowerCase().includes(q) || L(c, 'cat').toLowerCase().includes(q)); },
+    get kpis() { return [{ icon: 'folder-open', tone: 't-red', v: M.cases.filter(c => !c.status.startsWith('closed')).length, l: t('k.open') }, { icon: 'inbox', tone: 't-sky', v: M.cases.filter(c => c.status === 'new').length, l: t('k.new') }, { icon: 'timer', tone: 't-violet', v: '24', l: t('k.age'), trend: '−5', arrow: 'down' }, { icon: 'gavel', tone: 't-gold', v: '38%', l: t('k.sub') }]; },
+    donut() { const s = ['new', 'triage', 'investigating', 'closed_sub', 'closed_unsub'], c = ['#0284C7', '#D97706', '#7C3AED', '#16A34A', '#94A3B8']; return { type: 'doughnut', data: { labels: s.map(x => t('st.' + x)), datasets: [{ data: s.map(x => M.cases.filter(k => k.status === x).length), backgroundColor: c }] }, options: { cutout: '65%', plugins: { legend: { display: true, position: 'right' } } } }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

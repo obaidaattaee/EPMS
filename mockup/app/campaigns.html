@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campaigns · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="campaigns">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.campaigns')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div x-html="ui.kpis('kpis')"></div>
+  <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4 mt-4">
+    <template x-for="c in M.campaigns.filter(c=>c.status==='active')"><a :href="'campaign.html?id='+c.id" class="card lift p-5 flex gap-5 items-center fade-in">
+      <div x-html="ring(Math.round(c.ack/c.assigned*100),{size:96,stroke:10,color:pctColor(Math.round(c.ack/c.assigned*100))})"></div>
+      <div class="min-w-0 flex-1"><div class="font-bold truncate" x-text="L(c)"></div><div class="text-[12.5px] muted mt-0.5" x-text="t('meta',{d:c.docs.length,n:num(c.audience)})"></div>
+        <div class="flex items-center gap-1.5 text-[12.5px] mt-2 font-semibold" :class="c.due==='rolling'?'muted':dueTone(c.due)"><span class="ic" x-icon="'calendar-clock'"></span><span x-text="c.due==='rolling'?t('rolling'):dueLabel(c.due)"></span></div>
+        <div class="flex gap-0.5 mt-3 h-1.5"><template x-for="s in [['ack','bg-success'],['read','bg-info'],['opened','bg-warning']]"><span class="rounded-full" :class="s[1]" :style="'flex:'+c[s[0]]"></span></template></div></div>
+    </a></template>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'megaphone'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('all')"></span><span class="card-count" x-text="'· '+M.campaigns.length"></span></div><div class="card-sub" x-text="t('allD')"></div></div></div>
+    <div x-html="ui.toolbar({add:'newC', noFilter:true})"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.name')"></th><th class="hidden md:table-cell" x-text="t('w.documents')"></th><th class="hidden md:table-cell" x-text="t('w.audience')"></th><th x-text="t('w.due')"></th><th style="min-width:160px" x-text="t('w.progress')"></th><th x-text="t('w.status')"></th><th></th></tr></thead>
+      <tbody><template x-for="c in M.campaigns"><tr class="cursor-pointer" @click="go('campaign.html?id='+c.id)">
+        <td class="strong" x-text="L(c)"></td><td class="hidden md:table-cell" x-text="c.docs.length"></td><td class="hidden md:table-cell num" x-text="num(c.audience)"></td>
+        <td x-text="fmtDate(c.due)"></td>
+        <td><div class="flex items-center gap-2"><div class="bar flex-1"><span :class="pctTone(c.ack/c.assigned*100)" :style="'width:'+(c.ack/c.assigned*100)+'%'"></span></div><span class="text-[12px] num font-semibold" x-text="Math.round(c.ack/c.assigned*100)+'%'"></span></div></td>
+        <td><span class="chip" :class="stc(c.status)" x-text="t('st.'+c.status)"></span></td>
+        <td><div class="actions"><button class="icon-btn" @click.stop="toast(t('toast.reminded'))" :title="t('w.remind')"><span class="ic" x-icon="'bell-ring'"></span></button><button class="icon-btn" @click.stop="exportX()" :title="t('w.export')"><span class="ic" x-icon="'download'"></span></button></div></td>
+      </tr></template></tbody></table></div>
+  </section>
+</div>
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal lg fade-in">
+  <div class="modal-h"><span class="tile t-gold"><span class="ic" x-icon="'megaphone'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('newC')"></div><div class="text-[12.5px] muted" x-text="t('newCD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label"><span x-text="t('nameEn')"></span><span class="req">*</span></label><input class="input" :placeholder="t('nameEnPh')" dir="ltr"></div><div class="field"><label class="label" x-text="t('nameAr')"></label><input class="input" :placeholder="t('nameArPh')" dir="rtl"></div></div>
+    <div class="field"><label class="label"><span x-text="t('w.documents')"></span><span class="req">*</span></label><select class="input" multiple style="height:110px"><template x-for="d in M.documents.filter(d=>d.status==='published' && d.attest)"><option x-text="d.id+' — '+L(d,'title')"></option></template></select><span class="help" x-text="t('multiHelp')"></span></div>
+    <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label"><span x-text="t('w.audience')"></span><span class="req">*</span></label><select class="input"><option value="" x-text="t('w.select')"></option><option x-text="t('aud.all')"></option><option x-text="t('aud.it')"></option></select></div><div class="field"><label class="label"><span x-text="t('w.due')"></span><span class="req">*</span></label><input type="date" class="input"></div></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('created'))" x-text="t('launch')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Group documents for an audience with one due date — and watch completion live', 'اجمع الوثائق لجمهور بموعد واحد — وتابع الإنجاز لحظياً'],
+  meta: ['{d} documents · {n} people', '{d} وثائق · {n} شخص'], rolling: ['Rolling — new joiners', 'مستمرة — للموظفين الجدد'], all: ['All campaigns', 'كل الحملات'], allD: ['Active and completed', 'النشطة والمكتملة'],
+  newC: ['New campaign', 'حملة جديدة'], newCD: ['Bundle documents into one acknowledgment request', 'اجمع الوثائق في طلب إقرار واحد'],
+  nameEn: ['Name (English)', 'الاسم (إنجليزي)'], nameEnPh: ['e.g. Annual Code of Conduct 2027', 'e.g. Annual Code of Conduct 2027'], nameAr: ['Name (Arabic)', 'الاسم (عربي)'], nameArPh: ['مثال: الإقرار السنوي 2027', 'مثال: الإقرار السنوي 2027'],
+  multiHelp: ['Hold Ctrl to select several documents', 'اضغط Ctrl لاختيار أكثر من وثيقة'], 'aud.all': ['All employees (2,480)', 'جميع الموظفين (2,480)'], 'aud.it': ['IT department (238)', 'إدارة التقنية (238)'],
+  launch: ['Launch campaign', 'إطلاق الحملة'], created: ['Campaign launched', 'تم إطلاق الحملة'],
+  'k.act': ['Active campaigns', 'حملات نشطة'], 'k.ack': ['Acknowledged (active)', 'إقرارات (النشطة)'], 'k.rate': ['Average completion', 'متوسط الإنجاز'], 'k.over': ['Overdue people', 'أشخاص متأخرون']
+});
+function page() {
+  return {
+    q: '', showFilters: false,
+    get kpis() { const A = M.campaigns.filter(c => c.status === 'active'); const ack = A.reduce((s, c) => s + c.ack, 0), as = A.reduce((s, c) => s + c.assigned, 0); return [
+      { icon: 'megaphone', tone: 't-gold', v: A.length, l: t('k.act') },
+      { icon: 'badge-check', tone: 't-green', v: num(ack), l: t('k.ack'), trend: '+318', spark: [200, 600, 900, 1200, 1500, 1800, 2000, 2230], color: '#16A34A' },
+      { icon: 'percent', tone: 't-navy', v: Math.round(ack / as * 100) + '%', l: t('k.rate'), bar: Math.round(ack / as * 100) },
+      { icon: 'flag', tone: 't-red', v: num(412), l: t('k.over'), trend: '−58', arrow: 'down' }]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

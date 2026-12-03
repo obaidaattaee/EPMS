@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control evidence · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="control">
+<div class="page max-w-[1300px]">
+  <section class="card p-5 flex flex-col md:flex-row gap-4 md:items-center">
+    <span class="tile lg t-teal"><span class="ic" x-icon="'shield-check'"></span></span>
+    <div class="flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="id c-brand font-bold" x-text="c.code"></span><span class="tag" x-text="fw(c.fw).short+' · '+L(fw(c.fw).domains[c.domain])"></span><span class="chip" :class="c.coverage==='full'?'chip-green':c.coverage==='partial'?'chip-amber':'chip-red'" x-text="t('cov.'+c.coverage)"></span></div>
+      <h2 class="text-[21px] font-bold mt-1" x-text="L(c,'title')"></h2></div>
+    <button class="btn btn-primary" @click="exportX()"><span class="ic" x-icon="'package-check'"></span><span x-text="t('pack')"></span></button>
+  </section>
+  <div class="grid md:grid-cols-2 gap-4 mt-4">
+    <section class="card card-b"><div class="text-[12px] font-bold muted mb-1">EN</div><p class="text-[13.5px] leading-relaxed" x-text="c.title_en+'. '+t('sampleTxtEn')"></p></section>
+    <section class="card card-b" dir="rtl"><div class="text-[12px] font-bold muted mb-1">AR</div><p class="text-[13.5px] leading-relaxed" x-text="c.title_ar+'. '+t('sampleTxtAr')"></p></section>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'files'"></span></span><div class="flex-1"><div class="card-title" x-text="t('mapped')"></div><div class="card-sub" x-text="t('mappedD')"></div></div></div>
+    <template x-if="!c.docs.length"><div x-html="ui.empty('none.t','none.d')"></div></template>
+    <div class="tbl-wrap" x-show="c.docs.length"><table class="tbl"><thead><tr><th x-text="t('w.document')"></th><th x-text="t('w.status')"></th><th class="hidden md:table-cell" x-text="t('approvedOn')"></th><th class="hidden md:table-cell" x-text="t('w.nextReview')"></th><th style="min-width:150px" x-text="t('att')"></th></tr></thead>
+      <tbody><template x-for="id in c.docs"><tr class="cursor-pointer" @click="go('document.html?id='+id)"><td><div class="strong" x-text="dtitle(id)"></div><div class="id" x-text="id+' · v'+doc(id).version"></div></td><td><span class="chip" :class="stc(doc(id).status)" x-text="t('st.'+doc(id).status)"></span></td><td class="hidden md:table-cell" x-text="fmtDate(doc(id).effective)"></td><td class="hidden md:table-cell" x-text="fmtDate(doc(id).nextReview)"></td>
+        <td><template x-if="doc(id).attestRate!=null"><div class="flex items-center gap-2"><div class="bar flex-1"><span :class="pctTone(doc(id).attestRate)" :style="'width:'+doc(id).attestRate+'%'"></span></div><span class="text-[12px] num" x-text="doc(id).attestRate+'%'"></span></div></template><span class="muted" x-show="doc(id).attestRate==null">—</span></td></tr></template></tbody></table></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  pack: ['Download control evidence pack', 'تنزيل حزمة أدلة الضابط'], sampleTxtEn: ['Sample requirement text entered by the tenant (placeholder).', 'Sample requirement text entered by the tenant (placeholder).'], sampleTxtAr: ['نص متطلب نموذجي أدخلته المنشأة (للعرض).', 'نص متطلب نموذجي أدخلته المنشأة (للعرض).'],
+  mapped: ['Mapped documents', 'الوثائق المربوطة'], mappedD: ['Approval, review and attestation for each', 'الاعتماد والمراجعة والإقرار لكل وثيقة'], approvedOn: ['Approved', 'تاريخ الاعتماد'], att: ['Attestation', 'الإقرار'],
+  'none.t': ['No document covers this control', 'لا توجد وثيقة تغطي هذا الضابط'], 'none.d': ['Map an existing document clause or create a new document from a framework template.', 'اربط بند وثيقة قائمة أو أنشئ وثيقة جديدة من قالب الإطار.']
+});
+function page() { return { get c() { return M.controls.find(x => x.code === qs('id')) || M.controls[0]; } }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

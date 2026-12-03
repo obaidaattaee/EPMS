@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Subscription & usage · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="subscription">
+<div class="page max-w-[1300px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.subscription')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <section class="hero lg:row-span-2"><div class="text-[12px] uppercase tracking-wider text-[#E7CF7A] font-semibold" x-text="t('plan')"></div><div class="text-[30px] font-bold mt-1">Enterprise</div><div class="text-[#C9D5EE] text-[13px]" x-text="t('planD')"></div>
+      <div class="flex flex-col gap-2 mt-5"><template x-for="f in feats"><div class="flex items-center gap-2 text-[13px]"><span class="ic c-gold" x-icon="'circle-check'"></span><span x-text="t(f)"></span></div></template></div>
+      <div class="mt-6 pt-4 border-t border-white/10 text-[12.5px] text-[#C9D5EE] flex flex-col gap-1"><span x-text="t('region')"></span><span x-text="t('renew')"></span></div></section>
+    <template x-for="q in quotas"><section class="card p-5">
+      <div class="flex items-center gap-3"><span class="tile" :class="q.tone"><span class="ic" x-icon="q.i"></span></span><div class="flex-1"><div class="font-semibold" x-text="t(q.k)"></div><div class="text-[12px] muted" x-text="q.v+' / '+q.max"></div></div><span class="text-[20px] font-bold" :class="q.p>=100?'c-danger':q.p>=80?'c-warning':''" x-text="q.p+'%'"></span></div>
+      <div class="bar thick mt-4 relative"><span :class="q.p>=100?'bg-danger':q.p>=80?'bg-warning':'bg-brand'" :style="'width:'+Math.min(100,q.p)+'%'"></span></div>
+      <div class="flex justify-between text-[10.5px] muted mt-1"><span>0</span><span>80%</span><span>100%</span></div>
+      <div class="text-[12px] mt-2" :class="q.p>=80?'c-warning font-semibold':'muted'" x-text="q.p>=80?t('warn80'):t('ok')"></div>
+    </section></template>
+  </div>
+  <section class="card mt-4"><div class="card-h no-b"><div class="card-title" x-text="t('trend')"></div></div><div class="card-b"><div class="chart-box" style="height:240px"><canvas x-chart="trend()"></canvas></div></div></section>
+  <div class="callout mt-4 text-[12.5px]" x-text="t('ten05')"></div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Your plan, feature flags and quotas', 'باقتك وميزاتها والحصص'], plan: ['Current plan', 'الباقة الحالية'], planD: ['Shared SaaS · KSA region', 'سحابية مشتركة · منطقة المملكة'],
+  f1: ['AI assistant & authoring', 'المساعد الذكي والتأليف'], f2: ['Exceptions & violations', 'الاستثناءات والمخالفات'], f3: ['External partner portal', 'بوابة الشركاء الخارجيين'], f4: ['Unlimited frameworks', 'أطر غير محدودة'], f5: ['SIEM streaming & API', 'بث SIEM وواجهات API'],
+  region: ['Data region: KSA (Riyadh) — fixed', 'منطقة البيانات: المملكة (الرياض) — ثابتة'], renew: ['Renews 10 Jan 2027', 'يتجدد 10 يناير 2027'],
+  'q.users': ['Users', 'المستخدمون'], 'q.storage': ['Storage', 'التخزين'], 'q.ai': ['AI tokens (month)', 'رموز الذكاء الاصطناعي (شهرياً)'], 'q.docs': ['Documents', 'الوثائق'],
+  warn80: ['Above 80% — consider upgrading', 'تجاوز 80% — فكّر في الترقية'], ok: ['Within quota', 'ضمن الحصة'], trend: ['Active users & storage (12 months)', 'المستخدمون النشطون والتخزين (12 شهراً)'], au: ['Active users', 'المستخدمون النشطون'], st: ['Storage GB', 'التخزين GB'],
+  ten05: ['At 100% only new creations are blocked — reading and acknowledging always keep working.', 'عند 100% تُمنع الإنشاءات الجديدة فقط — القراءة والإقرار يعملان دائماً.']
+});
+function page() { return { feats: ['f1', 'f2', 'f3', 'f4', 'f5'],
+  quotas: [{ k: 'q.users', v: '2,480', max: '3,000', p: 83, i: 'users', tone: 't-navy' }, { k: 'q.storage', v: '48 GB', max: '200 GB', p: 24, i: 'database', tone: 't-teal' }, { k: 'q.ai', v: '1.9M', max: '5M', p: 38, i: 'sparkles', tone: 't-violet' }, { k: 'q.docs', v: '342', max: '5,000', p: 7, i: 'files', tone: 't-gold' }],
+  trend() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ label: t('au'), data: [1650, 1780, 1900, 1960, 2050, 2100, 2160, 2210, 2260, 2310, 2380, 2414], borderColor: '#1E3A8A', backgroundColor: c => grad(c, '#1E3A8A', .2), fill: true, tension: .4, borderWidth: 3, pointRadius: 0, yAxisID: 'y' }, { label: t('st'), data: [12, 15, 18, 21, 24, 27, 30, 33, 37, 41, 45, 48], borderColor: '#14B8A6', tension: .4, borderWidth: 2.5, pointRadius: 0, yAxisID: 'y1' }] }, options: { plugins: { legend: { display: true } }, scales: { y1: { position: 'right', grid: { display: false } } } } }; } }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

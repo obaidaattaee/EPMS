@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI insights · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="ai-insights">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.ai-insights')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4">
+    <div x-html="ui.kpis('kpis','xl:grid-cols-3')"></div>
+    <section class="card p-4"><div class="font-semibold text-[13.5px] text-center" x-text="t('rate')"></div><div class="chart-box" style="height:150px"><canvas x-chart="gauge()"></canvas></div></section>
+  </div>
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <section class="card xl:col-span-2"><div class="card-h no-b"><span class="tile t-violet"><span class="ic" x-icon="'trending-up'"></span></span><div class="flex-1"><div class="card-title" x-text="t('trend')"></div><div class="card-sub" x-text="t('trendD')"></div></div></div><div class="card-b"><div class="chart-box" style="height:260px"><canvas x-chart="trend()"></canvas></div></div></section>
+    <section class="card"><div class="card-h no-b"><span class="tile t-sky"><span class="ic" x-icon="'tags'"></span></span><div class="card-title" x-text="t('topics')"></div></div>
+      <div class="card-b flex flex-wrap gap-2"><template x-for="tp in topics"><span class="rounded-full px-3 py-1.5 font-semibold" :style="'font-size:'+(11+tp[1]/12)+'px;background:'+hexA(PAL[tp[2]],.12)+';color:'+PAL[tp[2]]" x-text="t(tp[0])+' · '+tp[1]"></span></template></div></section>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-amber"><span class="ic" x-icon="'search-x'"></span></span><div class="flex-1"><div class="card-title" x-text="t('gaps')"></div><div class="card-sub" x-text="t('gapsD')"></div></div></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('q')"></th><th x-text="t('asked')"></th><th class="hidden md:table-cell" x-text="t('ai.confidence')"></th><th class="hidden md:table-cell" x-text="t('closest')"></th><th></th></tr></thead>
+      <tbody><template x-for="g in gapsL"><tr><td class="strong max-w-[340px] truncate" x-text="t(g[0])"></td><td><span class="chip chip-navy nodot" x-text="g[1]+'×'"></span></td>
+        <td class="hidden md:table-cell"><div class="flex items-center gap-2 w-28"><div class="bar thin flex-1"><span :class="g[2]<40?'bg-danger':'bg-warning'" :style="'width:'+g[2]+'%'"></span></div><span class="text-[12px]" x-text="g[2]?g[2]+'%':'—'"></span></div></td>
+        <td class="hidden md:table-cell"><span class="tag ltr" x-text="g[3]||'—'"></span></td>
+        <td><div class="actions"><button class="btn btn-secondary btn-sm" @click="toast(t('faqMade'))" x-text="t('faq')"></button><button class="btn btn-ghost btn-sm" @click="toast(t('notified'))" x-text="t('notify')"></button></div></td></tr></template></tbody></table></div>
+  </section>
+  <div class="callout mt-4 text-[12.5px] flex gap-2"><span class="ic c-info shrink-0" x-icon="'shield-check'"></span><span x-text="t('privacy')"></span></div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['What employees ask the assistant — and where your policies have gaps', 'ماذا يسأل الموظفون المساعد — وأين توجد فجوات في سياساتك'],
+  'k.q': ['Questions (30 d)', 'أسئلة (30 يوماً)'], 'k.u': ['Unique askers', 'سائلون مختلفون'], 'k.low': ['Low-confidence answers', 'إجابات منخفضة الثقة'],
+  rate: ['Grounded answer rate', 'نسبة الإجابات الموثّقة'], trend: ['Questions vs. answered', 'الأسئلة مقابل المُجاب'], trendD: ['Monthly volume and grounded answer rate', 'الحجم الشهري ونسبة الإجابات الموثّقة'], asked: ['Asked', 'مرات السؤال'], answered: ['Answered %', 'المُجاب %'],
+  topics: ['Top topics', 'أبرز المواضيع'], tp1: ['Travel', 'السفر'], tp2: ['Passwords', 'كلمات المرور'], tp3: ['Remote work', 'العمل عن بعد'], tp4: ['AI tools', 'أدوات الذكاء'], tp5: ['Leave', 'الإجازات'], tp6: ['Gifts', 'الهدايا'], tp7: ['Personal devices', 'الأجهزة الشخصية'], tp8: ['Data sharing', 'مشاركة البيانات'],
+  gaps: ['Unanswered & low-confidence questions', 'أسئلة بلا إجابة أو منخفضة الثقة'], gapsD: ['Each one is a candidate FAQ or a policy gap', 'كل سؤال مرشح لسؤال شائع أو فجوة في السياسات'], q: ['Question', 'السؤال'], closest: ['Closest document', 'أقرب وثيقة'],
+  g1: ['What is the parking policy for visitors?', 'ما سياسة مواقف الزوار؟'], g2: ['Can I bring my own laptop to client sites?', 'هل يمكنني إحضار حاسوبي لمواقع العملاء؟'], g3: ['Is there a dress code during Ramadan?', 'هل هناك قواعد لباس خلال رمضان؟'], g4: ['How do I get approval for a second job?', 'كيف أحصل على موافقة لعمل إضافي؟'],
+  faq: ['Create FAQ', 'إنشاء سؤال شائع'], notify: ['Notify owner', 'إشعار المالك'], faqMade: ['Draft FAQ created for owner review', 'أُنشئت مسودة سؤال شائع لمراجعة المالك'], notified: ['Owner notified', 'تم إشعار المالك'],
+  privacy: ['Compliance sees questions in aggregate. Individual Q&A logs are retained per tenant policy and are never used to train shared models.', 'يرى الالتزام الأسئلة بشكل مجمّع. تُحفظ السجلات الفردية وفق سياسة المنشأة ولا تُستخدم لتدريب نماذج مشتركة.']
+});
+function page() {
+  return {
+    topics: [['tp1', 64, 0], ['tp2', 52, 1], ['tp3', 41, 2], ['tp4', 38, 4], ['tp5', 29, 3], ['tp6', 18, 5], ['tp7', 22, 7], ['tp8', 15, 6]],
+    gapsL: [['g1', 23, 0, null], ['g2', 17, 38, 'POL-IT-0012'], ['g3', 12, 0, null], ['g4', 9, 31, 'POL-LG-0006']],
+    get kpis() { return [{ icon: 'message-circle-question', tone: 't-violet', v: num(905), l: t('k.q'), trend: '+10%', spark: M.trends.aiQuestions, color: '#7C3AED' }, { icon: 'users', tone: 't-sky', v: num(612), l: t('k.u'), trend: '+8%' }, { icon: 'triangle-alert', tone: 't-amber', v: '61', l: t('k.low'), trend: '−12', arrow: 'down' }]; },
+    gauge() { return { type: 'doughnut', data: { datasets: [{ data: [92, 8], backgroundColor: ['#7C3AED', 'rgba(148,163,184,.2)'], borderWidth: 0, borderRadius: 6 }] }, options: { rotation: -90, circumference: 180, cutout: '76%', plugins: { tooltip: { enabled: false }, centerText: { text: '92%', half: true, size: 30 } } } }; },
+    trend() { return { type: 'bar', data: { labels: monthLabels(), datasets: [{ type: 'bar', label: t('asked'), data: M.trends.aiQuestions, backgroundColor: hexA('#7C3AED', .75), borderRadius: 5, yAxisID: 'y' }, { type: 'line', label: t('answered'), data: M.trends.aiAnswered, borderColor: '#14B8A6', borderWidth: 2.5, tension: .4, pointRadius: 0, yAxisID: 'y1' }] }, options: { plugins: { legend: { display: true } }, scales: { y1: { position: 'right', min: 70, max: 100, grid: { display: false }, ticks: { callback: v => v + '%' } } } } }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

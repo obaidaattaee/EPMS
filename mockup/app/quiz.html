@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz builder · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="quiz">
+<div class="page max-w-[1200px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.quiz')"></div><div class="page-sub ltr" x-text="'POL-IT-0012 · v4.0 · '+dtitle('POL-IT-0012')"></div></div>
+    <button class="btn ai-glow c-violet" @click="gen()"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiGen')"></span></button></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4">
+    <div class="flex flex-col gap-3">
+      <template x-for="(q,qi) in qs_" :key="qi"><section class="card p-4 fade-in" :class="q.ai && 'ai-glow'">
+        <div class="flex items-center gap-2 mb-3"><span class="tile sm t-navy"><b x-text="qi+1"></b></span><select class="input input-sm" style="width:auto" x-model="q.type"><option value="single" x-text="t('single')"></option><option value="multi" x-text="t('multi')"></option><option value="tf" x-text="t('tf')"></option></select>
+          <span x-show="q.ai" class="ai-label"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiDraft')"></span></span><div class="flex-1"></div>
+          <span class="tag ltr" x-text="'§'+q.cl"></span><button class="icon-btn danger" @click="qs_.splice(qi,1)"><span class="ic" x-icon="'trash-2'"></span></button></div>
+        <input class="input font-semibold" :value="t(q.q)">
+        <div class="flex flex-col gap-2 mt-3"><template x-for="(o,oi) in q.o"><label class="flex items-center gap-3"><input :type="q.type==='multi'?'checkbox':'radio'" class="check" :name="'q'+qi" :checked="oi===q.c"><input class="input input-sm flex-1" :value="t(o)"><span x-show="oi===q.c" class="chip chip-green nodot" x-text="t('correct')"></span></label></template></div>
+        <div class="flex gap-2 mt-3" x-show="q.ai"><button class="btn btn-success btn-sm" @click="q.ai=false" x-text="t('accept')"></button><button class="btn btn-ghost btn-sm" @click="qs_.splice(qi,1)" x-text="t('discard')"></button></div>
+      </section></template>
+      <button class="btn btn-secondary" @click="qs_.push({type:'single',q:'nq',o:['o1','o2','o3'],c:0,cl:'—'})"><span class="ic" x-icon="'plus'"></span><span x-text="t('addQ')"></span></button>
+    </div>
+    <aside class="card h-fit lg:sticky lg:top-20">
+      <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'settings-2'"></span></span><div class="card-title" x-text="t('settings')"></div></div>
+      <div class="card-b flex flex-col gap-4">
+        <div class="field"><label class="label" x-text="t('pass')"></label><div class="flex items-center gap-3"><input type="range" min="50" max="100" step="5" x-model="pass" class="flex-1 accent-[#1E3A8A]"><b class="w-12 text-end" x-text="pass+'%'"></b></div></div>
+        <div class="field"><label class="label" x-text="t('retries')"></label><select class="input"><option>1</option><option selected>2</option><option>3</option><option x-text="t('unlimited')"></option></select></div>
+        <label class="flex items-center gap-3"><input type="checkbox" class="switch" checked><span class="text-[13px]" x-text="t('random')"></span></label>
+        <label class="flex items-center gap-3"><input type="checkbox" class="switch" checked><span class="text-[13px]" x-text="t('bank')"></span></label>
+        <div class="p-3 rounded-xl bg-[var(--surface-2)] text-[12px] muted" x-text="t('br21')"></div>
+      </div>
+      <div class="sticky-bar"><button class="btn btn-ghost" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.save')"></button></div>
+    </aside>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  aiGen: ['Generate questions with AI', 'توليد أسئلة بالذكاء الاصطناعي'], single: ['Single choice', 'اختيار واحد'], multi: ['Multiple choice', 'اختيار متعدد'], tf: ['True / false', 'صح / خطأ'],
+  aiDraft: ['AI draft — review', 'مسودة ذكاء اصطناعي — راجعها'], correct: ['Correct', 'صحيحة'], accept: ['Accept', 'قبول'], discard: ['Discard', 'تجاهل'], addQ: ['Add question', 'إضافة سؤال'],
+  settings: ['Quiz settings', 'إعدادات الاختبار'], pass: ['Pass mark', 'درجة النجاح'], retries: ['Attempts allowed', 'عدد المحاولات'], unlimited: ['Unlimited', 'غير محدود'],
+  random: ['Randomize question order', 'ترتيب عشوائي للأسئلة'], bank: ['Draw from question bank', 'السحب من بنك الأسئلة'], br21: ['A pass is valid only for the version it was taken on.', 'النجاح صالح فقط للإصدار الذي أُجري عليه.'],
+  q1: ['Can you share your password with your manager?', 'هل يمكنك مشاركة كلمة المرور مع مديرك؟'], q1a: ['Yes, if they ask', 'نعم إذا طلب'], q1b: ['No, never', 'لا، أبداً'], q1c: ['Only by email', 'فقط عبر البريد'],
+  q2: ['Where may you store Confidential files?', 'أين يمكنك تخزين الملفات السرية؟'], q2a: ['Personal cloud', 'السحابة الشخصية'], q2b: ['Company-approved storage', 'التخزين المعتمد'], q2c: ['USB stick', 'ذاكرة USB'],
+  q3: ['Which AI tools may you use for company work?', 'ما أدوات الذكاء الاصطناعي المسموح بها في العمل؟'], q3a: ['Any public tool', 'أي أداة عامة'], q3b: ['Only approved tools', 'الأدوات المعتمدة فقط'], q3c: ['None at all', 'لا شيء'],
+  q4: ['How soon must you report a lost device?', 'متى يجب الإبلاغ عن فقدان جهاز؟'], q4a: ['Within 1 hour', 'خلال ساعة'], q4b: ['Within 1 day', 'خلال يوم'], q4c: ['Within 1 week', 'خلال أسبوع'],
+  nq: ['New question', 'سؤال جديد'], o1: ['Option A', 'الخيار أ'], o2: ['Option B', 'الخيار ب'], o3: ['Option C', 'الخيار ج']
+});
+function page() {
+  return {
+    pass: 80,
+    qs_: [{ type: 'single', q: 'q1', o: ['q1a', 'q1b', 'q1c'], c: 1, cl: '3.2' }, { type: 'single', q: 'q2', o: ['q2a', 'q2b', 'q2c'], c: 1, cl: '3.3' }],
+    gen() { this.qs_.push({ type: 'single', q: 'q3', o: ['q3a', 'q3b', 'q3c'], c: 1, cl: '3.5', ai: true }, { type: 'single', q: 'q4', o: ['q4a', 'q4b', 'q4c'], c: 0, cl: '3.6', ai: true }); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

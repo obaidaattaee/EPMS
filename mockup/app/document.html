@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="document">
+<div class="page" x-show="d">
+  <!-- Header card -->
+  <section class="card overflow-hidden fade-in">
+    <div class="p-5 lg:p-6 flex flex-col lg:flex-row gap-5" style="background:linear-gradient(180deg,var(--brand-soft),transparent)">
+      <span class="tile lg" :class="cat(d.cat).tone"><span class="ic" x-icon="cat(d.cat).icon"></span></span>
+      <div class="flex-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+          <span class="id text-[12.5px] font-bold c-brand ltr" x-text="d.id"></span>
+          <span class="chip" :class="stc(d.status)" x-text="t('st.'+d.status)"></span>
+          <span class="chip nodot" :class="clsc(d.cls)" x-text="t('cls.'+d.cls)"></span>
+          <span class="tag" x-text="t('type.'+d.type)"></span>
+          <span class="tag"><span class="ic" x-icon="'git-commit-horizontal'"></span><span x-text="'v'+d.version"></span></span>
+          <template x-if="myTask && days(myTask.due)<0"><span class="flag"><span class="ic" x-icon="'flag'"></span><span x-text="dueLabel(myTask.due)"></span></span></template>
+        </div>
+        <h2 class="text-[22px] lg:text-[26px] font-bold leading-tight" x-text="viewLang==='ar' ? d.title_ar : d.title_en" :dir="viewLang==='ar'?'rtl':'ltr'"></h2>
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3 text-[13px] text-2">
+          <span class="flex items-center gap-2"><span x-html="avatar(d.owner,'sm')"></span><span><span class="muted" x-text="t('w.owner')+': '"></span><span class="font-semibold" x-text="uname(d.owner)"></span></span></span>
+          <span class="flex items-center gap-1.5"><span class="ic muted" x-icon="'building-2'"></span><span x-text="unit(d.unit)"></span></span>
+          <span class="flex items-center gap-1.5"><span class="ic muted" x-icon="'calendar-check'"></span><span class="muted" x-text="t('w.effective')+':'"></span><span x-text="fmtDate(d.effective)"></span></span>
+          <span class="flex items-center gap-1.5"><span class="ic muted" x-icon="'calendar-clock'"></span><span class="muted" x-text="t('w.nextReview')+':'"></span><span x-text="fmtDate(d.nextReview)"></span></span>
+          <span class="flex items-center gap-1.5"><span class="ic muted" x-icon="'eye'"></span><span x-text="t('views',{n:num(d.views)})"></span></span>
+        </div>
+      </div>
+      <div class="flex flex-col gap-2 lg:items-end shrink-0">
+        <div class="seg"><button :class="viewLang==='en' && 'on'" @click="viewLang='en'">English</button><button :class="viewLang==='ar' && 'on'" @click="viewLang='ar'">العربية</button></div>
+        <div class="flex flex-wrap gap-2">
+          <template x-if="can('doc.edit') && !can('readonly')"><a :href="'editor.html?id='+d.id" class="btn btn-secondary btn-sm"><span class="ic" x-icon="'pen-line'"></span><span x-text="t('newVersion')"></span></a></template>
+          <template x-if="can('publish') && d.status==='approved'"><a :href="'publish.html?id='+d.id" class="btn btn-primary btn-sm"><span class="ic" x-icon="'send'"></span><span x-text="t('nav.publish')"></span></a></template>
+          <template x-if="can('retire') && d.status==='published'"><button class="btn btn-ghost btn-sm c-danger" @click="openModal('retire')"><span class="ic" x-icon="'archive-x'"></span><span x-text="t('retire')"></span></button></template>
+          <button class="icon-btn border border-[var(--border)]" @click="exportX()" :title="t('w.download')"><span class="ic" x-icon="'download'"></span></button>
+          <button class="icon-btn border border-[var(--border)]" @click="toast(t('toast.copied'))" :title="t('copyLink')"><span class="ic" x-icon="'link'"></span></button>
+        </div>
+      </div>
+    </div>
+    <div class="callout !rounded-none !border-s-0 border-t border-[var(--border)] flex items-center gap-2 text-[13px]" x-show="d.status==='retired'"><span class="ic c-info" x-icon="'info'"></span><span x-text="t('retiredBanner')"></span></div>
+    <div class="callout !rounded-none !border-s-0 border-t border-[var(--border)] flex items-center gap-2 text-[13px]" style="--info:var(--warning);background:var(--warning-soft)" x-show="viewLang==='ar' && d.translation!=='current'"><span class="ic c-warning" x-icon="'languages'"></span><span x-text="t('fallback')"></span></div>
+    <div class="tabs !px-4">
+      <template x-for="tb in ['content','summary','versions','related','attachments']"><button class="tab" :class="tab===tb && 'on'" @click="tab=tb"><span x-text="t('tab.'+tb)"></span></button></template>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-4 mt-4">
+    <!-- Main -->
+    <section class="card min-w-0">
+      <div class="card-b lg:!p-8" x-show="tab==='content'">
+        <div class="doc-body max-w-[760px]" :dir="viewLang==='ar'?'rtl':'ltr'" :lang="viewLang" x-ref="body" @scroll.window="onScroll()">
+          <template x-for="c in clauses" :key="c.key">
+            <div class="clause" :id="'c'+c.n">
+              <template x-if="c.h"><h2><span class="clause-n" x-text="c.n+'.'"></span> <span x-text="viewLang==='ar'?c.ar:c.en"></span></h2></template>
+              <template x-if="!c.h"><p class="flex gap-3"><span class="clause-n shrink-0 pt-0.5" x-text="c.n"></span><span x-text="viewLang==='ar'?c.ar:c.en"></span></p></template>
+            </div>
+          </template>
+          <div class="callout mt-6 text-[13px]" x-text="t('endNote')"></div>
+          <div class="h-6" x-ref="end"></div>
+        </div>
+      </div>
+      <div class="card-b lg:!p-8 flex flex-col gap-5" x-show="tab==='summary'">
+        <div><div class="font-semibold mb-1" x-text="t('summary')"></div><p class="text-2 leading-relaxed" x-text="L(d,'summary')"></p></div>
+        <div class="p-4 rounded-2xl ai-glow"><div class="flex items-center gap-2 mb-2"><span class="ai-label"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('highlights')"></span></span><span class="text-[11px] muted" x-text="t('approvedBy')"></span></div>
+          <ul class="list-disc ps-5 text-[13.5px] text-2 leading-relaxed"><template x-for="h in hl"><li x-text="t(h)"></li></template></ul></div>
+        <div><div class="font-semibold mb-2" x-text="t('faq')"></div>
+          <template x-for="(f,i) in faqs"><details class="border border-[var(--border)] rounded-xl mb-2 group"><summary class="px-4 py-3 cursor-pointer font-semibold text-[13.5px] flex items-center justify-between"><span x-text="t(f[0])"></span><span class="ic muted" x-icon="'chevron-down'"></span></summary><div class="px-4 pb-3 text-[13px] text-2" x-text="t(f[1])"></div></details></template></div>
+      </div>
+      <div class="card-b" x-show="tab==='versions'">
+        <div class="timeline">
+          <template x-for="v in [...M.versions].reverse().filter(v=>v.status!=='in_review' || can('versions'))"><div class="tl-item">
+            <span class="tile sm z-10" :class="v.status==='published'?'t-green':v.status==='in_review'?'t-amber':'t-slate'"><span class="ic" x-icon="'git-commit-horizontal'"></span></span>
+            <div class="flex-1 min-w-0 pb-2"><div class="flex flex-wrap items-center gap-2"><span class="font-bold" x-text="'v'+v.v"></span><span class="chip" :class="stc(v.status)" x-text="t('st.'+v.status)"></span><span class="tag" x-text="t('cc.'+v.cls)"></span><span class="text-[12px] muted" x-text="fmtDate(v.date)+' · '+uname(v.author)"></span></div>
+              <div class="text-[13px] text-2 mt-1" x-text="L(v)"></div></div>
+          </div></template>
+        </div>
+        <a :href="'versions.html?id='+d.id" class="btn btn-secondary btn-sm mt-2" x-show="can('versions')"><span class="ic" x-icon="'git-compare'"></span><span x-text="t('compare')"></span></a>
+      </div>
+      <div class="card-b grid sm:grid-cols-2 gap-3" x-show="tab==='related'">
+        <template x-for="r in related"><a :href="'document.html?id='+r.id" class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] hover:border-[var(--brand)]">
+          <span class="tile sm" :class="cat(doc(r.id).cat).tone"><span class="ic" x-icon="cat(doc(r.id).cat).icon"></span></span>
+          <div class="min-w-0 flex-1"><div class="font-semibold text-[13px] truncate" x-text="dtitle(r.id)"></div><div class="text-[11.5px] muted"><span class="id" x-text="r.id"></span></div></div><span class="tag" x-text="t('rel.'+r.rel)"></span></a></template>
+      </div>
+      <div class="card-b flex flex-col gap-2" x-show="tab==='attachments'">
+        <template x-for="(a,i) in atts"><button class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] hover:border-[var(--brand)] text-start" @click="opened[i]=true">
+          <span class="tile sm" :class="a.t"><span class="ic" x-icon="a.i"></span></span><div class="flex-1"><div class="font-semibold text-[13px]" x-text="t(a.n)"></div><div class="text-[11.5px] muted" x-text="a.s"></div></div>
+          <span class="chip nodot" :class="opened[i]?'chip-green':'chip-grey'" x-text="opened[i]?t('openedL'):t('notOpened')"></span></button></template>
+      </div>
+    </section>
+
+    <!-- Side: read-proof + actions -->
+    <aside class="flex flex-col gap-4">
+      <section class="card xl:sticky xl:top-20" x-show="myTask && d.status==='published'">
+        <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'shield-check'"></span></span><div class="flex-1"><div class="card-title" x-text="t('ackT')"></div><div class="card-sub" :class="myTask && dueTone(myTask.due)" x-text="myTask && (dueLabel(myTask.due)+' · '+fmtDate(myTask.due))"></div></div></div>
+        <div class="card-b flex flex-col gap-4">
+          <div><div class="flex justify-between text-[12.5px] mb-1.5"><span class="flex items-center gap-1.5"><span class="ic" :class="read>=100?'c-success':'muted'" x-icon="read>=100?'circle-check':'scroll'"></span><span x-text="t('rp.scroll')"></span></span><span class="font-semibold num" x-text="Math.round(read)+'%'"></span></div><div class="bar"><span :class="read>=100?'bg-success':''" :style="'width:'+read+'%'"></span></div></div>
+          <div><div class="flex justify-between text-[12.5px] mb-1.5"><span class="flex items-center gap-1.5"><span class="ic" :class="secs>=minSecs?'c-success':'muted'" x-icon="secs>=minSecs?'circle-check':'timer'"></span><span x-text="t('rp.time')"></span></span><span class="font-semibold num" x-text="mmss(Math.min(secs,minSecs))+' / '+mmss(minSecs)"></span></div><div class="bar"><span :class="secs>=minSecs?'bg-success':''" :style="'width:'+Math.min(100,secs/minSecs*100)+'%'"></span></div></div>
+          <div><div class="flex justify-between text-[12.5px] mb-1.5"><span class="flex items-center gap-1.5"><span class="ic" :class="openedCount===atts.length?'c-success':'muted'" x-icon="openedCount===atts.length?'circle-check':'paperclip'"></span><span x-text="t('rp.att')"></span></span><span class="font-semibold num" x-text="openedCount+' / '+atts.length"></span></div><div class="bar"><span :class="openedCount===atts.length?'bg-success':''" :style="'width:'+(openedCount/atts.length*100)+'%'"></span></div></div>
+          <div class="flex items-center gap-2 text-[12.5px] p-2.5 rounded-xl bg-[var(--surface-2)]"><span class="ic c-violet" x-icon="'list-checks'"></span><span x-text="t('quizReq')"></span><span class="ms-auto chip nodot" :class="quizPassed?'chip-green':'chip-grey'" x-text="quizPassed?t('passed'):t('pendingQ')"></span></div>
+          <button class="btn btn-primary btn-lg w-full" :disabled="!ready" @click="quizPassed ? openModal('ack') : openModal('quiz')"><span class="ic" x-icon="quizPassed?'badge-check':'list-checks'"></span><span x-text="quizPassed?t('ackBtn'):t('takeQuiz')"></span></button>
+          <div class="text-[11.5px] muted text-center" x-show="!ready" x-text="t('rpHint')"></div>
+          <button class="btn btn-ghost btn-sm c-danger" @click="openModal('decline')"><span class="ic" x-icon="'circle-x'"></span><span x-text="t('decline')"></span></button>
+          <button class="text-[12px] c-brand font-semibold" @click="read=100;secs=minSecs;opened=[true,true]" x-text="t('demoSkip')"></button>
+        </div>
+      </section>
+      <section class="card" x-show="done">
+        <div class="card-b text-center"><div x-html="ART.done"></div><div class="font-bold mt-1" x-text="t('ackDone')"></div><div class="text-[12.5px] muted mt-1" x-text="t('ackDoneD')"></div>
+          <a href="acknowledgments.html" class="btn btn-secondary btn-sm mt-3"><span class="ic" x-icon="'badge-check'"></span><span x-text="t('nav.acknowledgments')"></span></a></div>
+      </section>
+      <section class="card">
+        <div class="card-b flex flex-col gap-1">
+          <button class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--surface-2)] text-start" @click="openModal('ask')"><span class="tile sm t-violet"><span class="ic" x-icon="'message-circle-question'"></span></span><div><div class="font-semibold text-[13px]" x-text="t('askOwner')"></div><div class="text-[11.5px] muted" x-text="t('askOwnerD')"></div></div></button>
+          <button class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--surface-2)] text-start" @click="$store.app.ai=true"><span class="tile sm t-sky"><span class="ic" x-icon="'sparkles'"></span></span><div><div class="font-semibold text-[13px]" x-text="t('askAi')"></div><div class="text-[11.5px] muted" x-text="t('askAiD')"></div></div></button>
+          <a :href="'requests.html?section=exceptions&doc='+d.id+'#modal=add'" class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--surface-2)]" x-show="can('request')"><span class="tile sm t-gold"><span class="ic" x-icon="'file-warning'"></span></span><div><div class="font-semibold text-[13px]" x-text="t('reqExc')"></div><div class="text-[11.5px] muted" x-text="t('reqExcD')"></div></div></a>
+          <a :href="'requests.html?section=reports&doc='+d.id+'#modal=report'" class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--surface-2)]" x-show="can('report')"><span class="tile sm t-red"><span class="ic" x-icon="'siren'"></span></span><div><div class="font-semibold text-[13px]" x-text="t('report')"></div><div class="text-[11.5px] muted" x-text="t('reportD')"></div></div></a>
+        </div>
+      </section>
+      <section class="card" x-show="d.frameworks.length">
+        <div class="card-h no-b"><span class="tile sm t-teal"><span class="ic" x-icon="'landmark'"></span></span><div class="card-title" x-text="t('mappedTo')"></div></div>
+        <div class="card-b !pt-2 flex flex-wrap gap-2"><template x-for="f in d.frameworks"><span class="tag"><i class="dot-s" :style="'background:'+fw(f).color"></i><span x-text="fw(f).short"></span><span class="muted" x-text="'· '+M.controls.filter(c=>c.fw===f && c.docs.includes(d.id)).length+' '+t('w.controls')"></span></span></template></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<!-- Modals -->
+<template x-if="$store.app.modal">
+<div>
+  <div class="backdrop" @click="closeModal()"></div>
+  <div class="modal-wrap" @click.self="closeModal()">
+    <!-- Quiz -->
+    <div class="modal lg fade-in" x-show="$store.app.modal==='quiz'">
+      <div class="modal-h"><span class="tile t-violet"><span class="ic" x-icon="'list-checks'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('quizT')"></div><div class="text-[12.5px] muted" x-text="t('quizS')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+      <div class="modal-b">
+        <template x-for="(qq,qi) in quiz"><div class="p-4 rounded-2xl border border-[var(--border)]">
+          <div class="font-semibold text-[14px] mb-3"><span class="c-brand" x-text="(qi+1)+'. '"></span><span x-text="t(qq.q)"></span></div>
+          <div class="flex flex-col gap-2"><template x-for="(o,oi) in qq.o"><label class="flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer" :class="answers[qi]===oi ? 'border-[var(--brand)] bg-[var(--brand-soft)]' : 'border-[var(--border)]'"><input type="radio" class="check" :name="'q'+qi" @change="answers[qi]=oi"><span class="text-[13.5px]" x-text="t(o)"></span></label></template></div>
+        </div></template>
+        <div class="text-[12.5px] muted" x-text="t('passMark')"></div>
+      </div>
+      <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="quizPassed=true; openModal('ack')"><span x-text="t('submitQuiz')"></span></button></div>
+    </div>
+    <!-- Acknowledge -->
+    <div class="modal fade-in" x-show="$store.app.modal==='ack'">
+      <div class="modal-h"><span class="tile t-green"><span class="ic" x-icon="'badge-check'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('ackT')"></div><div class="text-[12.5px] muted"><span class="ltr" x-text="d.id+' · v'+d.version"></span> · <span x-text="viewLang==='ar'?'العربية':'English'"></span></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+      <div class="modal-b">
+        <div class="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] text-[13.5px] leading-relaxed" x-text="t('statement')"></div>
+        <div class="grid grid-cols-2 gap-2 text-[12px]">
+          <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="muted" x-text="t('quizScore')"></div><div class="font-bold">100%</div></div>
+          <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="muted" x-text="t('recorded')"></div><div class="font-semibold" x-text="t('recordedD')"></div></div>
+        </div>
+        <label class="flex items-start gap-3 text-[13px]"><input type="checkbox" class="check mt-0.5" x-model="agree"><span x-text="t('agree')"></span></label>
+      </div>
+      <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-success" :disabled="!agree" @click="done=true; myTaskDone=true; closeModal(); toast(t('ackToast'))"><span class="ic" x-icon="'badge-check'"></span><span x-text="t('ackBtn')"></span></button></div>
+    </div>
+    <!-- Decline -->
+    <div class="modal fade-in" x-show="$store.app.modal==='decline'">
+      <div class="modal-h"><span class="tile t-red"><span class="ic" x-icon="'circle-x'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('declineT')"></div><div class="text-[12.5px] muted" x-text="t('declineS')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+      <div class="modal-b"><div class="field"><label class="label"><span x-text="t('reason')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('reasonPh')"></textarea><span class="help" x-text="t('reasonHelp')"></span></div></div>
+      <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-danger" @click="closeModal(); toast(t('declinedToast'),'info')" x-text="t('decline')"></button></div>
+    </div>
+    <!-- Ask owner -->
+    <div class="modal fade-in" x-show="$store.app.modal==='ask'">
+      <div class="modal-h"><span class="tile t-violet"><span class="ic" x-icon="'message-circle-question'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('askOwner')"></div><div class="text-[12.5px] muted flex items-center gap-2"><span x-html="avatar(d.owner,'sm')"></span><span x-text="uname(d.owner)"></span></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+      <div class="modal-b">
+        <div class="field"><label class="label" x-text="t('w.clause')"></label><select class="input"><option value="" x-text="t('w.select')"></option><template x-for="c in clauses.filter(c=>!c.h)"><option x-text="c.n+' — '+(viewLang==='ar'?c.ar:c.en).slice(0,60)+'…'"></option></template></select></div>
+        <div class="field"><label class="label"><span x-text="t('question')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('questionPh')"></textarea></div>
+      </div>
+      <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal(); toast(t('askToast'))"><span class="ic" x-icon="'send'"></span><span x-text="t('w.submit')"></span></button></div>
+    </div>
+    <!-- Retire -->
+    <div class="modal fade-in" x-show="$store.app.modal==='retire'">
+      <div class="modal-h"><span class="tile t-red"><span class="ic" x-icon="'archive-x'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('retireT')"></div><div class="text-[12.5px] muted" x-text="t('retireS')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+      <div class="modal-b">
+        <div class="field"><label class="label"><span x-text="t('reason')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('retirePh')"></textarea></div>
+        <div class="field"><label class="label"><span x-text="t('w.effective')"></span><span class="req">*</span></label><input type="date" class="input" value="2026-12-31"></div>
+        <div class="callout text-[12.5px]" style="--info:var(--danger);background:var(--danger-soft)" x-text="t('retireWarn')"></div>
+      </div>
+      <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-danger" @click="closeModal(); toast(t('retiredToast'),'info',{ms:9000, undo:()=>toast(t('undone')), undoLabel:t('undo')})" x-text="t('retire')"></button></div>
+    </div>
+  </div>
+</div>
+</template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  views: ['{n} views', '{n} مشاهدة'], newVersion: ['New version', 'إصدار جديد'], retire: ['Retire', 'إلغاء'], copyLink: ['Copy link', 'نسخ الرابط'],
+  retiredBanner: ['This document is retired. It stays searchable for reference but can no longer be acknowledged.', 'هذه الوثيقة ملغاة. تبقى متاحة للبحث كمرجع لكن لا يمكن الإقرار بها.'],
+  fallback: ['The Arabic translation is being updated. Some clauses may differ from the English master version.', 'الترجمة العربية قيد التحديث. قد تختلف بعض البنود عن النسخة الإنجليزية الأصلية.'],
+  'tab.content': ['Content', 'المحتوى'], 'tab.summary': ['Summary & FAQ', 'الملخّص والأسئلة'], 'tab.versions': ['Versions', 'الإصدارات'], 'tab.related': ['Related', 'وثائق مرتبطة'], 'tab.attachments': ['Attachments', 'المرفقات'],
+  endNote: ['End of document. Controlled copy — uncontrolled when printed.', 'نهاية الوثيقة. نسخة خاضعة للرقابة — غير خاضعة للرقابة عند الطباعة.'],
+  summary: ['Summary', 'الملخّص'], highlights: ['One-page highlights', 'أبرز النقاط'], approvedBy: ['AI draft · approved by the owner', 'مسودة ذكاء اصطناعي · اعتمدها المالك'],
+  h1: ['Company systems are for business use; limited personal use is fine.', 'أنظمة الشركة للعمل، والاستخدام الشخصي المحدود مسموح.'], h2: ['Never share passwords. Use MFA everywhere it is offered.', 'لا تشارك كلمات المرور أبداً، واستخدم المصادقة متعددة العوامل.'],
+  h3: ['Keep confidential data off personal devices, email and cloud.', 'أبقِ البيانات السرية بعيداً عن الأجهزة والبريد والتخزين الشخصي.'], h4: ['Report a lost device to the IT Service Desk within 2 hours.', 'أبلغ عن الجهاز المفقود خلال ساعتين.'],
+  faq: ['Frequently asked questions', 'الأسئلة الشائعة'], f1q: ['Can I check personal email on my work laptop?', 'هل يمكنني تصفح بريدي الشخصي على حاسوب العمل؟'], f1a: ['Yes, briefly, as long as you do not download or forward company data to it.', 'نعم لفترة قصيرة، بشرط ألا تنزّل بيانات الشركة أو تحوّلها إليه.'],
+  f2q: ['Who approves extra software?', 'من يعتمد البرامج الإضافية؟'], f2a: ['Raise a request with the IT Service Desk; if it is not on the approved list, request an exception in EPMS.', 'قدّم طلباً لمكتب خدمة التقنية؛ وإن لم يكن ضمن القائمة المعتمدة فاطلب استثناء عبر النظام.'],
+  compare: ['Compare versions', 'مقارنة الإصدارات'], 'rel.supports': ['Supports', 'يدعم'], 'rel.references': ['References', 'يشير إلى'], 'rel.implements': ['Implements', 'ينفّذ'], 'rel.supersedes': ['Supersedes', 'يستبدل'],
+  a1: ['Approved software list.xlsx', 'قائمة البرامج المعتمدة.xlsx'], a2: ['Acceptable use quick guide.pdf', 'الدليل السريع للاستخدام المقبول.pdf'], openedL: ['Opened', 'تم الفتح'], notOpened: ['Not opened', 'لم يُفتح'],
+  ackT: ['Acknowledge this policy', 'الإقرار بهذه السياسة'], 'rp.scroll': ['Read to the end', 'القراءة حتى النهاية'], 'rp.time': ['Minimum reading time', 'الحد الأدنى لوقت القراءة'], 'rp.att': ['Open each attachment', 'فتح كل المرفقات'],
+  quizReq: ['Short quiz · pass mark 80%', 'اختبار قصير · درجة النجاح 80%'], passed: ['Passed', 'ناجح'], pendingQ: ['Pending', 'لم يُجرَ'],
+  ackBtn: ['I acknowledge', 'أقرّ بذلك'], takeQuiz: ['Take the quiz', 'ابدأ الاختبار'], rpHint: ['Complete the reading steps above to continue.', 'أكمل خطوات القراءة أعلاه للمتابعة.'],
+  decline: ['Decline to acknowledge', 'رفض الإقرار'], demoSkip: ['Demo: skip reading steps', 'للعرض: تخطّي خطوات القراءة'],
+  ackDone: ['Acknowledged — thank you!', 'تم الإقرار — شكراً لك!'], ackDoneD: ['Your acknowledgment is recorded with version, language, time and device.', 'تم تسجيل إقرارك مع الإصدار واللغة والوقت والجهاز.'],
+  askOwner: ['Ask the owner', 'اسأل المالك'], askOwnerD: ['Answers may become FAQs', 'قد تتحول الإجابات إلى أسئلة شائعة'], askAi: ['Ask the AI assistant', 'اسأل المساعد الذكي'], askAiD: ['Grounded in this policy', 'مبني على هذه السياسة'],
+  reqExc: ['Request an exception', 'طلب استثناء'], reqExcD: ['Time-bound, max 12 months', 'محدد المدة، 12 شهراً كحد أقصى'], report: ['Report a concern', 'الإبلاغ عن مخالفة'], reportD: ['Named or anonymous', 'باسمك أو مجهول الهوية'],
+  mappedTo: ['Mapped to frameworks', 'مرتبطة بالأطر'],
+  quizT: ['Knowledge check', 'اختبار الفهم'], quizS: ['3 questions · pass mark 80% · 2 attempts left', '3 أسئلة · درجة النجاح 80% · متبقٍ محاولتان'],
+  q1: ['Can you share your password with your manager?', 'هل يمكنك مشاركة كلمة المرور مع مديرك؟'], q1a: ['Yes, if they ask', 'نعم إذا طلب'], q1b: ['No, never', 'لا، أبداً'], q1c: ['Only by email', 'فقط عبر البريد'],
+  q2: ['Where may you store Confidential files?', 'أين يمكنك تخزين الملفات السرية؟'], q2a: ['Personal cloud drive', 'التخزين السحابي الشخصي'], q2b: ['Company-approved storage', 'التخزين المعتمد من الشركة'], q2c: ['USB stick', 'ذاكرة USB'],
+  q3: ['How soon must a lost laptop be reported?', 'متى يجب الإبلاغ عن فقدان الحاسوب؟'], q3a: ['Within 2 hours', 'خلال ساعتين'], q3b: ['Within a week', 'خلال أسبوع'], q3c: ['No need', 'لا حاجة'],
+  passMark: ['Your result is recorded against this version only.', 'تُسجَّل النتيجة لهذا الإصدار فقط.'], submitQuiz: ['Submit answers', 'إرسال الإجابات'],
+  statement: ['I confirm that I have read and understood the Acceptable Use Policy (version 3.1) and agree to comply with it. I understand that violations may lead to disciplinary action.', 'أؤكد أنني قرأت سياسة الاستخدام المقبول (الإصدار 3.1) وفهمتها، وأوافق على الالتزام بها، وأدرك أن المخالفة قد تؤدي إلى إجراءات تأديبية.'],
+  quizScore: ['Quiz score', 'نتيجة الاختبار'], recorded: ['Recorded with', 'يُسجَّل مع'], recordedD: ['time, IP, device', 'الوقت، العنوان، الجهاز'], agree: ['I have read the statement above and agree.', 'قرأت الإقرار أعلاه وأوافق عليه.'],
+  ackToast: ['Acknowledgment recorded', 'تم تسجيل الإقرار'], declineT: ['Decline to acknowledge', 'رفض الإقرار'], declineS: ['The owner and Compliance will be notified', 'سيتم إشعار المالك والالتزام'],
+  reason: ['Reason', 'السبب'], reasonPh: ['e.g. Clause 3.4 conflicts with tools my team needs', 'مثال: البند 3.4 يتعارض مع أدوات يحتاجها فريقي'], reasonHelp: ['Be specific so the owner can respond.', 'كن محدداً ليتمكن المالك من الرد.'], declinedToast: ['Declined — the owner has been notified', 'تم الرفض — تم إشعار المالك'],
+  question: ['Your question', 'سؤالك'], questionPh: ['e.g. Does clause 3.3 apply to encrypted USB drives?', 'مثال: هل ينطبق البند 3.3 على ذاكرة USB المشفرة؟'], askToast: ['Question sent to the owner', 'تم إرسال السؤال للمالك'],
+  retireT: ['Retire this document?', 'إلغاء هذه الوثيقة؟'], retireS: ['It stays searchable but can no longer be acknowledged', 'تبقى قابلة للبحث لكن لا يمكن الإقرار بها'], retirePh: ['e.g. Replaced by POL-IT-0015', 'مثال: استُبدلت بـ POL-IT-0015'],
+  retireWarn: ['2,480 people have this document assigned. Open acknowledgments will be cancelled and kept in history.', '2,480 شخصاً لديهم هذه الوثيقة. ستُلغى الإقرارات المفتوحة وتُحفظ في السجل.'],
+  retiredToast: ['Document retired. You can undo for 10 minutes.', 'تم إلغاء الوثيقة. يمكنك التراجع خلال 10 دقائق.'], undo: ['Undo', 'تراجع'], undone: ['Retirement undone', 'تم التراجع عن الإلغاء']
+});
+function page() {
+  return {
+    id: qs('id') || 'POL-IT-0012', tab: 'content', viewLang: isAr() ? 'ar' : 'en', read: 0, secs: 0, minSecs: 180, opened: [false, false], quizPassed: false, answers: {}, agree: false, done: false, myTaskDone: false,
+    get d() { return doc(this.id) || doc('POL-IT-0012'); },
+    get myTask() { return this.myTaskDone ? null : (can('attest') ? M.myAttest.find(a => a.doc === this.d.id) : null); },
+    get clauses() { return this.d.id === 'POL-IT-0012' ? M.clauses.filter(c => !c.added) : M.clauses.filter(c => !c.added).map(c => c); },
+    get openedCount() { return this.opened.filter(Boolean).length; },
+    get ready() { return this.read >= 100 && this.secs >= this.minSecs && this.openedCount === this.atts.length; },
+    hl: ['h1', 'h2', 'h3', 'h4'], faqs: [['f1q', 'f1a'], ['f2q', 'f2a']],
+    atts: [{ n: 'a1', s: 'XLSX · 84 KB', i: 'sheet', t: 't-green' }, { n: 'a2', s: 'PDF · 1.2 MB', i: 'file-text', t: 't-red' }],
+    related: [{ id: 'POL-IS-0001', rel: 'implements' }, { id: 'STD-IS-0004', rel: 'supports' }, { id: 'STD-PR-0002', rel: 'references' }, { id: 'POL-IT-0004', rel: 'supersedes' }],
+    quiz: [{ q: 'q1', o: ['q1a', 'q1b', 'q1c'] }, { q: 'q2', o: ['q2a', 'q2b', 'q2c'] }, { q: 'q3', o: ['q3a', 'q3b', 'q3c'] }],
+    mmss(s) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); },
+    onScroll() { const end = this.$refs.end; if (!end) return; const r = end.getBoundingClientRect(); const top = this.$refs.body.getBoundingClientRect().top; const h = r.top - top; const seen = window.innerHeight - top; this.read = Math.max(this.read, Math.min(100, Math.round(seen / h * 100))); },
+    init() { setInterval(() => { if (this.myTask) this.secs += 1; }, 1000); setTimeout(() => this.onScroll(), 500); document.title = L(this.d, 'title') + ' · EPMS'; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

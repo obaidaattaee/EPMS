@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Config history · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="config-history">
+<div class="page max-w-[1200px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.config-history')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-4">
+    <section class="card"><div class="card-b"><div class="timeline">
+      <template x-for="(c,i) in items"><div class="tl-item cursor-pointer" @click="sel=i">
+        <span class="tile sm z-10" :class="c.tone"><span class="ic" x-icon="c.i"></span></span>
+        <div class="flex-1 p-3 -mt-1 rounded-xl" :class="sel===i?'bg-[var(--brand-soft)]':'hover:bg-[var(--surface-2)]'"><div class="flex items-center gap-2 flex-wrap"><b class="text-[13.5px]" x-text="t(c.k)"></b><span class="tag" x-text="'v'+c.v"></span></div><div class="text-[12px] muted mt-0.5 flex items-center gap-1.5"><span x-html="avatar(c.u,'sm')"></span><span x-text="uname(c.u)+' · '+c.at"></span></div></div>
+      </div></template>
+    </div></div></section>
+    <section class="card h-fit lg:sticky lg:top-20">
+      <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'git-compare'"></span></span><div class="flex-1"><div class="card-title" x-text="t(items[sel].k)"></div><div class="card-sub" x-text="'v'+(items[sel].v-1)+' → v'+items[sel].v"></div></div></div>
+      <div class="card-b font-mono text-[12px] flex flex-col gap-1 ltr">
+        <template x-for="l in items[sel].diff"><div class="px-2.5 py-1 rounded" :class="l[0]==='-'?'bg-[var(--danger-soft)] text-[var(--danger-ink)]':l[0]==='+'?'bg-[var(--success-soft)] text-[var(--success-ink)]':'muted'" x-text="l"></div></template>
+      </div>
+      <div class="sticky-bar"><span></span><button class="btn btn-secondary" @click="toast(t('rolled'),'info')"><span class="ic" x-icon="'rotate-ccw'"></span><span x-text="t('rollback')"></span></button></div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Every configuration change is versioned — compare and roll back', 'كل تغيير في الإعدادات مؤرشف — قارن وتراجع'], rollback: ['Roll back to previous', 'التراجع للسابق'], rolled: ['Rollback prepared — confirm to apply', 'تم تجهيز التراجع — أكّد للتطبيق'],
+  c1: ['Reminder rules updated', 'تحديث قواعد التذكير'], c2: ['SSO certificate rotated', 'تدوير شهادة الدخول الموحّد'], c3: ['Workflow "Policy — major" v3', 'المسار "سياسة — جوهري" الإصدار 3'], c4: ['Branding colours changed', 'تغيير ألوان الهوية'], c5: ['AI quiz generation disabled', 'إيقاف توليد الاختبارات']
+});
+function page() { return { sel: 0, items: [
+  { k: 'c1', v: 14, u: 'u05', at: '2h', i: 'bell-ring', tone: 't-amber', diff: ['  attestation.reminders:', '-   escalate_manager_after_days: 10', '+   escalate_manager_after_days: 7', '-   escalate_head_after_days: 21', '+   escalate_head_after_days: 14', '    repeat_every_days: 3'] },
+  { k: 'c2', v: 9, u: 'u09', at: '3d', i: 'key-round', tone: 't-navy', diff: ['  sso.entra:', '-   cert_thumbprint: 7A:3F…91', '+   cert_thumbprint: C2:08…4E', '-   cert_expires: 2026-12-20', '+   cert_expires: 2027-08-14'] },
+  { k: 'c3', v: 3, u: 'u05', at: '12 Nov', i: 'workflow', tone: 't-violet', diff: ['  workflow.policy_major.steps:', '    - owner_manager (3d)', '+   - security_review (parallel)', '    - legal_review (3d)', '    - compliance_signoff (2d)'] },
+  { k: 'c4', v: 4, u: 'u09', at: '2 Oct', i: 'palette', tone: 't-teal', diff: ['  branding:', '-   primary: "#0F766E"', '+   primary: "#1E3A8A"'] },
+  { k: 'c5', v: 6, u: 'u09', at: '18 Sep', i: 'bot', tone: 't-red', diff: ['  ai.features:', '-   quiz_generation: true', '+   quiz_generation: false'] }] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

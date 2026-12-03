@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notification templates · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="templates">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.templates')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_440px] gap-4">
+    <section class="card">
+      <div x-html="ui.toolbar({noFilter:true, noExport:true})"></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('event')"></th><th class="hidden md:table-cell" x-text="t('channels')"></th><th x-text="t('langs')"></th><th class="hidden lg:table-cell" x-text="t('delivery')"></th></tr></thead>
+        <tbody><template x-for="(e,i) in evs"><tr class="cursor-pointer" :class="sel===i&&'!bg-[var(--brand-soft)]'" @click="sel=i">
+          <td><div class="strong" x-text="t(e.n)"></div><div class="text-[11.5px] muted ltr" x-text="e.k"></div></td>
+          <td class="hidden md:table-cell"><div class="flex gap-1"><template x-for="c in e.c"><span class="tag"><span class="ic" x-icon="c"></span></span></template></div></td>
+          <td><span class="chip chip-green nodot">EN · ع</span></td>
+          <td class="hidden lg:table-cell"><div class="flex items-center gap-2"><div class="bar thin w-16"><span class="bg-success" :style="'width:'+e.d+'%'"></span></div><span class="text-[12px] num" x-text="e.d+'%'"></span></div></td></tr></template></tbody></table></div>
+    </section>
+    <section class="card h-fit xl:sticky xl:top-20">
+      <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'mail'"></span></span><div class="flex-1"><div class="card-title" x-text="t(evs[sel].n)"></div><div class="card-sub" x-text="t('editD')"></div></div><div class="seg"><button :class="tl==='en'&&'on'" @click="tl='en'">EN</button><button :class="tl==='ar'&&'on'" @click="tl='ar'">ع</button></div></div>
+      <div class="card-b flex flex-col gap-3">
+        <div class="field"><label class="label" x-text="t('subject')"></label><input class="input" :dir="tl==='ar'?'rtl':'ltr'" :value="tl==='ar'?'إجراء مطلوب: الإقرار بـ {{document.title}}':'Action needed: acknowledge {{document.title}}'"></div>
+        <div class="flex flex-wrap gap-1.5"><template x-for="p in ['{{user.first_name}}','{{document.title}}','{{document.id}}','{{due_date}}','{{deep_link}}']"><button class="tag font-mono !text-[11px] ltr hover:!bg-[var(--brand-soft)]" x-text="p"></button></template></div>
+        <div class="rounded-2xl border border-[var(--border)] overflow-hidden" :dir="tl==='ar'?'rtl':'ltr'">
+          <div class="px-4 py-3 text-white flex items-center gap-2" style="background:#0B1B3F"><span class="w-6 h-6 rounded-md grid place-items-center" style="background:#C9A227"><span class="ic text-[#0B1B3F]" style="width:13px;height:13px" x-icon="'shield-check'"></span></span><b class="text-[13px]" x-text="tl==='ar'?'شركة نور القابضة':'Nour Holding Co.'"></b></div>
+          <div class="p-4 text-[13px] leading-relaxed bg-[var(--surface)]" :lang="tl">
+            <p x-text="tl==='ar'?'مرحباً سارة،':'Hi Sara,'"></p>
+            <p class="mt-2" x-text="tl==='ar'?'يُرجى قراءة سياسة الاستخدام المقبول والإقرار بها قبل 17 ديسمبر 2026.':'Please read and acknowledge the Acceptable Use Policy by 17 Dec 2026.'"></p>
+            <a class="btn btn-primary btn-sm mt-3" x-text="tl==='ar'?'افتح في EPMS':'Open in EPMS'"></a>
+            <p class="text-[11px] muted mt-3" x-text="t('nocontent')"></p></div></div>
+      </div>
+      <div class="sticky-bar"><button class="btn btn-ghost" @click="toast(t('testSent'),'info')"><span class="ic" x-icon="'send'"></span><span x-text="t('sendTest')"></span></button><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.save')"></button></div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Bilingual templates with placeholders — each person receives their preferred language', 'قوالب ثنائية اللغة مع متغيرات — يستلم كل شخص بلغته المفضلة'], event: ['Event', 'الحدث'], channels: ['Channels', 'القنوات'], langs: ['Languages', 'اللغات'], delivery: ['Delivery (30 d)', 'التسليم (30 يوماً)'],
+  e1: ['Attestation requested', 'طلب إقرار'], e2: ['Attestation reminder', 'تذكير بالإقرار'], e3: ['Approval task assigned', 'إسناد مهمة اعتماد'], e4: ['Document published', 'نشر وثيقة'], e5: ['Review due', 'استحقاق مراجعة'], e6: ['Exception expiring', 'قرب انتهاء استثناء'],
+  editD: ['Live preview of the email', 'معاينة حية للبريد'], subject: ['Subject', 'الموضوع'], nocontent: ['Confidential content is never included in emails — only titles and secure links.', 'لا يتضمن البريد أي محتوى سري أبداً — العناوين والروابط الآمنة فقط.'],
+  sendTest: ['Send test to me', 'إرسال تجربة لي'], testSent: ['Test email sent', 'تم إرسال بريد تجريبي']
+});
+function page() { return { q: '', showFilters: false, sel: 0, tl: isAr() ? 'ar' : 'en',
+  evs: [{ n: 'e1', k: 'attestation.assigned', c: ['mail', 'bell', 'message-square', 'smartphone'], d: 99 }, { n: 'e2', k: 'attestation.reminder', c: ['mail', 'bell', 'smartphone'], d: 98 }, { n: 'e3', k: 'workflow.task.assigned', c: ['mail', 'bell', 'message-square'], d: 100 }, { n: 'e4', k: 'document.published', c: ['mail', 'bell'], d: 97 }, { n: 'e5', k: 'review.due', c: ['mail', 'bell'], d: 100 }, { n: 'e6', k: 'exception.expiring', c: ['mail', 'bell'], d: 96 }] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

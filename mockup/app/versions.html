@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Versions · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="versions">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="dtitle(d.id)"></div><div class="page-sub ltr" x-text="d.id+' · '+t('hist')"></div></div>
+    <a :href="'document.html?id='+d.id" class="btn btn-secondary"><span class="ic" x-icon="'file-text'"></span><span x-text="t('openDoc')"></span></a></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-4">
+    <section class="card h-fit">
+      <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'git-branch'"></span></span><div class="flex-1"><div class="card-title" x-text="t('timeline')"></div><div class="card-sub" x-text="t('timelineD')"></div></div></div>
+      <div class="card-b"><div class="timeline">
+        <template x-for="v in [...M.versions].reverse()"><div class="tl-item">
+          <span class="tile sm z-10" :class="v.status==='published'?'t-green':v.status==='in_review'?'t-amber':'t-slate'"><span class="ic" x-icon="v.cls==='major'?'git-commit-vertical':'git-commit-horizontal'"></span></span>
+          <div class="flex-1 min-w-0 pb-1">
+            <div class="flex items-center gap-2 flex-wrap"><b x-text="'v'+v.v"></b><span class="chip" :class="stc(v.status)" x-text="t('st.'+v.status)"></span><span class="tag" x-text="t('cc.'+v.cls)"></span></div>
+            <div class="text-[12px] muted mt-0.5" x-text="fmtDate(v.date)+' · '+uname(v.author)"></div>
+            <div class="text-[12.5px] text-2 mt-1" x-text="L(v)"></div>
+            <div class="flex gap-1 mt-1.5"><button class="btn btn-ghost btn-sm !h-7 !px-2" :class="a===v.v&&'!bg-[var(--brand-soft)] c-brand'" @click="a=v.v">A</button><button class="btn btn-ghost btn-sm !h-7 !px-2" :class="b===v.v&&'!bg-[var(--brand-soft)] c-brand'" @click="b=v.v">B</button>
+              <button class="btn btn-ghost btn-sm !h-7" x-show="v.status!=='published'&&v.status!=='in_review'&&can('doc.edit')" @click="toast(t('restored'))"><span class="ic" x-icon="'rotate-ccw'"></span><span x-text="t('restore')"></span></button></div>
+          </div></div></template>
+      </div></div>
+    </section>
+    <section class="card min-w-0">
+      <div class="card-h flex-wrap"><span class="tile t-navy"><span class="ic" x-icon="'git-compare'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('compare')"></span> <span class="tag ltr" x-text="'v'+a+' → v'+b"></span></div><div class="card-sub" x-text="t('compareD')"></div></div>
+        <div class="seg"><button :class="view==='red'&&'on'" @click="view='red'" x-text="t('redline')"></button><button :class="view==='side'&&'on'" @click="view='side'" x-text="t('side')"></button></div>
+        <div class="seg"><button :class="lang==='en'&&'on'" @click="lang='en'">EN</button><button :class="lang==='ar'&&'on'" @click="lang='ar'">ع</button></div></div>
+      <div class="p-4 m-4 mb-0 rounded-2xl ai-glow text-[13.5px]"><span class="ai-label me-2"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('whatChanged')"></span></span><span x-text="L(M.versions[4])"></span></div>
+      <div class="card-b lg:!p-7 doc-body" x-show="view==='red'" :dir="lang==='ar'?'rtl':'ltr'">
+        <template x-for="c in M.clauses"><div class="clause"><template x-if="c.h"><h2><span class="clause-n" x-text="c.n+'.'"></span> <span x-text="lang==='ar'?c.ar:c.en"></span></h2></template>
+          <template x-if="!c.h"><p class="flex gap-3 rounded-lg p-1" :class="(c.en_new||c.added)&&'bg-[var(--surface-2)]'"><span class="clause-n shrink-0" x-text="c.n"></span><span x-html="redline(c)"></span></p></template></div></template>
+      </div>
+      <div class="grid md:grid-cols-2" x-show="view==='side'" :dir="lang==='ar'?'rtl':'ltr'">
+        <div class="p-5 border-e border-[var(--border)] doc-body"><div class="chip chip-slate nodot mb-2" x-text="'v'+a"></div><template x-for="c in M.clauses.filter(c=>!c.added && !c.h)"><p class="flex gap-3 text-[13px]"><span class="clause-n shrink-0" x-text="c.n"></span><span :class="c.en_new&&'diff-del !no-underline'" x-text="lang==='ar'?c.ar:c.en"></span></p></template></div>
+        <div class="p-5 doc-body"><div class="chip chip-amber nodot mb-2" x-text="'v'+b"></div><template x-for="c in M.clauses.filter(c=>!c.h)"><p class="flex gap-3 text-[13px]"><span class="clause-n shrink-0" x-text="c.n"></span><span :class="(c.en_new||c.added)&&'diff-ins'" x-text="lang==='ar'?(c.ar_new||c.ar):(c.en_new||c.en)"></span></p></template></div>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  hist: ['Version history', 'سجل الإصدارات'], openDoc: ['Open document', 'فتح الوثيقة'], timeline: ['Timeline', 'الخط الزمني'], timelineD: ['Published versions are immutable', 'الإصدارات المنشورة غير قابلة للتعديل'],
+  restore: ['Restore as draft', 'استعادة كمسودة'], restored: ['Restored as a new draft', 'تمت الاستعادة كمسودة جديدة'], compare: ['Compare', 'مقارنة'], compareD: ['Pick A and B in the timeline', 'اختر A وB من الخط الزمني'],
+  redline: ['Redline', 'التغييرات'], side: ['Side by side', 'جنباً إلى جنب'], whatChanged: ['What changed', 'ما الذي تغيّر']
+});
+function page() {
+  return {
+    a: '3.1', b: '4.0', view: 'red', lang: isAr() ? 'ar' : 'en',
+    get d() { return doc(qs('id')) || doc('POL-IT-0012'); },
+    redline(c) {
+      const ar = this.lang === 'ar';
+      if (c.added) return '<span class="diff-ins">' + (ar ? c.ar : c.en) + '</span>';
+      if (!c.en_new) return ar ? c.ar : c.en;
+      const x = (ar ? c.ar : c.en).split(' '), y = (ar ? c.ar_new : c.en_new).split(' ');
+      let i = 0; while (i < x.length && x[i] === y[i]) i++;
+      let j = 0; while (j < x.length - i && x[x.length - 1 - j] === y[y.length - 1 - j]) j++;
+      return x.slice(0, i).join(' ') + ' <span class="diff-del">' + x.slice(i, x.length - j).join(' ') + '</span> <span class="diff-ins">' + y.slice(i, y.length - j).join(' ') + '</span> ' + x.slice(x.length - j).join(' ');
+    }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

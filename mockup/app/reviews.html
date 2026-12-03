@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reviews · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="reviews">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.reviews')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div x-html="ui.kpis('kpis')"></div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'calendar-range'"></span></span><div class="flex-1"><div class="card-title" x-text="t('cal')"></div><div class="card-sub" x-text="t('calD')"></div></div>
+      <div class="legend hidden md:flex"><span x-text="t('less')"></span><template x-for="c in [0,1,2,3]"><i class="w-3 h-3 rounded-sm inline-block" :style="'background:'+lvl(c)"></i></template><span x-text="t('more')"></span><span class="ms-3"><i class="w-3 h-3 rounded-sm inline-block bg-danger"></i> <span x-text="t('st.overdue')"></span></span></div></div>
+    <div class="card-b overflow-x-auto">
+      <div class="flex gap-1 text-[11px] muted mb-1 ps-8"><template x-for="m in months"><span :style="'width:'+(m.w*16)+'px'" x-text="m.l"></span></template></div>
+      <div class="flex gap-2"><div class="grid grid-rows-7 gap-[3px] text-[10px] muted"><template x-for="d in ['M','','W','','F','','S']"><span class="h-[13px] leading-[13px]" x-text="d"></span></template></div>
+        <div class="cal"><template x-for="c in cells"><i :style="'background:'+c.bg" :title="c.tip" @click="c.n && (sel=c.date)" :class="c.n && 'cursor-pointer'"></i></template></div></div>
+    </div>
+  </section>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'list-todo'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('upcoming')"></span><span class="card-count" x-text="'· '+list.length"></span></div><div class="card-sub" x-text="t('upcomingD')"></div></div></div>
+    <div x-html="ui.toolbar({noFilter:true, extra:'<button class=&quot;btn btn-secondary btn-sm&quot; @click=&quot;toast(t(\'toast.reminded\'))&quot;><span class=&quot;ic&quot; x-icon=&quot;\'bell-ring\'&quot;></span><span x-text=&quot;t(\'bulkRemind\')&quot;></span></button>'})"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.document')"></th><th class="hidden md:table-cell" x-text="t('w.owner')"></th><th class="hidden lg:table-cell" x-text="t('w.department')"></th><th x-text="t('w.nextReview')"></th><th class="hidden md:table-cell" x-text="t('milestone')"></th><th></th></tr></thead>
+      <tbody><template x-for="d in list" :key="d.id"><tr>
+        <td><div class="strong truncate max-w-[300px]" x-text="L(d,'title')"></div><div class="id" x-text="d.id"></div></td>
+        <td class="hidden md:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(d.owner,'sm')"></span><span x-text="uname(d.owner)"></span></div></td>
+        <td class="hidden lg:table-cell" x-text="unit(d.unit)"></td>
+        <td><div class="text-[12.5px] font-semibold" :class="days(d.nextReview)<0?'c-danger':days(d.nextReview)<30?'c-warning':''"><span x-show="days(d.nextReview)<0" class="ic" x-icon="'flag'"></span> <span x-text="dueLabel(d.nextReview)"></span></div><div class="text-[11px] muted" x-text="fmtDate(d.nextReview)"></div></td>
+        <td class="hidden md:table-cell"><span class="chip nodot" :class="ms(d).c" x-text="t(ms(d).l)"></span></td>
+        <td><div class="actions"><button class="btn btn-primary btn-sm" @click="cur=d; openModal('outcome')" x-text="t('record')"></button></div></td>
+      </tr></template></tbody></table></div>
+  </section>
+</div>
+<template x-if="$store.app.modal==='outcome'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal lg fade-in">
+  <div class="modal-h"><span class="tile t-violet"><span class="ic" x-icon="'calendar-check'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('outcome')"></div><div class="text-[12.5px] muted"><span class="ltr" x-text="cur && cur.id"></span> · <span x-text="cur && L(cur,'title')"></span></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="grid sm:grid-cols-2 gap-3"><template x-for="o in outcomes"><div class="option-card" :class="oc===o.k&&'on'" @click="oc=o.k"><span class="tile sm" :class="o.t"><span class="ic" x-icon="o.i"></span></span><div class="font-bold mt-2 text-[14px]" x-text="t('o.'+o.k)"></div><div class="text-[12px] muted" x-text="t('o.'+o.k+'D')"></div></div></template></div>
+    <div class="field"><label class="label"><span x-text="t('notes')"></span><span class="req" x-show="oc==='retire'">*</span></label><textarea class="input" :placeholder="t('notesPh')"></textarea></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn" :class="oc==='retire'?'btn-danger':'btn-primary'" @click="save()" x-text="t('w.save')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Keep every document current — reminders at 90, 60 and 30 days', 'حافظ على حداثة كل وثيقة — تذكيرات قبل 90 و60 و30 يوماً'],
+  'k.30': ['Due in 30 days', 'تستحق خلال 30 يوماً'], 'k.90': ['Due in 90 days', 'تستحق خلال 90 يوماً'], 'k.over': ['Overdue reviews', 'مراجعات متأخرة'], 'k.ontime': ['Reviewed on time (12 mo)', 'روجعت في موعدها (12 شهراً)'],
+  cal: ['Review calendar — next 12 months', 'تقويم المراجعات — 12 شهراً قادمة'], calD: ['Each square is a day; darker means more reviews due', 'كل مربع يوم؛ الأغمق يعني مراجعات أكثر'], less: ['Less', 'أقل'], more: ['More', 'أكثر'],
+  upcoming: ['Reviews by due date', 'المراجعات حسب الموعد'], upcomingD: ['Overdue first, then the next 120 days', 'المتأخرة أولاً ثم الـ 120 يوماً القادمة'], bulkRemind: ['Remind owners', 'تذكير الملاك'],
+  milestone: ['Reminder stage', 'مرحلة التذكير'], 'm.over': ['Escalated to dept. head', 'تم التصعيد لرئيس الإدارة'], 'm.30': ['30-day reminder sent', 'أُرسل تذكير 30 يوماً'], 'm.60': ['60-day reminder sent', 'أُرسل تذكير 60 يوماً'], 'm.90': ['90-day reminder sent', 'أُرسل تذكير 90 يوماً'], 'm.none': ['Not started', 'لم يبدأ'],
+  record: ['Record outcome', 'تسجيل النتيجة'], outcome: ['Review outcome', 'نتيجة المراجعة'], notes: ['Notes', 'ملاحظات'], notesPh: ['e.g. Still accurate; references checked', 'مثال: ما زالت دقيقة؛ تم التحقق من المراجع'],
+  'o.none': ['No change', 'بلا تغيير'], 'o.noneD': ['Resets the next review date', 'يعيد ضبط موعد المراجعة القادمة'], 'o.minor': ['Minor update', 'تحديث طفيف'], 'o.minorD': ['Opens a draft with the light workflow', 'يفتح مسودة بمسار مختصر'],
+  'o.major': ['Major revision', 'مراجعة جوهرية'], 'o.majorD': ['Full approval and re-attestation', 'اعتماد كامل وإعادة إقرار'], 'o.retire': ['Retire', 'إلغاء'], 'o.retireD': ['Withdraw the document with a reason', 'سحب الوثيقة مع ذكر السبب'],
+  savedNone: ['Review recorded — next review in 12 months', 'تم التسجيل — المراجعة القادمة بعد 12 شهراً'], retired: ['Document retired. Undo available for 10 minutes.', 'تم الإلغاء. يمكن التراجع خلال 10 دقائق.'], undo: ['Undo', 'تراجع'], undone: ['Retirement undone', 'تم التراجع']
+});
+function page() {
+  return {
+    q: '', showFilters: false, cur: null, oc: 'none', sel: null,
+    outcomes: [{ k: 'none', i: 'check', t: 't-green' }, { k: 'minor', i: 'pen-line', t: 't-sky' }, { k: 'major', i: 'git-branch', t: 't-violet' }, { k: 'retire', i: 'archive-x', t: 't-red' }],
+    get docs() { return M.documents.filter(d => d.nextReview && (role() === 'policy_admin' || d.owner === me().id || d.unit === 'IT')); },
+    get list() { return this.docs.filter(d => days(d.nextReview) < 120 && (!this.q || L(d, 'title').toLowerCase().includes(this.q.toLowerCase()))).sort((a, b) => a.nextReview.localeCompare(b.nextReview)); },
+    ms(d) { const x = days(d.nextReview); return x < 0 ? { l: 'm.over', c: 'chip-red' } : x <= 30 ? { l: 'm.30', c: 'chip-amber' } : x <= 60 ? { l: 'm.60', c: 'chip-sky' } : x <= 90 ? { l: 'm.90', c: 'chip-slate' } : { l: 'm.none', c: 'chip-grey' }; },
+    get kpis() { const D = this.docs; return [
+      { icon: 'calendar-clock', tone: 't-amber', v: D.filter(d => days(d.nextReview) >= 0 && days(d.nextReview) <= 30).length, l: t('k.30') },
+      { icon: 'calendar-range', tone: 't-sky', v: D.filter(d => days(d.nextReview) >= 0 && days(d.nextReview) <= 90).length, l: t('k.90') },
+      { icon: 'flag', tone: 't-red', v: D.filter(d => days(d.nextReview) < 0).length, l: t('k.over'), trend: '+1', good: false },
+      { icon: 'circle-check', tone: 't-green', v: '88%', l: t('k.ontime'), trend: '+6 pts', spark: [70, 72, 75, 74, 78, 80, 82, 84, 85, 86, 88], color: '#16A34A' }]; },
+    lvl(n) { return ['var(--surface-3)', '#B9C8E8', '#5F7DBF', '#1E3A8A'][n]; },
+    get cells() {
+      const start = new Date(M.TODAY + 'T09:00:00'); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      const counts = {}; M.documents.forEach(d => { if (d.nextReview) counts[d.nextReview] = (counts[d.nextReview] || 0) + 1; });
+      const extra = ['2027-01-15', '2027-01-10', '2027-02-01', '2027-02-20', '2027-03-01', '2027-03-15', '2027-04-12', '2027-05-20', '2027-06-30', '2027-08-01', '2027-09-15', '2027-10-01', '2027-10-20', '2027-11-11'];
+      extra.forEach(e => counts[e] = (counts[e] || 0) + 1 + (e.charCodeAt(9) % 2));
+      const out = [];
+      for (let i = 0; i < 53 * 7; i++) { const dt = new Date(start); dt.setDate(start.getDate() + i); const iso = dt.toISOString().slice(0, 10); const n = counts[iso] || 0; const past = dt < new Date(M.TODAY + 'T00:00:00');
+        out.push({ date: iso, n, bg: past ? (n ? 'var(--danger)' : 'transparent') : (n === 0 ? 'var(--surface-3)' : this.lvl(Math.min(3, n))), tip: n ? fmtDate(iso) + ' · ' + n : fmtDate(iso) }); }
+      return out;
+    },
+    get months() { const out = []; const start = new Date(M.TODAY + 'T09:00:00'); for (let i = 0; i < 12; i++) { const d = new Date(start.getFullYear(), start.getMonth() + i, 1); out.push({ l: (isAr() ? M.months_ar : M.months_en)[d.getMonth()], w: 4.4 }); } return out; },
+    save() { closeModal(); if (this.oc === 'retire') toast(t('retired'), 'info', { ms: 9000, undo: () => toast(t('undone')), undoLabel: t('undo') }); else toast(t('savedNone')); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

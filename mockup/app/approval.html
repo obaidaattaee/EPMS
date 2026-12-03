@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Approval task · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="approval">
+<div class="page">
+  <section class="card p-5 flex flex-col lg:flex-row gap-4 lg:items-center fade-in">
+    <span class="tile lg t-amber"><span class="ic" x-icon="'stamp'"></span></span>
+    <div class="flex-1 min-w-0">
+      <div class="flex flex-wrap items-center gap-2"><span class="id c-brand font-bold ltr" x-text="w.doc+' · v'+w.v"></span><span class="chip chip-amber" x-text="t('st.in_review')"></span><span class="chip nodot chip-violet" x-text="t('cc.'+w.cls)"></span><span x-show="w.fast" class="chip chip-red nodot" x-text="t('fast')"></span></div>
+      <h2 class="text-[22px] font-bold mt-1" x-text="dtitle(w.doc)"></h2>
+      <div class="text-[13px] muted mt-1 flex flex-wrap gap-x-4 gap-y-1"><span><span x-text="t('submittedBy')"></span> <b class="text-2" x-text="uname(w.author)"></b> · <span x-text="fmtDate(w.submitted)"></span></span><span><span x-text="t('w.step')"></span> <b class="text-2" x-text="w.stepNo+'/'+w.steps+' — '+L(w,'step')"></b></span></div>
+    </div>
+    <div class="text-center px-4 py-3 rounded-2xl" :class="days(w.due)<0?'bg-[var(--danger-soft)]':'bg-[var(--warning-soft)]'"><div class="text-[11.5px] font-semibold muted" x-text="t('slaLeft')"></div><div class="text-[20px] font-bold" :class="days(w.due)<0?'c-danger':'c-warning'" x-text="dueLabel(w.due)"></div><div class="text-[11px] muted" x-text="fmtDate(w.due)"></div></div>
+  </section>
+
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4 mt-4">
+    <section class="card min-w-0">
+      <div class="tabs"><template x-for="tb in ['summary','redline','full','comments']"><button class="tab" :class="tab===tb&&'on'" @click="tab=tb"><span x-text="t('t.'+tb)"></span><span x-show="tb==='comments'" class="cnt">3</span></button></template>
+        <div class="flex-1"></div><div class="seg my-1.5"><button :class="lang==='en'&&'on'" @click="lang='en'">EN</button><button :class="lang==='ar'&&'on'" @click="lang='ar'">ع</button></div></div>
+      <div class="card-b lg:!p-7" x-show="tab==='summary'">
+        <div class="p-4 rounded-2xl ai-glow"><div class="flex items-center gap-2 mb-2"><span class="ai-label"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('whatChanged')"></span></span><span class="text-[11px] muted" x-text="t('authorApproved')"></span></div>
+          <p class="text-[14px] leading-relaxed" x-text="L(M.versions[4])"></p></div>
+        <div class="grid sm:grid-cols-3 gap-3 mt-5">
+          <div class="p-4 rounded-2xl border border-[var(--border)]"><div class="text-[24px] font-bold c-success">+1</div><div class="text-[12px] muted" x-text="t('added')"></div></div>
+          <div class="p-4 rounded-2xl border border-[var(--border)]"><div class="text-[24px] font-bold c-warning">2</div><div class="text-[12px] muted" x-text="t('modified')"></div></div>
+          <div class="p-4 rounded-2xl border border-[var(--border)]"><div class="text-[24px] font-bold c-violet">2,480</div><div class="text-[12px] muted" x-text="t('reattest')"></div></div>
+        </div>
+        <div class="mt-5"><div class="font-semibold mb-2" x-text="t('mapImpact')"></div><div class="flex flex-wrap gap-2"><span class="tag">CSC-1-4 · <span class="c-success" x-text="t('cov.partial')+' → '+t('cov.full')"></span></span><span class="tag">CSC-2-2</span><span class="tag">ITC-O-03</span></div></div>
+      </div>
+      <div class="card-b lg:!p-7 doc-body" x-show="tab==='redline'" :dir="lang==='ar'?'rtl':'ltr'">
+        <div class="legend mb-4"><span><span class="diff-ins">abc</span> <span x-text="t('ins')"></span></span><span><span class="diff-del">abc</span> <span x-text="t('del')"></span></span></div>
+        <template x-for="c in M.clauses.filter(c=>c.en_new || c.added || c.n.startsWith('3'))"><div class="clause mb-3">
+          <template x-if="c.h"><h2><span class="clause-n" x-text="c.n+'.'"></span> <span x-text="lang==='ar'?c.ar:c.en"></span></h2></template>
+          <template x-if="!c.h"><p class="flex gap-3 p-2 rounded-lg" :class="(c.en_new||c.added)&&'bg-[var(--surface-2)]'"><span class="clause-n shrink-0" x-text="c.n"></span>
+            <span x-html="redline(c)"></span></p></template>
+        </div></template>
+      </div>
+      <div class="card-b lg:!p-7 doc-body" x-show="tab==='full'" :dir="lang==='ar'?'rtl':'ltr'">
+        <template x-for="c in M.clauses"><div><template x-if="c.h"><h2><span class="clause-n" x-text="c.n+'.'"></span> <span x-text="lang==='ar'?c.ar:c.en"></span></h2></template><template x-if="!c.h"><p class="flex gap-3"><span class="clause-n shrink-0" x-text="c.n"></span><span x-text="lang==='ar'?(c.ar_new||c.ar):(c.en_new||c.en)"></span></p></template></div></template>
+      </div>
+      <div class="card-b flex flex-col gap-4" x-show="tab==='comments'">
+        <template x-for="c in comments"><div class="flex gap-3"><span x-html="avatar(c.u,'sm')"></span><div class="flex-1 p-3 rounded-2xl bg-[var(--surface-2)]"><div class="flex items-center gap-2 text-[12.5px]"><b x-text="uname(c.u)"></b><span class="muted" x-text="c.at"></span><span class="tag" x-text="'§'+c.cl"></span></div><div class="text-[13.5px] mt-1" x-text="t(c.k)"></div></div></div></template>
+        <div class="flex gap-2"><input class="input" :placeholder="t('commentPh')"><button class="btn btn-secondary" x-text="t('post')"></button></div>
+      </div>
+    </section>
+
+    <aside class="flex flex-col gap-4">
+      <section class="card xl:sticky xl:top-20">
+        <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'gavel'"></span></span><div class="card-title" x-text="t('decision')"></div></div>
+        <div class="card-b flex flex-col gap-3">
+          <div class="callout text-[12.5px] flex gap-2" style="--info:var(--danger);background:var(--danger-soft)" x-show="sod"><span class="ic c-danger shrink-0" x-icon="'shield-alert'"></span><span x-text="t('sodWarn')"></span></div>
+          <div class="grid grid-cols-2 gap-2">
+            <template x-for="d in decisions"><button class="option-card !p-3 text-start" :class="dec===d.k && 'on'" @click="dec=d.k" :disabled="sod"><span class="ic" :class="d.c" x-icon="d.i"></span><div class="font-semibold text-[13px] mt-1" x-text="t('d.'+d.k)"></div></button></template>
+          </div>
+          <div class="field"><label class="label"><span x-text="t('comment')"></span><span class="req" x-show="['reject','return'].includes(dec)">*</span></label><textarea class="input" :class="err&&'is-err'" x-model="note" :placeholder="t('notePh')"></textarea><span class="err" x-show="err" x-text="t('noteErr')"></span></div>
+          <button class="btn btn-lg w-full" :class="dec==='reject'?'btn-danger':dec==='approve'?'btn-success':'btn-primary'" :disabled="!dec || sod" @click="submit()"><span class="ic" x-icon="'check'"></span><span x-text="t('confirmDec')"></span></button>
+          <button class="btn btn-ghost btn-sm" @click="openModal('delegate')"><span class="ic" x-icon="'user-round-cog'"></span><span x-text="t('delegate')"></span></button>
+          <div class="text-[11.5px] muted text-center" x-text="t('recorded')"></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'route'"></span></span><div class="card-title" x-text="t('tracker')"></div></div>
+        <div class="card-b"><div class="tracker">
+          <template x-for="s in steps"><div class="tr-step" :class="s.s"><div class="tr-dot"><span class="ic" x-icon="s.s==='done'?'check':s.s==='cur'?'clock':'circle'"></span></div>
+            <div class="pt-0.5"><div class="font-semibold text-[13px]" x-text="t(s.l)"></div><div class="text-[12px] muted flex items-center gap-1.5 mt-0.5"><span x-html="avatar(s.u,'sm')"></span><span x-text="uname(s.u)"></span></div><div class="text-[11.5px] muted mt-0.5" x-text="s.at"></div></div></div></template>
+        </div></div>
+      </section>
+    </aside>
+  </div>
+</div>
+<template x-if="$store.app.modal==='delegate'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-navy"><span class="ic" x-icon="'user-round-cog'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('delegate')"></div><div class="text-[12.5px] muted" x-text="t('delD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b"><div class="field"><label class="label"><span x-text="t('delTo')"></span><span class="req">*</span></label><select class="input"><option value="" x-text="t('w.select')"></option><option x-text="uname('u35')"></option><option x-text="uname('u06')"></option></select></div><div class="field"><label class="label" x-text="t('comment')"></label><input class="input" :placeholder="t('delPh')"></div></div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('toast.done'))" x-text="t('delegate')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  fast: ['Fast-track', 'عاجل'], submittedBy: ['Submitted by', 'أرسلها'], slaLeft: ['SLA', 'المهلة'],
+  't.summary': ['Change summary', 'ملخص التغيير'], 't.redline': ['Redline vs v3.1', 'المقارنة مع 3.1'], 't.full': ['Full text', 'النص الكامل'], 't.comments': ['Comments', 'التعليقات'],
+  whatChanged: ['What changed', 'ما الذي تغيّر'], authorApproved: ['AI draft · confirmed by author', 'مسودة ذكاء اصطناعي · أكّدها الكاتب'],
+  added: ['clause added', 'بند مضاف'], modified: ['clauses modified', 'بنود معدّلة'], reattest: ['people to re-attest (major)', 'شخص سيعيد الإقرار (جوهري)'], mapImpact: ['Control mapping impact', 'الأثر على ربط الضوابط'],
+  ins: ['Inserted', 'مضاف'], del: ['Deleted', 'محذوف'],
+  c1: ['Should 3.5 also cover AI browser extensions?', 'هل يجب أن يشمل البند 3.5 إضافات الذكاء الاصطناعي في المتصفح؟'], c2: ['Yes — will add in v4.1 to keep this release focused.', 'نعم — سأضيفها في 4.1 للحفاظ على تركيز هذا الإصدار.'], c3: ['1 hour matches the incident procedure. Good.', 'ساعة واحدة تتوافق مع إجراء الحوادث. جيد.'],
+  commentPh: ['Add a comment, use @ to mention', 'أضف تعليقاً، استخدم @ للإشارة'], post: ['Post', 'نشر'],
+  decision: ['Your decision', 'قرارك'], 'd.approve': ['Approve', 'اعتماد'], 'd.return': ['Return for changes', 'إعادة للتعديل'], 'd.info': ['Request info', 'طلب معلومات'], 'd.reject': ['Reject', 'رفض'],
+  comment: ['Comment', 'تعليق'], notePh: ['e.g. Approved. Please align clause 3.6 with the incident procedure.', 'مثال: معتمد. يرجى مواءمة البند 3.6 مع إجراء الحوادث.'], noteErr: ['A comment is required to reject or return.', 'التعليق مطلوب عند الرفض أو الإعادة.'],
+  confirmDec: ['Submit decision', 'إرسال القرار'], delegate: ['Delegate task', 'تفويض المهمة'], recorded: ['Your decision is recorded with the version hash and cannot be changed.', 'يُسجَّل قرارك مع بصمة الإصدار ولا يمكن تغييره.'],
+  sodWarn: ['You edited this version, so you cannot approve it (segregation of duties).', 'قمت بتعديل هذا الإصدار، لذلك لا يمكنك اعتماده (فصل المهام).'],
+  tracker: ['Workflow', 'مسار الاعتماد'], 's.sub': ['Submitted', 'الإرسال'], 's.mgr': ['Owner manager', 'مدير المالك'], 's.leg': ['Legal review', 'المراجعة القانونية'], 's.cmp': ['Compliance sign-off', 'اعتماد الالتزام'],
+  delD: ['The delegate must be eligible and not an editor of this version', 'يجب أن يكون المفوَّض مؤهلاً وليس محرراً لهذا الإصدار'], delTo: ['Delegate to', 'التفويض إلى'], delPh: ['e.g. On leave until 10 Dec', 'مثال: في إجازة حتى 10 ديسمبر'],
+  doneOk: ['Decision recorded — workflow advanced', 'تم تسجيل القرار — تقدّم المسار']
+});
+function page() {
+  return {
+    tab: 'summary', lang: isAr() ? 'ar' : 'en', dec: '', note: '', err: false,
+    get w() { return M.workflowTasks.find(x => x.id === qs('id')) || M.workflowTasks[0]; },
+    get sod() { return me().id === this.w.author; },
+    decisions: [{ k: 'approve', i: 'circle-check', c: 'c-success' }, { k: 'return', i: 'undo-2', c: 'c-warning' }, { k: 'info', i: 'message-circle-question', c: 'c-info' }, { k: 'reject', i: 'circle-x', c: 'c-danger' }],
+    comments: [{ u: 'u06', at: '2d', cl: '3.5', k: 'c1' }, { u: 'u03', at: '2d', cl: '3.5', k: 'c2' }, { u: 'u14', at: '1d', cl: '3.6', k: 'c3' }],
+    get steps() { return [{ l: 's.sub', u: this.w.author, s: 'done', at: fmtDate(this.w.submitted, 'short') }, { l: 's.mgr', u: 'u14', s: 'done', at: fmtDate('2026-11-30', 'short') }, { l: 's.leg', u: 'u04', s: 'cur', at: dueLabel(this.w.due) }, { l: 's.cmp', u: 'u06', s: '', at: '—' }]; },
+    redline(c) {
+      const ar = this.lang === 'ar';
+      if (c.added) return '<span class="diff-ins">' + (ar ? c.ar : c.en) + '</span>';
+      if (!c.en_new) return ar ? c.ar : c.en;
+      const a = (ar ? c.ar : c.en).split(' '), b = (ar ? c.ar_new : c.en_new).split(' ');
+      let i = 0; while (i < a.length && a[i] === b[i]) i++;
+      let j = 0; while (j < a.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+      return a.slice(0, i).join(' ') + ' <span class="diff-del">' + a.slice(i, a.length - j).join(' ') + '</span> <span class="diff-ins">' + b.slice(i, b.length - j).join(' ') + '</span> ' + a.slice(a.length - j).join(' ');
+    },
+    submit() { if (['reject', 'return'].includes(this.dec) && !this.note.trim()) { this.err = true; return; } this.err = false; toast(t('doneOk')); setTimeout(() => go('approvals.html'), 1200); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

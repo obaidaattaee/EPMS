@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workflow designer · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="workflow">
+<div class="page !max-w-none">
+  <section class="card px-4 py-3 flex flex-wrap items-center gap-3">
+    <a href="workflows.html" class="icon-btn"><span class="ic flip-rtl" x-icon="'arrow-left'"></span></a>
+    <div class="flex-1"><div class="font-bold text-[16px]" x-text="t('name')"></div><div class="text-[12px] muted" x-text="t('meta')"></div></div>
+    <span class="chip chip-amber" x-text="t('draftV')"></span>
+    <button class="btn btn-secondary btn-sm" @click="toast(t('tested'),'info')"><span class="ic" x-icon="'play'"></span><span x-text="t('test')"></span></button>
+    <button class="btn btn-primary btn-sm" @click="toast(t('published'))"><span class="ic" x-icon="'upload'"></span><span x-text="t('publish')"></span></button>
+  </section>
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-4 mt-4">
+    <section class="card canvas-grid overflow-auto" style="min-height:620px">
+      <div class="flex flex-col items-center gap-0 py-8 min-w-[640px]">
+        <div class="px-4 py-2 rounded-full bg-[var(--success)] text-white text-[12.5px] font-bold flex items-center gap-2"><span class="ic" x-icon="'play'"></span><span x-text="t('start')"></span></div>
+        <div class="w-0.5 h-8 bg-[var(--border-strong)]"></div>
+        <template x-for="(n,i) in nodes"><div class="flex flex-col items-center">
+          <template x-if="n.kind==='step'"><div class="wf-node" :class="sel===i&&'on'" @click="sel=i">
+            <div class="flex items-center gap-2"><span class="tile sm t-navy"><span class="ic" x-icon="n.icon"></span></span><div><div class="font-bold text-[13px]" x-text="t(n.l)"></div><div class="text-[11.5px] muted" x-text="t(n.who)"></div></div></div>
+            <div class="flex gap-1.5 mt-2"><span class="tag"><span class="ic" x-icon="'timer'"></span><span x-text="n.sla+' d'"></span></span><span class="tag" x-show="n.esc"><span class="ic" x-icon="'arrow-up-circle'"></span><span x-text="t('esc')"></span></span></div></div></template>
+          <template x-if="n.kind==='par'"><div class="flex flex-col items-center">
+            <div class="px-3 py-1 rounded-full bg-[var(--violet-soft)] text-[var(--violet-ink)] text-[11.5px] font-bold flex items-center gap-1.5"><span class="ic" x-icon="'git-fork'"></span><span x-text="t('par')"></span></div>
+            <div class="flex gap-6 mt-3 relative"><div class="absolute -top-1.5 start-[90px] end-[90px] h-0.5 bg-[var(--border-strong)]"></div>
+              <template x-for="(b,bi) in n.branches"><div class="wf-node !min-w-[180px]" :class="sel===i+'-'+bi&&'on'" @click="sel=i+'-'+bi"><div class="flex items-center gap-2"><span class="tile sm t-violet"><span class="ic" x-icon="b.icon"></span></span><div><div class="font-bold text-[13px]" x-text="t(b.l)"></div><div class="text-[11.5px] muted" x-text="t(b.who)"></div></div></div><span class="tag mt-2"><span class="ic" x-icon="'timer'"></span><span x-text="b.sla+' d'"></span></span></div></template></div></div></template>
+          <template x-if="n.kind==='cond'"><div class="flex flex-col items-center">
+            <div class="w-44 h-14 grid place-items-center text-center text-[11.5px] font-bold text-[#0B1B3F]" style="background:#E7CF7A;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"><span x-text="t(n.l)"></span></div>
+            <div class="flex gap-10 text-[11px] font-semibold mt-1"><span class="c-success" x-text="t('yes')"></span><span class="muted" x-text="t('no')"></span></div></div></template>
+          <div class="w-0.5 h-8 bg-[var(--border-strong)]"></div>
+        </div></template>
+        <button class="w-9 h-9 rounded-full border-2 border-dashed border-[var(--brand)] c-brand grid place-items-center bg-[var(--surface)]" @click="toast(t('addStep'),'info')"><span class="ic" x-icon="'plus'"></span></button>
+        <div class="w-0.5 h-8 bg-[var(--border-strong)]"></div>
+        <div class="px-4 py-2 rounded-full bg-[#0B1B3F] text-white text-[12.5px] font-bold flex items-center gap-2"><span class="ic" x-icon="'flag'"></span><span x-text="t('end')"></span></div>
+      </div>
+    </section>
+    <aside class="card h-fit xl:sticky xl:top-20">
+      <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'settings-2'"></span></span><div class="flex-1"><div class="card-title" x-text="t('inspector')"></div><div class="card-sub" x-text="t('inspectorD')"></div></div></div>
+      <div class="card-b flex flex-col gap-4">
+        <div class="field"><label class="label" x-text="t('stepName')"></label><input class="input" :value="t('s3')"></div>
+        <div class="field"><label class="label" x-text="t('assignee')"></label><div class="seg w-full flex-wrap"><template x-for="a in ['user','role','head','group']"><button class="flex-1" :class="at===a&&'on'" @click="at=a" x-text="t('a.'+a)"></button></template></div></div>
+        <div class="field"><label class="label" x-text="t('who')"></label><select class="input"><option x-text="t('legal')"></option></select></div>
+        <div class="field"><label class="label" x-text="t('rule')"></label><select class="input"><option x-text="t('r.all')"></option><option x-text="t('r.any')"></option><option x-text="t('r.q')"></option></select></div>
+        <div class="grid grid-cols-2 gap-3"><div class="field"><label class="label" x-text="t('sla')"></label><input type="number" class="input" value="3"></div><div class="field"><label class="label" x-text="t('escAfter')"></label><input type="number" class="input" value="2"></div></div>
+        <div class="field"><label class="label" x-text="t('escTo')"></label><select class="input"><option x-text="t('mgr')"></option></select></div>
+        <label class="flex items-center gap-3"><input type="checkbox" class="switch" checked><span class="text-[13px]" x-text="t('sod')"></span></label>
+      </div>
+    </aside>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  name: ['Policy — major change', 'سياسة — تغيير جوهري'], meta: ['Applies to: Policy · change class Major · 2 in flight on v3', 'ينطبق على: سياسة · تغيير جوهري · 2 قيد التنفيذ على الإصدار 3'], draftV: ['Draft v4', 'مسودة الإصدار 4'],
+  test: ['Simulate', 'محاكاة'], tested: ['Simulation: 4 steps, est. 9 working days', 'المحاكاة: 4 خطوات، تقديرياً 9 أيام عمل'], publish: ['Publish v4', 'نشر الإصدار 4'], published: ['Workflow v4 published — new submissions only', 'نُشر الإصدار 4 — للطلبات الجديدة فقط'],
+  start: ['Submitted', 'الإرسال'], end: ['Approved', 'معتمد'], par: ['Parallel · all must approve', 'متوازٍ · يجب أن يعتمد الجميع'], yes: ['Yes', 'نعم'], no: ['No', 'لا'], esc: ['Escalation', 'تصعيد'], addStep: ['Pick a step type to add', 'اختر نوع الخطوة للإضافة'],
+  s1: ['Owner manager approval', 'اعتماد مدير المالك'], s2: ['Classification = Restricted?', 'التصنيف = مقيّد؟'], s3: ['Legal review', 'المراجعة القانونية'], s4: ['Security review', 'المراجعة الأمنية'], s5: ['Compliance sign-off', 'اعتماد الالتزام'], s6: ['Executive approval', 'اعتماد الإدارة العليا'],
+  wh1: ['Org-unit head (from hierarchy)', 'رئيس الإدارة (من الهيكل)'], wh3: ['Role: Legal Counsel', 'دور: المستشار القانوني'], wh4: ['Group: Security Architecture', 'مجموعة: البنية الأمنية'], wh5: ['Role: Compliance Officer', 'دور: مسؤول الالتزام'], wh6: ['User: CEO', 'مستخدم: الرئيس التنفيذي'],
+  inspector: ['Step settings', 'إعدادات الخطوة'], inspectorD: ['Click any step on the canvas', 'انقر أي خطوة في اللوحة'], stepName: ['Step name', 'اسم الخطوة'], assignee: ['Assignee type', 'نوع المُسند إليه'],
+  'a.user': ['User', 'مستخدم'], 'a.role': ['Role', 'دور'], 'a.head': ['Unit head', 'رئيس إدارة'], 'a.group': ['Group', 'مجموعة'], who: ['Assignee', 'المُسند إليه'], legal: ['Legal Counsel', 'المستشار القانوني'],
+  rule: ['Completion rule', 'قاعدة الإكمال'], 'r.all': ['All must approve', 'يجب أن يعتمد الجميع'], 'r.any': ['Any one approves', 'يكفي اعتماد واحد'], 'r.q': ['Quorum (2 of 3)', 'نصاب (2 من 3)'],
+  sla: ['SLA (days)', 'المهلة (أيام)'], escAfter: ['Escalate after (days)', 'التصعيد بعد (أيام)'], escTo: ['Escalate to', 'التصعيد إلى'], mgr: ["Assignee's manager", 'مدير المُسند إليه'], sod: ['Block authors/editors from approving', 'منع الكتّاب/المحررين من الاعتماد']
+});
+function page() {
+  return { sel: 2, at: 'role',
+    nodes: [{ kind: 'step', l: 's1', who: 'wh1', icon: 'user-round-check', sla: 3, esc: true }, { kind: 'cond', l: 's2' }, { kind: 'par', branches: [{ l: 's3', who: 'wh3', icon: 'scale', sla: 3 }, { l: 's4', who: 'wh4', icon: 'shield', sla: 3 }] }, { kind: 'step', l: 's5', who: 'wh5', icon: 'badge-check', sla: 2, esc: true }, { kind: 'step', l: 's6', who: 'wh6', icon: 'crown', sla: 5 }] };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

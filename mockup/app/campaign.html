@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campaign · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="campaign">
+<div class="page">
+  <section class="hero fade-in">
+    <div class="flex flex-col lg:flex-row gap-6 lg:items-center">
+      <div x-html="ring(rate,{size:150,stroke:14,color:'#E7CF7A',track:'rgba(255,255,255,.14)',light:true,sub:t('ack')})"></div>
+      <div class="flex-1">
+        <div class="text-[12px] uppercase tracking-wider text-[#E7CF7A] font-semibold" x-text="t('nav.campaign')"></div>
+        <div class="text-[26px] font-bold" x-text="L(c)"></div>
+        <div class="text-[#C9D5EE] text-[13px] mt-1" x-text="t('meta',{d:c.docs.length,n:num(c.audience),s:fmtDate(c.start),e:fmtDate(c.due)})"></div>
+        <div class="flex flex-wrap gap-2 mt-4"><template x-for="d in c.docs"><a :href="'document.html?id='+d" class="tag !bg-white/10 !text-white hover:!bg-white/20 ltr" x-text="d"></a></template></div>
+      </div>
+      <div class="flex lg:flex-col gap-2"><button class="btn btn-gold" @click="toast(t('toast.reminded'))"><span class="ic" x-icon="'bell-ring'"></span><span x-text="t('remind')"></span></button><button class="btn btn-glass" @click="exportX()"><span class="ic" x-icon="'file-down'"></span><span x-text="t('evidence')"></span></button></div>
+    </div>
+  </section>
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <section class="card">
+      <div class="card-h no-b"><span class="tile t-violet"><span class="ic" x-icon="'filter'"></span></span><div class="flex-1"><div class="card-title" x-text="t('funnel')"></div><div class="card-sub" x-text="t('funnelD')"></div></div></div>
+      <div class="card-b"><div class="funnel">
+        <template x-for="(f,i) in funnel"><div class="fs" :style="'width:'+(100-i*12)+'%;background:'+f.c"><span x-text="t(f.l)"></span><span class="num" x-text="num(f.n)+' · '+Math.round(f.n/c.assigned*100)+'%'"></span></div></template>
+      </div><div class="text-[12px] muted mt-4 text-center" x-text="t('dropNote')"></div></div>
+    </section>
+    <section class="card xl:col-span-2">
+      <div class="card-h no-b"><span class="tile t-green"><span class="ic" x-icon="'trending-up'"></span></span><div class="flex-1"><div class="card-title" x-text="t('daily')"></div><div class="card-sub" x-text="t('dailyD')"></div></div></div>
+      <div class="card-b"><div class="chart-box" style="height:260px"><canvas x-chart="daily()"></canvas></div></div>
+    </section>
+  </div>
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4">
+    <section class="card">
+      <div class="card-h no-b"><span class="tile t-teal"><span class="ic" x-icon="'building-2'"></span></span><div class="flex-1"><div class="card-title" x-text="t('byDept')"></div><div class="card-sub" x-text="t('byDeptD')"></div></div></div>
+      <div class="card-b flex flex-col gap-2.5">
+        <template x-for="d in depts"><div class="flex items-center gap-3"><span class="w-36 text-[12.5px] truncate" x-text="unit(d.unit)"></span><div class="bar flex-1 thick stack"><span class="bg-success" :style="'width:'+d.a+'%'"></span><span class="bg-warning" :style="'width:'+d.p+'%'"></span><span class="bg-danger" :style="'width:'+d.o+'%'"></span></div><span class="w-10 text-end text-[12px] font-bold num" x-text="d.a+'%'"></span></div></template>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-h"><span class="tile t-red"><span class="ic" x-icon="'user-x'"></span></span><div class="flex-1"><div class="card-title" x-text="t('non')"></div><div class="card-sub" x-text="t('nonD')"></div></div><button class="btn btn-secondary btn-sm" @click="toast(t('escalated'))"><span class="ic" x-icon="'arrow-up-circle'"></span><span x-text="t('escalate')"></span></button></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('w.name')"></th><th class="hidden md:table-cell" x-text="t('w.department')"></th><th x-text="t('pend')"></th><th x-text="t('w.status')"></th></tr></thead>
+        <tbody><template x-for="(u,i) in M.users.slice(12,20)"><tr><td><div class="flex items-center gap-2"><span x-html="avatar(u.id,'sm')"></span><span class="strong" x-text="L(u,'name')"></span></div></td><td class="hidden md:table-cell" x-text="unit(u.unit)"></td><td x-text="(i%3)+1+'/'+c.docs.length"></td><td><span class="chip" :class="i%3===0?'chip-red':'chip-amber'" x-text="i%3===0?t('st.overdue'):t('st.in_progress')"></span></td></tr></template></tbody></table></div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  ack: ['acknowledged', 'أقرّوا'], meta: ['{d} documents · {n} people · {s} → {e}', '{d} وثائق · {n} شخص · {s} ← {e}'], remind: ['Remind non-completers', 'تذكير غير المنجزين'], evidence: ['Export evidence', 'تصدير الأدلة'],
+  funnel: ['Completion funnel', 'قمع الإنجاز'], funnelD: ['From assignment to acknowledgment', 'من الإسناد حتى الإقرار'], 'f.as': ['Assigned', 'مُسند'], 'f.op': ['Opened', 'فُتح'], 'f.rd': ['Read fully', 'قُرئ كاملاً'], 'f.ak': ['Acknowledged', 'تم الإقرار'],
+  dropNote: ['Biggest drop: opened → read. Consider shorter summaries.', 'أكبر انخفاض: من الفتح إلى القراءة. فكّر في ملخصات أقصر.'],
+  daily: ['Daily acknowledgments', 'الإقرارات اليومية'], dailyD: ['New acknowledgments per day and cumulative completion', 'الإقرارات الجديدة يومياً والإنجاز التراكمي'], perDay: ['Per day', 'يومياً'], cum: ['Cumulative %', 'التراكمي %'],
+  byDept: ['Completion by department', 'الإنجاز حسب الإدارة'], byDeptD: ['Completed · in progress · overdue', 'مكتمل · قيد التنفيذ · متأخر'],
+  non: ['Not yet completed', 'لم يُنجزوا بعد'], nonD: ['People with pending documents in this campaign', 'أشخاص لديهم وثائق معلّقة في الحملة'], escalate: ['Escalate to managers', 'تصعيد للمدراء'], escalated: ['Escalated to line managers', 'تم التصعيد للمدراء المباشرين'], pend: ['Pending', 'المعلّق']
+});
+function page() {
+  return {
+    get c() { return M.campaigns.find(x => x.id === qs('id')) || M.campaigns[0]; },
+    get rate() { return Math.round(this.c.ack / this.c.assigned * 100); },
+    get funnel() { const c = this.c; return [{ l: 'f.as', n: c.assigned, c: '#1E3A8A' }, { l: 'f.op', n: c.opened, c: '#2563EB' }, { l: 'f.rd', n: c.read, c: '#0EA5E9' }, { l: 'f.ak', n: c.ack, c: '#16A34A' }]; },
+    get depts() { return M.deptAttest.map(d => { const tot = d.done + d.prog + d.over; return { unit: d.unit, a: Math.round(d.done / tot * 100), p: Math.round(d.prog / tot * 100), o: Math.round(d.over / tot * 100) }; }).sort((a, b) => b.a - a.a).slice(0, 8); },
+    daily() {
+      const per = [210, 260, 180, 95, 120, 240, 170, 130, 60, 40, 85, 0, 0, 0, 0, 0, 0, 0].slice(0, 18), labels = per.map((_, i) => fmtDate('2026-11-' + String(15 + i > 30 ? 30 : 15 + i).padStart(2, '0'), 'short'));
+      let s = 0; const cum = per.map(v => { s += v; return Math.round(s / this.c.assigned * 100); });
+      return { type: 'bar', data: { labels: labels.slice(0, 18), datasets: [{ type: 'bar', label: t('perDay'), data: per, backgroundColor: hexA('#1E3A8A', .8), borderRadius: 5, yAxisID: 'y' }, { type: 'line', label: t('cum'), data: cum, borderColor: '#C9A227', borderWidth: 2.5, tension: .35, pointRadius: 0, yAxisID: 'y1' }] },
+        options: { plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true }, y1: { position: 'right', max: 100, grid: { display: false }, ticks: { callback: v => v + '%' } } } } };
+    }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

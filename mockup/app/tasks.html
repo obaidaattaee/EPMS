@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Tasks · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="tasks">
+<div class="page">
+
+  <!-- Hero -->
+  <section class="hero fade-in">
+    <div class="flex flex-col lg:flex-row lg:items-center gap-6">
+      <div class="flex-1 min-w-0">
+        <div class="text-[13px] text-[#C9D5EE] flex items-center gap-2 flex-wrap">
+          <span class="ic" x-icon="'calendar'"></span><span x-text="fmtDate(M.TODAY,'long')"></span><span class="opacity-50">•</span><span x-text="hijri()"></span>
+        </div>
+        <h2 class="text-[26px] lg:text-[30px] font-bold mt-1.5 leading-tight" x-text="greet()"></h2>
+        <p class="text-[#C9D5EE] mt-1 text-[14px]" x-text="heroLine()"></p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
+          <template x-for="s in heroStats"><a :href="s.href" class="hero-stat block">
+            <div class="flex items-center justify-between"><span class="v num" x-text="s.v"></span><span class="ic opacity-70" x-icon="s.icon"></span></div>
+            <div class="l" x-text="s.l"></div></a></template>
+        </div>
+      </div>
+      <div class="flex lg:flex-col items-center gap-4 lg:ps-6 lg:border-s border-white/10">
+        <div x-html="ring(myRate, {size:132, stroke:12, color:'#E7CF7A', track:'rgba(255,255,255,.14)', light:true, sub:t('ringSub')})"></div>
+        <div class="text-[12.5px] text-[#C9D5EE] max-w-[180px] lg:text-center" x-text="t('ringNote')"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <!-- Task table -->
+    <section class="card xl:col-span-2 fade-in">
+      <div class="card-h">
+        <span class="tile t-navy"><span class="ic" x-icon="'list-checks'"></span></span>
+        <div class="flex-1 min-w-0"><div class="card-title"><span x-text="t('nav.tasks')"></span><span class="card-count num" x-text="'· '+allTasks.length"></span></div><div class="card-sub" x-text="t('tasksSub')"></div></div>
+      </div>
+      <div class="tabs">
+        <template x-for="tb in tabs" :key="tb.id">
+          <button class="tab" :class="tab===tb.id && 'on'" @click="tab=tb.id" x-show="tb.count>0 || tb.id==='all'"><span class="ic" x-icon="tb.icon"></span><span x-text="t(tb.l)"></span><span class="cnt" x-text="tb.count"></span></button>
+        </template>
+      </div>
+      <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(5)"></div></template>
+      <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+      <template x-if="$store.app.st==='empty' || ($store.app.st==='ready' && !shown.length)"><div class="state">
+        <div x-html="ART.done"></div><div class="st-t" x-text="t('allDone.t')"></div><div class="st-d" x-text="t('allDone.d')"></div></div></template>
+      <template x-if="$store.app.st==='ready' && shown.length"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th x-text="t('w.document')"></th><th class="hidden md:table-cell" x-text="t('col.task')"></th><th x-text="t('w.due')"></th><th class="hidden sm:table-cell" x-text="t('w.status')"></th><th></th></tr></thead>
+        <tbody><template x-for="k in shown" :key="k.key"><tr class="cursor-pointer" @click="go(k.href)">
+          <td class="max-w-[340px]"><div class="flex items-center gap-3 min-w-0">
+            <span class="tile sm" :class="k.tone"><span class="ic" x-icon="k.icon"></span></span>
+            <div class="min-w-0"><div class="strong truncate" x-text="k.title" :title="k.title"></div><div class="text-[11.5px] muted flex gap-2 items-center"><span class="id" x-text="k.id"></span><span x-show="k.sub" class="truncate" x-text="k.sub"></span></div></div></div></td>
+          <td class="hidden md:table-cell"><span class="tag" x-text="t(k.kind)"></span></td>
+          <td><div class="flex items-center gap-1.5" :class="dueTone(k.due)"><span class="ic" x-icon="days(k.due)<0 ? 'flag' : 'clock'"></span><span class="font-semibold text-[12.5px]" x-text="dueLabel(k.due)"></span></div><div class="text-[11px] muted" x-text="fmtDate(k.due)"></div></td>
+          <td class="hidden sm:table-cell"><span class="chip" :class="stc(k.status)" x-text="t('st.'+k.status)"></span></td>
+          <td class="text-end"><a :href="k.href" class="btn btn-sm" :class="days(k.due)<0 ? 'btn-primary' : 'btn-secondary'" @click.stop><span x-text="t(k.cta)"></span><span class="ic flip-rtl" x-icon="'arrow-right'"></span></a></td>
+        </tr></template></tbody></table></div></template>
+    </section>
+
+    <!-- Right column -->
+    <div class="flex flex-col gap-4">
+      <section class="card fade-in" x-show="campaigns.length">
+        <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'megaphone'"></span></span><div class="flex-1"><div class="card-title" x-text="t('myCampaigns')"></div><div class="card-sub" x-text="t('myCampaignsSub')"></div></div></div>
+        <div class="card-b flex flex-col gap-4">
+          <template x-for="c in campaigns"><div class="flex items-center gap-4">
+            <div x-html="ring(c.mine, {size:64, stroke:7, color: c.mine===100?'var(--success)':'var(--brand)'})"></div>
+            <div class="min-w-0 flex-1"><div class="font-semibold text-[13.5px] truncate" x-text="L(c)"></div>
+              <div class="text-[12px] muted" x-text="t('docsDone',{a:c.doneDocs, b:c.docs.length})"></div>
+              <div class="text-[12px] font-semibold mt-0.5" :class="dueTone(c.due)" x-text="dueLabel(c.due)"></div></div>
+          </div></template>
+        </div>
+      </section>
+
+      <section class="card fade-in ai-glow">
+        <div class="card-b">
+          <div class="flex items-center gap-3"><span class="tile t-violet"><span class="ic" x-icon="'sparkles'"></span></span><div><div class="card-title" x-text="t('askTitle')"></div><div class="card-sub" x-text="t('ai.sub')"></div></div></div>
+          <form class="mt-4 flex gap-2" @submit.prevent="$store.app.ai=true"><input class="input" :placeholder="t('ai.placeholder')" @focus="$store.app.ai=true"><button class="btn btn-primary !px-3"><span class="ic flip-rtl" x-icon="'send-horizontal'"></span></button></form>
+          <div class="flex flex-wrap gap-2 mt-3"><template x-for="x in M.qa.slice(0,3)"><button class="tag hover:bg-[var(--brand-soft)] !h-auto py-1.5 text-start" @click="$store.app.ai=true" x-text="L(x,'q')"></button></template></div>
+        </div>
+      </section>
+
+      <section class="card fade-in">
+        <div class="card-h"><span class="tile t-sky"><span class="ic" x-icon="'radio'"></span></span><div class="flex-1"><div class="card-title" x-text="t('updates')"></div><div class="card-sub" x-text="t('updatesSub')"></div></div></div>
+        <div class="card-b !py-2">
+          <template x-for="u in updates"><a :href="'document.html?id='+u.id" class="flex items-center gap-3 py-2.5 border-b border-[var(--border)] last:border-0">
+            <span class="tile sm" :class="cat(u.cat).tone"><span class="ic" x-icon="cat(u.cat).icon"></span></span>
+            <div class="min-w-0 flex-1"><div class="text-[13px] font-semibold truncate" x-text="dtitle(u.id)"></div><div class="text-[11.5px] muted"><span x-text="'v'+u.version"></span> · <span x-text="fmtDate(u.effective)"></span></div></div>
+            <span class="chip chip-navy nodot" x-show="days(u.effective) > -60" x-text="t('new')"></span></a></template>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'hello.m': ['Good morning, {n}', 'صباح الخير، {n}'],
+  'heroLine': ['You have {a} items needing your attention — {b} overdue.', 'لديك {a} عناصر تحتاج انتباهك — منها {b} متأخر.'],
+  'heroClear': ['You are all caught up. Nice work!', 'أنجزت كل مهامك. عمل رائع!'],
+  'hs.attest': ['To acknowledge', 'بانتظار الإقرار'], 'hs.overdue': ['Overdue', 'متأخرة'], 'hs.approve': ['To approve', 'بانتظار اعتمادي'],
+  'hs.campaigns': ['Active campaigns', 'حملات نشطة'], 'hs.done': ['Done this year', 'أُنجزت هذا العام'], 'hs.reviews': ['Reviews due (90 d)', 'مراجعات خلال 90 يوماً'],
+  'hs.drafts': ['My drafts', 'مسوداتي'], 'hs.team': ['Team completion', 'إنجاز الفريق'], 'hs.publish': ['Ready to publish', 'جاهزة للنشر'],
+  'ringSub': ['my compliance', 'التزامي'], 'ringNote': ['Share of documents assigned to you that you have acknowledged.', 'نسبة الوثائق المسندة إليك التي أقررت بها.'],
+  'tasksSub': ['Everything waiting for you, sorted by due date', 'كل ما ينتظرك مرتباً حسب تاريخ الاستحقاق'],
+  'tab.all': ['All', 'الكل'], 'tab.attest': ['Read & acknowledge', 'قراءة وإقرار'], 'tab.approve': ['Approve', 'اعتماد'], 'tab.review': ['Review', 'مراجعة'], 'tab.exc': ['Exceptions', 'استثناءات'], 'tab.publish': ['Publish', 'نشر'],
+  'col.task': ['Task', 'المهمة'], 'k.attest': ['Acknowledge', 'إقرار'], 'k.approve': ['Approve', 'اعتماد'], 'k.review': ['Periodic review', 'مراجعة دورية'], 'k.exc': ['Exception decision', 'قرار استثناء'], 'k.publish': ['Publish', 'نشر'],
+  'cta.read': ['Read', 'اقرأ'], 'cta.review': ['Review', 'راجع'], 'cta.decide': ['Decide', 'قرّر'], 'cta.publish': ['Publish', 'انشر'],
+  'allDone.t': ['You\'re all caught up', 'لا توجد مهام معلّقة'], 'allDone.d': ['New tasks will appear here as soon as they are assigned to you.', 'ستظهر المهام الجديدة هنا فور إسنادها إليك.'],
+  'myCampaigns': ['My campaigns', 'حملاتي'], 'myCampaignsSub': ['Grouped acknowledgments with one due date', 'إقرارات مجمّعة بموعد واحد'],
+  'docsDone': ['{a} of {b} documents acknowledged', '{a} من {b} وثائق تم الإقرار بها'],
+  'askTitle': ['Ask the policy assistant', 'اسأل مساعد السياسات'],
+  'updates': ['Recent updates', 'آخر التحديثات'], 'updatesSub': ['Newly published versions that apply to you', 'إصدارات منشورة حديثاً تخصّك'], 'new': ['New', 'جديد']
+});
+function page() {
+  return {
+    tab: 'all',
+    get r() { return this.$store.app.role; },
+    greet() { return t('hello.m', { n: L(me(), 'name').split(' ')[0] === 'Dr.' || L(me(), 'name').startsWith('د.') ? L(me(), 'name') : L(me(), 'name').split(' ')[0] }); },
+    get myRate() { const done = M.myHistory.length; return Math.round(done / (done + M.myAttest.length) * 100); },
+    get allTasks() {
+      const r = this.r, out = [];
+      if (can('attest')) M.myAttest.forEach(a => { const d = doc(a.doc); out.push({ key: 'a' + a.doc, id: a.doc, title: L(d, 'title'), sub: 'v' + d.version, kind: 'k.attest', due: a.due, status: days(a.due) < 0 ? 'overdue' : a.status, icon: 'file-check-2', tone: days(a.due) < 0 ? 't-red' : 't-navy', href: 'document.html?id=' + a.doc, cta: 'cta.read', type: 'attest' }); });
+      if (can('approve')) M.workflowTasks.filter(w => w.assignee === me().id).forEach(w => out.push({ key: w.id, id: w.doc + ' v' + w.v, title: dtitle(w.doc), sub: L(w, 'step'), kind: 'k.approve', due: w.due, status: days(w.due) < 0 ? 'overdue' : 'pending', icon: 'stamp', tone: 't-amber', href: 'approval.html?id=' + w.id, cta: 'cta.review', type: 'approve' }));
+      if (can('review')) M.documents.filter(d => d.nextReview && days(d.nextReview) < 30 && (r === 'policy_admin' || d.owner === me().id || d.unit === 'IT')).slice(0, 4).forEach(d => out.push({ key: 'r' + d.id, id: d.id, title: L(d, 'title'), sub: t('w.nextReview'), kind: 'k.review', due: d.nextReview, status: days(d.nextReview) < 0 ? 'overdue' : 'assigned', icon: 'calendar-clock', tone: 't-violet', href: 'reviews.html', cta: 'cta.review', type: 'review' }));
+      if (can('approve.exc')) M.exceptions.filter(e => e.status === 'pending').slice(0, r === 'author' ? 1 : 3).forEach(e => out.push({ key: e.id, id: e.id, title: L(e), sub: dtitle(e.doc), kind: 'k.exc', due: e.start, status: 'pending', icon: 'file-warning', tone: 't-gold', href: 'exception.html?id=' + e.id, cta: 'cta.decide', type: 'exc' }));
+      if (can('publish')) M.documents.filter(d => d.status === 'approved').forEach(d => out.push({ key: 'p' + d.id, id: d.id, title: L(d, 'title'), sub: 'v' + d.version, kind: 'k.publish', due: d.effective, status: 'approved', icon: 'send', tone: 't-green', href: 'publish.html?id=' + d.id, cta: 'cta.publish', type: 'publish' }));
+      return out.sort((a, b) => a.due.localeCompare(b.due));
+    },
+    get tabs() {
+      const c = (ty) => this.allTasks.filter(k => k.type === ty).length;
+      return [{ id: 'all', l: 'tab.all', icon: 'layers', count: this.allTasks.length }, { id: 'attest', l: 'tab.attest', icon: 'file-check-2', count: c('attest') },
+        { id: 'approve', l: 'tab.approve', icon: 'stamp', count: c('approve') }, { id: 'review', l: 'tab.review', icon: 'calendar-clock', count: c('review') },
+        { id: 'exc', l: 'tab.exc', icon: 'file-warning', count: c('exc') }, { id: 'publish', l: 'tab.publish', icon: 'send', count: c('publish') }];
+    },
+    get shown() { return this.$store.app.forced === 'empty' ? [] : this.allTasks.filter(k => this.tab === 'all' || k.type === this.tab); },
+    heroLine() { const n = this.allTasks.length, o = this.allTasks.filter(k => days(k.due) < 0).length; return n ? t('heroLine', { a: n, b: o }) : t('heroClear'); },
+    get heroStats() {
+      const r = this.r, T = this.allTasks, s = [];
+      if (can('attest')) s.push({ v: T.filter(k => k.type === 'attest').length, l: t('hs.attest'), icon: 'file-check-2', href: 'acknowledgments.html' });
+      if (can('approve')) s.push({ v: T.filter(k => k.type === 'approve').length, l: t('hs.approve'), icon: 'stamp', href: 'approvals.html' });
+      if (can('publish')) s.push({ v: T.filter(k => k.type === 'publish').length, l: t('hs.publish'), icon: 'send', href: 'documents.html' });
+      if (can('doc.own')) s.push({ v: M.documents.filter(d => ['draft', 'under_revision'].includes(d.status)).length, l: t('hs.drafts'), icon: 'pen-line', href: 'documents.html' });
+      s.push({ v: T.filter(k => days(k.due) < 0).length, l: t('hs.overdue'), icon: 'flag', href: '#' });
+      if (r === 'manager') s.push({ v: '91%', l: t('hs.team'), icon: 'users-round', href: 'team.html' });
+      s.push({ v: this.campaigns.length, l: t('hs.campaigns'), icon: 'megaphone', href: '#' });
+      s.push({ v: M.myHistory.filter(h => h.at.startsWith('2026')).length, l: t('hs.done'), icon: 'badge-check', href: 'acknowledgments.html' });
+      return s.slice(0, 4);
+    },
+    get campaigns() {
+      if (!can('attest')) return [];
+      return M.campaigns.filter(c => c.status === 'active' && c.id !== 'cp3').map(c => {
+        const doneDocs = c.docs.filter(d => !M.myAttest.find(a => a.doc === d)).length;
+        return Object.assign({}, c, { doneDocs, mine: Math.round(doneDocs / c.docs.length * 100) });
+      });
+    },
+    get updates() { return M.documents.filter(d => d.status === 'published').sort((a, b) => b.effective.localeCompare(a.effective)).slice(0, 5); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

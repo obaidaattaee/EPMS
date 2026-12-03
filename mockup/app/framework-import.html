@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import framework · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="framework-import">
+<div class="page max-w-[1100px]">
+  <section class="card">
+    <div class="stepper"><template x-for="(s,i) in steps"><div class="contents"><div class="step" :class="step===i?'on':step>i?'done':''"><span class="n"><span x-show="step<=i" x-text="i+1"></span><span x-show="step>i" class="ic" x-icon="'check'"></span></span><span class="hidden sm:inline" x-text="t(s)"></span></div><div class="step-line" :class="step>i&&'done'" x-show="i<steps.length-1"></div></div></template></div>
+    <div class="card-b !p-6" x-show="step===0">
+      <div class="grid sm:grid-cols-3 gap-3"><template x-for="f in ['xlsx','csv','oscal']"><div class="option-card text-center" :class="fmt===f&&'on'" @click="fmt=f"><span class="ic mx-auto c-brand" style="width:26px;height:26px" x-icon="f==='oscal'?'file-json':'file-spreadsheet'"></span><div class="font-bold mt-2 uppercase" x-text="f"></div><div class="text-[12px] muted" x-text="t('f.'+f)"></div></div></template></div>
+      <div class="mt-5 border-2 border-dashed border-[var(--border-strong)] rounded-2xl p-8 text-center"><span class="ic mx-auto c-brand" style="width:28px;height:28px" x-icon="'upload'"></span><div class="font-semibold mt-2" x-text="t('drop')"></div><span class="tag mt-3">cloud_controls_v2.xlsx · 48 controls</span></div>
+    </div>
+    <div class="card-b !p-6" x-show="step===1">
+      <div class="text-[13px] muted mb-4" x-text="t('mapD')"></div>
+      <div class="grid gap-2"><template x-for="m in maps"><div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3"><div class="tag !h-10 !px-3 justify-start ltr" x-text="m[0]"></div><span class="ic muted flip-rtl" x-icon="'arrow-right'"></span><select class="input"><option x-text="t(m[1])"></option></select></div></template></div>
+    </div>
+    <div class="card-b !p-6" x-show="step===2">
+      <div class="grid sm:grid-cols-3 gap-3"><div class="p-4 rounded-2xl bg-[var(--success-soft)]"><div class="text-[26px] font-bold c-success">45</div><div class="text-[12.5px]" x-text="t('valid')"></div></div><div class="p-4 rounded-2xl bg-[var(--warning-soft)]"><div class="text-[26px] font-bold c-warning">2</div><div class="text-[12.5px]" x-text="t('dupe')"></div></div><div class="p-4 rounded-2xl bg-[var(--danger-soft)]"><div class="text-[26px] font-bold c-danger">1</div><div class="text-[12.5px]" x-text="t('bad')"></div></div></div>
+      <div class="tbl-wrap mt-4 border border-[var(--border)] rounded-xl"><table class="tbl"><thead><tr><th x-text="t('code')"></th><th x-text="t('domain')"></th><th x-text="t('titleEn')"></th><th x-text="t('titleAr')"></th><th></th></tr></thead>
+        <tbody><template x-for="r in preview"><tr><td><span class="id" x-text="r[0]"></span></td><td x-text="r[1]"></td><td class="max-w-[220px] truncate" x-text="r[2]"></td><td class="max-w-[220px] truncate" dir="rtl" x-text="r[3]"></td><td><span class="chip" :class="r[4]?'chip-green':'chip-red'" x-text="r[4]?'OK':t('missingAr')"></span></td></tr></template></tbody></table></div>
+    </div>
+    <div class="card-b !p-10 text-center" x-show="step===3"><div x-html="ART.done"></div><div class="text-[22px] font-bold mt-2" x-text="t('done')"></div><div class="muted mt-1" x-text="t('doneD')"></div><a href="frameworks.html" class="btn btn-primary mt-5" x-text="t('nav.frameworks')"></a></div>
+    <div class="sticky-bar" x-show="step<3"><button class="btn btn-ghost" @click="step>0?step--:go('frameworks.html')" x-text="step>0?t('w.back'):t('w.cancel')"></button><button class="btn btn-primary" @click="step++" x-text="step===2?t('save'):t('w.next')"></button></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  s1: ['Upload', 'الرفع'], s2: ['Map columns', 'ربط الأعمدة'], s3: ['Validate & preview', 'التحقق والمعاينة'], s4: ['Done', 'تم'],
+  'f.xlsx': ['Spreadsheet template', 'قالب جدول بيانات'], 'f.csv': ['Comma-separated', 'ملف CSV'], 'f.oscal': ['NIST OSCAL catalog', 'كتالوج OSCAL'],
+  drop: ['Drop your framework file here', 'اسحب ملف الإطار هنا'], mapD: ['Match the columns in your file to EPMS fields', 'طابق أعمدة ملفك مع حقول النظام'],
+  'fd.code': ['Control code', 'رمز الضابط'], 'fd.dom': ['Domain', 'المجال'], 'fd.ten': ['Title (English)', 'العنوان (إنجليزي)'], 'fd.tar': ['Title (Arabic)', 'العنوان (عربي)'], 'fd.txt': ['Requirement text', 'نص المتطلب'],
+  valid: ['controls valid', 'ضابطاً صالحاً'], dupe: ['duplicate codes (will update)', 'رموز مكررة (ستُحدَّث)'], bad: ['missing Arabic title (allowed)', 'عنوان عربي مفقود (مسموح)'],
+  code: ['Code', 'الرمز'], domain: ['Domain', 'المجال'], titleEn: ['Title (EN)', 'العنوان (EN)'], titleAr: ['Title (AR)', 'العنوان (AR)'], missingAr: ['No Arabic', 'بدون عربي'],
+  save: ['Save framework', 'حفظ الإطار'], done: ['Framework imported', 'تم استيراد الإطار'], doneD: ['48 controls added in 6 domains. Map documents from the coverage page.', 'أُضيف 48 ضابطاً في 6 مجالات. اربط الوثائق من صفحة التغطية.']
+});
+function page() {
+  return { step: 0, fmt: 'xlsx', steps: ['s1', 's2', 's3', 's4'],
+    maps: [['control_id', 'fd.code'], ['domain', 'fd.dom'], ['title', 'fd.ten'], ['title_ar', 'fd.tar'], ['requirement', 'fd.txt']],
+    preview: [['CCS-1-1', 'Governance', 'Cloud security policy', 'سياسة الأمن السحابي', true], ['CCS-1-2', 'Governance', 'Cloud roles & responsibilities', 'أدوار ومسؤوليات السحابة', true], ['CCS-2-1', 'Data', 'Data residency in region', 'إقامة البيانات داخل المنطقة', true], ['CCS-2-2', 'Data', 'Encryption key management', '', false], ['CCS-3-1', 'Operations', 'Tenant isolation testing', 'اختبار عزل المستأجرين', true]] };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

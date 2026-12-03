@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notifications · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="notifications">
+<div class="page max-w-[1100px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.notifications')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <div class="seg"><button :class="sec==='inbox'&&'on'" @click="sec='inbox'" x-text="t('inbox')"></button><button :class="sec==='prefs'&&'on'" @click="sec='prefs'" x-text="t('prefs')"></button></div></div>
+
+  <section class="card" x-show="sec==='inbox'">
+    <div class="tabs"><template x-for="f in ['all','unread','mentions']"><button class="tab" :class="filter===f&&'on'" @click="filter=f"><span x-text="t('f.'+f)"></span><span class="cnt" x-text="list(f).length"></span></button></template>
+      <div class="flex-1"></div><button class="text-[12.5px] c-brand font-semibold px-3" x-text="t('hdr.markAll')"></button></div>
+    <template x-for="n in list(filter)"><a :href="n.href" class="flex items-center gap-4 px-5 py-4 border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
+      <span class="tile" :class="n.tone"><span class="ic" x-icon="n.icon"></span></span>
+      <div class="flex-1 min-w-0"><div class="text-[14px]" :class="!n.read&&'font-semibold'" x-text="L(n)"></div><div class="text-[12px] muted mt-0.5" x-text="n.at"></div></div>
+      <span class="dot-s bg-brand" x-show="!n.read"></span></a></template>
+  </section>
+
+  <section class="card" x-show="sec==='prefs'">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'sliders-horizontal'"></span></span><div class="flex-1"><div class="card-title" x-text="t('prefs')"></div><div class="card-sub" x-text="t('prefsD')"></div></div></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('cat')"></th><template x-for="c in chans"><th class="text-center"><span class="inline-flex items-center gap-1.5"><span class="ic" x-icon="c.i"></span><span x-text="c.l"></span></span></th></template><th x-text="t('freq')"></th></tr></thead>
+      <tbody><template x-for="r in rows"><tr>
+        <td><div class="strong" x-text="t(r.k)"></div><div class="text-[11.5px] muted" x-show="r.m" x-text="t('mandatory')"></div></td>
+        <template x-for="(c,ci) in chans"><td class="text-center"><input type="checkbox" class="switch" :checked="r.on[ci]" :disabled="r.m && ci<2"></td></template>
+        <td><select class="input input-sm" style="width:auto" :disabled="r.m"><option x-text="t('immediate')"></option><option x-text="t('digest')"></option></select></td>
+      </tr></template></tbody></table></div>
+    <div class="sticky-bar"><span class="text-[12.5px] muted self-center" x-text="t('langNote')"></span><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Everything EPMS told you about, and how you want to hear about it', 'كل ما أبلغك به النظام، وكيف تفضّل أن يصلك'],
+  inbox: ['Inbox', 'الوارد'], prefs: ['Preferences', 'التفضيلات'], 'f.all': ['All', 'الكل'], 'f.unread': ['Unread', 'غير المقروءة'], 'f.mentions': ['Mentions', 'الإشارات'],
+  prefsD: ['Choose channels and frequency per category. Mandatory items cannot be turned off.', 'اختر القنوات والتكرار لكل فئة. لا يمكن إيقاف العناصر الإلزامية.'],
+  cat: ['Category', 'الفئة'], freq: ['Frequency', 'التكرار'], mandatory: ['Mandatory', 'إلزامي'], immediate: ['Immediately', 'فوري'], digest: ['Daily digest', 'ملخص يومي'],
+  'n.att': ['Attestation requests & reminders', 'طلبات الإقرار والتذكيرات'], 'n.app': ['Approval tasks', 'مهام الاعتماد'], 'n.pub': ['New & updated documents', 'وثائق جديدة ومحدّثة'],
+  'n.exc': ['Exception updates', 'تحديثات الاستثناءات'], 'n.ment': ['Mentions & comments', 'الإشارات والتعليقات'], 'n.rev': ['Review reminders', 'تذكيرات المراجعة'],
+  langNote: ['Messages arrive in your preferred language (English).', 'تصلك الرسائل بلغتك المفضلة.']
+});
+function page() {
+  return {
+    sec: qs('section') || 'inbox', filter: 'all',
+    chans: [{ l: 'Email', i: 'mail' }, { l: 'In-app', i: 'bell' }, { l: 'Teams', i: 'message-square' }, { l: 'Push', i: 'smartphone' }],
+    rows: [{ k: 'n.att', m: true, on: [1, 1, 1, 1] }, { k: 'n.app', m: true, on: [1, 1, 1, 1] }, { k: 'n.pub', on: [1, 1, 0, 0] }, { k: 'n.exc', on: [1, 1, 0, 1] }, { k: 'n.ment', on: [0, 1, 1, 1] }, { k: 'n.rev', on: [1, 1, 0, 0] }],
+    list(f) { return M.notifications.filter(n => f === 'all' || (f === 'unread' && !n.read) || (f === 'mentions' && n.icon === 'message-circle')); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Requests · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="requests">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.requests')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4">
+    <nav class="secmenu">
+      <template x-for="s in secs"><a :href="'?section='+s.id" :class="sec===s.id && 'on'" @click.prevent="sec=s.id; history.replaceState(null,'','?section='+s.id)" x-show="s.id!=='exceptions' || can('request')">
+        <span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t(s.l)"></span><span class="d block" x-text="t(s.d)"></span></span><span class="n" x-text="s.n"></span></a></template>
+    </nav>
+    <section class="card min-w-0" x-show="sec==='exceptions'">
+      <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'file-warning'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('myExc')"></span><span class="card-count" x-text="'· '+mine.length"></span></div><div class="card-sub" x-text="t('myExcD')"></div></div></div>
+      <div x-html="ui.toolbar({add:'newExc', noFilter:true})"></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th x-text="t('w.id')"></th><th x-text="t('w.title')"></th><th class="hidden md:table-cell" x-text="t('w.document')"></th><th x-text="t('w.risk')"></th><th class="hidden md:table-cell" x-text="t('w.expiry')"></th><th x-text="t('w.status')"></th></tr></thead>
+        <tbody><template x-for="e in mine"><tr class="cursor-pointer" @click="go('exception.html?id='+e.id)">
+          <td><span class="id" x-text="e.id"></span></td><td class="strong max-w-[260px] truncate" x-text="L(e)"></td>
+          <td class="hidden md:table-cell"><span class="id" x-text="e.doc+' §'+e.clause"></span></td>
+          <td><span class="chip" :class="riskc(riskLevel(e.l,e.i))" x-text="t('risk.'+riskLevel(e.l,e.i))+' · '+e.l*e.i"></span></td>
+          <td class="hidden md:table-cell" x-text="fmtDate(e.expiry)"></td>
+          <td><span class="chip" :class="stc(e.status)" x-text="t('st.'+e.status)"></span></td>
+        </tr></template></tbody></table></div>
+    </section>
+    <section class="card min-w-0" x-show="sec==='reports'">
+      <div class="card-h"><span class="tile t-red"><span class="ic" x-icon="'siren'"></span></span><div class="flex-1"><div class="card-title" x-text="t('myRep')"></div><div class="card-sub" x-text="t('myRepD')"></div></div><button class="btn btn-primary btn-sm" @click="openModal('report')"><span class="ic" x-icon="'plus'"></span><span x-text="t('newRep')"></span></button></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th x-text="t('caseKey')"></th><th x-text="t('w.category')"></th><th class="hidden md:table-cell" x-text="t('w.document')"></th><th x-text="t('w.submitted')"></th><th x-text="t('w.status')"></th></tr></thead>
+        <tbody><template x-for="c in M.cases.filter(c=>!c.anon).slice(0,2)"><tr><td><span class="id" x-text="c.key"></span></td><td x-text="L(c,'cat')"></td><td class="hidden md:table-cell"><span class="id" x-text="c.doc"></span></td><td x-text="fmtDate(c.opened)"></td><td><span class="chip" :class="stc(c.status)" x-text="t('st.'+c.status)"></span></td></tr></template></tbody></table></div>
+      <div class="p-4 border-t border-[var(--border)] text-[12.5px] muted flex items-center gap-2"><span class="ic" x-icon="'info'"></span><span x-text="t('anonNote')"></span><a class="link" href="../report-followup.html" x-text="t('followUp')"></a></div>
+    </section>
+  </div>
+</div>
+
+<template x-if="$store.app.modal">
+<div><div class="backdrop" @click="closeModal()"></div>
+<div class="modal-wrap" @click.self="closeModal()">
+  <!-- Exception request -->
+  <div class="modal lg fade-in" x-show="$store.app.modal==='add'">
+    <div class="modal-h"><span class="tile t-gold"><span class="ic" x-icon="'file-warning'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('newExc')"></div><div class="text-[12.5px] muted" x-text="t('newExcD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+    <div class="modal-b">
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="field"><label class="label"><span x-text="t('w.document')"></span><span class="req">*</span></label><select class="input" x-model="f.doc"><option value="" x-text="t('w.select')"></option><template x-for="d in M.documents.filter(d=>d.status==='published')"><option :value="d.id" x-text="d.id+' — '+L(d,'title')"></option></template></select></div>
+        <div class="field"><label class="label"><span x-text="t('clauses')"></span><span class="req">*</span></label><input class="input" :placeholder="t('clausesPh')"></div>
+      </div>
+      <div class="field"><label class="label"><span x-text="t('title')"></span><span class="req">*</span></label><input class="input" :placeholder="t('titlePh')"></div>
+      <div class="field"><label class="label"><span x-text="t('just')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('justPh')"></textarea></div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="field"><label class="label" x-text="t('scope')"></label><input class="input" :placeholder="t('scopePh')"></div>
+        <div class="field"><label class="label" x-text="t('comp')"></label><input class="input" :placeholder="t('compPh')"></div>
+      </div>
+      <div class="grid sm:grid-cols-[1fr_1fr_auto] gap-4 items-end">
+        <div class="field"><label class="label" x-text="t('likelihood')+' (1–5)'"></label><input type="range" min="1" max="5" x-model.number="f.l" class="accent-[#1E3A8A]"></div>
+        <div class="field"><label class="label" x-text="t('impact')+' (1–5)'"></label><input type="range" min="1" max="5" x-model.number="f.i" class="accent-[#1E3A8A]"></div>
+        <div class="p-3 rounded-xl text-center min-w-[110px]" :style="'background:'+hexA(riskColor(f.l*f.i),.14)"><div class="text-[22px] font-bold" :style="'color:'+riskColor(f.l*f.i)" x-text="f.l*f.i"></div><div class="text-[11px] font-semibold" x-text="t('risk.'+riskLevel(f.l,f.i))"></div></div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="field"><label class="label"><span x-text="t('start')"></span><span class="req">*</span></label><input type="date" class="input" value="2026-12-10"></div>
+        <div class="field"><label class="label"><span x-text="t('duration')"></span><span class="req">*</span></label><select class="input"><option value="" x-text="t('w.select')"></option><option x-text="t('m3')"></option><option x-text="t('m6')"></option><option x-text="t('m12')"></option></select><span class="help" x-text="t('maxDur')"></span></div>
+      </div>
+    </div>
+    <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal(); toast(t('excSent'))"><span class="ic" x-icon="'send'"></span><span x-text="t('w.submit')"></span></button></div>
+  </div>
+  <!-- Report concern -->
+  <div class="modal lg fade-in" x-show="$store.app.modal==='report'">
+    <template x-if="!caseKey"><div>
+    <div class="modal-h"><span class="tile t-red"><span class="ic" x-icon="'siren'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('newRep')"></div><div class="text-[12.5px] muted" x-text="t('newRepD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+    <div class="modal-b">
+      <label class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]"><input type="checkbox" class="switch" x-model="anon"><div><div class="font-semibold text-[13.5px]" x-text="t('anon')"></div><div class="text-[12px] muted" x-text="t('anonD')"></div></div></label>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="field"><label class="label"><span x-text="t('w.category')"></span><span class="req">*</span></label><select class="input"><option value="" x-text="t('w.select')"></option><template x-for="c in M.cases"><option x-text="L(c,'cat')"></option></template></select></div>
+        <div class="field"><label class="label" x-text="t('relDoc')"></label><select class="input"><option value="" x-text="t('w.select')"></option><template x-for="d in M.documents.filter(d=>d.status==='published')"><option :selected="d.id===qs('doc')" x-text="d.id+' — '+L(d,'title')"></option></template></select></div>
+      </div>
+      <div class="field"><label class="label"><span x-text="t('what')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('whatPh')"></textarea></div>
+      <div class="field"><label class="label" x-text="t('evidenceF')"></label><div class="border-2 border-dashed border-[var(--border-strong)] rounded-xl p-5 text-center text-[13px] muted"><span class="ic mx-auto mb-1" style="width:22px;height:22px" x-icon="'upload'"></span><div x-text="t('drop')"></div></div></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-danger" @click="caseKey='VC-6F2X-38'"><span class="ic" x-icon="'send'"></span><span x-text="t('w.submit')"></span></button></div>
+    </div></template>
+    <template x-if="caseKey"><div class="p-8 text-center">
+      <div x-html="ART.done"></div><div class="text-[20px] font-bold mt-2" x-text="t('repDone')"></div><div class="muted mt-1" x-text="t('repDoneD')"></div>
+      <div class="mt-5 inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-[var(--brand-soft)] border border-[var(--border)]"><span class="font-mono text-[22px] font-bold c-brand tracking-widest ltr" x-text="caseKey"></span><button class="icon-btn" @click="toast(t('toast.copied'))"><span class="ic" x-icon="'copy'"></span></button></div>
+      <div class="text-[12px] muted mt-3" x-text="t('keyNote')"></div>
+      <button class="btn btn-primary mt-5" @click="caseKey=null; closeModal()" x-text="t('w.close')"></button>
+    </div></template>
+  </div>
+</div></div>
+</template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Exceptions you have requested and concerns you have reported', 'الاستثناءات التي طلبتها والمخالفات التي أبلغت عنها'],
+  's.exc': ['Exceptions', 'الاستثناءات'], 's.excD': ['Time-bound deviations', 'انحرافات محددة المدة'], 's.rep': ['Reported concerns', 'البلاغات'], 's.repD': ['Named or anonymous', 'باسمي أو مجهولة'],
+  myExc: ['My exception requests', 'طلبات الاستثناء'], myExcD: ['Track approval and expiry of your exceptions', 'تابع اعتماد وانتهاء استثناءاتك'], newExc: ['Request exception', 'طلب استثناء'],
+  newExcD: ['Explain what you need, the risk and how you will reduce it', 'وضّح ما تحتاجه والمخاطر وكيف ستقللها'],
+  clauses: ['Clause(s)', 'البند/البنود'], clausesPh: ['e.g. 3.4, 3.5', 'مثال: 3.4، 3.5'], title: ['Short title', 'عنوان مختصر'], titlePh: ['e.g. Design plugins for Adobe suite', 'مثال: إضافات تصميم لحزمة أدوبي'],
+  just: ['Business justification', 'المبرّر'], justPh: ['e.g. The marketing team needs these plugins to deliver campaign assets', 'مثال: يحتاج فريق التسويق هذه الإضافات لتسليم مواد الحملات'],
+  scope: ['Scope (users, systems, units)', 'النطاق (مستخدمون، أنظمة، إدارات)'], scopePh: ['e.g. 6 designers, MKT laptops', 'مثال: 6 مصممين، أجهزة التسويق'],
+  comp: ['Compensating controls', 'الضوابط البديلة'], compPh: ['e.g. Allow-list and quarterly review', 'مثال: قائمة سماح ومراجعة ربع سنوية'],
+  likelihood: ['Likelihood', 'الاحتمالية'], impact: ['Impact', 'الأثر'], start: ['Start date', 'تاريخ البدء'], duration: ['Requested duration', 'المدة المطلوبة'],
+  m3: ['3 months', '3 أشهر'], m6: ['6 months', '6 أشهر'], m12: ['12 months (maximum)', '12 شهراً (الحد الأقصى)'], maxDur: ['Exceptions cannot exceed 12 months.', 'لا يمكن أن تتجاوز الاستثناءات 12 شهراً.'],
+  excSent: ['Exception submitted — routed by risk rating', 'تم إرسال الطلب — وُجّه حسب درجة الخطر'],
+  myRep: ['My reports', 'بلاغاتي'], myRepD: ['Concerns you reported under your name', 'المخالفات التي أبلغت عنها باسمك'], newRep: ['Report a concern', 'الإبلاغ عن مخالفة'], caseKey: ['Case key', 'مفتاح البلاغ'],
+  newRepD: ['Reports go only to the restricted investigation team', 'تصل البلاغات لفريق التحقيق المقيّد فقط'],
+  anonNote: ['Anonymous reports are not listed here.', 'البلاغات المجهولة لا تظهر هنا.'], followUp: ['Follow up with a case key', 'المتابعة بمفتاح البلاغ'],
+  anon: ['Report anonymously', 'الإبلاغ دون كشف الهوية'], anonD: ['Your identity is not stored. You get a case key to follow up.', 'لا تُحفظ هويتك. ستحصل على مفتاح للمتابعة.'],
+  relDoc: ['Related policy', 'السياسة المتعلقة'], what: ['What happened?', 'ماذا حدث؟'], whatPh: ['e.g. Describe what you saw, when and where', 'مثال: صف ما رأيت ومتى وأين'],
+  evidenceF: ['Evidence (optional)', 'أدلة (اختياري)'], drop: ['Drop files here or click to upload · max 50 MB', 'اسحب الملفات هنا أو انقر للرفع · حتى 50 ميجابايت'],
+  repDone: ['Report received', 'تم استلام البلاغ'], repDoneD: ['Keep this key safe — it is the only way to follow up anonymously.', 'احتفظ بهذا المفتاح — هو الطريقة الوحيدة للمتابعة دون كشف الهوية.'], keyNote: ['We cannot recover this key for you.', 'لا يمكننا استعادة هذا المفتاح لك.']
+});
+function page() {
+  return {
+    sec: qs('section') || 'exceptions', q: '', showFilters: false, anon: true, caseKey: null, f: { doc: qs('doc') || '', l: 3, i: 3 },
+    get mine() { return M.exceptions.filter(e => ['u26', 'u13', 'u20'].includes(e.requester)).filter(e => !this.q || L(e).toLowerCase().includes(this.q.toLowerCase())); },
+    get secs() { return [{ id: 'exceptions', l: 's.exc', d: 's.excD', icon: 'file-warning', tone: 't-gold', n: this.mine.length }, { id: 'reports', l: 's.rep', d: 's.repD', icon: 'siren', tone: 't-red', n: 2 }]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

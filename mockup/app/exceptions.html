@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exceptions · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="exceptions">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('title')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-4">
+    <div x-html="ui.kpis('kpis','xl:grid-cols-2')"></div>
+    <section class="card">
+      <div class="card-h no-b"><span class="tile t-red"><span class="ic" x-icon="'grid-3x3'"></span></span><div class="flex-1"><div class="card-title" x-text="t('matrix')"></div><div class="card-sub" x-text="t('matrixD')"></div></div></div>
+      <div class="card-b !pt-2"><div class="risk">
+        <template x-for="l in [5,4,3,2,1]"><div class="contents"><div class="rl" x-text="l"></div>
+          <template x-for="i in [1,2,3,4,5]"><button class="rc" :style="'background:'+hexA(riskColor(l*i), cnt(l,i)?1:.15)+(cell && cell[0]===l && cell[1]===i ? ';outline:3px solid var(--text);outline-offset:1px':'')" @click="cell = cnt(l,i) ? (cell && cell[0]===l&&cell[1]===i ? null : [l,i]) : cell"><span x-show="cnt(l,i)" x-text="cnt(l,i)"></span></button></template></div></template>
+        <div></div><template x-for="i in [1,2,3,4,5]"><div class="rl" x-text="i"></div></template></div>
+        <div class="flex justify-between text-[11px] muted mt-2"><span x-text="'↑ '+t('likelihood')"></span><span x-text="t('impact')+' →'"></span></div></div>
+    </section>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'file-warning'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('register')"></span><span class="card-count" x-text="'· '+filtered.length"></span></div><div class="card-sub" x-text="cell ? t('cellF',{l:cell[0],i:cell[1]}) : t('registerD')"></div></div><button class="btn btn-ghost btn-sm" x-show="cell||fSt" @click="cell=null;fSt=''" x-text="t('w.reset')"></button></div>
+    <div x-html="ui.toolbar({})"></div>
+    <div class="filter-panel" x-show="showFilters" x-cloak><div class="field"><label class="label" x-text="t('w.status')"></label><select class="input input-sm" x-model="fSt"><option value="" x-text="t('w.anyValue')"></option><template x-for="s in ['pending','approved','expired','rejected','closed']"><option :value="s" x-text="t('st.'+s)"></option></template></select></div></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.id')"></th><th x-text="t('w.title')"></th><th class="hidden lg:table-cell" x-text="t('w.document')"></th><th class="hidden md:table-cell" x-text="t('w.requester')"></th><th x-text="t('w.risk')"></th><th class="hidden md:table-cell" x-text="t('w.expiry')"></th><th x-text="t('w.status')"></th></tr></thead>
+      <tbody><template x-for="e in filtered" :key="e.id"><tr class="cursor-pointer" @click="go('exception.html?id='+e.id)">
+        <td><span class="id" x-text="e.id"></span></td>
+        <td class="strong max-w-[260px] truncate" x-text="L(e)" :title="L(e,'controls')"></td>
+        <td class="hidden lg:table-cell"><span class="id" x-text="e.doc+' §'+e.clause"></span></td>
+        <td class="hidden md:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(e.requester,'sm')"></span><span x-text="uname(e.requester)"></span></div></td>
+        <td><span class="chip" :class="riskc(riskLevel(e.l,e.i))" x-text="t('risk.'+riskLevel(e.l,e.i))+' · '+e.l*e.i"></span></td>
+        <td class="hidden md:table-cell"><span :class="e.status==='approved'&&days(e.expiry)<=30?'c-warning font-semibold':''" x-text="fmtDate(e.expiry)"></span><div class="text-[11px] muted" x-show="e.status==='approved'" x-text="t('w.inDays',{n:days(e.expiry)})"></div></td>
+        <td><span class="chip" :class="stc(e.status)" x-text="t('st.'+e.status)"></span><span x-show="e.status==='expired'" class="flag ms-1"><span class="ic" x-icon="'flag'"></span></span></td>
+      </tr></template></tbody></table></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  title: ['Exceptions register', 'سجل الاستثناءات'], sub: ['Time-bound, approved deviations — max 12 months, never self-approved', 'انحرافات معتمدة محددة المدة — 12 شهراً كحد أقصى، دون اعتماد ذاتي'],
+  matrix: ['Risk matrix', 'مصفوفة المخاطر'], matrixD: ['Click a cell to filter the register', 'انقر خلية لتصفية السجل'], likelihood: ['Likelihood', 'الاحتمالية'], impact: ['Impact', 'الأثر'],
+  register: ['All exceptions', 'كل الاستثناءات'], registerD: ['Sorted by risk score', 'مرتبة حسب درجة الخطر'], cellF: ['Filtered: likelihood {l} × impact {i}', 'مصفّى: احتمالية {l} × أثر {i}'],
+  'k.open': ['Active exceptions', 'استثناءات سارية'], 'k.pend': ['Awaiting decision', 'بانتظار القرار'], 'k.exp': ['Expiring in 30 days', 'تنتهي خلال 30 يوماً'], 'k.expd': ['Expired — action needed', 'منتهية — تحتاج إجراء']
+});
+function page() {
+  return {
+    q: '', showFilters: false, fSt: '', cell: null,
+    activeFilters() { return this.fSt ? 1 : 0; },
+    cnt(l, i) { return M.exceptions.filter(e => ['approved', 'pending'].includes(e.status) && e.l === l && e.i === i).length; },
+    get filtered() { const q = this.q.toLowerCase(); return M.exceptions.filter(e => (!q || L(e).toLowerCase().includes(q) || e.id.toLowerCase().includes(q)) && (!this.fSt || e.status === this.fSt) && (!this.cell || (e.l === this.cell[0] && e.i === this.cell[1] && ['approved', 'pending'].includes(e.status)))).sort((a, b) => b.l * b.i - a.l * a.i); },
+    get kpis() { const E = M.exceptions; return [
+      { icon: 'shield-check', tone: 't-green', v: E.filter(e => e.status === 'approved').length, l: t('k.open'), spark: M.trends.exceptions, color: '#16A34A' },
+      { icon: 'hourglass', tone: 't-amber', v: E.filter(e => e.status === 'pending').length, l: t('k.pend') },
+      { icon: 'alarm-clock', tone: 't-gold', v: E.filter(e => e.status === 'approved' && days(e.expiry) <= 30).length, l: t('k.exp') },
+      { icon: 'flag', tone: 't-red', v: E.filter(e => e.status === 'expired').length, l: t('k.expd'), good: false, trend: '+1' }]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mobile app · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+<style>.ph-tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--muted);flex:1}.ph-tab.on{color:var(--brand-ink);font-weight:700}.ph-tab .ic{width:20px;height:20px}</style>
+</head>
+<body x-data="page()">
+<div id="content">
+  <header class="flex items-center gap-3 px-6 h-16 border-b border-[var(--border)] bg-[var(--surface)]">
+    <a href="../index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" x-icon="'shield-check'"></span></a>
+    <div class="flex-1"><div class="font-bold" x-text="t('title')"></div><div class="text-[12px] muted" x-text="t('sub')"></div></div>
+    <button class="hdr-btn !w-auto px-3 font-bold text-[13px]" @click="$store.app.toggleLang()" x-text="t('hdr.lang')"></button>
+    <button class="hdr-btn" @click="$store.app.toggleTheme()"><span class="ic" x-icon="$store.app.theme==='dark'?'sun':'moon'"></span></button>
+  </header>
+  <div class="flex gap-8 overflow-x-auto p-8 items-start">
+
+    <!-- 1 Tasks -->
+    <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen"><div class="notch"></div>
+      <div class="hero !rounded-none !p-4 !pt-10"><div class="text-[11px] text-[#C9D5EE]" x-text="fmtDate(M.TODAY,'long')"></div><div class="text-[18px] font-bold" x-text="t('hi')"></div>
+        <div class="flex gap-2 mt-3"><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">5</div><div class="text-[10px] text-[#C9D5EE]" x-text="t('toAck')"></div></div><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">1</div><div class="text-[10px] text-[#C9D5EE]" x-text="t('st.overdue')"></div></div><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">71%</div><div class="text-[10px] text-[#C9D5EE]" x-text="t('done')"></div></div></div></div>
+      <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+        <template x-for="a in M.myAttest"><div class="card p-3 flex items-center gap-3"><span class="tile sm" :class="days(a.due)<0?'t-red':'t-navy'"><span class="ic" x-icon="'file-check-2'"></span></span><div class="min-w-0 flex-1"><div class="text-[12.5px] font-semibold truncate" x-text="dtitle(a.doc)"></div><div class="text-[11px] font-semibold" :class="dueTone(a.due)" x-text="dueLabel(a.due)"></div></div><span class="ic muted flip-rtl" x-icon="'chevron-right'"></span></div></template>
+      </div>
+      <div class="flex border-t border-[var(--border)] bg-[var(--surface)] py-2"><template x-for="(tb,i) in tabs"><div class="ph-tab" :class="i===0&&'on'"><span class="ic" x-icon="tb[0]"></span><span x-text="t(tb[1])"></span></div></template></div>
+    </div></div><div class="font-semibold text-[13px]" x-text="t('p1')"></div></div>
+
+    <!-- 2 Read & attest -->
+    <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen"><div class="notch"></div>
+      <div class="pt-10 px-4 pb-3 bg-[var(--surface)] border-b border-[var(--border)]"><div class="flex items-center gap-2"><span class="ic flip-rtl" x-icon="'arrow-left'"></span><span class="id text-[11px] c-brand font-bold">POL-IT-0012 · v3.1</span><span class="chip chip-green !h-5 !text-[10px] ms-auto" x-text="t('st.published')"></span></div><div class="font-bold text-[15px] mt-1" x-text="dtitle('POL-IT-0012')"></div>
+        <div class="bar thin mt-2"><span style="width:72%"></span></div></div>
+      <div class="flex-1 overflow-y-auto p-4 doc-body text-[12.5px]"><template x-for="c in M.clauses.filter(c=>!c.added).slice(0,9)"><div><template x-if="c.h"><h2 class="!text-[14px] !mt-3"><span class="clause-n" x-text="c.n+'.'"></span> <span x-text="L(c)"></span></h2></template><template x-if="!c.h"><p class="!text-[12.5px] !leading-relaxed" x-text="L(c)"></p></template></div></template></div>
+      <div class="p-3 border-t border-[var(--border)] bg-[var(--surface)]"><button class="btn btn-primary w-full" @click="acked=true"><span class="ic" x-icon="acked?'circle-check':'badge-check'"></span><span x-text="acked?t('acked'):t('ack')"></span></button></div>
+    </div></div><div class="font-semibold text-[13px]" x-text="t('p2')"></div></div>
+
+    <!-- 3 Approve -->
+    <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen"><div class="notch"></div>
+      <div class="pt-10 px-4 pb-3 bg-[var(--surface)] border-b border-[var(--border)]"><div class="flex items-center gap-2"><span class="tile sm t-amber"><span class="ic" x-icon="'stamp'"></span></span><div><div class="font-bold text-[13.5px]" x-text="t('approve')"></div><div class="text-[11px] c-warning font-semibold" x-text="t('due1')"></div></div></div></div>
+      <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+        <div class="card p-3"><div class="text-[11px] muted ltr">POL-IT-0012 · v4.0 · Major</div><div class="font-bold text-[13.5px]" x-text="dtitle('POL-IT-0012')"></div><div class="ai-label mt-2"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('whatCh')"></span></div><p class="text-[12px] text-2 mt-1.5" x-text="L(M.versions[4])"></p></div>
+        <div class="card p-3 text-[12px] doc-body"><div class="font-semibold mb-1">§3.6</div><span class="diff-del" x-text="isAr()?'خلال ساعتين':'within 2 hours'"></span> <span class="diff-ins" x-text="isAr()?'خلال ساعة واحدة':'within 1 hour'"></span></div>
+        <div class="card p-3 text-[12px] doc-body"><div class="font-semibold mb-1">§3.5 <span class="c-success" x-text="'+ '+t('new')"></span></div><span class="diff-ins" x-text="L(M.clauses.find(c=>c.added))"></span></div>
+      </div>
+      <div class="p-3 border-t border-[var(--border)] bg-[var(--surface)] grid grid-cols-2 gap-2"><button class="btn btn-secondary" x-text="t('ret')"></button><button class="btn btn-success" @click="toast(t('approved'))"><span class="ic" x-icon="'check'"></span><span x-text="t('approveBtn')"></span></button></div>
+    </div></div><div class="font-semibold text-[13px]" x-text="t('p3')"></div></div>
+
+    <!-- 4 Assistant -->
+    <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen"><div class="notch"></div>
+      <div class="pt-10 px-4 pb-3 flex items-center gap-2 border-b border-[var(--border)]" style="background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(14,165,233,.08))"><span class="tile sm t-violet"><span class="ic" x-icon="'sparkles'"></span></span><b class="text-[13.5px]" x-text="t('ai.title')"></b></div>
+      <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+        <div class="chat-u text-[12.5px]" x-text="L(M.qa[1],'q')"></div>
+        <div class="chat-a text-[12.5px]"><span class="ai-label mb-1"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('ai.generated')"></span></span><div x-text="L(M.qa[1],'a')"></div><div class="mt-2"><span class="cite ltr">POL-IT-0012 · §3.6</span></div></div>
+      </div>
+      <div class="p-3 border-t border-[var(--border)] flex gap-2"><input class="input input-sm" :placeholder="t('ai.placeholder')"><button class="btn btn-primary btn-sm !px-2.5"><span class="ic flip-rtl" x-icon="'send-horizontal'"></span></button></div>
+    </div></div><div class="font-semibold text-[13px]" x-text="t('p4')"></div></div>
+
+    <!-- 5 Lock screen push -->
+    <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen !bg-[#0B1B3F]" style="background:radial-gradient(400px 300px at 50% 0%,#2B4DA8,#07112A)"><div class="notch"></div>
+      <div class="text-center text-white pt-16"><div class="text-[56px] font-light leading-none">9:41</div><div class="text-[13px] text-[#C9D5EE] mt-1" x-text="fmtDate(M.TODAY,'long')"></div></div>
+      <div class="px-3 mt-8 flex flex-col gap-2">
+        <template x-for="n in pushes"><div class="rounded-2xl p-3 bg-white/15 backdrop-blur text-white"><div class="flex items-center gap-2 text-[11px] text-white/80"><span class="w-5 h-5 rounded-md grid place-items-center" style="background:#C9A227"><span class="ic text-[#0B1B3F]" style="width:12px;height:12px" x-icon="'shield-check'"></span></span><b>EPMS</b><span class="ms-auto" x-text="n[2]"></span></div><div class="text-[13px] font-semibold mt-1.5" x-text="t(n[0])"></div><div class="text-[12px] text-white/80" x-text="t(n[1])"></div></div></template>
+      </div>
+      <div class="absolute bottom-4 inset-x-0 text-center text-[11px] text-white/60" x-text="t('noContent')"></div>
+    </div></div><div class="font-semibold text-[13px]" x-text="t('p5')"></div></div>
+  </div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script>
+STR({
+  title: ['EPMS mobile app', 'تطبيق EPMS للجوال'], sub: ['iOS & Android — for employees and approvers', 'iOS وAndroid — للموظفين والمعتمدين'], hi: ['Hi Sara 👋', 'مرحباً سارة 👋'], toAck: ['to acknowledge', 'للإقرار'], done: ['compliance', 'الالتزام'],
+  't.home': ['Tasks', 'المهام'], 't.lib': ['Library', 'المكتبة'], 't.ai': ['Ask', 'اسأل'], 't.bell': ['Alerts', 'التنبيهات'], 't.me': ['Me', 'أنا'],
+  p1: ['1 · My tasks', '1 · مهامي'], p2: ['2 · Read & acknowledge', '2 · القراءة والإقرار'], p3: ['3 · One-tap approval', '3 · اعتماد بلمسة'], p4: ['4 · Policy assistant', '4 · مساعد السياسات'], p5: ['5 · Push notifications', '5 · الإشعارات الفورية'],
+  ack: ['I acknowledge', 'أقرّ بذلك'], acked: ['Acknowledged ✓', 'تم الإقرار ✓'], approve: ['Approval needed', 'مطلوب اعتماد'], due1: ['Due tomorrow', 'يستحق غداً'], whatCh: ['What changed', 'ما الذي تغيّر'], new: ['new', 'جديد'],
+  ret: ['Return', 'إعادة'], approveBtn: ['Approve', 'اعتماد'], approved: ['Approved', 'تم الاعتماد'],
+  n1: ['Action needed', 'إجراء مطلوب'], n1d: ['Acceptable Use Policy is 2 days overdue', 'سياسة الاستخدام المقبول متأخرة يومين'], n2: ['Approval request', 'طلب اعتماد'], n2d: ['A policy is waiting for your decision', 'سياسة بانتظار قرارك'], n3: ['New campaign', 'حملة جديدة'], n3d: ['Annual Code of Conduct 2026', 'الإقرار السنوي بمدونة السلوك 2026'],
+  noContent: ['Push messages never contain document content', 'لا تحتوي الإشعارات أي محتوى من الوثائق']
+});
+function page() { return { acked: false, tabs: [['list-checks', 't.home'], ['library-big', 't.lib'], ['sparkles', 't.ai'], ['bell', 't.bell'], ['user', 't.me']], pushes: [['n1', 'n1d', 'now'], ['n2', 'n2d', '9:12'], ['n3', 'n3d', 'Mon']] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

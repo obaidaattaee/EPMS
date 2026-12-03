@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="dashboard">
+<div class="page">
+
+  <!-- Hero: compliance index -->
+  <section class="hero fade-in">
+    <div class="flex flex-col 2xl:flex-row gap-6 2xl:items-center">
+      <div class="flex items-center gap-6 flex-wrap flex-1">
+        <div class="relative" style="width:230px;height:130px"><canvas x-chart="gauge()"></canvas></div>
+        <div>
+          <div class="text-[12.5px] uppercase tracking-wider text-[#E7CF7A] font-semibold" x-text="t('idx')"></div>
+          <div class="text-[22px] font-bold mt-1" x-text="scopeTitle()"></div>
+          <div class="text-[#C9D5EE] text-[13px] mt-1 max-w-md" x-text="t('idxNote')"></div>
+          <div class="flex items-center gap-2 mt-3"><span class="trend up !bg-white/15 !text-[#86EFAC]"><span class="ic" x-icon="'arrow-up-right'"></span>+4.1</span><span class="text-[12.5px] text-[#C9D5EE]" x-text="t('w.vsLast')"></span></div>
+        </div>
+        <div class="flex sm:flex-col gap-2 no-print ms-auto">
+          <div class="seg !bg-white/10"><template x-for="p in ['30d','qtr','ytd']"><button :class="period===p ? 'on !text-[#0B1B3F]' : '!text-white/80'" @click="period=p" x-text="t('p.'+p)"></button></template></div>
+          <button class="btn btn-glass btn-sm" @click="exportX()"><span class="ic" x-icon="'download'"></span><span x-text="t('exportPdf')"></span></button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 2xl:w-[560px]">
+        <template x-for="s in heroStats"><div class="hero-stat">
+          <div class="flex items-center justify-between"><span class="v num" x-text="s.v"></span><span x-html="ring(s.p,{size:36,stroke:4,color:s.c,track:'rgba(255,255,255,.15)',label:''})"></span></div>
+          <div class="l" x-text="s.l"></div></div></template>
+      </div>
+    </div>
+  </section>
+
+  <!-- KPI row -->
+  <div class="mt-4" x-html="ui.kpis('kpis','xl:grid-cols-3 2xl:grid-cols-6')"></div>
+
+  <!-- Primary + donut -->
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <section class="card xl:col-span-2 fade-in">
+      <div class="card-h no-b"><span class="tile t-navy"><span class="ic" x-icon="'trending-up'"></span></span>
+        <div class="flex-1"><div class="card-title" x-text="t('trendT')"></div><div class="card-sub" x-text="t('trendS')"></div></div>
+        <div class="legend hidden sm:flex"><span><i class="dot-s" style="background:#1E3A8A"></i><span x-text="t('lg.rate')"></span></span><span><i class="dot-s" style="background:#14B8A6"></i><span x-text="t('lg.cov')"></span></span><span><i class="dot-s" style="background:#C9A227"></i><span x-text="t('w.target')+' 90%'"></span></span></div></div>
+      <div class="card-b"><div class="chart-box" style="height:290px"><canvas x-chart="trend()"></canvas></div></div>
+    </section>
+    <section class="card fade-in">
+      <div class="card-h no-b"><span class="tile t-sky"><span class="ic" x-icon="'pie-chart'"></span></span><div class="flex-1"><div class="card-title" x-text="t('statusT')"></div><div class="card-sub" x-text="t('statusS')"></div></div></div>
+      <div class="card-b"><div class="chart-box" style="height:200px"><canvas x-chart="statusDonut()"></canvas></div>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-2 mt-4"><template x-for="s in statusCounts"><a href="documents.html" class="flex items-center gap-2 text-[12.5px] hover:underline"><i class="dot-s" :style="'background:'+s.c"></i><span class="muted flex-1 truncate" x-text="t('st.'+s.k)"></span><span class="font-bold num" x-text="s.n"></span></a></template></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Department + frameworks -->
+  <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 mt-4">
+    <section class="card xl:col-span-3 fade-in">
+      <div class="card-h no-b"><span class="tile t-teal"><span class="ic" x-icon="'building-2'"></span></span><div class="flex-1"><div class="card-title" x-text="t('deptT')"></div><div class="card-sub" x-text="t('deptS')"></div></div>
+        <div class="legend hidden md:flex"><span><i class="dot-s bg-success"></i><span x-text="t('st.completed')"></span></span><span><i class="dot-s bg-warning"></i><span x-text="t('st.in_progress')"></span></span><span><i class="dot-s bg-danger"></i><span x-text="t('st.overdue')"></span></span></div></div>
+      <div class="card-b"><div class="chart-box" style="height:340px"><canvas x-chart="dept()"></canvas></div></div>
+    </section>
+    <section class="card xl:col-span-2 fade-in">
+      <div class="card-h no-b"><span class="tile t-gold"><span class="ic" x-icon="'landmark'"></span></span><div class="flex-1"><div class="card-title" x-text="t('fwT')"></div><div class="card-sub" x-text="t('fwS')"></div></div><a href="frameworks.html" class="btn btn-ghost btn-sm" x-show="can('frameworks')"><span x-text="t('w.viewAll')"></span></a></div>
+      <div class="card-b flex flex-col gap-3">
+        <template x-for="f in M.frameworks.filter(f=>f.active && f.mapped>0)"><a :href="'framework.html?id='+f.id" class="flex items-center gap-4 p-3 rounded-2xl border border-[var(--border)] hover:border-[var(--brand)] transition">
+          <div x-html="ring(f.pct,{size:62,stroke:7,color:f.color})"></div>
+          <div class="flex-1 min-w-0"><div class="font-semibold text-[13.5px] truncate" x-text="L(f)"></div>
+            <div class="text-[12px] muted" x-text="t('ctrlMapped',{a:f.mapped,b:f.controls})"></div>
+            <div class="flex gap-1 mt-2"><template x-for="d in f.domains"><div class="flex-1 h-1.5 rounded-full" :style="'background:'+hexA(f.color, .2+0.8*d.m/d.c)" :title="L(d)+' '+Math.round(d.m/d.c*100)+'%'"></div></template></div></div>
+          <span class="chip nodot" :class="f.controls-f.mapped>5?'chip-amber':'chip-green'" x-text="t('gaps',{n:f.controls-f.mapped})"></span>
+        </a></template>
+      </div>
+    </section>
+  </div>
+
+  <!-- Funnel, risk, activity -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 mt-4">
+    <section class="card fade-in">
+      <div class="card-h no-b"><span class="tile t-violet"><span class="ic" x-icon="'git-pull-request-arrow'"></span></span><div class="flex-1"><div class="card-title" x-text="t('pipeT')"></div><div class="card-sub" x-text="t('pipeS')"></div></div></div>
+      <div class="card-b"><div class="funnel">
+        <template x-for="(f,i) in pipeline"><a href="documents.html" class="fs" :style="'width:'+(100-i*14)+'%;background:'+f.c"><span class="flex items-center gap-2"><span class="ic" x-icon="f.i"></span><span x-text="t('st.'+f.k)"></span></span><span class="num" x-text="f.n"></span></a></template>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mt-5 text-center">
+        <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[18px] num" x-text="num(M.trends.approvalDays[11],1)"></div><div class="text-[11px] muted" x-text="t('avgDays')"></div></div>
+        <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[18px] num c-success">94%</div><div class="text-[11px] muted" x-text="t('slaMet')"></div></div>
+        <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[18px] num c-warning">1</div><div class="text-[11px] muted" x-text="t('fastTrack')"></div></div>
+      </div></div>
+    </section>
+    <section class="card fade-in">
+      <div class="card-h no-b"><span class="tile t-red"><span class="ic" x-icon="'shield-alert'"></span></span><div class="flex-1"><div class="card-title" x-text="t('riskT')"></div><div class="card-sub" x-text="t('riskS')"></div></div><a href="exceptions.html" class="btn btn-ghost btn-sm" x-show="can('exceptions')" x-text="t('w.viewAll')"></a></div>
+      <div class="card-b">
+        <div class="risk">
+          <template x-for="l in [5,4,3,2,1]"><div class="contents">
+            <div class="rl" x-text="l"></div>
+            <template x-for="i in [1,2,3,4,5]"><div class="rc" :style="'background:'+hexA(riskColor(l*i), cnt(l,i)?1:.16)" :title="t('w.risk')+' '+(l*i)"><span x-show="cnt(l,i)" x-text="cnt(l,i)"></span></div></template>
+          </div></template>
+          <div></div><template x-for="i in [1,2,3,4,5]"><div class="rl" x-text="i"></div></template>
+        </div>
+        <div class="flex justify-between text-[11px] muted mt-2"><span x-text="'↑ '+t('likelihood')"></span><span x-text="t('impact')+' →'"></span></div>
+      </div>
+    </section>
+    <section class="card fade-in lg:col-span-2 2xl:col-span-1">
+      <div class="card-h no-b"><span class="tile t-green"><span class="ic" x-icon="'activity'"></span></span><div class="flex-1"><div class="card-title flex items-center gap-2"><span x-text="t('liveT')"></span><span class="dot-s bg-success pulse"></span></div><div class="card-sub" x-text="t('liveS')"></div></div></div>
+      <div class="card-b !pt-1">
+        <template x-for="a in M.activity"><div class="flex items-start gap-3 py-2.5 border-b border-[var(--border)] last:border-0">
+          <span x-html="avatar(a.who,'sm')"></span>
+          <div class="flex-1 min-w-0 text-[13px] leading-snug"><span class="font-semibold" x-text="uname(a.who)"></span> <span class="text-2" x-text="L(a)"></span><div class="text-[11.5px] muted mt-0.5" x-text="ago(a.ago)"></div></div>
+          <span class="tile sm" :class="a.tone"><span class="ic" x-icon="a.icon"></span></span>
+        </div></template>
+      </div>
+    </section>
+  </div>
+
+  <!-- Overdue table -->
+  <section class="card mt-4 fade-in">
+    <div class="card-h"><span class="tile t-red"><span class="ic" x-icon="'flag'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('overT')"></span><span class="card-count num" x-text="'· '+overdue.length"></span></div><div class="card-sub" x-text="t('overS')"></div></div>
+      <button class="btn btn-secondary btn-sm" @click="toast(t('toast.reminded'))" x-show="!can('readonly')"><span class="ic" x-icon="'bell-ring'"></span><span x-text="t('remindAll')"></span></button></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.document')"></th><th x-text="t('col.issue')"></th><th class="hidden md:table-cell" x-text="t('w.owner')"></th><th class="hidden lg:table-cell" x-text="t('w.department')"></th><th x-text="t('w.due')"></th><th></th></tr></thead>
+      <tbody><template x-for="o in overdue" :key="o.k"><tr>
+        <td><div class="strong truncate max-w-[280px]" x-text="dtitle(o.doc)"></div><div class="id" x-text="o.doc"></div></td>
+        <td><span class="chip" :class="o.tone" x-text="t(o.issue)"></span></td>
+        <td class="hidden md:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(doc(o.doc).owner,'sm')"></span><span x-text="uname(doc(o.doc).owner)"></span></div></td>
+        <td class="hidden lg:table-cell" x-text="unit(doc(o.doc).unit)"></td>
+        <td><span class="flag"><span class="ic" x-icon="'flag'"></span><span x-text="dueLabel(o.due)"></span></span></td>
+        <td><div class="actions"><a class="icon-btn" :href="'document.html?id='+o.doc" :title="t('w.open')"><span class="ic" x-icon="'external-link'"></span></a><button class="icon-btn" @click="toast(t('toast.reminded'))" :title="t('w.remind')"><span class="ic" x-icon="'bell-ring'"></span></button></div></td>
+      </tr></template></tbody></table></div>
+  </section>
+</div>
+</div>
+
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  idx: ['Compliance index', 'مؤشر الامتثال'], idxNote: ['Weighted score of attestation (40%), reviews on time (25%), control coverage (25%) and approval SLA (10%).', 'درجة مرجّحة: الإقرارات (40%)، المراجعات في موعدها (25%)، تغطية الضوابط (25%)، مهلة الاعتماد (10%).'],
+  'scope.org': ['Nour Holding Co. — all departments', 'شركة نور القابضة — كل الإدارات'], 'scope.team': ['My team — Finance', 'فريقي — المالية'], 'scope.own': ['Documents I own', 'الوثائق التي أملكها'],
+  'p.30d': ['30 days', '30 يوماً'], 'p.qtr': ['Quarter', 'الربع'], 'p.ytd': ['Year to date', 'منذ بداية العام'], exportPdf: ['Export PDF', 'تصدير PDF'],
+  'hs.att': ['Attestation rate', 'نسبة الإقرار'], 'hs.rev': ['Reviews on time', 'مراجعات في موعدها'], 'hs.cov': ['Control coverage', 'تغطية الضوابط'], 'hs.sla': ['Approval SLA met', 'الالتزام بمهلة الاعتماد'],
+  'k.pub': ['Published documents', 'وثائق منشورة'], 'k.att': ['Acknowledgments this month', 'إقرارات هذا الشهر'], 'k.rev': ['Overdue reviews', 'مراجعات متأخرة'],
+  'k.exc': ['Open exceptions', 'استثناءات قائمة'], 'k.days': ['Avg. approval time (days)', 'متوسط زمن الاعتماد (يوم)'], 'k.ai': ['AI questions answered', 'أسئلة أجاب عنها المساعد'],
+  trendT: ['Attestation & coverage trend', 'اتجاه الإقرار والتغطية'], trendS: ['Monthly attestation completion vs. framework coverage, last 12 months', 'نسبة إنجاز الإقرارات شهرياً مقابل تغطية الأطر، آخر 12 شهراً'],
+  'lg.rate': ['Attestation rate', 'نسبة الإقرار'], 'lg.cov': ['Coverage', 'التغطية'],
+  statusT: ['Documents by status', 'الوثائق حسب الحالة'], statusS: ['All governed documents in the library', 'جميع الوثائق في المكتبة'],
+  deptT: ['Attestation by department', 'الإقرار حسب الإدارة'], deptS: ['Current assignments — completed, in progress and overdue', 'الإسنادات الحالية — مكتملة، قيد التنفيذ، متأخرة'],
+  fwT: ['Framework readiness', 'جاهزية الأطر'], fwS: ['Controls covered by at least one approved document', 'الضوابط المغطاة بوثيقة معتمدة واحدة على الأقل'],
+  ctrlMapped: ['{a} of {b} controls mapped', '{a} من {b} ضابط مربوط'], gaps: ['{n} gaps', '{n} فجوة'],
+  pipeT: ['Approval pipeline', 'مسار الاعتماد'], pipeS: ['Where documents are in their lifecycle right now', 'أين تقع الوثائق في دورة حياتها الآن'],
+  avgDays: ['avg. days to approve', 'متوسط أيام الاعتماد'], slaMet: ['steps within SLA', 'خطوات ضمن المهلة'], fastTrack: ['fast-track in flight', 'مسار عاجل قيد التنفيذ'],
+  riskT: ['Exceptions risk matrix', 'مصفوفة مخاطر الاستثناءات'], riskS: ['Approved & pending exceptions by likelihood × impact', 'الاستثناءات المعتمدة والمعلّقة حسب الاحتمالية × الأثر'], likelihood: ['Likelihood', 'الاحتمالية'], impact: ['Impact', 'الأثر'],
+  liveT: ['Live activity', 'النشاط المباشر'], liveS: ['What is happening across the program', 'ما يحدث في البرنامج الآن'],
+  overT: ['Needs attention', 'يحتاج إلى متابعة'], overS: ['Overdue reviews and low-attestation documents', 'مراجعات متأخرة ووثائق بنسبة إقرار منخفضة'], remindAll: ['Remind all owners', 'تذكير كل الملاك'],
+  'col.issue': ['Issue', 'المشكلة'], 'is.review': ['Review overdue', 'مراجعة متأخرة'], 'is.att': ['Attestation below 70%', 'إقرار أقل من 70%'], 'is.trans': ['Translation out of date', 'ترجمة غير محدّثة']
+});
+function page() {
+  return {
+    period: 'ytd',
+    scopeTitle() { const r = role(); return t(r === 'manager' ? 'scope.team' : r === 'author' ? 'scope.own' : 'scope.org'); },
+    get docs() { const r = role(); return r === 'author' ? M.documents.filter(d => d.owner === me().id || d.unit === 'IT') : M.documents; },
+    get attRate() { const a = M.deptAttest.reduce((s, d) => ({ done: s.done + d.done, all: s.all + d.done + d.prog + d.over }), { done: 0, all: 0 }); return Math.round(a.done / a.all * 100); },
+    get covRate() { const c = M.frameworks.filter(f => f.active); return Math.round(c.reduce((s, f) => s + f.mapped, 0) / c.reduce((s, f) => s + f.controls, 0) * 100); },
+    get revRate() { const w = this.docs.filter(d => d.nextReview); return Math.round(w.filter(d => days(d.nextReview) >= 0).length / w.length * 100); },
+    get index() { return Math.round(this.attRate * .4 + this.revRate * .25 + this.covRate * .25 + 94 * .1); },
+    get heroStats() { return [{ v: this.attRate + '%', p: this.attRate, c: '#86EFAC', l: t('hs.att') }, { v: this.revRate + '%', p: this.revRate, c: '#7DD3FC', l: t('hs.rev') }, { v: this.covRate + '%', p: this.covRate, c: '#E7CF7A', l: t('hs.cov') }, { v: '94%', p: 94, c: '#C4B5FD', l: t('hs.sla') }]; },
+    gauge() {
+      const v = this.index;
+      return { type: 'doughnut', data: { datasets: [{ data: [v, 100 - v], backgroundColor: ['#E7CF7A', 'rgba(255,255,255,.14)'], borderWidth: 0, borderRadius: 8 }] },
+        options: { rotation: -90, circumference: 180, cutout: '78%', plugins: { tooltip: { enabled: false }, centerText: { text: String(v), sub: t('idx'), half: true, size: 38, color: '#fff' } } } };
+    },
+    get kpis() {
+      const T = M.trends, pub = this.docs.filter(d => d.status === 'published').length;
+      return [
+        { icon: 'file-check-2', tone: 't-navy', v: num(pub), l: t('k.pub'), trend: '+6', spark: [18, 19, 19, 20, 21, 21, 22, 22, 23, 23, 24, pub], color: '#1E3A8A', href: 'library.html' },
+        { icon: 'badge-check', tone: 't-green', v: num(4182), l: t('k.att'), trend: '+12%', spark: [2100, 2400, 2250, 2600, 2900, 2800, 3100, 3300, 3200, 3600, 3900, 4182], color: '#16A34A', href: 'analytics.html?section=attestation' },
+        { icon: 'calendar-x', tone: 't-red', v: this.docs.filter(d => d.nextReview && days(d.nextReview) < 0).length, l: t('k.rev'), trend: '+1', good: false, arrow: 'up', spark: [4, 3, 3, 2, 3, 2, 2, 1, 2, 1, 2, 3], color: '#DC2626', href: 'reviews.html' },
+        { icon: 'file-warning', tone: 't-amber', v: M.exceptions.filter(e => ['approved', 'pending'].includes(e.status)).length, l: t('k.exc'), trend: '−1', good: 'flat', arrow: 'down', spark: T.exceptions, color: '#D97706', href: 'exceptions.html' },
+        { icon: 'timer', tone: 't-violet', v: num(T.approvalDays[11], 1), l: t('k.days'), trend: '−0.4', arrow: 'down', spark: T.approvalDays, color: '#7C3AED', href: 'analytics.html?section=approvals' },
+        { icon: 'sparkles', tone: 't-sky', v: T.aiAnswered[11] + '%', l: t('k.ai'), trend: '+1 pt', spark: T.aiAnswered, color: '#0EA5E9', href: 'ai-insights.html' }
+      ];
+    },
+    trend() {
+      return { type: 'line', data: { labels: monthLabels(), datasets: [
+        { label: t('lg.rate'), data: M.trends.attestation, borderColor: '#1E3A8A', borderWidth: 3, tension: .4, pointRadius: 0, pointHoverRadius: 6, fill: true, backgroundColor: (c) => grad(c, '#1E3A8A', .25) },
+        { label: t('lg.cov'), data: M.trends.coverage, borderColor: '#14B8A6', borderWidth: 2.5, tension: .4, pointRadius: 0, pointHoverRadius: 6, borderDash: [] }
+      ] }, options: { interaction: { mode: 'index', intersect: false }, scales: { y: { min: 50, max: 100, ticks: { callback: v => v + '%' } } }, plugins: { targetLine: { value: 90, label: t('w.target') + ' 90%' } } } };
+    },
+    get statusCounts() {
+      const keys = ['published', 'in_review', 'approved', 'draft', 'under_revision', 'retired', 'archived'], cs = ['#16A34A', '#D97706', '#0284C7', '#94A3B8', '#7C3AED', '#64748B', '#334155'];
+      return keys.map((k, i) => ({ k, n: this.docs.filter(d => d.status === k).length, c: cs[i] })).filter(s => s.n);
+    },
+    statusDonut() {
+      const s = this.statusCounts;
+      return { type: 'doughnut', data: { labels: s.map(x => t('st.' + x.k)), datasets: [{ data: s.map(x => x.n), backgroundColor: s.map(x => x.c), hoverOffset: 6 }] },
+        options: { cutout: '72%', plugins: { centerText: { text: String(this.docs.length), sub: t('w.documents') } } } };
+    },
+    dept() {
+      const D = M.deptAttest.map(d => ({ l: unit(d.unit), done: d.done, prog: d.prog, over: d.over, tot: d.done + d.prog + d.over })).sort((a, b) => b.done / b.tot - a.done / a.tot);
+      const p = (v, d) => +(v / d.tot * 100).toFixed(1);
+      return { type: 'bar', data: { labels: D.map(d => d.l), datasets: [
+        { label: t('st.completed'), data: D.map(d => p(d.done, d)), backgroundColor: '#16A34A', borderRadius: 4, barThickness: 16 },
+        { label: t('st.in_progress'), data: D.map(d => p(d.prog, d)), backgroundColor: '#F59E0B', barThickness: 16 },
+        { label: t('st.overdue'), data: D.map(d => p(d.over, d)), backgroundColor: '#DC2626', borderRadius: 4, barThickness: 16 }
+      ] }, options: { indexAxis: 'y', scales: { x: { stacked: true, max: 100, ticks: { callback: v => v + '%' } }, y: { stacked: true, grid: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ': ' + c.raw + '%' } } } } };
+    },
+    get pipeline() {
+      const c = (k) => this.docs.filter(d => d.status === k).length;
+      return [{ k: 'draft', n: c('draft') + c('under_revision'), c: '#64748B', i: 'pen-line' }, { k: 'in_review', n: c('in_review') + 2, c: '#D97706', i: 'search-check' }, { k: 'approved', n: c('approved'), c: '#0284C7', i: 'stamp' }, { k: 'published', n: c('published'), c: '#16A34A', i: 'send' }];
+    },
+    cnt(l, i) { return M.exceptions.filter(e => ['approved', 'pending'].includes(e.status) && e.l === l && e.i === i).length; },
+    get overdue() {
+      const out = [];
+      this.docs.filter(d => d.nextReview && days(d.nextReview) < 0).forEach(d => out.push({ k: 'r' + d.id, doc: d.id, issue: 'is.review', tone: 'chip-red', due: d.nextReview }));
+      this.docs.filter(d => d.attestRate != null && d.attestRate < 70).forEach(d => out.push({ k: 'a' + d.id, doc: d.id, issue: 'is.att', tone: 'chip-amber', due: '2026-11-30' }));
+      this.docs.filter(d => d.translation === 'outdated').forEach(d => out.push({ k: 't' + d.id, doc: d.id, issue: 'is.trans', tone: 'chip-violet', due: '2026-11-25' }));
+      return out;
+    }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

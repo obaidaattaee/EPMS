@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="editor">
+<div class="page !max-w-none">
+  <!-- Doc header -->
+  <section class="card px-4 py-3 flex flex-wrap items-center gap-3">
+    <a href="documents.html" class="icon-btn"><span class="ic flip-rtl" x-icon="'arrow-left'"></span></a>
+    <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-[16px] truncate" x-text="dtitle(d.id)"></span><span class="chip chip-violet" x-text="t('st.under_revision')"></span><span class="tag ltr" x-text="d.id+' · v4.0 '+t('draftL')"></span></div>
+      <div class="text-[12px] muted flex items-center gap-1.5"><span class="ic c-success" x-icon="'cloud-check'"></span><span x-text="t('saved',{n:saved})"></span><span class="mx-1">·</span><div class="av-stack"><span x-html="avatar('u03','sm')"></span><span x-html="avatar('u19','sm')"></span></div><span x-text="t('coauthors')"></span></div></div>
+    <div class="flex gap-2 flex-wrap">
+      <div class="seg"><button :class="mode==='edit'&&'on'" @click="mode='edit'" x-text="t('edit')"></button><button :class="mode==='suggest'&&'on'" @click="mode='suggest'" x-text="t('suggest')"></button></div>
+      <a :href="'translate.html?id='+d.id" class="btn btn-secondary btn-sm"><span class="ic" x-icon="'languages'"></span><span class="hidden md:inline" x-text="t('nav.translate')"></span></a>
+      <button class="btn btn-secondary btn-sm" @click="exportX()"><span class="ic" x-icon="'eye'"></span><span class="hidden md:inline" x-text="t('w.preview')"></span></button>
+      <button class="btn btn-primary btn-sm" @click="openModal('submit')"><span class="ic" x-icon="'send'"></span><span x-text="t('submitBtn')"></span></button>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 xl:grid-cols-[220px_1fr_340px] gap-4 mt-4">
+    <!-- Outline -->
+    <aside class="card p-3 h-fit hidden xl:block xl:sticky xl:top-20">
+      <div class="text-[11.5px] font-bold muted uppercase tracking-wide px-2 mb-2" x-text="t('outline')"></div>
+      <template x-for="c in M.clauses.filter(c=>c.h)"><a :href="'#c'+c.n" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[var(--surface-2)] text-[13px]"><span class="clause-n" x-text="c.n"></span><span x-text="L(c)"></span></a></template>
+      <div class="divider my-3"></div>
+      <div class="px-2 text-[12px] muted flex flex-col gap-1.5"><div class="flex justify-between"><span x-text="t('words')"></span><b class="text-2">1,284</b></div><div class="flex justify-between"><span x-text="t('clausesN')"></span><b class="text-2">11</b></div><div class="flex justify-between"><span x-text="t('readTime')"></span><b class="text-2">3 min</b></div></div>
+    </aside>
+
+    <!-- Editor -->
+    <section class="card min-w-0">
+      <div class="flex flex-wrap items-center gap-1 px-3 py-2 border-b border-[var(--border)] sticky top-16 bg-[var(--surface)] z-10 rounded-t-2xl">
+        <select class="input input-sm" style="width:auto"><option x-text="t('para')"></option><option>H1</option><option>H2</option></select>
+        <template x-for="b in tools"><button class="icon-btn" :title="b"><span class="ic" x-icon="b"></span></button></template>
+        <div class="flex-1"></div>
+        <button class="btn btn-sm ai-glow c-violet" @click="aiOpen=!aiOpen"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiWrite')"></span></button>
+      </div>
+      <div class="relative" x-show="aiOpen" x-transition><div class="m-3 p-3 rounded-2xl ai-glow flex flex-wrap gap-2"><template x-for="a in aiActs"><button class="tag hover:bg-[var(--violet-soft)] !h-8 !px-3" @click="toast(t('aiQueued'),'info')"><span class="ic c-violet" x-icon="a.i"></span><span x-text="t(a.k)"></span></button></template></div></div>
+      <div class="p-6 lg:p-10 doc-body" contenteditable="false">
+        <template x-for="c in M.clauses" :key="c.key"><div class="clause group relative" :id="'c'+c.n">
+          <template x-if="c.h"><h2 class="flex items-center gap-2"><span class="clause-n" x-text="c.n+'.'"></span><span x-text="L(c)"></span></h2></template>
+          <template x-if="!c.h && !c.added && !c.en_new"><p class="flex gap-3 hover:bg-[var(--surface-2)] rounded-lg p-1 -m-1"><span class="clause-n shrink-0 pt-0.5" x-text="c.n"></span><span x-text="L(c)"></span><span class="ms-auto opacity-0 group-hover:opacity-100 flex gap-1 shrink-0"><span class="tag ltr" x-text="'#'+c.key"></span></span></p></template>
+          <template x-if="c.en_new"><p class="flex gap-3 p-2 rounded-lg bg-[var(--surface-2)] border-s-4 border-[var(--warning)]"><span class="clause-n shrink-0 pt-0.5" x-text="c.n"></span><span><span x-text="isAr()?c.ar_new:c.en_new"></span><span class="block text-[11.5px] muted mt-1 flex items-center gap-1"><span class="ic" x-icon="'pencil'"></span><span x-text="t('changedBy')"></span></span></span></p></template>
+          <template x-if="c.added"><div class="p-3 rounded-xl my-2" :class="aiAccepted?'bg-[var(--success-soft)]':'ai-glow'">
+            <div class="flex items-center gap-2 mb-1.5" x-show="!aiAccepted"><span class="ai-label"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiSugg')"></span></span><span class="text-[11.5px] muted" x-text="t('aiSuggD')"></span></div>
+            <p class="flex gap-3 !my-0"><span class="clause-n shrink-0 pt-0.5" x-text="c.n"></span><span :class="!aiAccepted && 'diff-ins !no-underline'" x-text="L(c)"></span></p>
+            <div class="flex gap-2 mt-2" x-show="!aiAccepted"><button class="btn btn-success btn-sm" @click="aiAccepted=true; toast(t('accepted'))"><span class="ic" x-icon="'check'"></span><span x-text="t('accept')"></span></button><button class="btn btn-ghost btn-sm" x-text="t('reject')"></button><button class="btn btn-ghost btn-sm"><span class="ic" x-icon="'refresh-cw'"></span><span x-text="t('regen')"></span></button></div>
+          </div></template>
+        </div></template>
+        <div class="callout mt-6"><b x-text="t('calloutT')"></b> <span x-text="t('calloutD')"></span></div>
+      </div>
+    </section>
+
+    <!-- Right panel -->
+    <aside class="card h-fit xl:sticky xl:top-20 min-w-0">
+      <div class="tabs"><template x-for="p in ['map','comments','attach','meta']"><button class="tab" :class="panel===p&&'on'" @click="panel=p"><span x-text="t('p.'+p)"></span></button></template></div>
+      <div class="card-b flex flex-col gap-3" x-show="panel==='map'">
+        <div class="text-[12.5px] muted" x-text="t('mapD')"></div>
+        <template x-for="m in maps"><div class="p-3 rounded-xl border border-[var(--border)]">
+          <div class="flex items-center gap-2"><span class="clause-n" x-text="'§'+m.cl"></span><span class="ic muted flip-rtl" x-icon="'arrow-right'"></span><span class="tag ltr" x-text="m.code"></span><span class="chip nodot ms-auto" :class="m.cov==='full'?'chip-green':'chip-amber'" x-text="t('cov.'+m.cov)"></span></div>
+          <div class="text-[12px] text-2 mt-1.5" x-text="m.t"></div>
+          <template x-if="m.ai"><div class="flex items-center gap-2 mt-2"><span class="ai-label"><span class="ic" x-icon="'sparkles'"></span><span x-text="m.ai+'%'"></span></span><div class="flex-1"></div><button class="btn btn-success btn-sm !h-7" @click="m.ai=null" x-text="t('accept')"></button></div></template>
+        </div></template>
+        <button class="btn btn-secondary btn-sm"><span class="ic" x-icon="'plus'"></span><span x-text="t('addMap')"></span></button>
+      </div>
+      <div class="card-b flex flex-col gap-3" x-show="panel==='comments'">
+        <template x-for="c in [['u06','3.5','c1'],['u03','3.5','c2'],['u19','3.6','c3']]"><div class="flex gap-2"><span x-html="avatar(c[0],'sm')"></span><div class="flex-1 p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="text-[12px]"><b x-text="uname(c[0])"></b> <span class="tag" x-text="'§'+c[1]"></span></div><div class="text-[13px] mt-1" x-text="t(c[2])"></div></div></div></template>
+        <input class="input" :placeholder="t('mention')">
+      </div>
+      <div class="card-b flex flex-col gap-2" x-show="panel==='attach'">
+        <template x-for="a in [['Approved software list.xlsx','84 KB','sheet','t-green'],['Acceptable use quick guide.pdf','1.2 MB','file-text','t-red']]"><div class="flex items-center gap-3 p-2.5 rounded-xl border border-[var(--border)]"><span class="tile sm" :class="a[3]"><span class="ic" x-icon="a[2]"></span></span><div class="flex-1 min-w-0"><div class="text-[13px] font-semibold truncate" x-text="a[0]"></div><div class="text-[11.5px] muted"><span x-text="a[1]"></span> · <span class="c-success" x-text="t('scanned')"></span></div></div><button class="icon-btn danger"><span class="ic" x-icon="'trash-2'"></span></button></div></template>
+        <div class="border-2 border-dashed border-[var(--border-strong)] rounded-xl p-4 text-center text-[12.5px] muted" x-text="t('drop')"></div>
+      </div>
+      <div class="card-b flex flex-col gap-3 text-[13px]" x-show="panel==='meta'">
+        <template x-for="r in meta"><div class="flex justify-between gap-3 py-1.5 border-b border-[var(--border)] last:border-0"><span class="muted" x-text="t(r[0])"></span><span class="font-semibold text-end" x-text="r[1]"></span></div></template>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<template x-if="$store.app.modal==='submit'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal lg fade-in">
+  <div class="modal-h"><span class="tile t-navy"><span class="ic" x-icon="'send'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('submitT')"></div><div class="text-[12.5px] muted" x-text="t('submitD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="field"><label class="label"><span x-text="t('w.changeClass')"></span><span class="req">*</span></label><div class="grid grid-cols-2 gap-2"><template x-for="c in ['major','minor']"><div class="option-card !p-3" :class="cc===c&&'on'" @click="cc=c"><div class="font-bold text-[13.5px]" x-text="t('cc.'+c)"></div><div class="text-[12px] muted" x-text="t('cc.'+c+'D')"></div></div></template></div></div>
+    <div class="field"><label class="label"><span x-text="t('changeSummary')"></span><span class="req">*</span></label><textarea class="input" :class="tried&&!summary&&'is-err'" x-model="summary" :placeholder="t('summaryPh')"></textarea>
+      <div class="flex justify-between"><span class="err" x-show="tried&&!summary" x-text="t('summaryErr')"></span><button class="text-[12px] c-violet font-semibold flex items-center gap-1 ms-auto" @click="summary=L(M.versions[4])"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiSummary')"></span></button></div></div>
+    <div class="p-4 rounded-2xl bg-[var(--surface-2)]"><div class="text-[12.5px] font-bold mb-2" x-text="t('checks')"></div>
+      <template x-for="c in checks"><div class="flex items-center gap-2 py-1 text-[13px]"><span class="ic" :class="c.ok()?'c-success':'c-danger'" x-icon="c.ok()?'circle-check':'circle-x'"></span><span x-text="t(c.k)"></span></div></template></div>
+    <div class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] text-[13px]"><span class="ic c-brand" x-icon="'route'"></span><span x-text="t('wfPicked')"></span><b x-text="t('wfName')"></b></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="submit()"><span class="ic" x-icon="'send'"></span><span x-text="t('submitBtn')"></span></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  draftL: ['draft', 'مسودة'], saved: ['Saved {n}s ago', 'حُفظ قبل {n} ثانية'], coauthors: ['2 co-authors', 'مؤلفان مشاركان'], edit: ['Editing', 'تحرير'], suggest: ['Suggesting', 'اقتراح'],
+  submitBtn: ['Submit for approval', 'إرسال للاعتماد'], outline: ['Outline', 'المخطط'], words: ['Words', 'الكلمات'], clausesN: ['Clauses', 'البنود'], readTime: ['Reading time', 'وقت القراءة'], para: ['Paragraph', 'فقرة'],
+  aiWrite: ['AI assist', 'مساعدة ذكية'], 'ai.draft': ['Draft a section', 'صياغة قسم'], 'ai.plain': ['Rewrite in plain language', 'إعادة صياغة بلغة بسيطة'], 'ai.short': ['Shorten', 'اختصار'], 'ai.check': ['Check against mapped controls', 'فحص مقابل الضوابط المربوطة'], 'ai.summ': ['Generate summary', 'توليد ملخّص'],
+  aiQueued: ['AI suggestion will appear as a tracked change', 'سيظهر الاقتراح كتغيير متتبَّع'], changedBy: ['Changed by Noura · 2 days ago', 'عدّلته نورة · قبل يومين'],
+  aiSugg: ['AI suggestion', 'اقتراح ذكي'], aiSuggD: ['Needs human acceptance before it can be published', 'يحتاج قبولاً بشرياً قبل النشر'], accept: ['Accept', 'قبول'], reject: ['Reject', 'رفض'], regen: ['Regenerate', 'إعادة توليد'], accepted: ['Suggestion accepted and attributed to you', 'تم قبول الاقتراح ونسبته إليك'],
+  calloutT: ['Note:', 'ملاحظة:'], calloutD: ['Clause numbers and IDs are kept stable across versions for mapping and citations.', 'تبقى أرقام البنود ومعرّفاتها ثابتة عبر الإصدارات للربط والاستشهاد.'],
+  'p.map': ['Mapping', 'الربط'], 'p.comments': ['Comments', 'التعليقات'], 'p.attach': ['Files', 'الملفات'], 'p.meta': ['Details', 'البيانات'],
+  mapD: ['Clauses mapped to framework controls. AI suggestions show confidence.', 'البنود المربوطة بضوابط الأطر. تظهر اقتراحات الذكاء الاصطناعي مع نسبة الثقة.'], addMap: ['Map a clause', 'ربط بند'],
+  c1: ['Should 3.5 also cover AI browser extensions?', 'هل يشمل 3.5 إضافات المتصفح؟'], c2: ['Will add in v4.1.', 'سأضيفها في 4.1.'], c3: ['@Noura 1 hour aligns with PRC-IS-0007 ✔', '@نورة ساعة واحدة تتوافق مع PRC-IS-0007 ✔'],
+  mention: ['Comment… use @ to mention', 'تعليق… استخدم @ للإشارة'], scanned: ['Malware scan passed', 'اجتاز فحص البرمجيات الخبيثة'], drop: ['Drop appendices here · max 50 MB', 'اسحب الملاحق هنا · حتى 50 ميجابايت'],
+  'm.type': ['Type', 'النوع'], 'm.owner': ['Owner', 'المالك'], 'm.cls': ['Classification', 'التصنيف'], 'm.master': ['Master language', 'اللغة الأصلية'], 'm.review': ['Review frequency', 'دورية المراجعة'], 'm.aud': ['Audience', 'الجمهور'],
+  submitT: ['Submit for approval', 'إرسال للاعتماد'], submitD: ['The workflow is chosen automatically from the type and change class', 'يُختار المسار تلقائياً حسب النوع ونوع التغيير'],
+  'cc.majorD': ['Full approval + re-attestation', 'اعتماد كامل + إعادة إقرار'], 'cc.minorD': ['Light workflow, silent publish allowed', 'مسار مختصر، نشر صامت ممكن'],
+  changeSummary: ['Change summary', 'ملخص التغيير'], summaryPh: ['e.g. Added clause 3.5 on generative AI; MFA now mandatory on all systems', 'مثال: إضافة البند 3.5 حول الذكاء الاصطناعي؛ المصادقة الثنائية إلزامية'], summaryErr: ['Describe what changed so approvers can decide quickly.', 'صف ما تغيّر ليتخذ المعتمدون قرارهم بسرعة.'], aiSummary: ['Suggest with AI', 'اقتراح بالذكاء الاصطناعي'],
+  checks: ['Pre-submit checks', 'فحوص ما قبل الإرسال'], 'ck.meta': ['Mandatory metadata complete', 'البيانات الإلزامية مكتملة'], 'ck.sum': ['Change summary entered', 'تم إدخال ملخص التغيير'], 'ck.ai': ['All AI suggestions accepted or rejected', 'تم قبول أو رفض كل اقتراحات الذكاء الاصطناعي'], 'ck.tr': ['Arabic translation flagged for update', 'تم وسم الترجمة العربية للتحديث'],
+  wfPicked: ['Workflow:', 'المسار:'], wfName: ['Policy — major (4 steps)', 'سياسة — جوهري (4 خطوات)'], sent: ['Submitted — step 1 assigned to Yousef Al-Malki', 'تم الإرسال — أُسندت الخطوة 1 إلى يوسف المالكي']
+});
+function page() {
+  return {
+    mode: 'suggest', panel: 'map', aiOpen: false, aiAccepted: false, saved: 12, cc: 'major', summary: '', tried: false,
+    get d() { return doc(qs('id')) || doc('POL-IT-0012'); },
+    tools: ['bold', 'italic', 'underline', 'list', 'list-ordered', 'table', 'image', 'link', 'quote', 'superscript', 'undo-2'],
+    aiActs: [{ k: 'ai.draft', i: 'pen-line' }, { k: 'ai.plain', i: 'wand-sparkles' }, { k: 'ai.short', i: 'minimize-2' }, { k: 'ai.check', i: 'shield-check' }, { k: 'ai.summ', i: 'align-left' }],
+    maps: [{ cl: '3.2', code: 'CSC-2-2', cov: 'full', t: 'MFA for remote access', ai: null }, { cl: '3.3', code: 'CSC-2-6', cov: 'full', t: 'Data classification and handling', ai: null }, { cl: '3.5', code: 'CSC-1-4', cov: 'partial', t: 'Cybersecurity awareness programme', ai: 87 }, { cl: '3.6', code: 'CSC-3-1', cov: 'partial', t: 'Incident management', ai: 74 }],
+    get meta() { return [['m.type', t('type.POL')], ['m.owner', uname('u03')], ['m.cls', t('cls.internal')], ['m.master', 'English'], ['m.review', '12'], ['m.aud', '2,480']]; },
+    get checks() { return [{ k: 'ck.meta', ok: () => true }, { k: 'ck.sum', ok: () => !!this.summary }, { k: 'ck.ai', ok: () => this.aiAccepted }, { k: 'ck.tr', ok: () => true }]; },
+    submit() { this.tried = true; if (!this.summary || !this.aiAccepted) return; closeModal(); toast(t('sent')); },
+    init() { setInterval(() => { this.saved = this.saved >= 30 ? 1 : this.saved + 1; }, 1000); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

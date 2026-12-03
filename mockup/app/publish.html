@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Publish · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="publish">
+<div class="page max-w-[1200px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('title')"></div><div class="page-sub"><span class="ltr" x-text="d.id+' · v'+d.version"></span> · <span x-text="L(d,'title')"></span></div></div><span class="chip chip-sky" x-text="t('st.approved')"></span></div>
+  <section class="card" x-show="!done">
+    <div class="stepper"><template x-for="(s,i) in steps"><div class="contents"><div class="step" :class="step===i?'on':step>i?'done':''"><span class="n"><span x-show="step<=i" x-text="i+1"></span><span x-show="step>i" class="ic" x-icon="'check'"></span></span><span class="hidden sm:inline" x-text="t(s)"></span></div><div class="step-line" :class="step>i&&'done'" x-show="i<steps.length-1"></div></div></template></div>
+
+    <div class="card-b !p-6 flex flex-col gap-5" x-show="step===0">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div class="option-card" :class="when==='now'&&'on'" @click="when='now'"><span class="tile t-green"><span class="ic" x-icon="'zap'"></span></span><div class="font-bold mt-3" x-text="t('now')"></div><div class="text-[12.5px] muted" x-text="t('nowD')"></div></div>
+        <div class="option-card" :class="when==='sched'&&'on'" @click="when='sched'"><span class="tile t-sky"><span class="ic" x-icon="'calendar-clock'"></span></span><div class="font-bold mt-3" x-text="t('sched')"></div><div class="text-[12.5px] muted" x-text="t('schedD')"></div></div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-4" x-show="when==='sched'"><div class="field"><label class="label"><span x-text="t('w.effective')"></span><span class="req">*</span></label><input type="date" class="input" value="2026-12-15"></div><div class="field"><label class="label" x-text="t('time')"></label><input type="time" class="input" value="08:00"><span class="help" x-text="t('tz')"></span></div></div>
+      <label class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]"><input type="checkbox" class="switch" x-model="silent"><div><div class="font-semibold text-[13.5px]" x-text="t('silent')"></div><div class="text-[12px] muted" x-text="t('silentD')"></div></div></label>
+      <div class="flex items-center gap-2 p-3 rounded-xl bg-[var(--success-soft)] text-[13px]"><span class="ic c-success" x-icon="'languages'"></span><span x-text="t('trOk')"></span></div>
+    </div>
+
+    <div class="card-b !p-6" x-show="step===1">
+      <div class="grid lg:grid-cols-[1fr_300px] gap-5">
+        <div class="flex flex-col gap-3">
+          <div class="font-bold" x-text="t('rules')"></div>
+          <template x-for="(r,ri) in rules"><div class="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-[var(--border)]" :class="r.mode==='exclude'&&'bg-[var(--danger-soft)]/40'">
+            <select class="input input-sm" style="width:auto" x-model="r.mode"><option value="include" x-text="t('include')"></option><option value="exclude" x-text="t('exclude')"></option></select>
+            <select class="input input-sm" style="width:auto" x-model="r.attr"><template x-for="a in attrs"><option :value="a" x-text="t('a.'+a)"></option></template></select>
+            <span class="text-[12.5px] muted" x-text="t('is')"></span>
+            <div class="flex flex-wrap gap-1.5 flex-1"><template x-for="v in r.vals"><span class="tag !bg-[var(--brand-soft)] c-brand" x-text="v"></span></template><button class="tag" x-text="'+ '+t('w.add')"></button></div>
+            <span class="text-[12px] font-semibold num" :class="r.mode==='exclude'?'c-danger':'c-success'" x-text="(r.mode==='exclude'?'−':'+')+num(r.n)"></span>
+            <button class="icon-btn danger" @click="rules.splice(ri,1)"><span class="ic" x-icon="'x'"></span></button>
+          </div></template>
+          <button class="btn btn-secondary btn-sm self-start" @click="rules.push({mode:'include',attr:'location',vals:['Jeddah'],n:310})"><span class="ic" x-icon="'plus'"></span><span x-text="t('addRule')"></span></button>
+          <label class="flex items-center gap-3 mt-2"><input type="checkbox" class="switch" checked><span class="text-[13px]" x-text="t('dynamic')"></span></label>
+        </div>
+        <div class="p-5 rounded-2xl text-white text-center" style="background:linear-gradient(135deg,#0B1B3F,#1E3A8A)">
+          <div class="text-[12px] uppercase tracking-wide text-[#E7CF7A] font-semibold" x-text="t('count')"></div>
+          <div class="text-[44px] font-bold leading-none mt-2 num" x-text="num(audience)"></div>
+          <div class="text-[12px] text-[#C9D5EE] mt-1" x-text="t('people')"></div>
+          <div class="chart-box mt-4" style="height:150px"><canvas x-chart="audDonut()"></canvas></div>
+          <div class="text-[11.5px] text-[#C9D5EE] mt-2" x-text="t('byUnit')"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-b !p-6 flex flex-col gap-5" x-show="step===2">
+      <label class="flex items-center gap-3"><input type="checkbox" class="switch" x-model="att"><span class="font-semibold" x-text="t('reqAtt')"></span></label>
+      <div class="grid sm:grid-cols-3 gap-4" x-show="att">
+        <div class="field"><label class="label" x-text="t('dueDays')"></label><input type="number" class="input" value="14"><span class="help" x-text="t('dueHelp')"></span></div>
+        <div class="field"><label class="label" x-text="t('freq')"></label><select class="input"><option x-text="t('f.major')"></option><option x-text="t('f.once')"></option><option x-text="t('f.year')"></option></select></div>
+        <div class="field"><label class="label" x-text="t('campaign')"></label><select class="input"><option value="" x-text="t('w.none')"></option><template x-for="c in M.campaigns.filter(c=>c.status==='active')"><option x-text="L(c)"></option></template></select></div>
+      </div>
+      <div x-show="att"><div class="font-semibold mb-2" x-text="t('proof')"></div><div class="grid sm:grid-cols-3 gap-3">
+        <template x-for="p in proofs"><label class="option-card !p-3 flex items-start gap-3" :class="p.on&&'on'"><input type="checkbox" class="check mt-0.5" x-model="p.on"><div><div class="font-semibold text-[13px]" x-text="t(p.k)"></div><div class="text-[12px] muted" x-text="t(p.k+'D')"></div></div></label></template></div></div>
+      <div class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]" x-show="att"><span class="tile sm t-violet"><span class="ic" x-icon="'list-checks'"></span></span><div class="flex-1"><div class="font-semibold text-[13px]" x-text="t('quiz')"></div><div class="text-[12px] muted" x-text="t('quizD')"></div></div><a href="quiz.html?id=POL-IT-0012" class="btn btn-secondary btn-sm" x-text="t('w.edit')"></a></div>
+    </div>
+
+    <div class="card-b !p-6 flex flex-col gap-4" x-show="step===3">
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <template x-for="s in summary"><div class="p-4 rounded-2xl bg-[var(--surface-2)]"><span class="ic c-brand" x-icon="s.i"></span><div class="text-[12px] muted mt-2" x-text="t(s.l)"></div><div class="font-bold text-[15px]" x-text="s.v"></div></div></template>
+      </div>
+      <div class="p-4 rounded-2xl border-2 border-[var(--warning)] bg-[var(--warning-soft)] flex gap-3" x-show="audience>500">
+        <span class="ic c-warning shrink-0" style="width:22px;height:22px" x-icon="'triangle-alert'"></span>
+        <div class="flex-1"><div class="font-bold" x-text="t('massT')"></div><div class="text-[13px] mt-1" x-text="t('massD',{n:num(audience)})"></div>
+          <label class="flex items-center gap-2 mt-3 text-[13px] font-semibold"><input type="checkbox" class="check" x-model="confirmMass"><span x-text="t('massC',{n:num(audience)})"></span></label></div>
+      </div>
+    </div>
+
+    <div class="sticky-bar">
+      <button class="btn btn-ghost" @click="step>0?step--:go('documents.html')"><span class="ic flip-rtl" x-icon="'arrow-left'"></span><span x-text="step>0?t('w.back'):t('w.cancel')"></span></button>
+      <button class="btn" :class="step===3?'btn-success':'btn-primary'" :disabled="step===3 && audience>500 && !confirmMass" @click="step<3?step++:(done=true)"><span class="ic" x-icon="step===3?'send':'arrow-right'" :class="step<3&&'flip-rtl'"></span><span x-text="step===3?(when==='now'?t('pubNow'):t('schedule')):t('w.next')"></span></button>
+    </div>
+  </section>
+  <section class="card p-10 text-center fade-in" x-show="done">
+    <div x-html="ART.done"></div><div class="text-[24px] font-bold mt-2" x-text="when==='now'?t('pubDone'):t('schedDone')"></div>
+    <div class="muted mt-1" x-text="t('pubDoneD',{n:num(audience)})"></div>
+    <div class="grid sm:grid-cols-3 gap-3 max-w-xl mx-auto mt-6 text-start">
+      <div class="p-3 rounded-xl bg-[var(--surface-2)] flex items-center gap-2"><span class="ic c-success" x-icon="'circle-check'"></span><span class="text-[12.5px]" x-text="t('d1')"></span></div>
+      <div class="p-3 rounded-xl bg-[var(--surface-2)] flex items-center gap-2"><span class="ic c-success" x-icon="'circle-check'"></span><span class="text-[12.5px]" x-text="t('d2')"></span></div>
+      <div class="p-3 rounded-xl bg-[var(--surface-2)] flex items-center gap-2"><span class="ic pulse c-warning" x-icon="'loader'"></span><span class="text-[12.5px]" x-text="t('d3')"></span></div>
+    </div>
+    <div class="flex gap-2 justify-center mt-6"><a href="documents.html" class="btn btn-secondary" x-text="t('nav.documents')"></a><a href="campaign.html?id=cp2" class="btn btn-primary" x-text="t('track')"></a></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  title: ['Publish document', 'نشر الوثيقة'], s1: ['Timing', 'التوقيت'], s2: ['Audience', 'الجمهور'], s3: ['Attestation', 'الإقرار'], s4: ['Review & confirm', 'المراجعة والتأكيد'],
+  now: ['Publish now', 'النشر الآن'], nowD: ['Effective immediately; the previous version is superseded', 'يسري فوراً ويُستبدل الإصدار السابق'], sched: ['Schedule', 'جدولة'], schedD: ['Publish automatically on the effective date', 'النشر تلقائياً في تاريخ السريان'],
+  time: ['Time', 'الوقت'], tz: ['Asia/Riyadh (tenant time zone)', 'آسيا/الرياض (منطقة المنشأة)'], silent: ['Publish silently', 'نشر صامت'], silentD: ['Only allowed for minor versions — no notifications', 'مسموح فقط للإصدارات الطفيفة — بدون إشعارات'],
+  trOk: ['All required translations are current (Arabic ✓).', 'جميع الترجمات المطلوبة محدّثة (العربية ✓).'],
+  rules: ['Who should receive this document?', 'من يجب أن يستلم هذه الوثيقة؟'], include: ['Include', 'تضمين'], exclude: ['Exclude', 'استبعاد'], is: ['is', 'هو'],
+  'a.all': ['Everyone', 'الجميع'], 'a.unit': ['Org unit', 'الإدارة'], 'a.role': ['Role', 'الدور'], 'a.title': ['Job title', 'المسمى الوظيفي'], 'a.location': ['Location', 'الموقع'], 'a.group': ['Group', 'المجموعة'], 'a.etype': ['Employment type', 'نوع التوظيف'],
+  addRule: ['Add rule', 'إضافة قاعدة'], dynamic: ['Dynamic audience — joiners and movers who match are added automatically', 'جمهور ديناميكي — يُضاف المنضمون والمنتقلون المطابقون تلقائياً'],
+  count: ['Audience', 'الجمهور'], people: ['people will be assigned', 'شخص سيُسند إليهم'], byUnit: ['Breakdown by department', 'التوزيع حسب الإدارة'],
+  reqAtt: ['Require acknowledgment', 'يتطلب إقراراً'], dueDays: ['Due (days after assignment)', 'الاستحقاق (أيام بعد الإسناد)'], dueHelp: ['Default 14 days', 'الافتراضي 14 يوماً'], freq: ['Frequency', 'التكرار'],
+  'f.major': ['On each major version', 'عند كل إصدار جوهري'], 'f.once': ['Once', 'مرة واحدة'], 'f.year': ['Every 12 months', 'كل 12 شهراً'], campaign: ['Add to campaign', 'إضافة لحملة'],
+  proof: ['Read-proof conditions', 'شروط إثبات القراءة'], scroll: ['Scroll to end', 'التمرير حتى النهاية'], scrollD: ['Button enables at the last clause', 'يتفعّل الزر عند آخر بند'],
+  time2: ['Minimum reading time', 'الحد الأدنى للقراءة'], time2D: ['3 minutes, based on length', '3 دقائق حسب الطول'], attach: ['Open each attachment', 'فتح كل مرفق'], attachD: ['2 attachments', 'مرفقان'],
+  quiz: ['Knowledge check', 'اختبار الفهم'], quizD: ['4 questions · pass mark 80% · 2 attempts', '4 أسئلة · النجاح 80% · محاولتان'],
+  'sm.when': ['Effective', 'السريان'], 'sm.aud': ['Audience', 'الجمهور'], 'sm.due': ['Acknowledge by', 'الإقرار قبل'], 'sm.ch': ['Channels', 'القنوات'],
+  massT: ['This affects more than 500 people', 'يؤثر هذا على أكثر من 500 شخص'], massD: ['{n} people will receive notifications and acknowledgment tasks. The previous version (v3.1) will be superseded.', 'سيتلقى {n} شخصاً إشعارات ومهام إقرار، وسيُستبدل الإصدار السابق (3.1).'],
+  massC: ['I confirm publishing to {n} people', 'أؤكد النشر لـ {n} شخصاً'], pubNow: ['Publish now', 'انشر الآن'], schedule: ['Schedule publication', 'جدولة النشر'],
+  pubDone: ['Published!', 'تم النشر!'], schedDone: ['Scheduled', 'تمت الجدولة'], pubDoneD: ['{n} acknowledgment tasks are being created.', 'جارٍ إنشاء {n} مهمة إقرار.'],
+  d1: ['Previous version superseded', 'استُبدل الإصدار السابق'], d2: ['Audit entry written', 'كُتب سجل التدقيق'], d3: ['Sending notifications…', 'جارٍ إرسال الإشعارات…'], track: ['Track attestation', 'متابعة الإقرارات']
+});
+function page() {
+  return {
+    step: 0, when: 'now', silent: false, att: true, confirmMass: false, done: false, steps: ['s1', 's2', 's3', 's4'],
+    attrs: ['all', 'unit', 'role', 'title', 'location', 'group', 'etype'],
+    rules: [{ mode: 'include', attr: 'all', vals: ['All employees'], n: 2480 }, { mode: 'exclude', attr: 'etype', vals: ['Interns'], n: 46 }, { mode: 'include', attr: 'group', vals: ['IT contractors'], n: 38 }],
+    proofs: [{ k: 'scroll', on: true }, { k: 'time2', on: true }, { k: 'attach', on: false }],
+    get d() { return doc(qs('id')) || doc('PRC-IT-0014'); },
+    get audience() { return this.rules.reduce((s, r) => s + (r.mode === 'exclude' ? -r.n : r.n), 0); },
+    audDonut() { const u = M.orgUnits.slice().sort((a, b) => b.headcount - a.headcount).slice(0, 6); return { type: 'doughnut', data: { labels: u.map(x => L(x)), datasets: [{ data: u.map(x => x.headcount), backgroundColor: ['#E7CF7A', '#7DD3FC', '#5EEAD4', '#C4B5FD', '#FCA5A5', '#94A3B8'], borderColor: 'transparent' }] }, options: { cutout: '62%' } }; },
+    get summary() { return [{ i: 'calendar-check', l: 'sm.when', v: this.when === 'now' ? t('now') : fmtDate('2026-12-15') }, { i: 'users', l: 'sm.aud', v: num(this.audience) }, { i: 'badge-check', l: 'sm.due', v: fmtDate('2026-12-17') }, { i: 'bell', l: 'sm.ch', v: 'Email · Teams · Push' }]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frameworks · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="frameworks">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.frameworks')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <div class="flex gap-2" x-show="!can('readonly')"><a href="framework-import.html" class="btn btn-secondary"><span class="ic" x-icon="'file-up'"></span><span x-text="t('import')"></span></a><button class="btn btn-primary" @click="openModal('add')"><span class="ic" x-icon="'plus'"></span><span x-text="t('add')"></span></button></div></div>
+  <div class="callout text-[13px] flex items-center gap-2 mb-4"><span class="ic c-info" x-icon="'info'"></span><span x-text="t('note')"></span></div>
+  <div class="grid md:grid-cols-2 2xl:grid-cols-4 gap-4">
+    <template x-for="f in M.frameworks" :key="f.id"><div class="card lift overflow-hidden fade-in" :class="!f.active && 'opacity-70'">
+      <div class="h-1.5" :style="'background:'+f.color"></div>
+      <div class="p-5">
+        <div class="flex items-start gap-3"><div class="min-w-0 flex-1"><div class="font-bold text-[15px] leading-tight" x-text="L(f)"></div><div class="text-[12px] muted mt-1"><span x-text="L(f,'authority')"></span> · v<span x-text="f.version"></span></div></div>
+          <label class="flex items-center gap-2" :title="t('active')"><input type="checkbox" class="switch" :checked="f.active" :disabled="can('readonly')"></label></div>
+        <div class="flex items-center gap-5 mt-4">
+          <div x-html="ring(f.pct,{size:92,stroke:9,color:f.color})"></div>
+          <div class="flex-1 grid grid-cols-2 gap-2 text-center">
+            <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[18px]" x-text="f.controls"></div><div class="text-[11px] muted" x-text="t('w.controls')"></div></div>
+            <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[18px] c-danger" x-text="f.controls-f.mapped"></div><div class="text-[11px] muted" x-text="t('gaps')"></div></div>
+            <div class="p-2 rounded-xl bg-[var(--surface-2)] col-span-2"><div class="font-bold text-[18px]" x-text="f.domains.length"></div><div class="text-[11px] muted" x-text="t('domains')"></div></div>
+          </div></div>
+        <div class="flex flex-col gap-1.5 mt-4"><template x-for="d in f.domains"><div class="flex items-center gap-2 text-[12px]"><span class="w-28 truncate muted" x-text="L(d)"></span><div class="bar thin flex-1"><span :style="'width:'+(d.m/d.c*100)+'%;background:'+f.color"></span></div><span class="w-9 text-end num" x-text="Math.round(d.m/d.c*100)+'%'"></span></div></template></div>
+        <a :href="'framework.html?id='+f.id" class="btn btn-secondary w-full mt-4"><span x-text="t('open')"></span><span class="ic flip-rtl" x-icon="'arrow-right'"></span></a>
+      </div></div></template>
+  </div>
+</div>
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal lg fade-in">
+  <div class="modal-h"><span class="tile t-gold"><span class="ic" x-icon="'landmark'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('add')"></div><div class="text-[12.5px] muted" x-text="t('addD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b"><div class="grid sm:grid-cols-2 gap-4">
+    <div class="field"><label class="label"><span x-text="t('nameEn')"></span><span class="req">*</span></label><input class="input" :placeholder="t('nameEnPh')" dir="ltr"></div>
+    <div class="field"><label class="label" x-text="t('nameAr')"></label><input class="input" :placeholder="t('nameArPh')" dir="rtl"></div>
+    <div class="field"><label class="label"><span x-text="t('authority')"></span><span class="req">*</span></label><input class="input" :placeholder="t('authorityPh')"></div>
+    <div class="field"><label class="label"><span x-text="t('w.version')"></span><span class="req">*</span></label><input class="input" placeholder="e.g. 2.0"></div>
+  </div><div class="help" x-text="t('addHelp')"></div></div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('toast.saved'))" x-text="t('create')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Regulations and standards your organization has adopted, with live readiness', 'اللوائح والمعايير التي اعتمدتها منشأتك مع الجاهزية الحية'], import: ['Import framework', 'استيراد إطار'], add: ['Add framework', 'إضافة إطار'],
+  note: ['Your organization adds its own frameworks. EPMS provides the structure, editor and import tools — not regulatory text.', 'تضيف منشأتك أطرها بنفسها. يوفّر النظام الهيكل والمحرّر وأدوات الاستيراد — وليس النصوص التنظيمية.'],
+  active: ['Active', 'نشط'], gaps: ['Gaps', 'فجوات'], domains: ['Domains', 'المجالات'], open: ['Open framework', 'فتح الإطار'],
+  addD: ['Create the structure, then add domains and controls or import them', 'أنشئ الهيكل ثم أضف المجالات والضوابط أو استوردها'], nameEn: ['Name (English)', 'الاسم (إنجليزي)'], nameEnPh: ['e.g. Cloud Security Controls', 'e.g. Cloud Security Controls'],
+  nameAr: ['Name (Arabic)', 'الاسم (عربي)'], nameArPh: ['مثال: ضوابط الأمن السحابي', 'مثال: ضوابط الأمن السحابي'], authority: ['Issuing authority', 'الجهة المُصدرة'], authorityPh: ['e.g. National regulator', 'مثال: الجهة التنظيمية'],
+  addHelp: ['Deactivating a framework later keeps all its mappings.', 'إيقاف الإطار لاحقاً يحتفظ بجميع روابطه.'], create: ['Create', 'إنشاء']
+});
+function page() { return {}; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

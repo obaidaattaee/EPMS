@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reminders & calendar · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="reminders">
+<div class="page max-w-[1200px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.reminders')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <section class="card">
+    <div class="card-b flex flex-col gap-6">
+      <template x-for="r in rules"><div>
+        <div class="flex items-center gap-3 mb-3"><span class="tile sm" :class="r.tone"><span class="ic" x-icon="r.icon"></span></span><div class="flex-1"><div class="card-title" x-text="t(r.t)"></div><div class="card-sub" x-text="t(r.d)"></div></div><span class="tag" x-text="r.br"></span></div>
+        <div class="relative ps-2 pe-2 py-6">
+          <div class="absolute top-1/2 inset-x-0 h-1 rounded-full bg-[var(--surface-3)]"></div>
+          <div class="relative flex justify-between"><template x-for="m in r.m"><div class="flex flex-col items-center gap-1.5 text-center w-20">
+            <span class="w-8 h-8 rounded-full grid place-items-center text-white shadow" :class="m.c"><span class="ic" x-icon="m.i"></span></span><span class="text-[12px] font-bold" x-text="t(m.l)"></span><span class="text-[11px] muted" x-text="t(m.s)"></span></div></template></div>
+        </div>
+        <div class="divider mt-2"></div>
+      </div></template>
+      <div class="grid md:grid-cols-2 gap-6">
+        <div><div class="flex items-center gap-3 mb-3"><span class="tile sm t-teal"><span class="ic" x-icon="'calendar-days'"></span></span><div><div class="card-title" x-text="t('cal')"></div><div class="card-sub" x-text="t('calD')"></div></div></div>
+          <div class="field"><label class="label" x-text="t('wd')"></label><div class="flex gap-1.5"><template x-for="(d,i) in days7"><button class="w-10 h-10 rounded-xl text-[12px] font-bold border" :class="[0,1,2,3,4].includes(i)?'bg-brand text-white border-transparent':'border-[var(--border)] muted'" x-text="d"></button></template></div></div>
+          <div class="grid grid-cols-2 gap-3 mt-3"><div class="field"><label class="label" x-text="t('tz')"></label><select class="input"><option>Asia/Riyadh (UTC+3)</option></select></div><div class="field"><label class="label" x-text="t('display')"></label><select class="input"><option x-text="t('both')"></option><option x-text="t('greg')"></option><option x-text="t('hij')"></option></select></div></div></div>
+        <div><div class="flex items-center gap-3 mb-3"><span class="tile sm t-gold"><span class="ic" x-icon="'party-popper'"></span></span><div><div class="card-title" x-text="t('hol')"></div><div class="card-sub" x-text="t('holD')"></div></div></div>
+          <template x-for="h in hols"><div class="flex items-center gap-3 py-2 border-b border-[var(--border)] last:border-0 text-[13px]"><span class="font-semibold flex-1" x-text="t(h[0])"></span><span class="muted" x-text="h[1]"></span><button class="icon-btn danger"><span class="ic" x-icon="'trash-2'"></span></button></div></template>
+          <button class="btn btn-secondary btn-sm mt-2"><span class="ic" x-icon="'plus'"></span><span x-text="t('addHol')"></span></button></div>
+      </div>
+    </div>
+    <div class="sticky-bar"><span class="text-[12.5px] muted self-center" x-text="t('versioned')"></span><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Reminder schedules, escalation chains, SLAs, working days and calendars — configurable without code', 'جداول التذكير وسلاسل التصعيد والمهل وأيام العمل والتقاويم — قابلة للضبط دون برمجة'],
+  r1: ['Attestation reminders', 'تذكيرات الإقرار'], r1d: ['Default due: 14 days after assignment', 'الاستحقاق الافتراضي: 14 يوماً بعد الإسناد'], r2: ['Review reminders', 'تذكيرات المراجعة'], r2d: ['Before and after the next review date', 'قبل وبعد موعد المراجعة القادمة'],
+  r3: ['Approval SLAs', 'مهل الاعتماد'], r3d: ['Per workflow step', 'لكل خطوة في المسار'], r4: ['Exception expiry', 'انتهاء الاستثناءات'], r4d: ['Renewal re-runs approval', 'التجديد يعيد الاعتماد'],
+  m3b: ['−3 days', '−3 أيام'], m0: ['Due date', 'الاستحقاق'], m3a: ['Every 3 d', 'كل 3 أيام'], m7: ['+7 days', '+7 أيام'], m14: ['+14 days', '+14 يوماً'], m90: ['−90 d', '−90 يوماً'], m60: ['−60 d', '−60 يوماً'], m30: ['−30 d', '−30 يوماً'], m15: ['+15 d', '+15 يوماً'], m2: ['+2 days', '+2 يوم'], mexp: ['Expiry', 'الانتهاء'],
+  sr: ['Reminder', 'تذكير'], sd: ['Due', 'استحقاق'], se1: ['Line manager', 'المدير المباشر'], se2: ['Dept. head', 'رئيس الإدارة'], so: ['Owner', 'المالك'], sm: ["Assignee's manager", 'مدير المُسند'], sx: ['Flag + register', 'وسم + سجل'], ss: ['Requester', 'مقدم الطلب'],
+  cal: ['Working calendar', 'تقويم العمل'], calD: ['Used for SLAs and due dates', 'يُستخدم للمهل والاستحقاقات'], wd: ['Working days', 'أيام العمل'], tz: ['Time zone', 'المنطقة الزمنية'], display: ['Date display', 'عرض التاريخ'],
+  both: ['Gregorian + Hijri', 'ميلادي + هجري'], greg: ['Gregorian', 'ميلادي'], hij: ['Hijri (Umm al-Qura)', 'هجري (أم القرى)'], hol: ['Public holidays 2027', 'العطل الرسمية 2027'], holD: ['Excluded from SLA counting', 'مستثناة من حساب المهل'],
+  h1: ['Founding Day', 'يوم التأسيس'], h2: ['Eid al-Fitr', 'عيد الفطر'], h3: ['Eid al-Adha', 'عيد الأضحى'], h4: ['National Day', 'اليوم الوطني'], addHol: ['Add holiday', 'إضافة عطلة'], versioned: ['Configuration changes are versioned and audited.', 'تغييرات الإعدادات مؤرشفة ومدققة.']
+});
+function page() {
+  return {
+    get days7() { return isAr() ? ['أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']; },
+    rules: [
+      { t: 'r1', d: 'r1d', icon: 'badge-check', tone: 't-green', br: 'BR-07', m: [{ l: 'm3b', s: 'sr', i: 'bell', c: 'bg-info' }, { l: 'm0', s: 'sd', i: 'calendar', c: 'bg-warning' }, { l: 'm3a', s: 'sr', i: 'repeat', c: 'bg-warning' }, { l: 'm7', s: 'se1', i: 'arrow-up', c: 'bg-danger' }, { l: 'm14', s: 'se2', i: 'arrow-up-circle', c: 'bg-danger' }] },
+      { t: 'r2', d: 'r2d', icon: 'calendar-clock', tone: 't-violet', br: 'BR-08', m: [{ l: 'm90', s: 'so', i: 'bell', c: 'bg-info' }, { l: 'm60', s: 'so', i: 'bell', c: 'bg-info' }, { l: 'm30', s: 'so', i: 'bell', c: 'bg-warning' }, { l: 'm0', s: 'sd', i: 'calendar', c: 'bg-warning' }, { l: 'm15', s: 'se2', i: 'arrow-up-circle', c: 'bg-danger' }] },
+      { t: 'r3', d: 'r3d', icon: 'stamp', tone: 't-amber', br: 'BR-17', m: [{ l: 'm3b', s: 'sr', i: 'bell', c: 'bg-info' }, { l: 'm0', s: 'sd', i: 'calendar', c: 'bg-warning' }, { l: 'm2', s: 'sm', i: 'arrow-up-circle', c: 'bg-danger' }] },
+      { t: 'r4', d: 'r4d', icon: 'file-warning', tone: 't-gold', br: 'EXC-05', m: [{ l: 'm30', s: 'ss', i: 'bell', c: 'bg-info' }, { l: 'mexp', s: 'sx', i: 'flag', c: 'bg-danger' }] }],
+    hols: [['h1', '22 Feb'], ['h2', '20–23 Mar'], ['h3', '26–29 May'], ['h4', '23 Sep']]
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Access requests · EPMS Operator</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="access" data-console="operator">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.access')"></div><div class="page-sub" x-text="t('sub')"></div></div><button class="btn btn-primary" @click="openModal('add')"><span class="ic" x-icon="'plus'"></span><span x-text="t('new')"></span></button></div>
+  <section class="card">
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('tenant')"></th><th x-text="t('reason')"></th><th class="hidden md:table-cell" x-text="t('window')"></th><th class="hidden md:table-cell" x-text="t('by')"></th><th x-text="t('w.status')"></th></tr></thead>
+      <tbody><template x-for="r in reqs"><tr><td class="strong" x-text="r[0]"></td><td class="max-w-[320px] truncate" x-text="t(r[1])"></td><td class="hidden md:table-cell" x-text="r[2]"></td><td class="hidden md:table-cell" x-text="r[3]"></td><td><span class="chip" :class="stc(r[4])" x-text="t('st.'+r[4])"></span></td></tr></template></tbody></table></div>
+  </section>
+  <div class="callout mt-4 text-[12.5px] flex gap-2"><span class="ic c-info shrink-0" x-icon="'shield-check'"></span><span x-text="t('note')"></span></div>
+</div>
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-gold"><span class="ic" x-icon="'key-round'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('new')"></div><div class="text-[12.5px] muted" x-text="t('newD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b"><div class="field"><label class="label"><span x-text="t('tenant')"></span><span class="req">*</span></label><select class="input"><option value="" x-text="t('w.select')"></option><template x-for="tn in M.tenants"><option x-text="tn.name"></option></template></select></div>
+    <div class="field"><label class="label"><span x-text="t('reason')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('reasonPh')"></textarea></div>
+    <div class="field"><label class="label" x-text="t('window')"></label><select class="input"><option>2 h</option><option>4 h</option><option>8 h</option></select></div></div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('sent'))" x-text="t('send')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Operator access to tenant data needs the tenant administrator\'s time-boxed approval', 'وصول المشغّل لبيانات المنشأة يتطلب موافقة مديرها لمدة محددة'], new: ['New access request', 'طلب وصول جديد'], newD: ['The tenant admin approves or denies', 'يوافق مدير المنشأة أو يرفض'],
+  tenant: ['Tenant', 'المنشأة'], reason: ['Reason', 'السبب'], window: ['Window', 'المدة'], by: ['Requested by', 'مقدّم الطلب'], reasonPh: ['e.g. Support ticket #4471 — slow search', 'مثال: تذكرة دعم #4471 — بطء البحث'], send: ['Send request', 'إرسال الطلب'], sent: ['Request sent to the tenant', 'أُرسل الطلب للمنشأة'],
+  r1: ['Investigate slow search (ticket #4471)', 'التحقيق في بطء البحث (تذكرة #4471)'], r2: ['Assist framework import mapping', 'المساعدة في ربط استيراد الإطار'], r3: ['Data migration verification', 'التحقق من ترحيل البيانات'],
+  note: ['Every operator action during an approved window is logged in the tenant\'s audit log and visible to them.', 'كل إجراء للمشغّل خلال المدة المعتمدة يُسجّل في سجل تدقيق المنشأة ويكون مرئياً لها.']
+});
+function page() { return { reqs: [['Nour Holding Co.', 'r1', '4 h', 'Ops · Faris', 'pending'], ['Gulf National Bank', 'r3', '8 h', 'Ops · Lama', 'approved'], ['Nour Holding Co.', 'r2', '2 h', 'Ops · Faris', 'approved'], ['Al Waha Hospitals', 'r1', '2 h', 'Ops · Sami', 'rejected']] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

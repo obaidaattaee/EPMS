@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Assistant · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="assistant">
+<div class="page">
+  <div class="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4" style="min-height:calc(100vh - 120px)">
+    <aside class="card p-3 h-fit hidden lg:block">
+      <button class="btn btn-primary w-full" @click="$dispatch('new-chat')"><span class="ic" x-icon="'plus'"></span><span x-text="t('newChat')"></span></button>
+      <div class="text-[11.5px] font-bold muted uppercase tracking-wide mt-5 mb-2 px-1" x-text="t('history')"></div>
+      <template x-for="h in hist"><button class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-[var(--surface-2)] text-[13px] flex items-center gap-2"><span class="ic muted" x-icon="'message-square'"></span><span class="truncate" x-text="t(h)"></span></button></template>
+      <div class="mt-5 p-3 rounded-xl bg-[var(--surface-2)] text-[12px] muted flex gap-2"><span class="ic c-success shrink-0" x-icon="'shield-check'"></span><span x-text="t('privacy')"></span></div>
+    </aside>
+    <section class="card flex flex-col min-h-[640px]" x-data="assistant()" @new-chat.window="msgs=[]">
+      <div class="p-5 border-b border-[var(--border)] flex items-center gap-3" style="background:linear-gradient(135deg,rgba(124,58,237,.10),rgba(14,165,233,.08))">
+        <span class="tile lg t-violet"><span class="ic" x-icon="'sparkles'"></span></span>
+        <div class="flex-1"><div class="font-bold text-[17px]" x-text="t('ai.title')"></div><div class="text-[12.5px] muted" x-text="t('ai.sub')"></div></div>
+        <span class="chip chip-green" x-text="t('inRegion')"></span>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 flex flex-col gap-4" x-ref="chat">
+        <template x-if="!msgs.length"><div class="m-auto text-center max-w-xl py-10">
+          <div class="w-16 h-16 rounded-3xl mx-auto grid place-items-center t-violet"><span class="ic" style="width:30px;height:30px" x-icon="'sparkles'"></span></div>
+          <div class="text-[22px] font-bold mt-4" x-text="t('hi')"></div><div class="muted mt-1" x-text="t('hiSub')"></div>
+          <div class="grid sm:grid-cols-2 gap-2 mt-6 text-start"><template x-for="x in M.qa"><button class="p-3.5 rounded-2xl border border-[var(--border)] hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] text-[13px] flex gap-2" @click="ask(L(x,'q'))"><span class="ic c-violet shrink-0" x-icon="'message-circle-question'"></span><span x-text="L(x,'q')"></span></button></template>
+            <button class="p-3.5 rounded-2xl border border-dashed border-[var(--border-strong)] hover:border-[var(--brand)] text-[13px] flex gap-2 sm:col-span-2" @click="ask(t('unknownQ'))"><span class="ic c-warning shrink-0" x-icon="'search-x'"></span><span x-text="t('unknownQ')"></span></button></div>
+        </div></template>
+        <template x-for="(m,i) in msgs" :key="i"><div class="flex flex-col">
+          <template x-if="m.u"><div class="chat-u" x-text="m.text"></div></template>
+          <template x-if="m.a && m.qa"><div class="chat-a fade-in max-w-[760px]">
+            <div class="flex items-center gap-2 mb-2"><span class="ai-label"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('ai.generated')"></span></span>
+              <div class="flex items-center gap-1.5 text-[11.5px] muted"><span x-text="t('ai.confidence')"></span><div class="bar thin w-16"><span :class="m.qa.conf>85?'bg-success':'bg-warning'" :style="'width:'+m.qa.conf+'%'"></span></div><span x-text="m.qa.conf+'%'"></span></div></div>
+            <div class="leading-relaxed text-[14px]" x-text="L(m.qa,'a')"></div>
+            <div class="text-[11.5px] font-semibold muted mt-3 mb-1.5" x-text="t('ai.sources')"></div>
+            <div class="flex flex-col gap-1.5"><template x-for="c in m.qa.cites"><a class="flex items-center gap-3 p-2.5 rounded-xl border border-[var(--border)] hover:border-[var(--brand)] bg-[var(--surface)]" :href="'document.html?id='+c[0]+'#c'+c[2]"><span class="tile sm t-navy"><span class="ic" x-icon="'file-text'"></span></span><div class="min-w-0 flex-1"><div class="text-[13px] font-semibold truncate" x-text="dtitle(c[0])"></div><div class="text-[11.5px] muted ltr" x-text="c[0]+' · v'+c[1]+' · §'+c[2]"></div></div><span class="ic muted flip-rtl" x-icon="'arrow-up-right'"></span></a></template></div>
+            <div class="flex gap-1 mt-2"><button class="icon-btn" :class="m.fb==='up'&&'c-success'" @click="m.fb='up'"><span class="ic" x-icon="'thumbs-up'"></span></button><button class="icon-btn" :class="m.fb==='down'&&'c-danger'" @click="m.fb='down'"><span class="ic" x-icon="'thumbs-down'"></span></button><button class="icon-btn" @click="toast(t('toast.copied'))"><span class="ic" x-icon="'copy'"></span></button></div>
+          </div></template>
+          <template x-if="m.a && m.none"><div class="chat-a fade-in max-w-[640px]">
+            <div class="font-semibold flex items-center gap-2"><span class="ic c-warning" x-icon="'search-x'"></span><span x-text="t('ai.none.t')"></span></div>
+            <div class="muted mt-1 text-[13.5px]" x-text="t('ai.none.d')"></div>
+            <button class="btn btn-secondary btn-sm mt-3" @click="toast(t('toast.done'))"><span class="ic" x-icon="'send'"></span><span x-text="t('ai.askOwner')"></span></button>
+          </div></template>
+        </div></template>
+        <div x-show="busy" class="chat-a text-[13px] muted flex items-center gap-2"><span class="ic pulse c-violet" x-icon="'sparkles'"></span><span x-text="t('ai.thinking')"></span></div>
+      </div>
+      <div class="p-4 border-t border-[var(--border)]">
+        <form @submit.prevent="ask()" class="flex gap-2"><input class="input !h-12 text-[14.5px]" x-model="q" :placeholder="t('ai.placeholder')"><button class="btn btn-primary btn-lg" type="submit"><span class="ic flip-rtl" x-icon="'send-horizontal'"></span></button></form>
+        <div class="text-[11.5px] muted mt-2 text-center" x-text="t('ai.disclaimer')"></div>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  newChat: ['New conversation', 'محادثة جديدة'], history: ['Recent', 'الأخيرة'], h1: ['Personal email for work files', 'البريد الشخصي لملفات العمل'], h2: ['Travel per diem', 'بدل السفر اليومي'], h3: ['Lost laptop reporting', 'الإبلاغ عن فقدان الحاسوب'],
+  privacy: ['Your questions are processed in the KSA region and never used to train shared models.', 'تُعالج أسئلتك داخل المملكة ولا تُستخدم أبداً لتدريب نماذج مشتركة.'],
+  inRegion: ['In-region model', 'نموذج داخل المملكة'], hi: ['How can I help with our policies?', 'كيف أساعدك في سياساتنا؟'], hiSub: ['I answer only from published documents you can access, and cite the exact clause.', 'أجيب فقط من الوثائق المنشورة المتاحة لك، مع ذكر البند بالضبط.'],
+  unknownQ: ['What is the parking policy for visitors?', 'ما سياسة مواقف السيارات للزوار؟']
+});
+function page() { return { hist: ['h1', 'h2', 'h3'], a: { msgs: [] } }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

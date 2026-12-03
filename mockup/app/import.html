@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bulk import · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="import">
+<div class="page max-w-[1200px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.import')"></div><div class="page-sub" x-text="t('sub')"></div></div><button class="btn btn-secondary" @click="exportX()"><span class="ic" x-icon="'file-spreadsheet'"></span><span x-text="t('template')"></span></button></div>
+  <section class="card">
+    <div class="stepper"><template x-for="(s,i) in steps"><div class="contents"><div class="step" :class="step===i?'on':step>i?'done':''"><span class="n"><span x-show="step<=i" x-text="i+1"></span><span x-show="step>i" class="ic" x-icon="'check'"></span></span><span class="hidden sm:inline" x-text="t(s)"></span></div><div class="step-line" :class="step>i&&'done'" x-show="i<steps.length-1"></div></div></template></div>
+    <div class="card-b !p-6" x-show="step===0">
+      <div class="grid md:grid-cols-3 gap-3">
+        <template x-for="s in srcs"><div class="option-card" :class="src===s.k&&'on'" @click="src=s.k"><span class="tile" :class="s.t"><span class="ic" x-icon="s.i"></span></span><div class="font-bold mt-3" x-text="t('src.'+s.k)"></div><div class="text-[12.5px] muted" x-text="t('src.'+s.k+'D')"></div></div></template>
+      </div>
+      <div class="mt-5 border-2 border-dashed border-[var(--border-strong)] rounded-2xl p-10 text-center" x-show="src==='file'">
+        <span class="ic mx-auto c-brand" style="width:32px;height:32px" x-icon="'file-up'"></span><div class="font-semibold mt-2" x-text="t('drop')"></div><div class="text-[12.5px] muted" x-text="t('dropD')"></div>
+        <div class="flex justify-center gap-2 mt-4"><span class="tag"><span class="ic c-success" x-icon="'file-spreadsheet'"></span>legacy_policies.xlsx · 142 rows</span><span class="tag"><span class="ic c-brand" x-icon="'folder-archive'"></span>documents.zip · 318 MB</span></div>
+      </div>
+      <label class="flex items-center gap-3 mt-4"><input type="checkbox" class="switch" checked><span class="text-[13px] font-medium" x-text="t('dry')"></span></label>
+    </div>
+    <div class="card-b !p-6" x-show="step===1">
+      <div class="grid sm:grid-cols-3 gap-3">
+        <div class="p-4 rounded-2xl bg-[var(--success-soft)]"><div class="text-[28px] font-bold c-success">128</div><div class="text-[12.5px]" x-text="t('ok')"></div></div>
+        <div class="p-4 rounded-2xl bg-[var(--warning-soft)]"><div class="text-[28px] font-bold c-warning">9</div><div class="text-[12.5px]" x-text="t('warn')"></div></div>
+        <div class="p-4 rounded-2xl bg-[var(--danger-soft)]"><div class="text-[28px] font-bold c-danger">5</div><div class="text-[12.5px]" x-text="t('errs')"></div></div>
+      </div>
+      <div class="bar thick stack mt-4"><span class="bg-success" style="width:90%"></span><span class="bg-warning" style="width:6.3%"></span><span class="bg-danger" style="width:3.7%"></span></div>
+      <div class="tbl-wrap mt-4 border border-[var(--border)] rounded-xl"><table class="tbl"><thead><tr><th x-text="t('row')"></th><th x-text="t('w.title')"></th><th x-text="t('issue')"></th><th x-text="t('level')"></th></tr></thead>
+        <tbody><template x-for="r in issues"><tr><td class="num" x-text="r[0]"></td><td class="strong" x-text="r[1]"></td><td x-text="t(r[2])"></td><td><span class="chip" :class="r[3]==='err'?'chip-red':'chip-amber'" x-text="r[3]==='err'?t('e'):t('w')"></span></td></tr></template></tbody></table></div>
+    </div>
+    <div class="card-b !p-10 text-center" x-show="step===2">
+      <div x-html="ART.done"></div><div class="text-[22px] font-bold mt-2" x-text="t('done')"></div><div class="muted mt-1" x-text="t('doneD')"></div>
+      <a href="documents.html" class="btn btn-primary mt-5" x-text="t('nav.documents')"></a>
+    </div>
+    <div class="sticky-bar" x-show="step<2"><button class="btn btn-ghost" @click="step>0?step--:go('documents.html')" x-text="step>0?t('w.back'):t('w.cancel')"></button><button class="btn btn-primary" @click="step++" x-text="step===0?t('validate'):t('importN')"></button></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Bring existing Word and PDF policies into EPMS with their metadata', 'انقل السياسات الحالية بصيغة Word وPDF مع بياناتها إلى النظام'], template: ['Download template', 'تنزيل القالب'],
+  s1: ['Source', 'المصدر'], s2: ['Validation report', 'تقرير التحقق'], s3: ['Import', 'الاستيراد'],
+  'src.file': ['Spreadsheet + files', 'جدول بيانات + ملفات'], 'src.fileD': ['Metadata in XLSX, files in a ZIP', 'البيانات في XLSX والملفات في ZIP'],
+  'src.sp': ['SharePoint', 'SharePoint'], 'src.spD': ['Connect a document library', 'ربط مكتبة مستندات'], 'src.gd': ['Google Drive', 'Google Drive'], 'src.gdD': ['Pick a shared drive folder', 'اختر مجلداً مشتركاً'],
+  drop: ['Drop the spreadsheet and ZIP here', 'اسحب الجدول وملف ZIP هنا'], dropD: ['XLSX template · ZIP up to 2 GB', 'قالب XLSX · ZIP حتى 2 جيجابايت'], dry: ['Dry run first (nothing is saved until you confirm)', 'تشغيل تجريبي أولاً (لا يُحفظ شيء قبل التأكيد)'],
+  ok: ['rows ready to import', 'صفاً جاهزاً'], warn: ['rows with warnings', 'صفوف بتحذيرات'], errs: ['rows with errors (skipped)', 'صفوف بأخطاء (ستُتخطى)'],
+  row: ['Row', 'الصف'], issue: ['Issue', 'المشكلة'], level: ['Level', 'المستوى'], e: ['Error', 'خطأ'], w: ['Warning', 'تحذير'],
+  i1: ['Owner email not found in directory', 'بريد المالك غير موجود في الدليل'], i2: ['Missing effective date', 'تاريخ السريان مفقود'], i3: ['File not found in ZIP', 'الملف غير موجود في ZIP'], i4: ['Arabic title missing — will be marked "translation not started"', 'العنوان العربي مفقود — ستُوسم "الترجمة لم تبدأ"'], i5: ['Unknown category "IT Ops" — mapped to Operations', 'فئة غير معروفة "IT Ops" — رُبطت بالعمليات'],
+  validate: ['Validate (dry run)', 'تحقق (تجريبي)'], importN: ['Import 137 documents', 'استيراد 137 وثيقة'], done: ['Import complete', 'اكتمل الاستيراد'], doneD: ['137 documents created as drafts with IDs generated. 5 rows skipped — download the error report.', 'أُنشئت 137 وثيقة كمسودات بمعرّفات جديدة. تم تخطي 5 صفوف — نزّل تقرير الأخطاء.']
+});
+function page() {
+  return { step: 0, src: 'file', steps: ['s1', 's2', 's3'], srcs: [{ k: 'file', i: 'file-spreadsheet', t: 't-green' }, { k: 'sp', i: 'share-2', t: 't-sky' }, { k: 'gd', i: 'hard-drive', t: 't-gold' }],
+    issues: [[14, 'Fleet Vehicle Policy', 'i1', 'err'], [27, 'Petty Cash Procedure', 'i2', 'err'], [33, 'Visitor Access Standard', 'i3', 'err'], [41, 'Overtime Guideline', 'i4', 'warn'], [58, 'Server Patching Procedure', 'i5', 'warn']] };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

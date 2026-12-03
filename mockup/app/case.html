@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Case · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="case">
+<div class="page max-w-[1300px]">
+  <section class="card p-5">
+    <div class="flex flex-col md:flex-row gap-4 md:items-center">
+      <span class="tile lg t-red"><span class="ic" x-icon="'siren'"></span></span>
+      <div class="flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="id c-brand font-bold" x-text="c.key"></span><span class="chip" :class="stc(c.status)" x-text="t('st.'+c.status)"></span><span x-show="c.anon" class="chip chip-violet nodot"><span class="ic" x-icon="'venetian-mask'"></span><span x-text="t('anon')"></span></span></div>
+        <h2 class="text-[21px] font-bold mt-1" x-text="L(c,'cat')"></h2><div class="text-[13px] muted"><a class="link ltr" :href="'document.html?id='+c.doc" x-text="c.doc"></a> · <span x-text="dtitle(c.doc)"></span></div></div>
+      <div class="flex gap-2"><button class="btn btn-secondary btn-sm" @click="toast(t('pushed'))"><span class="ic" x-icon="'external-link'"></span><span x-text="t('itsm')"></span></button></div>
+    </div>
+    <div class="flex items-center gap-2 mt-5 overflow-x-auto">
+      <template x-for="(s,i) in flow"><div class="contents"><div class="flex items-center gap-2 whitespace-nowrap"><span class="w-7 h-7 rounded-full grid place-items-center text-[12px] font-bold" :class="i<=cur?'bg-brand text-white':'bg-[var(--surface-3)] muted'" x-text="i+1"></span><span class="text-[13px] font-semibold" :class="i<=cur?'':'muted'" x-text="t('st.'+s)"></span></div><div class="step-line" :class="i<cur&&'done'" x-show="i<flow.length-1"></div></div></template>
+    </div>
+  </section>
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <div class="xl:col-span-2 flex flex-col gap-4">
+      <section class="card card-b"><div class="font-semibold mb-1" x-text="t('desc')"></div><p class="text-2 text-[13.5px] leading-relaxed" x-text="t('descTxt')"></p>
+        <div class="flex flex-wrap gap-2 mt-3"><span class="tag"><span class="ic" x-icon="'image'"></span>photo_01.jpg</span><span class="tag"><span class="ic" x-icon="'file-text'"></span>email_export.pdf</span></div></section>
+      <section class="card">
+        <div class="tabs"><button class="tab" :class="tab==='msg'&&'on'" @click="tab='msg'"><span x-text="t('messages')"></span><span class="cnt">3</span></button><button class="tab" :class="tab==='notes'&&'on'" @click="tab='notes'"><span x-text="t('notes')"></span></button></div>
+        <div class="card-b flex flex-col gap-3" x-show="tab==='msg'">
+          <div class="text-[12px] muted flex items-center gap-1.5"><span class="ic c-violet" x-icon="'venetian-mask'"></span><span x-text="t('anonThread')"></span></div>
+          <template x-for="m in msgs"><div class="flex flex-col"><div :class="m.me?'chat-u':'chat-a'" class="text-[13.5px]"><div x-text="t(m.k)"></div><div class="text-[11px] mt-1 opacity-70" x-text="m.at"></div></div></div></template>
+          <div class="flex gap-2"><input class="input" :placeholder="t('replyPh')"><button class="btn btn-primary" x-text="t('send')"></button></div>
+        </div>
+        <div class="card-b flex flex-col gap-3" x-show="tab==='notes'">
+          <template x-for="n in ['n1','n2']"><div class="p-3 rounded-xl bg-[var(--warning-soft)] text-[13px]"><div class="flex items-center gap-2 mb-1"><span x-html="avatar('u08','sm')"></span><b x-text="uname('u08')"></b><span class="muted text-[11.5px]">· 2d</span></div><span x-text="t(n)"></span></div></template>
+          <textarea class="input" :placeholder="t('notePh')"></textarea>
+        </div>
+      </section>
+    </div>
+    <aside class="flex flex-col gap-4">
+      <section class="card card-b flex flex-col gap-3 text-[13px]">
+        <template x-for="r in facts"><div class="flex justify-between gap-3"><span class="muted" x-text="t(r[0])"></span><span class="font-semibold text-end" x-html="r[1]"></span></div></template>
+      </section>
+      <section class="card"><div class="card-h"><div class="card-title" x-text="t('outcome')"></div></div>
+        <div class="card-b flex flex-col gap-3"><div class="field"><label class="label" x-text="t('w.status')"></label><select class="input"><template x-for="s in flow"><option :selected="s===c.status" x-text="t('st.'+s)"></option></template><option x-text="t('st.closed_unsub')"></option></select></div>
+          <div class="field"><label class="label" x-text="t('finding')"></label><textarea class="input" :placeholder="t('findingPh')"></textarea></div>
+          <button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div></section>
+    </aside>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  anon: ['Anonymous reporter', 'مبلّغ مجهول'], itsm: ['Push to ServiceNow', 'إرسال إلى ServiceNow'], pushed: ['Case pushed to ITSM', 'تم إرسال القضية'],
+  desc: ['Report', 'البلاغ'], descTxt: ['A procurement officer appears to have approved purchase orders for a supplier owned by a close relative, without declaring the relationship. This has happened at least three times in the last quarter.', 'يبدو أن موظف مشتريات اعتمد أوامر شراء لمورد يملكه قريب له دون الإفصاح عن العلاقة، وتكرر ذلك ثلاث مرات على الأقل في الربع الأخير.'],
+  messages: ['Messages with reporter', 'المراسلات مع المبلّغ'], notes: ['Private notes', 'ملاحظات خاصة'], anonThread: ['The reporter\'s identity is never revealed in this thread.', 'لا تُكشف هوية المبلّغ أبداً في هذه المحادثة.'],
+  m1: ['Thank you for reporting. Can you share the approximate dates of the purchase orders?', 'شكراً لبلاغك. هل يمكنك مشاركة التواريخ التقريبية لأوامر الشراء؟'], m2: ['Early September, mid October and last week.', 'أوائل سبتمبر ومنتصف أكتوبر والأسبوع الماضي.'], m3: ['Received — we are reviewing. Please check back with your case key.', 'تم الاستلام — نحن نراجع. تابع باستخدام مفتاح البلاغ.'],
+  replyPh: ['Write to the reporter…', 'اكتب للمبلّغ…'], send: ['Send', 'إرسال'], n1: ['3 POs confirmed in ERP for supplier #4471.', 'تأكيد 3 أوامر شراء للمورد #4471 في النظام.'], n2: ['No COI declaration on file for 2026.', 'لا يوجد إفصاح عن تعارض مصالح لعام 2026.'], notePh: ['Add a private note (case team only)', 'أضف ملاحظة خاصة (لفريق القضية فقط)'],
+  'f.inv': ['Investigator', 'المحقق'], 'f.open': ['Opened', 'فُتحت'], 'f.sev': ['Severity', 'الخطورة'], 'f.team': ['Case team', 'فريق القضية'],
+  outcome: ['Outcome', 'النتيجة'], finding: ['Finding', 'الاستنتاج'], findingPh: ['e.g. Relationship confirmed; referred to HR', 'مثال: تأكدت العلاقة؛ أُحيلت للموارد البشرية']
+});
+function page() {
+  return {
+    tab: 'msg', flow: ['new', 'triage', 'investigating', 'closed_sub'],
+    get c() { return M.cases.find(x => x.key === qs('id')) || M.cases[0]; },
+    get cur() { return Math.max(0, this.flow.indexOf(this.c.status)); },
+    msgs: [{ k: 'm1', at: '28 Nov', me: true }, { k: 'm2', at: '29 Nov', me: false }, { k: 'm3', at: '30 Nov', me: true }],
+    get facts() { return [['f.inv', avatar(this.c.investigator, 'sm') + ' ' + uname(this.c.investigator)], ['f.open', fmtDate(this.c.opened)], ['f.sev', t('risk.' + this.c.sev)], ['f.team', '<span class="av-stack inline-flex">' + avatar('u08', 'sm') + avatar('u35', 'sm') + '</span>']]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

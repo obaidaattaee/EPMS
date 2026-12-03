@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Users · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="users">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.users')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div x-html="ui.kpis('kpis')"></div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'users'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('nav.users')"></span><span class="card-count" x-text="'· '+num(2480)"></span></div><div class="card-sub" x-text="t('cardD')"></div></div></div>
+    <div x-html="ui.toolbar({add:'invite'})"></div>
+    <div class="filter-panel" x-show="showFilters" x-cloak>
+      <div class="field"><label class="label" x-text="t('w.department')"></label><select class="input input-sm" x-model="fU"><option value="" x-text="t('w.anyValue')"></option><template x-for="u in M.orgUnits"><option :value="u.id" x-text="L(u)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.status')"></label><select class="input input-sm" x-model="fS"><option value="" x-text="t('w.anyValue')"></option><template x-for="s in ['active','invited','suspended']"><option :value="s" x-text="t('st.'+s)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.source')"></label><select class="input input-sm"><option x-text="t('w.anyValue')"></option><option>SSO</option><option>SCIM</option><option>Local</option></select></div>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.name')"></th><th class="hidden md:table-cell" x-text="t('w.department')"></th><th x-text="t('roles')"></th><th class="hidden lg:table-cell" x-text="t('w.source')"></th><th class="hidden lg:table-cell" x-text="t('w.lastActive')"></th><th x-text="t('w.status')"></th><th></th></tr></thead>
+      <tbody><template x-for="u in rows" :key="u.id"><tr>
+        <td><div class="flex items-center gap-3"><span x-html="avatar(u.id,'sm')"></span><div class="min-w-0"><div class="strong truncate" x-text="L(u,'name')"></div><div class="text-[11.5px] muted truncate ltr" x-text="u.email"></div></div></div></td>
+        <td class="hidden md:table-cell" x-text="unit(u.unit)"></td>
+        <td><div class="flex flex-wrap gap-1"><template x-for="r in u.roles.filter(r=>r!=='employee').slice(0,2)"><span class="chip chip-navy nodot" x-text="t('role.'+r)"></span></template><span x-show="u.roles.length===1" class="chip chip-slate nodot" x-text="t('role.'+u.roles[0])"></span></div></td>
+        <td class="hidden lg:table-cell"><span class="tag" x-text="u.source"></span></td>
+        <td class="hidden lg:table-cell" x-text="u.lastActive===0?t('w.today'):t('w.daysAgo',{n:u.lastActive})"></td>
+        <td><span class="chip" :class="stc(u.status)" x-text="t('st.'+u.status)"></span></td>
+        <td><div class="actions"><button class="icon-btn" @click="openModal('add')" :title="t('w.edit')"><span class="ic" x-icon="'pen-line'"></span></button><button class="icon-btn" :title="t('resetMfa')" @click="toast(t('mfaReset'))"><span class="ic" x-icon="'shield-off'"></span></button><button class="icon-btn danger" :title="t('suspend')"><span class="ic" x-icon="'user-x'"></span></button></div></td>
+      </tr></template></tbody></table></div>
+    <div x-html="ui.pager('2480')"></div>
+  </section>
+</div>
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal lg fade-in">
+  <div class="modal-h"><span class="tile t-navy"><span class="ic" x-icon="'user-plus'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('invite')"></div><div class="text-[12.5px] muted" x-text="t('inviteD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b"><div class="grid sm:grid-cols-2 gap-4">
+    <div class="field"><label class="label"><span x-text="t('nameEn')"></span><span class="req">*</span></label><input class="input" :placeholder="t('nameEnPh')" dir="ltr"></div>
+    <div class="field"><label class="label" x-text="t('nameAr')"></label><input class="input" :placeholder="t('nameArPh')" dir="rtl"></div>
+    <div class="field"><label class="label"><span x-text="t('email')"></span><span class="req">*</span></label><input class="input ltr" type="email" placeholder="name@company.com"></div>
+    <div class="field"><label class="label"><span x-text="t('w.department')"></span><span class="req">*</span></label><select class="input"><option value="" x-text="t('w.select')"></option><template x-for="u in M.orgUnits"><option x-text="L(u)"></option></template></select></div>
+  </div>
+  <div class="field"><label class="label" x-text="t('roles')"></label><div class="flex flex-wrap gap-2"><template x-for="r in ROLES"><label class="tag !h-8 !px-3 cursor-pointer"><input type="checkbox" class="check" :checked="r==='employee'"><span x-text="t('role.'+r)"></span></label></template></div></div></div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('sent'))" x-text="t('send')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['People provisioned by SSO, SCIM, HR sync or local accounts', 'المستخدمون عبر الدخول الموحّد وSCIM ومزامنة الموارد البشرية أو الحسابات المحلية'], cardD: ['Deprovisioned users lose access within 15 minutes', 'يفقد المستخدمون الموقوفون الوصول خلال 15 دقيقة'],
+  roles: ['Roles', 'الأدوار'], invite: ['Invite user', 'دعوة مستخدم'], inviteD: ['Local or external account — SSO users are created automatically', 'حساب محلي أو خارجي — يُنشأ مستخدمو SSO تلقائياً'],
+  resetMfa: ['Reset MFA', 'إعادة ضبط التحقق'], mfaReset: ['MFA reset — user will re-enrol', 'تمت إعادة الضبط — سيعيد المستخدم التسجيل'], suspend: ['Suspend', 'إيقاف'],
+  nameEn: ['Name (English)', 'الاسم (إنجليزي)'], nameEnPh: ['e.g. Ahmed Al-Salem', 'e.g. Ahmed Al-Salem'], nameAr: ['Name (Arabic)', 'الاسم (عربي)'], nameArPh: ['مثال: أحمد السالم', 'مثال: أحمد السالم'], email: ['Email', 'البريد'],
+  send: ['Send invitation', 'إرسال الدعوة'], sent: ['Invitation sent', 'تم إرسال الدعوة'],
+  'k.act': ['Active', 'نشطون'], 'k.ext': ['External users', 'مستخدمون خارجيون'], 'k.mfa': ['MFA coverage', 'تغطية التحقق الثنائي'], 'k.left': ['Leavers (30 d)', 'المغادرون (30 يوماً)']
+});
+function page() {
+  return { q: '', showFilters: false, fU: '', fS: '',
+    activeFilters() { return [this.fU, this.fS].filter(Boolean).length; },
+    get rows() { const q = this.q.toLowerCase(); return M.users.filter(u => (!q || L(u, 'name').toLowerCase().includes(q) || u.email.includes(q)) && (!this.fU || u.unit === this.fU) && (!this.fS || u.status === this.fS)); },
+    get kpis() { return [{ icon: 'user-check', tone: 't-green', v: num(2412), l: t('k.act'), spark: [2300, 2330, 2350, 2380, 2400, 2412], color: '#16A34A' }, { icon: 'user-round', tone: 't-sky', v: '64', l: t('k.ext') }, { icon: 'shield-check', tone: 't-navy', v: '100%', l: t('k.mfa'), bar: 100, barTone: 'bg-success' }, { icon: 'user-minus', tone: 't-red', v: '19', l: t('k.left') }]; } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

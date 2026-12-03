@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Team · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="team">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.team')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <button class="btn btn-primary" @click="openModal('remind')"><span class="ic" x-icon="'bell-ring'"></span><span x-text="t('bulk')"></span></button></div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+    <section class="card p-5 flex items-center gap-5 lg:col-span-1 fade-in">
+      <div x-html="ring(teamRate,{size:110,stroke:11,color:pctColor(teamRate),sub:t('team')})"></div>
+      <div class="text-[13px] muted" x-text="t('ringD',{n:members.length})"></div>
+    </section>
+    <div class="lg:col-span-3" x-html="ui.kpis('kpis','xl:grid-cols-3')"></div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <section class="card xl:col-span-2 min-w-0">
+      <div class="card-h"><span class="tile t-teal"><span class="ic" x-icon="'users-round'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('members')"></span><span class="card-count" x-text="'· '+members.length"></span></div><div class="card-sub" x-text="t('membersD')"></div></div></div>
+      <div x-html="ui.toolbar({noFilter:true})"></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th style="width:36px"><input type="checkbox" class="check" @change="sel = $event.target.checked ? members.map(m=>m.id) : []"></th><th x-text="t('w.name')"></th><th class="hidden md:table-cell" x-text="t('w.progress')"></th><th x-text="t('open')"></th><th class="hidden lg:table-cell" x-text="t('w.lastActive')"></th><th></th></tr></thead>
+        <tbody><template x-for="m in members.filter(x=>!q||L(x,'name').toLowerCase().includes(q.toLowerCase()))" :key="m.id"><tr>
+          <td><input type="checkbox" class="check" :value="m.id" x-model="sel"></td>
+          <td><div class="flex items-center gap-3"><span x-html="avatar(m.id,'sm')"></span><div class="min-w-0"><div class="strong truncate" x-text="L(m,'name')"></div><div class="text-[11.5px] muted truncate" x-text="L(m,'title')"></div></div></div></td>
+          <td class="hidden md:table-cell" style="min-width:160px"><div class="flex items-center gap-2"><div class="bar flex-1"><span :class="pctTone(m.pct)" :style="'width:'+m.pct+'%'"></span></div><span class="text-[12px] font-semibold num w-9" x-text="m.pct+'%'"></span></div></td>
+          <td><span x-show="m.over" class="flag"><span class="ic" x-icon="'flag'"></span><span x-text="t('nOver',{n:m.over})"></span></span><span x-show="!m.over && m.open" class="chip chip-amber" x-text="t('nOpen',{n:m.open})"></span><span x-show="!m.open" class="chip chip-green" x-text="t('allDone')"></span></td>
+          <td class="hidden lg:table-cell" x-text="t('w.daysAgo',{n:m.lastActive})"></td>
+          <td><div class="actions"><button class="icon-btn" @click="toast(t('toast.reminded'))" :title="t('w.remind')" :disabled="!m.open"><span class="ic" x-icon="'bell-ring'"></span></button></div></td>
+        </tr></template></tbody></table></div>
+    </section>
+    <section class="card">
+      <div class="card-h no-b"><span class="tile t-navy"><span class="ic" x-icon="'bar-chart-3'"></span></span><div class="flex-1"><div class="card-title" x-text="t('byDoc')"></div><div class="card-sub" x-text="t('byDocD')"></div></div></div>
+      <div class="card-b"><div class="chart-box" style="height:320px"><canvas x-chart="byDoc()"></canvas></div></div>
+    </section>
+  </div>
+</div>
+<template x-if="$store.app.modal==='remind'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()">
+  <div class="modal fade-in">
+    <div class="modal-h"><span class="tile t-amber"><span class="ic" x-icon="'bell-ring'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('bulk')"></div><div class="text-[12.5px] muted" x-text="t('bulkD',{n: sel.length || members.filter(m=>m.open).length})"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+    <div class="modal-b"><div class="field"><label class="label" x-text="t('msg')"></label><textarea class="input" :placeholder="t('msgPh')"></textarea><span class="help" x-text="t('msgHelp')"></span></div></div>
+    <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal(); toast(t('toast.reminded'))"><span class="ic" x-icon="'send'"></span><span x-text="t('send')"></span></button></div>
+  </div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Attestation status of the people who report to you', 'حالة إقرارات الموظفين التابعين لك'], bulk: ['Remind selected', 'تذكير المحددين'], team: ['team', 'الفريق'],
+  ringD: ['Average completion across {n} direct and indirect reports.', 'متوسط الإنجاز لـ {n} من التابعين المباشرين وغير المباشرين.'],
+  'k.done': ['Fully compliant members', 'أعضاء ملتزمون بالكامل'], 'k.over': ['Overdue acknowledgments', 'إقرارات متأخرة'], 'k.week': ['Due this week', 'تستحق هذا الأسبوع'],
+  members: ['Team members', 'أعضاء الفريق'], membersD: ['Only your reporting line is visible', 'يظهر خط التبعية الخاص بك فقط'], open: ['Open items', 'العناصر المفتوحة'],
+  nOver: ['{n} overdue', '{n} متأخرة'], nOpen: ['{n} open', '{n} مفتوحة'], allDone: ['All done', 'مكتمل'],
+  byDoc: ['Completion by document', 'الإنجاز حسب الوثيقة'], byDocD: ['Your team, current assignments', 'فريقك، الإسنادات الحالية'],
+  bulkD: ['{n} people will get a reminder in their preferred language', 'سيصل تذكير لـ {n} أشخاص بلغتهم المفضلة'], msg: ['Personal note (optional)', 'ملاحظة شخصية (اختياري)'],
+  msgPh: ['e.g. Please finish before Thursday\'s team meeting', 'مثال: يرجى الإنجاز قبل اجتماع الخميس'], msgHelp: ['Added above the standard reminder text.', 'تُضاف فوق نص التذكير المعتاد.'], send: ['Send reminders', 'إرسال التذكيرات']
+});
+function page() {
+  return {
+    q: '', showFilters: false, sel: [],
+    get members() { return M.users.filter(u => u.unit === 'FIN' && u.id !== 'u02' && u.status !== 'suspended').map((u, i) => { const open = [0, 2, 1, 0, 3, 0, 1, 0, 0, 2, 0, 1, 0, 0, 1, 0, 0][i % 17]; const over = open > 1 ? 1 : (i === 0 ? 1 : 0); return Object.assign({}, u, { open, over, pct: Math.max(40, 100 - open * 14 - over * 8) }); }); },
+    get teamRate() { const m = this.members; return Math.round(m.reduce((s, x) => s + x.pct, 0) / m.length); },
+    get kpis() { const m = this.members; return [
+      { icon: 'badge-check', tone: 't-green', v: m.filter(x => !x.open).length + ' / ' + m.length, l: t('k.done'), bar: Math.round(m.filter(x => !x.open).length / m.length * 100), barTone: 'bg-success' },
+      { icon: 'flag', tone: 't-red', v: m.reduce((s, x) => s + x.over, 0), l: t('k.over'), trend: '−3', arrow: 'down' },
+      { icon: 'calendar-days', tone: 't-amber', v: m.reduce((s, x) => s + x.open, 0), l: t('k.week'), trend: '+2', good: 'flat' }]; },
+    byDoc() { const ds = M.campaigns[0].docs.concat(['POL-IT-0012', 'POL-PR-0002']); const v = [94, 88, 97, 91, 72, 81]; return { type: 'bar', data: { labels: ds.map(d => d), datasets: [{ data: v, backgroundColor: v.map(p => pctColor(p)), borderRadius: 6, barThickness: 14 }] }, options: { indexAxis: 'y', scales: { x: { max: 100, ticks: { callback: x => x + '%' } }, y: { grid: { display: false }, ticks: { font: { family: 'Consolas, monospace', size: 10.5 } } } }, plugins: { tooltip: { callbacks: { title: c => dtitle(c[0].label) } } } } }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

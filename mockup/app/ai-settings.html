@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI settings · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="ai-settings">
+<div class="page max-w-[1200px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.ai-settings')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <section class="card p-5 ai-glow"><div class="flex items-center gap-3"><span class="tile lg t-violet"><span class="ic" x-icon="'bot'"></span></span><div><div class="font-bold" x-text="t('model')"></div><div class="text-[12.5px] muted" x-text="t('modelD')"></div></div></div><div class="flex flex-wrap gap-2 mt-4"><span class="chip chip-green" x-text="t('region')"></span><span class="chip chip-navy nodot" x-text="t('noTrain')"></span></div></section>
+    <section class="card p-5 lg:col-span-2"><div class="flex justify-between text-[13px] mb-2"><span class="font-semibold" x-text="t('usage')"></span><span class="muted" x-text="t('usageV')"></span></div><div class="bar thick"><span class="bg-violet" style="width:38%"></span></div><div class="text-[12px] muted mt-2" x-text="t('usageD')"></div>
+      <div class="chart-box mt-3" style="height:80px"><canvas x-chart="spark(M.trends.aiQuestions,'#7C3AED')"></canvas></div></section>
+  </div>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'toggle-right'"></span></span><div class="flex-1"><div class="card-title" x-text="t('features')"></div><div class="card-sub" x-text="t('featuresD')"></div></div></div>
+    <template x-for="f in feats"><label class="flex items-center gap-4 px-5 py-4 border-b border-[var(--border)] last:border-0 cursor-pointer">
+      <span class="tile sm" :class="f.tone"><span class="ic" x-icon="f.i"></span></span>
+      <div class="flex-1"><div class="font-semibold text-[13.5px]" x-text="t(f.k)"></div><div class="text-[12px] muted" x-text="t(f.k+'D')"></div></div>
+      <span class="tag" x-text="f.req"></span><input type="checkbox" class="switch" x-model="f.on">
+    </label></template>
+  </section>
+  <section class="card mt-4 card-b grid sm:grid-cols-2 gap-4">
+    <div class="field"><label class="label" x-text="t('ret')"></label><select class="input"><option x-text="t('r1')"></option><option x-text="t('r2')"></option></select><span class="help" x-text="t('retH')"></span></div>
+    <div class="field"><label class="label" x-text="t('conf')"></label><input type="range" min="50" max="95" value="70" class="accent-[#7C3AED]"><span class="help" x-text="t('confH')"></span></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Turn each AI feature on or off. Every AI interaction is logged, and AI text always needs a human to accept it.', 'فعّل أو أوقف كل ميزة. تُسجَّل كل التفاعلات، ويحتاج نص الذكاء الاصطناعي دائماً إلى قبول بشري.'],
+  model: ['In-region language model', 'نموذج لغوي داخل المنطقة'], modelD: ['Hosted in KSA · Enterprise plan', 'مستضاف في المملكة · باقة المؤسسات'], region: ['Data stays in KSA', 'البيانات تبقى في المملكة'], noTrain: ['Never used to train shared models', 'لا يُستخدم لتدريب نماذج مشتركة'],
+  usage: ['Monthly AI usage', 'استهلاك الذكاء الاصطناعي شهرياً'], usageV: ['1.9M / 5M tokens', '1.9 مليون / 5 ملايين'], usageD: ['Resets on the 1st · alert at 80%', 'يُعاد في اليوم الأول · تنبيه عند 80%'],
+  features: ['Features', 'الميزات'], featuresD: ['Governed by plan; changes are audited', 'محكومة بالباقة؛ التغييرات مدققة'],
+  qa: ['Policy Q&A assistant', 'مساعد الأسئلة'], qaD: ['Employees ask in Arabic or English, with clause citations', 'يسأل الموظفون بالعربية أو الإنجليزية مع الاستشهاد بالبنود'],
+  draft: ['AI drafting & rewriting', 'الصياغة وإعادة الكتابة'], draftD: ['Authors draft, simplify, shorten, check against controls', 'الكتّاب يصيغون ويبسطون ويختصرون ويفحصون مقابل الضوابط'],
+  trans: ['Translation & summaries', 'الترجمة والملخصات'], transD: ['Drafts of translations, summaries and "what changed"', 'مسودات الترجمة والملخصات و"ما الذي تغيّر"'],
+  quiz: ['Quiz generation', 'توليد الاختبارات'], quizD: ['Draft questions from a document version', 'أسئلة مقترحة من إصدار الوثيقة'],
+  map: ['Control mapping suggestions', 'اقتراحات ربط الضوابط'], mapD: ['Suggests clause → control links with confidence', 'يقترح روابط البنود بالضوابط مع نسبة الثقة'],
+  ret: ['AI log retention', 'الاحتفاظ بسجل الذكاء الاصطناعي'], r1: ['2 years', 'سنتان'], r2: ['7 years', '7 سنوات'], retH: ['Prompts, sources, outputs and model are logged', 'تُسجّل الأسئلة والمصادر والمخرجات والنموذج'],
+  conf: ['Minimum confidence to answer', 'الحد الأدنى للثقة للإجابة'], confH: ['Below this, the assistant offers "Ask the owner"', 'دون ذلك يعرض المساعد "اسأل المالك"']
+});
+function page() { return { feats: [{ k: 'qa', i: 'message-circle-question', tone: 't-violet', req: 'AI-02', on: true }, { k: 'draft', i: 'pen-line', tone: 't-navy', req: 'AI-04', on: true }, { k: 'trans', i: 'languages', tone: 't-sky', req: 'AI-05', on: true }, { k: 'quiz', i: 'list-checks', tone: 't-teal', req: 'AI-06', on: false }, { k: 'map', i: 'grid-3x3', tone: 't-gold', req: 'AI-07', on: true }] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

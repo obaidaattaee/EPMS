@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profile · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="profile">
+<div class="page max-w-[1100px]">
+  <section class="card overflow-hidden">
+    <div class="h-24" style="background:linear-gradient(135deg,#0B1B3F,#1E3A8A 60%,#C9A227)"></div>
+    <div class="px-6 pb-5 -mt-10 flex flex-col sm:flex-row sm:items-end gap-4">
+      <span x-html="avatar('me','xl')" class="ring-4 ring-[var(--surface)] rounded-full"></span>
+      <div class="flex-1"><div class="text-[22px] font-bold" x-text="L(me(),'name')"></div><div class="muted text-[13.5px]"><span x-text="L(me(),'title')"></span> · <span x-text="unit(me().unit)"></span></div></div>
+      <div class="flex flex-wrap gap-2"><span class="chip chip-navy nodot" x-text="t('role.'+role())"></span><span class="chip chip-green" x-text="t('sso')"></span></div>
+    </div>
+  </section>
+
+  <section class="card mt-4">
+    <div class="card-b flex flex-col gap-6">
+      <div><div class="flex items-center gap-3 mb-4"><span class="tile sm t-navy"><span class="ic" x-icon="'user'"></span></span><div><div class="card-title" x-text="t('s.info')"></div><div class="card-sub" x-text="t('s.infoD')"></div></div></div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="field"><label class="label" x-text="t('nameEn')"></label><input class="input" :value="me().name_en" disabled></div>
+          <div class="field"><label class="label" x-text="t('nameAr')"></label><input class="input" :value="me().name_ar" dir="rtl" disabled></div>
+          <div class="field"><label class="label" x-text="t('email')"></label><input class="input ltr" :value="me().email" disabled></div>
+          <div class="field"><label class="label" x-text="t('manager')"></label><input class="input" :value="uname('u02')" disabled></div>
+        </div><div class="help mt-2" x-text="t('hrNote')"></div></div>
+      <div class="divider"></div>
+      <div><div class="flex items-center gap-3 mb-4"><span class="tile sm t-sky"><span class="ic" x-icon="'languages'"></span></span><div><div class="card-title" x-text="t('s.pref')"></div><div class="card-sub" x-text="t('s.prefD')"></div></div></div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="field"><label class="label" x-text="t('lang')"></label><select class="input" @change="$store.app.toggleLang()"><option :selected="$store.app.lang==='en'">English</option><option :selected="$store.app.lang==='ar'">العربية</option></select></div>
+          <div class="field"><label class="label" x-text="t('cal')"></label><select class="input"><option x-text="t('cal.both')"></option><option x-text="t('cal.g')"></option><option x-text="t('cal.h')"></option></select></div>
+        </div>
+        <label class="flex items-center gap-3 mt-4"><input type="checkbox" class="switch" :checked="$store.app.theme==='dark'" @change="$store.app.toggleTheme()"><span class="text-[13.5px] font-medium" x-text="t('dark')"></span></label></div>
+      <div class="divider"></div>
+      <div><div class="flex items-center gap-3 mb-4"><span class="tile sm t-violet"><span class="ic" x-icon="'user-round-check'"></span></span><div><div class="card-title" x-text="t('s.del')"></div><div class="card-sub" x-text="t('s.delD')"></div></div></div>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div class="field"><label class="label" x-text="t('delegate')"></label><select class="input"><option value="" x-text="t('w.select')"></option><template x-for="u in M.users.slice(10,20)"><option x-text="L(u,'name')"></option></template></select></div>
+          <div class="field"><label class="label" x-text="t('w.from')"></label><input type="date" class="input"></div>
+          <div class="field"><label class="label" x-text="t('w.to')"></label><input type="date" class="input"></div>
+        </div><div class="help mt-2" x-text="t('delHelp')"></div></div>
+      <div class="divider"></div>
+      <div><div class="flex items-center gap-3 mb-4"><span class="tile sm t-teal"><span class="ic" x-icon="'monitor-smartphone'"></span></span><div><div class="card-title" x-text="t('s.sess')"></div><div class="card-sub" x-text="t('s.sessD')"></div></div></div>
+        <template x-for="s in sess"><div class="flex items-center gap-3 py-2.5 border-b border-[var(--border)] last:border-0"><span class="ic muted" x-icon="s.i"></span><div class="flex-1"><div class="text-[13.5px] font-semibold" x-text="s.d"></div><div class="text-[12px] muted" x-text="s.w"></div></div><span x-show="s.cur" class="chip chip-green" x-text="t('current')"></span><button x-show="!s.cur" class="btn btn-ghost btn-sm c-danger" x-text="t('revoke')"></button></div></template></div>
+    </div>
+    <div class="sticky-bar"><button class="btn btn-ghost" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sso: ['Signed in with SSO · MFA', 'دخول موحّد · تحقق ثنائي'], 's.info': ['Personal information', 'المعلومات الشخصية'], 's.infoD': ['Synced from HR — contact HR to change', 'مزامنة من الموارد البشرية'],
+  nameEn: ['Name (English)', 'الاسم (إنجليزي)'], nameAr: ['Name (Arabic)', 'الاسم (عربي)'], email: ['Email', 'البريد الإلكتروني'], manager: ['Line manager', 'المدير المباشر'],
+  hrNote: ['These fields come from the HR system and update automatically.', 'تأتي هذه الحقول من نظام الموارد البشرية وتتحدّث تلقائياً.'],
+  's.pref': ['Language & display', 'اللغة والعرض'], 's.prefD': ['How EPMS looks and speaks to you', 'كيف يظهر النظام ويخاطبك'], lang: ['Preferred language', 'اللغة المفضلة'], cal: ['Calendar', 'التقويم'],
+  'cal.both': ['Gregorian + Hijri', 'ميلادي + هجري'], 'cal.g': ['Gregorian only', 'ميلادي فقط'], 'cal.h': ['Hijri (Umm al-Qura) only', 'هجري (أم القرى) فقط'], dark: ['Dark mode', 'الوضع الليلي'],
+  's.del': ['Delegation', 'التفويض'], 's.delD': ['Hand review and approval tasks to a colleague while you are away', 'سلّم مهام المراجعة والاعتماد لزميل أثناء غيابك'], delegate: ['Delegate to', 'التفويض إلى'],
+  delHelp: ['Delegated tasks are logged; segregation-of-duties rules still apply.', 'تُسجَّل المهام المفوّضة وتبقى قواعد فصل المهام سارية.'],
+  's.sess': ['Active sessions', 'الجلسات النشطة'], 's.sessD': ['Devices signed in to your account', 'الأجهزة المسجّلة في حسابك'], current: ['This device', 'هذا الجهاز'], revoke: ['Sign out', 'تسجيل خروج']
+});
+function page() { return { sess: [{ i: 'monitor', d: 'Chrome · Windows', w: 'Riyadh · now', cur: true }, { i: 'smartphone', d: 'EPMS app · iPhone 15', w: 'Riyadh · 2 h ago' }, { i: 'tablet', d: 'Safari · iPad', w: 'Jeddah · 3 d ago' }] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

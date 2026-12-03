@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Approvals · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="approvals">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.approvals')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div x-html="ui.kpis('kpis')"></div>
+  <section class="card mt-4">
+    <div class="tabs"><button class="tab" :class="sec==='docs'&&'on'" @click="sec='docs'" x-show="can('approve')"><span class="ic" x-icon="'file-text'"></span><span x-text="t('docs')"></span><span class="cnt" x-text="tasks.length"></span></button>
+      <button class="tab" :class="sec==='exc'&&'on'" @click="sec='exc'"><span class="ic" x-icon="'file-warning'"></span><span x-text="t('excs')"></span><span class="cnt" x-text="excs.length"></span></button></div>
+    <div x-html="ui.toolbar({noFilter:true})"></div>
+    <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(5)"></div></template>
+    <template x-if="$store.app.st==='ready' && sec==='docs'"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.document')"></th><th class="hidden md:table-cell" x-text="t('w.step')"></th><th class="hidden lg:table-cell" x-text="t('w.changeClass')"></th><th class="hidden lg:table-cell" x-text="t('author')"></th><th x-text="t('sla')"></th><th></th></tr></thead>
+      <tbody><template x-for="w in tasks" :key="w.id"><tr class="cursor-pointer" @click="go('approval.html?id='+w.id)">
+        <td class="max-w-[320px]"><div class="flex items-center gap-2"><div class="strong truncate" x-text="dtitle(w.doc)"></div><span x-show="w.fast" class="chip chip-red nodot"><span class="ic" x-icon="'zap'"></span><span x-text="t('fast')"></span></span></div><div class="id" x-text="w.doc+' · v'+w.v"></div></td>
+        <td class="hidden md:table-cell"><div class="text-[13px]" x-text="L(w,'step')"></div><div class="flex gap-1 mt-1"><template x-for="i in w.steps"><span class="h-1.5 w-6 rounded-full" :class="i<w.stepNo?'bg-success':i===w.stepNo?'bg-warning':'bg-muted'"></span></template></div></td>
+        <td class="hidden lg:table-cell"><span class="chip nodot" :class="w.cls==='major'?'chip-violet':'chip-slate'" x-text="t('cc.'+w.cls)"></span></td>
+        <td class="hidden lg:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(w.author,'sm')"></span><span x-text="uname(w.author)"></span></div></td>
+        <td><div class="flex items-center gap-1.5 font-semibold text-[12.5px]" :class="dueTone(w.due)"><span class="ic" x-icon="days(w.due)<0?'flag':'timer'"></span><span x-text="dueLabel(w.due)"></span></div></td>
+        <td class="text-end"><a class="btn btn-primary btn-sm" :href="'approval.html?id='+w.id" @click.stop x-text="t('review')"></a></td>
+      </tr></template></tbody></table></div></template>
+    <template x-if="$store.app.st==='ready' && sec==='exc'"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.id')"></th><th x-text="t('w.title')"></th><th class="hidden md:table-cell" x-text="t('w.requester')"></th><th x-text="t('w.risk')"></th><th class="hidden md:table-cell" x-text="t('dur')"></th><th></th></tr></thead>
+      <tbody><template x-for="e in excs"><tr class="cursor-pointer" @click="go('exception.html?id='+e.id)">
+        <td><span class="id" x-text="e.id"></span></td><td><div class="strong truncate max-w-[280px]" x-text="L(e)"></div><div class="text-[11.5px] muted" x-text="e.doc+' §'+e.clause"></div></td>
+        <td class="hidden md:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(e.requester,'sm')"></span><span x-text="uname(e.requester)"></span></div></td>
+        <td><span class="chip" :class="riskc(riskLevel(e.l,e.i))" x-text="t('risk.'+riskLevel(e.l,e.i))+' · '+e.l*e.i"></span></td>
+        <td class="hidden md:table-cell" x-text="fmtDate(e.start,'short')+' → '+fmtDate(e.expiry)"></td>
+        <td class="text-end"><a class="btn btn-secondary btn-sm" :href="'exception.html?id='+e.id" @click.stop x-text="t('decide')"></a></td>
+      </tr></template></tbody></table></div></template>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Decisions waiting for you — with SLA countdown and full change context', 'قرارات بانتظارك — مع العد التنازلي للمهلة وسياق التغيير الكامل'],
+  docs: ['Documents', 'الوثائق'], excs: ['Exceptions', 'الاستثناءات'], author: ['Author', 'الكاتب'], sla: ['SLA', 'المهلة'], review: ['Review', 'مراجعة'], decide: ['Decide', 'قرار'], fast: ['Fast-track', 'عاجل'], dur: ['Period', 'الفترة'],
+  'k.pend': ['Pending decisions', 'قرارات معلّقة'], 'k.today': ['Due within 2 days', 'تستحق خلال يومين'], 'k.over': ['Past SLA', 'تجاوزت المهلة'], 'k.avg': ['My avg. turnaround', 'متوسط زمن قراري']
+});
+function page() {
+  return {
+    sec: can('approve') ? 'docs' : 'exc', q: '', showFilters: false,
+    get tasks() { const id = me().id; return M.workflowTasks.filter(w => w.assignee === id || role() === 'compliance').filter(w => !this.q || dtitle(w.doc).toLowerCase().includes(this.q.toLowerCase())); },
+    get excs() { return M.exceptions.filter(e => e.status === 'pending'); },
+    get kpis() { const T = this.tasks; return [
+      { icon: 'inbox', tone: 't-navy', v: T.length + this.excs.length, l: t('k.pend') },
+      { icon: 'timer', tone: 't-amber', v: T.filter(w => days(w.due) >= 0 && days(w.due) <= 2).length, l: t('k.today') },
+      { icon: 'flag', tone: 't-red', v: T.filter(w => days(w.due) < 0).length, l: t('k.over') },
+      { icon: 'gauge', tone: 't-green', v: '1.6 d', l: t('k.avg'), trend: '−0.3 d', arrow: 'down', spark: [3.1, 2.8, 2.6, 2.4, 2.2, 2.0, 1.9, 1.8, 1.7, 1.6], color: '#16A34A' }]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

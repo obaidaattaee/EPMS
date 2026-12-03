@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workflows · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="workflows">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.workflows')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <section class="card">
+    <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'workflow'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('nav.workflows')"></span><span class="card-count" x-text="'· '+wfs.length"></span></div><div class="card-sub" x-text="t('cardD')"></div></div></div>
+    <div x-html="ui.toolbar({add:'add', addClick:&quot;go('workflow.html')&quot;, noFilter:true})"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('w.name')"></th><th class="hidden md:table-cell" x-text="t('applies')"></th><th x-text="t('steps')"></th><th class="hidden md:table-cell" x-text="t('w.version')"></th><th class="hidden lg:table-cell" x-text="t('inflight')"></th><th class="hidden lg:table-cell" x-text="t('w.updated')"></th><th></th></tr></thead>
+      <tbody><template x-for="w in wfs"><tr class="cursor-pointer" @click="go('workflow.html?id='+w.id)">
+        <td><div class="strong" x-text="t(w.n)"></div></td>
+        <td class="hidden md:table-cell"><div class="flex flex-wrap gap-1"><template x-for="a in w.a"><span class="tag" x-text="t(a)"></span></template></div></td>
+        <td><div class="flex items-center gap-1"><template x-for="s in w.s"><span class="w-6 h-6 rounded-lg grid place-items-center text-white text-[10px]" :class="s==='p'?'bg-violet':s==='c'?'bg-gold':'bg-brand'"><span class="ic" style="width:12px;height:12px" x-icon="s==='p'?'git-fork':s==='c'?'split':'circle-dot'"></span></span></template></div></td>
+        <td class="hidden md:table-cell"><span class="tag" x-text="'v'+w.v"></span></td><td class="hidden lg:table-cell num" x-text="w.f"></td><td class="hidden lg:table-cell" x-text="w.u"></td>
+        <td><div class="actions"><a class="icon-btn" :href="'workflow.html?id='+w.id" @click.stop><span class="ic" x-icon="'pen-line'"></span></a><button class="icon-btn" @click.stop="toast(t('cloned'))" :title="t('clone')"><span class="ic" x-icon="'copy'"></span></button></div></td>
+      </tr></template></tbody></table></div>
+  </section>
+  <div class="callout mt-4 text-[12.5px]" x-text="t('wf11')"></div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Design approval routes visually — sequential, parallel and conditional steps', 'صمّم مسارات الاعتماد مرئياً — خطوات متتالية ومتوازية وشرطية'], cardD: ['Selected automatically by type, risk and change class', 'يُختار تلقائياً حسب النوع والخطر ونوع التغيير'], add: ['New workflow', 'مسار جديد'],
+  applies: ['Applies to', 'ينطبق على'], steps: ['Steps', 'الخطوات'], inflight: ['In flight', 'قيد التنفيذ'], clone: ['Clone', 'نسخ'], cloned: ['Workflow cloned as draft', 'تم نسخ المسار كمسودة'],
+  w1: ['Policy — major change', 'سياسة — تغيير جوهري'], w2: ['Standard / procedure', 'معيار / إجراء'], w3: ['Light — minor change', 'مختصر — تغيير طفيف'], w4: ['Fast-track — regulatory', 'عاجل — تنظيمي'], w5: ['Exception — high risk', 'استثناء — خطر مرتفع'],
+  a1: ['Policy', 'سياسة'], a2: ['Major', 'جوهري'], a3: ['Standard', 'معيار'], a4: ['Procedure', 'إجراء'], a5: ['Minor', 'طفيف'], a6: ['Urgent', 'عاجل'], a7: ['Risk ≥ 10', 'خطر ≥ 10'],
+  wf11: ['Editing a workflow creates a new version. In-flight approvals continue on the version they started with.', 'تعديل المسار ينشئ إصداراً جديداً، وتستمر الاعتمادات الجارية على الإصدار الذي بدأت به.']
+});
+function page() { return { q: '', showFilters: false, wfs: [{ id: 'wf1', n: 'w1', a: ['a1', 'a2'], s: ['s', 's', 'p', 's'], v: 3, f: 2, u: '12 Nov' }, { id: 'wf2', n: 'w2', a: ['a3', 'a4'], s: ['s', 'c', 's'], v: 2, f: 3, u: '2 Oct' }, { id: 'wf3', n: 'w3', a: ['a5'], s: ['s', 's'], v: 1, f: 1, u: '18 Aug' }, { id: 'wf4', n: 'w4', a: ['a6'], s: ['s', 's'], v: 1, f: 1, u: '1 Jul' }, { id: 'wf5', n: 'w5', a: ['a7'], s: ['s', 'p', 's'], v: 2, f: 1, u: '9 Sep' }] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

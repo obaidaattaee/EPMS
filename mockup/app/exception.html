@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exception · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="exception">
+<div class="page max-w-[1300px]">
+  <section class="card p-5 flex flex-col lg:flex-row gap-4 lg:items-center">
+    <span class="tile lg t-gold"><span class="ic" x-icon="'file-warning'"></span></span>
+    <div class="flex-1"><div class="flex flex-wrap items-center gap-2"><span class="id c-brand font-bold" x-text="e.id"></span><span class="chip" :class="stc(e.status)" x-text="t('st.'+e.status)"></span><span class="chip" :class="riskc(lvl)" x-text="t('risk.'+lvl)"></span></div>
+      <h2 class="text-[22px] font-bold mt-1" x-text="L(e)"></h2>
+      <div class="text-[13px] muted mt-1"><a class="link ltr" :href="'document.html?id='+e.doc" x-text="e.doc+' §'+e.clause"></a> · <span x-text="dtitle(e.doc)"></span></div></div>
+    <div class="flex gap-2 flex-wrap">
+      <template x-if="e.status==='pending' && (can('approve.exc')||can('approve'))"><div class="flex gap-2"><button class="btn btn-success" @click="toast(t('approved'))"><span class="ic" x-icon="'check'"></span><span x-text="t('approve')"></span></button><button class="btn btn-danger" @click="toast(t('rejected'),'info')"><span class="ic" x-icon="'x'"></span><span x-text="t('reject')"></span></button></div></template>
+      <template x-if="e.status==='approved' && can('exceptions') && !can('readonly')"><div class="flex gap-2"><button class="btn btn-secondary" @click="toast(t('renewSent'))"><span class="ic" x-icon="'refresh-cw'"></span><span x-text="t('renew')"></span></button><button class="btn btn-ghost c-danger" @click="toast(t('revoked'),'info')" x-text="t('revoke')"></button></div></template>
+    </div>
+  </section>
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <section class="card xl:col-span-2">
+      <div class="card-b flex flex-col gap-5">
+        <div class="grid sm:grid-cols-2 gap-4 text-[13px]">
+          <template x-for="r in facts"><div><div class="muted text-[12px]" x-text="t(r[0])"></div><div class="font-semibold mt-0.5" x-html="r[1]"></div></div></template>
+        </div>
+        <div class="divider"></div>
+        <div><div class="font-semibold mb-1" x-text="t('just')"></div><p class="text-2 text-[13.5px] leading-relaxed" x-text="t('justTxt')"></p></div>
+        <div><div class="font-semibold mb-1" x-text="t('comp')"></div><div class="flex flex-wrap gap-2"><template x-for="c in L(e,'controls').split(/[;؛]/)"><span class="tag !h-8 !px-3"><span class="ic c-success" x-icon="'shield-check'"></span><span x-text="c.trim()"></span></span></template></div></div>
+        <div><div class="font-semibold mb-3" x-text="t('timeline')"></div>
+          <div class="relative h-14">
+            <div class="absolute top-6 inset-x-0 h-2 rounded-full bg-[var(--surface-3)]"></div>
+            <div class="absolute top-6 h-2 rounded-full" :class="e.status==='expired'?'bg-danger':'bg-brand'" :style="'inset-inline-start:0;width:'+elapsed+'%'"></div>
+            <div class="absolute top-4 w-6 h-6 rounded-full border-4 border-[var(--surface)] shadow" :class="e.status==='expired'?'bg-danger':'bg-gold'" :style="'inset-inline-start:calc('+elapsed+'% - 12px)'"></div>
+            <div class="absolute top-10 start-0 text-[11.5px] muted" x-text="fmtDate(e.start)"></div><div class="absolute top-10 end-0 text-[11.5px] muted" x-text="fmtDate(e.expiry)"></div>
+            <div class="absolute -top-1 text-[11.5px] font-semibold" :style="'inset-inline-start:calc('+elapsed+'% - 20px)'" x-text="t('w.today')"></div>
+          </div></div>
+      </div>
+    </section>
+    <aside class="flex flex-col gap-4">
+      <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('riskPos')"></div></div>
+        <div class="card-b !pt-1"><div class="risk">
+          <template x-for="l in [5,4,3,2,1]"><div class="contents"><div class="rl" x-text="l"></div><template x-for="i in [1,2,3,4,5]"><div class="rc" :style="'background:'+hexA(riskColor(l*i), (l===e.l&&i===e.i)?1:.15)"><span x-show="l===e.l&&i===e.i" class="ic" x-icon="'crosshair'"></span></div></template></div></template>
+          <div></div><template x-for="i in [1,2,3,4,5]"><div class="rl" x-text="i"></div></template></div>
+          <div class="text-center mt-3"><span class="text-[28px] font-bold" :style="'color:'+riskColor(e.l*e.i)" x-text="e.l*e.i"></span><span class="muted text-[12px]" x-text="' / 25 · '+t('likelihood')+' '+e.l+' × '+t('impact')+' '+e.i"></span></div></div></section>
+      <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('approvals')"></div></div>
+        <div class="card-b"><div class="tracker"><template x-for="s in steps"><div class="tr-step" :class="s.s"><div class="tr-dot"><span class="ic" x-icon="s.s==='done'?'check':s.s==='cur'?'clock':'circle'"></span></div><div><div class="font-semibold text-[13px]" x-text="t(s.l)"></div><div class="text-[12px] muted flex items-center gap-1.5"><span x-html="avatar(s.u,'sm')"></span><span x-text="uname(s.u)"></span></div></div></div></template></div>
+          <div class="text-[11.5px] muted mt-3" x-text="t('br9')"></div></div></section>
+    </aside>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  approve: ['Approve', 'اعتماد'], reject: ['Reject', 'رفض'], renew: ['Request renewal', 'طلب تجديد'], revoke: ['Revoke', 'سحب'], approved: ['Exception approved', 'تم اعتماد الاستثناء'], rejected: ['Exception rejected — requester notified', 'تم الرفض — أُبلغ مقدم الطلب'],
+  renewSent: ['Renewal submitted — approval re-runs', 'تم طلب التجديد — يُعاد الاعتماد'], revoked: ['Exception revoked', 'تم سحب الاستثناء'],
+  'f.req': ['Requester', 'مقدّم الطلب'], 'f.unit': ['Department', 'الإدارة'], 'f.start': ['Start', 'البدء'], 'f.exp': ['Expiry', 'الانتهاء'], 'f.scope': ['Scope', 'النطاق'], 'f.route': ['Routing', 'التوجيه'],
+  just: ['Business justification', 'المبرّر'], justTxt: ['The legacy system cannot support the control until the vendor migration completes. Disabling it would stop a critical business process. Compensating controls reduce the residual risk to an acceptable level.', 'لا يدعم النظام القديم الضابط حتى يكتمل ترحيل المورد، وتعطيله سيوقف عملية حرجة. تقلل الضوابط البديلة المخاطر المتبقية لمستوى مقبول.'],
+  comp: ['Compensating controls', 'الضوابط البديلة'], timeline: ['Exception period', 'فترة الاستثناء'], riskPos: ['Risk position', 'موقع الخطر'], likelihood: ['Likelihood', 'الاحتمالية'], impact: ['Impact', 'الأثر'],
+  approvals: ['Approval route', 'مسار الاعتماد'], 's.owner': ['Document owner', 'مالك الوثيقة'], 's.cmp': ['Compliance officer', 'مسؤول الالتزام'], 's.ciso': ['CIO (high risk)', 'رئيس التقنية (خطر مرتفع)'],
+  br9: ['The requester and their direct manager cannot approve alone (BR-09).', 'لا يمكن لمقدم الطلب ومديره المباشر الاعتماد منفردين.'], scopeTxt: ['3 systems · Operations', '3 أنظمة · العمليات'], routeTxt: ['By risk rating', 'حسب درجة الخطر']
+});
+function page() {
+  return {
+    get e() { return M.exceptions.find(x => x.id === qs('id')) || M.exceptions[0]; },
+    get lvl() { return riskLevel(this.e.l, this.e.i); },
+    get elapsed() { const s = new Date(this.e.start), x = new Date(this.e.expiry), n = new Date(M.TODAY); return Math.max(0, Math.min(100, (n - s) / (x - s) * 100)); },
+    get facts() { const e = this.e; return [['f.req', avatar(e.requester, 'sm') + ' ' + uname(e.requester)], ['f.unit', unit(e.unit)], ['f.start', fmtDate(e.start)], ['f.exp', fmtDate(e.expiry) + ' <span class="muted text-[12px]">(' + dueLabel(e.expiry) + ')</span>'], ['f.scope', t('scopeTxt')], ['f.route', t('routeTxt')]]; },
+    get steps() { const st = this.e.status; return [{ l: 's.owner', u: doc(this.e.doc).owner, s: 'done' }, { l: 's.cmp', u: 'u06', s: st === 'pending' ? 'cur' : 'done' }, { l: 's.ciso', u: 'u14', s: st === 'pending' ? '' : (st === 'rejected' ? 'rej' : 'done') }]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

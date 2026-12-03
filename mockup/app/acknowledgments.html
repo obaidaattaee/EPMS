@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Acknowledgments · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="acknowledgments">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.acknowledgments')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <button class="btn btn-primary" @click="exportX()"><span class="ic" x-icon="'file-badge'"></span><span x-text="t('evidence')"></span></button></div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
+    <section class="card p-5 flex flex-col items-center text-center fade-in">
+      <div x-html="ring(rate,{size:170,stroke:14,color:'var(--success)',sub:t('completed')})"></div>
+      <div class="grid grid-cols-3 gap-2 w-full mt-5">
+        <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[20px] num c-success" x-text="M.myHistory.length"></div><div class="text-[11px] muted" x-text="t('st.completed')"></div></div>
+        <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[20px] num c-warning" x-text="M.myAttest.filter(a=>days(a.due)>=0).length"></div><div class="text-[11px] muted" x-text="t('st.pending')"></div></div>
+        <div class="p-2.5 rounded-xl bg-[var(--surface-2)]"><div class="font-bold text-[20px] num c-danger" x-text="M.myAttest.filter(a=>days(a.due)<0).length"></div><div class="text-[11px] muted" x-text="t('st.overdue')"></div></div>
+      </div>
+      <div class="w-full mt-5 text-start"><div class="text-[12px] font-semibold muted mb-2" x-text="t('byMonth')"></div><div class="chart-box" style="height:120px"><canvas x-chart="monthly()"></canvas></div></div>
+    </section>
+    <section class="card min-w-0">
+      <div class="tabs"><button class="tab" :class="sec==='pending'&&'on'" @click="sec='pending'"><span x-text="t('pending')"></span><span class="cnt" x-text="M.myAttest.length"></span></button><button class="tab" :class="sec==='history'&&'on'" @click="sec='history'"><span x-text="t('history')"></span><span class="cnt" x-text="M.myHistory.length"></span></button></div>
+      <div x-html="ui.toolbar({noFilter:true})"></div>
+      <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(6)"></div></template>
+      <template x-if="$store.app.st==='empty'"><div x-html="ui.empty()"></div></template>
+      <template x-if="$store.app.st==='ready' && sec==='pending'"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th x-text="t('w.document')"></th><th class="hidden md:table-cell" x-text="t('w.version')"></th><th x-text="t('w.due')"></th><th x-text="t('w.status')"></th><th></th></tr></thead>
+        <tbody><template x-for="a in M.myAttest.filter(x=>match(x.doc))"><tr>
+          <td><div class="strong truncate max-w-[300px]" x-text="dtitle(a.doc)"></div><div class="id" x-text="a.doc"></div></td>
+          <td class="hidden md:table-cell" x-text="'v'+doc(a.doc).version"></td>
+          <td><span class="font-semibold text-[12.5px]" :class="dueTone(a.due)" x-text="dueLabel(a.due)"></span></td>
+          <td><span class="chip" :class="stc(days(a.due)<0?'overdue':a.status)" x-text="t('st.'+(days(a.due)<0?'overdue':a.status))"></span></td>
+          <td class="text-end"><a class="btn btn-primary btn-sm" :href="'document.html?id='+a.doc"><span x-text="t('readAck')"></span></a></td>
+        </tr></template></tbody></table></div></template>
+      <template x-if="$store.app.st==='ready' && sec==='history'"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th x-text="t('w.document')"></th><th x-text="t('w.version')"></th><th class="hidden md:table-cell" x-text="t('w.language')"></th><th x-text="t('ackAt')"></th><th class="hidden md:table-cell" x-text="t('quiz')"></th><th></th></tr></thead>
+        <tbody><template x-for="h in M.myHistory.filter(x=>match(x.doc))"><tr>
+          <td><div class="strong truncate max-w-[300px]" x-text="dtitle(h.doc)"></div><div class="id" x-text="h.doc"></div></td>
+          <td x-text="'v'+h.v"></td><td class="hidden md:table-cell"><span class="tag" x-text="h.lang==='ar'?'العربية':'English'"></span></td>
+          <td x-text="fmtDate(h.at,'time')"></td>
+          <td class="hidden md:table-cell"><span x-show="h.quiz!=null" class="chip chip-green nodot" x-text="h.quiz+'%'"></span><span x-show="h.quiz==null" class="muted">—</span></td>
+          <td><div class="actions"><button class="icon-btn" @click="exportX()" :title="t('w.download')"><span class="ic" x-icon="'file-down'"></span></button><a class="icon-btn" :href="'document.html?id='+h.doc" :title="t('w.open')"><span class="ic" x-icon="'external-link'"></span></a></div></td>
+        </tr></template></tbody></table></div></template>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Your personal record of acknowledged documents — downloadable as evidence', 'سجلك الشخصي للوثائق التي أقررت بها — قابل للتنزيل كدليل'],
+  evidence: ['Download my evidence (PDF)', 'تنزيل أدلتي (PDF)'], completed: ['completed', 'مكتمل'], byMonth: ['Acknowledgments per month', 'الإقرارات شهرياً'],
+  pending: ['Pending', 'المعلّقة'], history: ['History', 'السجل'], readAck: ['Read & acknowledge', 'اقرأ وأقرّ'], ackAt: ['Acknowledged', 'تاريخ الإقرار'], quiz: ['Quiz', 'الاختبار']
+});
+function page() {
+  return {
+    sec: qs('section') || 'pending', q: '', showFilters: false,
+    get rate() { return Math.round(M.myHistory.length / (M.myHistory.length + M.myAttest.length) * 100); },
+    match(id) { const q = this.q.toLowerCase(); return !q || id.toLowerCase().includes(q) || dtitle(id).toLowerCase().includes(q); },
+    monthly() { const c = Array(12).fill(0); M.myHistory.filter(h => h.at.startsWith('2026')).forEach(h => c[+h.at.slice(5, 7) - 1]++); return { type: 'bar', data: { labels: monthLabels(), datasets: [{ data: c, backgroundColor: '#16A34A', borderRadius: 4, barThickness: 8 }] }, options: { scales: { y: { display: false }, x: { ticks: { font: { size: 9 } } } } } }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roles & permissions · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="roles">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.roles')"></div><div class="page-sub" x-text="t('sub')"></div></div><button class="btn btn-primary" @click="toast(t('cloned'))"><span class="ic" x-icon="'copy-plus'"></span><span x-text="t('custom')"></span></button></div>
+  <section class="card">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'key-round'"></span></span><div class="flex-1"><div class="card-title" x-text="t('matrix')"></div><div class="card-sub" x-text="t('matrixD')"></div></div><div class="legend"><span><span class="ic c-success" x-icon="'check'"></span>Y</span><span><span class="tag !h-5">Own</span></span><span><span class="tag !h-5">Asg</span></span><span><span class="tag !h-5">Team</span></span></div></div>
+    <div class="tbl-wrap"><table class="tbl" style="font-size:12px">
+      <thead><tr><th class="sticky start-0 bg-[var(--surface-2)] z-10" x-text="t('perm')"></th><template x-for="r in cols"><th class="text-center !px-2" style="writing-mode:initial"><span class="block max-w-[80px] whitespace-normal leading-tight" x-text="t('role.'+r)"></span></th></template></tr></thead>
+      <tbody><template x-for="p in perms"><tr>
+        <td class="strong sticky start-0 bg-[var(--surface)] z-10 !max-w-[240px] truncate" x-text="t(p[0])"></td>
+        <template x-for="(v,i) in p[1]"><td class="text-center !px-2"><template x-if="v==='Y'"><span class="ic c-success" x-icon="'check'"></span></template><template x-if="v==='-'"><span class="muted">–</span></template><template x-if="v!=='Y'&&v!=='-'"><span class="tag !h-5 !text-[10.5px]" x-text="v"></span></template></td></template>
+      </tr></template></tbody></table></div>
+  </section>
+  <div class="grid md:grid-cols-2 gap-4 mt-4">
+    <section class="card card-b flex gap-3"><span class="tile t-violet"><span class="ic" x-icon="'clock-alert'"></span></span><div class="flex-1"><div class="card-title" x-text="t('elev')"></div><div class="card-sub" x-text="t('elevD')"></div>
+      <div class="flex items-center gap-3 mt-3 p-3 rounded-xl bg-[var(--surface-2)]"><span x-html="avatar('u07','sm')"></span><div class="flex-1 text-[13px]"><b x-text="uname('u07')"></b> · <span x-text="t('extAud')"></span><div class="text-[11.5px] muted" x-text="t('until')"></div></div><span class="chip chip-green" x-text="t('st.active')"></span></div></div></section>
+    <section class="card card-b flex gap-3"><span class="tile t-red"><span class="ic" x-icon="'shield-alert'"></span></span><div><div class="card-title" x-text="t('sod')"></div><div class="card-sub" x-text="t('sodD')"></div>
+      <ul class="text-[12.5px] text-2 mt-3 list-disc ps-5 flex flex-col gap-1"><li x-text="t('sod1')"></li><li x-text="t('sod2')"></li><li x-text="t('sod3')"></li></ul></div></section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Predefined roles from the specification — clone any of them into a custom role', 'الأدوار المحددة مسبقاً — انسخ أياً منها لدور مخصص'], custom: ['New custom role', 'دور مخصص جديد'], cloned: ['Custom role created from Policy Administrator', 'أُنشئ دور مخصص من مدير السياسات'],
+  matrix: ['Permission matrix', 'مصفوفة الصلاحيات'], matrixD: ['Permissions are additive; segregation-of-duties rules always apply', 'الصلاحيات تراكمية؛ قواعد فصل المهام سارية دائماً'], perm: ['Permission', 'الصلاحية'],
+  p1: ['View published documents', 'عرض الوثائق المنشورة'], p2: ['View drafts', 'عرض المسودات'], p3: ['Create / edit drafts', 'إنشاء / تعديل المسودات'], p4: ['Review / approve', 'المراجعة / الاعتماد'], p5: ['Publish, withdraw, retire', 'النشر والسحب والإلغاء'],
+  p6: ['Attest', 'الإقرار'], p7: ['View attestation status', 'عرض حالة الإقرار'], p8: ['Approve exception', 'اعتماد استثناء'], p9: ['Manage frameworks & mapping', 'إدارة الأطر والربط'], p10: ['Manage violation cases', 'إدارة قضايا المخالفات'],
+  p11: ['Export evidence packs', 'تصدير حزم الأدلة'], p12: ['View audit log', 'عرض سجل التدقيق'], p13: ['Configure types & workflows', 'ضبط الأنواع والمسارات'], p14: ['Configure users, SSO, integrations', 'ضبط المستخدمين والدخول والتكاملات'],
+  elev: ['Time-boxed elevated access', 'صلاحيات مرتفعة محددة المدة'], elevD: ['e.g. external auditor — approval required, expires automatically', 'مثال: مدقق خارجي — تتطلب موافقة وتنتهي تلقائياً'], extAud: ['Auditor (read-only)', 'مدقق (قراءة فقط)'], until: ['Expires 31 Dec 2026', 'تنتهي 31 ديسمبر 2026'],
+  sod: ['Segregation of duties', 'فصل المهام'], sodD: ['Enforced for every role combination', 'مُطبّق على كل تركيبة أدوار'], sod1: ['Authors and editors cannot approve their own version', 'لا يمكن للكتّاب والمحررين اعتماد إصدارهم'], sod2: ['Requesters and their manager cannot approve an exception alone', 'لا يمكن لمقدم الطلب ومديره اعتماد الاستثناء منفردين'], sod3: ['Operator access to tenant data needs tenant approval', 'وصول المشغّل لبيانات المنشأة يتطلب موافقتها']
+});
+function page() {
+  return { cols: ['tenant_admin', 'policy_admin', 'compliance', 'author', 'approver', 'manager', 'employee', 'auditor', 'investigator', 'external'],
+    perms: [['p1', ['-', 'Y', 'Y', 'Y', 'Y', 'Y', 'Aud', 'Y', '-', 'Asg']], ['p2', ['-', 'Y', 'Y', 'Own', 'Asg', '-', '-', 'Y', '-', '-']], ['p3', ['-', 'Y', 'Y', 'Own', '-', '-', '-', '-', '-', '-']], ['p4', ['-', '-', 'Asg', '-', 'Asg', '-', '-', '-', '-', '-']], ['p5', ['-', 'Y', '-', '-', '-', '-', '-', '-', '-', '-']],
+      ['p6', ['-', 'Aud', 'Aud', 'Aud', 'Aud', 'Aud', 'Aud', '-', 'Aud', 'Asg']], ['p7', ['-', 'Y', 'Y', 'Own', '-', 'Team', 'Own', 'Y', '-', 'Own']], ['p8', ['-', '-', 'Asg', 'Own', 'Asg', '-', '-', '-', '-', '-']], ['p9', ['-', '-', 'Y', 'Own', '-', '-', '-', 'View', '-', '-']], ['p10', ['-', '-', '-', '-', '-', '-', '-', '-', 'Asg', '-']],
+      ['p11', ['-', 'Y', 'Y', '-', '-', '-', 'Own', 'Y', '-', '-']], ['p12', ['Cfg', '-', 'Y', '-', '-', '-', '-', 'Y', '-', '-']], ['p13', ['-', 'Y', '-', '-', '-', '-', '-', '-', '-', '-']], ['p14', ['Y', '-', '-', '-', '-', '-', '-', '-', '-', '-']]] };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

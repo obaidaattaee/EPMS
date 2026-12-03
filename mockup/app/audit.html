@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit log · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="audit">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.audit')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-4">
+    <section class="card p-5 flex items-center gap-4" style="background:linear-gradient(135deg,var(--success-soft),transparent)">
+      <div class="w-16 h-16 rounded-2xl grid place-items-center bg-[var(--success)] text-white"><span class="ic" style="width:30px;height:30px" x-icon="'link-2'"></span></div>
+      <div><div class="font-bold text-[16px] flex items-center gap-2"><span x-text="t('chain')"></span><span class="ic c-success" x-icon="'badge-check'"></span></div><div class="text-[12.5px] muted" x-text="t('chainD')"></div><button class="text-[12.5px] c-brand font-semibold mt-1" @click="toast(t('verified'))" x-text="t('verify')"></button></div>
+    </section>
+    <section class="card p-4"><div class="flex items-center justify-between mb-2"><div class="font-semibold text-[13.5px]" x-text="t('volume')"></div><div class="legend"><span x-text="t('retention')"></span></div></div><div class="chart-box" style="height:90px"><canvas x-chart="vol()"></canvas></div></section>
+  </div>
+  <section class="card mt-4">
+    <div x-html="ui.toolbar({})"></div>
+    <div class="filter-panel" x-show="showFilters" x-cloak>
+      <div class="field"><label class="label" x-text="t('action')"></label><select class="input input-sm" x-model="fA"><option value="" x-text="t('w.anyValue')"></option><template x-for="a in actions"><option :value="a" x-text="a"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('actor')"></label><select class="input input-sm"><option x-text="t('w.anyValue')"></option></select></div>
+      <div class="field"><label class="label" x-text="t('w.from')"></label><input type="date" class="input input-sm"></div>
+    </div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('time')"></th><th x-text="t('actor')"></th><th x-text="t('action')"></th><th class="hidden md:table-cell" x-text="t('object')"></th><th class="hidden lg:table-cell">IP</th><th class="hidden xl:table-cell" x-text="t('hash')"></th><th></th></tr></thead>
+      <tbody><template x-for="e in rows" :key="e.id"><tr class="cursor-pointer" @click="sel=e">
+        <td class="num" x-text="fmtDate(e.at,'time')"></td>
+        <td><div class="flex items-center gap-2"><span x-html="avatar(e.actor,'sm')"></span><span x-text="uname(e.actor)"></span></div></td>
+        <td><span class="chip nodot" :class="tone(e.action)"><span class="ltr" x-text="e.action"></span></span></td>
+        <td class="hidden md:table-cell max-w-[240px] truncate ltr" x-text="e.object"></td>
+        <td class="hidden lg:table-cell num ltr" x-text="e.ip"></td>
+        <td class="hidden xl:table-cell"><span class="font-mono text-[11.5px] muted ltr" x-text="hashKey(e.hash)"></span></td>
+        <td><span class="ic muted flip-rtl" x-icon="'chevron-right'"></span></td>
+      </tr></template></tbody></table></div>
+    <div x-html="ui.pager('rows.length')"></div>
+  </section>
+</div>
+<template x-if="sel"><div><div class="backdrop" @click="sel=null"></div><aside class="drawer fade-in">
+  <div class="p-4 flex items-start gap-3 border-b border-[var(--border)]"><span class="tile t-navy"><span class="ic" x-icon="'scroll-text'"></span></span><div class="flex-1"><div class="font-bold ltr" x-text="sel.action"></div><div class="text-[12px] muted" x-text="sel.id+' · '+fmtDate(sel.at,'time')"></div></div><button class="icon-btn" @click="sel=null"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="p-4 flex flex-col gap-4 overflow-y-auto">
+    <template x-for="r in [['actor',uname(sel.actor)],['object',sel.object],['IP',sel.ip],['ua','Chrome 131 · Windows']]"><div class="flex justify-between gap-3 text-[13px]"><span class="muted" x-text="t(r[0])"></span><span class="font-semibold ltr text-end" x-text="r[1]"></span></div></template>
+    <div><div class="text-[12px] font-bold muted mb-1.5" x-text="t('change')"></div><div class="grid grid-cols-2 gap-2 text-[12px] font-mono ltr"><div class="p-2.5 rounded-lg bg-[var(--danger-soft)]">status: "approved"</div><div class="p-2.5 rounded-lg bg-[var(--success-soft)]">status: "published"</div></div></div>
+    <div><div class="text-[12px] font-bold muted mb-1.5" x-text="t('hash')"></div><div class="p-3 rounded-xl bg-[var(--surface-2)] font-mono text-[11.5px] break-all ltr"><div><span class="muted">prev </span><span x-text="sel.prev"></span></div><div class="mt-1"><span class="muted">hash </span><span class="c-success" x-text="sel.hash"></span></div></div></div>
+  </div></aside></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Append-only, tamper-evident record of every action — retained 7+ years', 'سجل إلحاقي فقط ومقاوم للتلاعب لكل إجراء — يُحتفظ به 7 سنوات فأكثر'],
+  chain: ['Hash chain intact', 'سلسلة البصمات سليمة'], chainD: ['90,412 events · last verified 4 min ago', '90,412 حدثاً · آخر تحقق قبل 4 دقائق'], verify: ['Verify now', 'تحقق الآن'], verified: ['Chain verified — no gaps or changes', 'تم التحقق — لا فجوات أو تعديلات'],
+  volume: ['Events per day (30 days)', 'الأحداث يومياً (30 يوماً)'], retention: ['Streaming to SIEM ✓', 'يُبث إلى SIEM ✓'],
+  time: ['Time', 'الوقت'], actor: ['Actor', 'المنفّذ'], action: ['Action', 'الإجراء'], object: ['Object', 'العنصر'], hash: ['Hash', 'البصمة'], ua: ['Device', 'الجهاز'], change: ['Before → after', 'قبل ← بعد']
+});
+function page() {
+  return {
+    q: '', showFilters: false, fA: '', sel: null,
+    activeFilters() { return this.fA ? 1 : 0; },
+    get actions() { return [...new Set(M.audit.map(a => a.action))]; },
+    get rows() { const q = this.q.toLowerCase(); let r = M.audit.filter(a => (!q || a.action.includes(q) || a.object.toLowerCase().includes(q) || uname(a.actor).toLowerCase().includes(q)) && (!this.fA || a.action === this.fA)); if (role() === 'tenant_admin') r = r.filter(a => a.action.startsWith('config') || a.action.startsWith('role') || a.action.startsWith('user') || a.action.startsWith('operator')); return r; },
+    tone(a) { return a.includes('read_restricted') ? 'chip-red' : a.startsWith('document') ? 'chip-navy' : a.startsWith('attestation') ? 'chip-green' : a.startsWith('workflow') ? 'chip-amber' : a.startsWith('config') || a.startsWith('role') ? 'chip-violet' : a.startsWith('export') ? 'chip-teal' : 'chip-grey'; },
+    vol() { const d = Array.from({ length: 30 }, (_, i) => 2400 + ((i * 37) % 900) - (i % 7 >= 5 ? 1500 : 0)); return { type: 'bar', data: { labels: d.map((_, i) => i + 1), datasets: [{ data: d, backgroundColor: hexA('#1E3A8A', .75), borderRadius: 3 }] }, options: { scales: { x: { display: false }, y: { display: false } } } }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

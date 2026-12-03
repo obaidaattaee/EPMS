@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Translation · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="translate">
+<div class="page !max-w-none">
+  <section class="card p-4 flex flex-wrap items-center gap-4">
+    <a :href="'editor.html?id='+d.id" class="icon-btn"><span class="ic flip-rtl" x-icon="'arrow-left'"></span></a>
+    <div class="flex-1 min-w-0"><div class="font-bold text-[16px]" x-text="dtitle(d.id)"></div><div class="text-[12.5px] muted ltr" x-text="d.id+' · v4.0 · EN → AR'"></div></div>
+    <div class="flex items-center gap-3 min-w-[240px]"><div class="flex-1"><div class="flex justify-between text-[12px] mb-1"><span class="muted" x-text="t('progress')"></span><b x-text="pct+'%'"></b></div><div class="bar"><span :class="pct===100?'bg-success':'bg-warning'" :style="'width:'+pct+'%'"></span></div></div></div>
+    <span class="chip" :class="flagged.length?'chip-amber':'chip-green'" x-text="flagged.length ? t('nOut',{n:flagged.length}) : t('st.current')"></span>
+    <button class="btn btn-sm ai-glow c-violet" @click="aiAll()"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiAll')"></span></button>
+    <button class="btn btn-primary btn-sm" :disabled="flagged.length>0" @click="toast(t('markedCurrent'))"><span class="ic" x-icon="'check-check'"></span><span x-text="t('markCurrent')"></span></button>
+  </section>
+  <div class="callout mt-4 text-[13px] flex items-center gap-2" style="--info:var(--warning);background:var(--warning-soft)" x-show="flagged.length"><span class="ic c-warning" x-icon="'triangle-alert'"></span><span x-text="t('br19')"></span></div>
+
+  <section class="card mt-4 overflow-hidden">
+    <div class="grid grid-cols-2 border-b border-[var(--border)] bg-[var(--surface-2)] text-[12px] font-bold uppercase tracking-wide muted">
+      <div class="px-5 py-3 flex items-center gap-2"><span class="chip chip-navy nodot">EN</span><span x-text="t('master')"></span></div>
+      <div class="px-5 py-3 flex items-center gap-2 border-s border-[var(--border)]"><span class="chip chip-teal nodot">AR</span><span x-text="t('translation')"></span></div>
+    </div>
+    <template x-for="c in rows" :key="c.key"><div class="grid grid-cols-1 md:grid-cols-2 border-b border-[var(--border)] last:border-0" :class="c.flag && 'bg-[var(--warning-soft)]/40'">
+      <div class="p-4 flex gap-3" dir="ltr"><span class="clause-n shrink-0" x-text="c.n"></span><div class="flex-1"><div :class="c.h?'font-bold text-[15px]':'text-[13.5px] leading-relaxed'" x-text="c.en_new||c.en"></div><span class="tag mt-1.5 ltr" x-text="'#'+c.key"></span></div></div>
+      <div class="p-4 flex gap-3 md:border-s border-[var(--border)]" dir="rtl" lang="ar"><span class="clause-n shrink-0" x-text="c.n"></span>
+        <div class="flex-1">
+          <div :class="c.h?'font-bold text-[15px]':'text-[13.5px] leading-relaxed'" x-text="c.done ? (c.ar_new||c.ar) : c.ar"></div>
+          <div class="flex flex-wrap items-center gap-2 mt-2" x-show="c.flag" dir="ltr">
+            <span class="chip chip-amber"><span x-text="t('outdated')"></span></span>
+            <button class="btn btn-secondary btn-sm !h-7" @click="c.flag=false;c.done=true" x-text="t('updated')"></button>
+            <button class="btn btn-ghost btn-sm !h-7" @click="c.flag=false" x-text="t('confirm')"></button>
+            <button class="btn btn-ghost btn-sm !h-7 c-violet" @click="c.flag=false;c.done=true;c.ai=true"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiTr')"></span></button>
+          </div>
+          <span class="ai-label mt-2" x-show="c.ai" dir="ltr"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('aiPending')"></span></span>
+          <span class="chip chip-green mt-2" x-show="!c.flag && c.done && !c.ai" dir="ltr" x-text="t('st.current')"></span>
+        </div></div>
+    </div></template>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  progress: ['Translation progress', 'تقدّم الترجمة'], nOut: ['{n} clauses out of date', '{n} بنود غير محدّثة'], aiAll: ['AI-translate flagged', 'ترجمة آلية للبنود الموسومة'], markCurrent: ['Mark translation current', 'اعتماد الترجمة كمحدّثة'],
+  br19: ['The translation cannot be marked current until every flagged clause is updated or confirmed.', 'لا يمكن اعتماد الترجمة كمحدّثة حتى يُحدَّث كل بند موسوم أو يُؤكَّد.'],
+  master: ['Master (English) · v4.0', 'الأصل (إنجليزي) · 4.0'], translation: ['Arabic translation', 'الترجمة العربية'], outdated: ['Master changed', 'تغيّر الأصل'],
+  updated: ['Mark updated', 'تم التحديث'], confirm: ['Confirm unchanged', 'تأكيد بلا تغيير'], aiTr: ['AI translate', 'ترجمة آلية'], aiPending: ['AI translation — needs review', 'ترجمة آلية — تحتاج مراجعة'],
+  markedCurrent: ['Arabic translation marked current', 'تم اعتماد الترجمة العربية كمحدّثة']
+});
+function page() {
+  return {
+    rows: M.clauses.map(c => Object.assign({}, c, { flag: !!(c.en_new || c.added), done: !(c.en_new || c.added), ai: false })),
+    get d() { return doc(qs('id')) || doc('POL-IT-0012'); },
+    get flagged() { return this.rows.filter(r => r.flag); },
+    get pct() { return Math.round(this.rows.filter(r => !r.flag).length / this.rows.length * 100); },
+    aiAll() { this.rows.forEach(r => { if (r.flag) { r.flag = false; r.done = true; r.ai = true; } }); toast(t('aiPending'), 'info'); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

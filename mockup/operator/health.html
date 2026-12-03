@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Platform health · EPMS Operator</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="health" data-console="operator">
+<div class="page">
+  <section class="card p-5 flex items-center gap-4" style="background:linear-gradient(135deg,var(--success-soft),transparent)">
+    <span class="w-4 h-4 rounded-full bg-success pulse"></span><div class="flex-1"><div class="font-bold text-[18px]" x-text="t('ok')"></div><div class="text-[13px] muted" x-text="t('okD')"></div></div><span class="chip chip-green" x-text="'99.97% · 90 d'"></span></section>
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-green"><span class="ic" x-icon="'activity'"></span></span><div class="flex-1"><div class="card-title" x-text="t('services')"></div><div class="card-sub" x-text="t('servicesD')"></div></div><div class="legend"><span><i class="dot-s bg-success"></i><span x-text="t('up')"></span></span><span><i class="dot-s bg-warning"></i><span x-text="t('deg')"></span></span><span><i class="dot-s bg-danger"></i><span x-text="t('down')"></span></span></div></div>
+    <div class="card-b flex flex-col gap-4">
+      <template x-for="s in M.services"><div><div class="flex justify-between text-[13px] mb-1.5"><span class="font-semibold" x-text="s.name"></span><span><span class="muted" x-text="'p95 '+s.p95+' ms · '"></span><b class="c-success" x-text="s.up+'%'"></b></span></div>
+        <div class="uptime"><template x-for="b in s.bars"><i :class="b"></i></template></div></div></template>
+    </div>
+  </section>
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+    <section class="card xl:col-span-2"><div class="card-h no-b"><div class="card-title" x-text="t('latency')"></div></div><div class="card-b"><div class="chart-box" style="height:240px"><canvas x-chart="lat()"></canvas></div></div></section>
+    <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('incidents')"></div></div>
+      <div class="card-b"><div class="timeline"><template x-for="i in inc"><div class="tl-item"><span class="tile sm z-10" :class="i[2]"><span class="ic" x-icon="i[3]"></span></span><div class="pb-1"><div class="text-[13px] font-semibold" x-text="t(i[0])"></div><div class="text-[11.5px] muted" x-text="i[1]"></div></div></div></template></div></div></section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  ok: ['All systems operational', 'جميع الأنظمة تعمل'], okD: ['KSA, UAE and EU regions · last check 30 s ago', 'مناطق المملكة والإمارات وأوروبا · آخر فحص قبل 30 ثانية'],
+  services: ['Service uptime — last 90 days', 'توفر الخدمات — آخر 90 يوماً'], servicesD: ['Each bar is one day', 'كل شريط يمثل يوماً'], up: ['Up', 'يعمل'], deg: ['Degraded', 'متدهور'], down: ['Outage', 'انقطاع'],
+  latency: ['API latency p95 (ms) — 24 h', 'زمن استجابة API p95 (مللي ثانية) — 24 ساعة'], incidents: ['Recent incidents', 'الحوادث الأخيرة'],
+  i1: ['AI assistant latency elevated (resolved)', 'ارتفاع زمن المساعد الذكي (تم الحل)'], i2: ['Scheduled maintenance — search re-index', 'صيانة مجدولة — إعادة فهرسة البحث'], i3: ['Notification queue delay (resolved)', 'تأخر طابور الإشعارات (تم الحل)']
+});
+function page() { return { inc: [['i1', '28 Nov · 34 min', 't-amber', 'triangle-alert'], ['i2', '16 Nov · 02:00–03:00', 't-sky', 'wrench'], ['i3', '2 Nov · 12 min', 't-amber', 'triangle-alert']],
+  lat() { const h = Array.from({ length: 24 }, (_, i) => i + ':00'); return { type: 'line', data: { labels: h, datasets: [{ label: 'API', data: h.map((_, i) => 200 + ((i * 37) % 90) + (i > 8 && i < 16 ? 60 : 0)), borderColor: '#1E3A8A', tension: .35, borderWidth: 2.5, pointRadius: 0 }, { label: 'Search', data: h.map((_, i) => 520 + ((i * 53) % 160)), borderColor: '#14B8A6', tension: .35, borderWidth: 2, pointRadius: 0 }] }, options: { plugins: { legend: { display: true }, targetLine: { value: 500, label: 'SLO 500 ms', color: '#DC2626' } } } }; } }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

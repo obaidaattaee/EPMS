@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Framework · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="framework">
+<div class="page">
+  <section class="card overflow-hidden">
+    <div class="h-1.5" :style="'background:'+f.color"></div>
+    <div class="p-5 flex flex-col lg:flex-row gap-5 lg:items-center">
+      <div x-html="ring(f.pct,{size:110,stroke:11,color:f.color,sub:t('ready')})"></div>
+      <div class="flex-1"><div class="text-[22px] font-bold" x-text="L(f)"></div><div class="muted text-[13px]"><span x-text="L(f,'authority')"></span> · v<span x-text="f.version"></span> · <span x-text="t('nCtrl',{n:f.controls})"></span></div>
+        <div class="flex flex-wrap gap-2 mt-3"><span class="chip chip-green" x-text="t('cov.full')+': '+full"></span><span class="chip chip-amber" x-text="t('cov.partial')+': '+partial"></span><span class="chip chip-red" x-text="t('cov.none')+': '+(f.controls-f.mapped)"></span></div></div>
+      <div class="chart-box" style="width:300px;height:180px"><canvas x-chart="radar()"></canvas></div>
+    </div>
+    <div class="tabs !px-4"><template x-for="tb in ['controls','domains','changes']"><button class="tab" :class="tab===tb&&'on'" @click="tab=tb" x-text="t('t.'+tb)"></button></template></div>
+  </section>
+
+  <section class="card mt-4" x-show="tab==='controls'">
+    <div x-html="ui.toolbar({noFilter:true, extra: can('readonly')?'':'<button class=&quot;btn btn-secondary btn-sm&quot; @click=&quot;openModal(\'add\')&quot;><span class=&quot;ic&quot; x-icon=&quot;\'plus\'&quot;></span><span x-text=&quot;t(\'addCtrl\')&quot;></span></button>'})"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('code')"></th><th x-text="t('control')"></th><th class="hidden md:table-cell" x-text="t('domain')"></th><th x-text="t('docs')"></th><th x-text="t('w.coverage')"></th><th></th></tr></thead>
+      <tbody><template x-for="c in ctrls" :key="c.code"><tr class="cursor-pointer" @click="go('control.html?id='+c.code)">
+        <td><span class="id" x-text="c.code"></span></td><td class="strong max-w-[340px] truncate" x-text="L(c,'title')"></td>
+        <td class="hidden md:table-cell"><span class="tag" x-text="L(f.domains[c.domain])"></span></td>
+        <td><div class="flex flex-wrap gap-1"><template x-for="d in c.docs.slice(0,2)"><span class="tag ltr" x-text="d"></span></template><span x-show="c.docs.length>2" class="tag" x-text="'+'+(c.docs.length-2)"></span><span x-show="!c.docs.length" class="muted">—</span></div></td>
+        <td><span class="chip" :class="c.coverage==='full'?'chip-green':c.coverage==='partial'?'chip-amber':'chip-red'" x-text="t('cov.'+c.coverage)"></span></td>
+        <td><div class="actions"><a class="icon-btn" :href="'control.html?id='+c.code" @click.stop :title="t('evidence')"><span class="ic" x-icon="'package-check'"></span></a></div></td>
+      </tr></template></tbody></table></div>
+  </section>
+  <section class="card mt-4 card-b grid md:grid-cols-2 xl:grid-cols-3 gap-3" x-show="tab==='domains'">
+    <template x-for="(d,i) in f.domains"><div class="p-4 rounded-2xl border border-[var(--border)]"><div class="flex items-center justify-between"><div class="font-bold" x-text="L(d)"></div><span class="tag" x-text="d.m+' / '+d.c"></span></div>
+      <div class="bar thick mt-3"><span :style="'width:'+(d.m/d.c*100)+'%;background:'+f.color"></span></div><div class="text-[12px] muted mt-1.5" x-text="Math.round(d.m/d.c*100)+'% '+t('mappedL')"></div></div></template>
+  </section>
+  <section class="card mt-4" x-show="tab==='changes'">
+    <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'git-compare'"></span></span><div class="flex-1"><div class="card-title" x-text="t('chT')"></div><div class="card-sub" x-text="t('chD')"></div></div></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th x-text="t('change')"></th><th x-text="t('code')"></th><th x-text="t('control')"></th><th x-text="t('impacted')"></th></tr></thead>
+      <tbody><template x-for="c in changes"><tr><td><span class="chip" :class="c[0]==='add'?'chip-green':c[0]==='mod'?'chip-amber':'chip-red'" x-text="t('c.'+c[0])"></span></td><td><span class="id" x-text="c[1]"></span></td><td x-text="t(c[2])"></td><td><span class="tag ltr" x-text="c[3]"></span></td></tr></template></tbody></table></div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  ready: ['ready', 'جاهز'], nCtrl: ['{n} controls', '{n} ضابطاً'], 't.controls': ['Controls', 'الضوابط'], 't.domains': ['Domains', 'المجالات'], 't.changes': ['Version change log', 'سجل تغييرات الإصدار'],
+  code: ['Code', 'الرمز'], control: ['Control', 'الضابط'], domain: ['Domain', 'المجال'], docs: ['Mapped documents', 'الوثائق المربوطة'], evidence: ['Evidence', 'الأدلة'], addCtrl: ['Add control', 'إضافة ضابط'], mappedL: ['mapped', 'مربوطة'],
+  chT: ['v1.0 → v2.0 changes', 'تغييرات 1.0 ← 2.0'], chD: ['Imported 12 Nov 2026 · documents that need attention', 'استُورد 12 نوفمبر 2026 · الوثائق التي تحتاج متابعة'], change: ['Change', 'التغيير'], impacted: ['Impacted document', 'الوثيقة المتأثرة'],
+  'c.add': ['Added', 'مضاف'], 'c.mod': ['Changed', 'معدّل'], 'c.rem': ['Removed', 'محذوف'], ch1: ['Cloud service security', 'أمن الخدمات السحابية'], ch2: ['MFA for remote access (scope widened)', 'المصادقة الثنائية للوصول عن بعد (توسيع النطاق)'], ch3: ['Legacy dial-up access', 'الوصول عبر الاتصال الهاتفي القديم']
+});
+function page() {
+  return {
+    tab: 'controls', q: '', showFilters: false,
+    get f() { return fw(qs('id')) || M.frameworks[0]; },
+    get ctrls() { const q = this.q.toLowerCase(); return M.controls.filter(c => c.fw === this.f.id && (!q || c.code.toLowerCase().includes(q) || L(c, 'title').toLowerCase().includes(q))); },
+    get full() { return M.controls.filter(c => c.fw === this.f.id && c.coverage === 'full').length; },
+    get partial() { return M.controls.filter(c => c.fw === this.f.id && c.coverage === 'partial').length; },
+    changes: [['add', 'CSC-5-1', 'ch1', 'STD-IT-0010'], ['mod', 'CSC-2-2', 'ch2', 'STD-IS-0004'], ['rem', 'CSC-2-9', 'ch3', 'POL-IS-0001']],
+    radar() { const f = this.f; return { type: 'radar', data: { labels: f.domains.map(d => L(d)), datasets: [{ data: f.domains.map(d => Math.round(d.m / d.c * 100)), borderColor: f.color, backgroundColor: hexA(f.color, .2), borderWidth: 2, pointRadius: 2 }] }, options: { scales: { r: { min: 0, max: 100, pointLabels: { font: { size: 10 } } } } } }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

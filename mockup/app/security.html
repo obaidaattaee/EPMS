@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security & SSO · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="security">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.security')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4">
+    <nav class="secmenu"><template x-for="s in secs"><a href="#" :class="sec===s.id&&'on'" @click.prevent="sec=s.id"><span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t('s.'+s.id)"></span><span class="d block" x-text="t('s.'+s.id+'D')"></span></span><span class="n" x-show="s.n" x-text="s.n"></span></a></template></nav>
+    <div class="min-w-0">
+      <section class="card" x-show="sec==='idp'">
+        <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'key-round'"></span></span><div class="flex-1"><div class="card-title" x-text="t('s.idp')"></div><div class="card-sub" x-text="t('idpD')"></div></div><button class="btn btn-primary btn-sm"><span class="ic" x-icon="'plus'"></span><span x-text="t('addIdp')"></span></button></div>
+        <div class="card-b grid md:grid-cols-2 gap-3">
+          <template x-for="p in idps"><div class="p-4 rounded-2xl border border-[var(--border)]"><div class="flex items-center gap-3"><span class="tile" :class="p.tone"><span class="ic" x-icon="p.i"></span></span><div class="flex-1"><div class="font-bold" x-text="p.n"></div><div class="text-[12px] muted" x-text="p.p"></div></div><span class="chip" :class="stc(p.s)" x-text="t('st.'+p.s)"></span></div>
+            <div class="grid grid-cols-2 gap-2 mt-3 text-[12px]"><div class="p-2 rounded-lg bg-[var(--surface-2)]"><div class="muted" x-text="t('users')"></div><b x-text="p.u"></b></div><div class="p-2 rounded-lg bg-[var(--surface-2)]"><div class="muted" x-text="t('cert')"></div><b x-text="p.c"></b></div></div></div></template>
+        </div>
+      </section>
+      <section class="card" x-show="sec==='mfa'">
+        <div class="card-b flex flex-col gap-4">
+          <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('minLen')"></label><input type="number" class="input" value="12"></div><div class="field"><label class="label" x-text="t('lockout')"></label><input type="number" class="input" value="5"><span class="help" x-text="t('lockHelp')"></span></div></div>
+          <template x-for="o in ['o1','o2','o3','o4']"><label class="flex items-center gap-3"><input type="checkbox" class="switch" checked><span class="text-[13.5px]" x-text="t(o)"></span></label></template>
+        </div><div class="sticky-bar"><span></span><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div>
+      </section>
+      <section class="card" x-show="sec==='sess'">
+        <div class="card-b flex flex-col gap-4">
+          <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('timeout')"></label><select class="input"><option>30 min</option><option>60 min</option></select></div><div class="field"><label class="label" x-text="t('concurrent')"></label><input type="number" class="input" value="3"></div></div>
+          <div class="field"><label class="label" x-text="t('ip')"></label><textarea class="input font-mono ltr" rows="3">10.20.0.0/16
+185.12.44.0/24</textarea><span class="help" x-text="t('ipHelp')"></span></div>
+        </div><div class="sticky-bar"><span></span><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div>
+      </section>
+      <section class="card" x-show="sec==='op'">
+        <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'headset'"></span></span><div class="flex-1"><div class="card-title" x-text="t('s.op')"></div><div class="card-sub" x-text="t('opD')"></div></div></div>
+        <template x-for="r in reqs"><div class="flex flex-wrap items-center gap-4 px-5 py-4 border-b border-[var(--border)]">
+          <span class="avatar" style="background:#C9A227">OP</span>
+          <div class="flex-1 min-w-[200px]"><div class="font-semibold text-[13.5px]" x-text="t(r.why)"></div><div class="text-[12px] muted"><span x-text="r.t"></span> · <span x-text="t('window')+': '+r.w"></span></div></div>
+          <span class="chip" :class="stc(r.s)" x-text="t('st.'+r.s)"></span>
+          <div class="flex gap-2" x-show="r.s==='pending'"><button class="btn btn-success btn-sm" @click="r.s='approved';toast(t('granted'))" x-text="t('approve')"></button><button class="btn btn-ghost btn-sm c-danger" @click="r.s='rejected'" x-text="t('deny')"></button></div>
+        </div></template>
+        <div class="p-4 text-[12px] muted flex gap-2"><span class="ic" x-icon="'eye'"></span><span x-text="t('opNote')"></span></div>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Identity providers, password & MFA, sessions, IP rules and operator access', 'مزوّدو الهوية وكلمات المرور والتحقق والجلسات وقواعد العناوين ووصول المشغّل'],
+  's.idp': ['Identity providers', 'مزوّدو الهوية'], 's.idpD': ['SAML · OIDC · SCIM', 'SAML · OIDC · SCIM'], 's.mfa': ['Password & MFA', 'كلمة المرور والتحقق'], 's.mfaD': ['Local accounts', 'الحسابات المحلية'], 's.sess': ['Sessions & IP', 'الجلسات والعناوين'], 's.sessD': ['Timeouts, allow-list', 'المهلة، قائمة السماح'], 's.op': ['Operator access', 'وصول المشغّل'], 's.opD': ['Approve vendor support', 'اعتماد دعم المزوّد'],
+  idpD: ['Multiple IdPs per tenant are supported', 'يدعم النظام أكثر من مزوّد هوية'], addIdp: ['Add provider', 'إضافة مزوّد'], users: ['Users', 'المستخدمون'], cert: ['Certificate expires', 'انتهاء الشهادة'],
+  minLen: ['Minimum password length', 'الحد الأدنى لطول كلمة المرور'], lockout: ['Lock after failed attempts', 'القفل بعد محاولات فاشلة'], lockHelp: ['Unlocks after 15 minutes', 'يُفتح بعد 15 دقيقة'],
+  o1: ['Require MFA for all local accounts (TOTP or email OTP)', 'إلزام التحقق الثنائي لكل الحسابات المحلية'], o2: ['Require MFA for external users', 'إلزام التحقق الثنائي للمستخدمين الخارجيين'], o3: ['Block reused passwords (last 10)', 'منع إعادة استخدام آخر 10 كلمات مرور'], o4: ['Notify user on new device sign-in', 'إشعار المستخدم عند الدخول من جهاز جديد'],
+  timeout: ['Session timeout', 'مهلة الجلسة'], concurrent: ['Concurrent sessions per user', 'الجلسات المتزامنة لكل مستخدم'], ip: ['IP allow-list (CIDR)', 'قائمة العناوين المسموحة (CIDR)'], ipHelp: ['Leave empty to allow all. Mobile apps use device trust instead.', 'اتركها فارغة للسماح للجميع.'],
+  opD: ['Vendor staff can only see your data with your time-boxed approval — every action is logged and visible to you', 'لا يرى فريق المزوّد بياناتك إلا بموافقتك المحددة المدة — وكل إجراء مُسجّل ومرئي لك'],
+  r1: ['Investigate slow search reported in ticket #4471', 'التحقيق في بطء البحث (تذكرة #4471)'], r2: ['Assist with framework import mapping', 'المساعدة في ربط استيراد الإطار'], window: ['Window', 'المدة'], approve: ['Approve', 'موافقة'], deny: ['Deny', 'رفض'],
+  granted: ['Access granted for 4 hours', 'مُنح الوصول لمدة 4 ساعات'], opNote: ['Operator actions appear in your audit log tagged "operator".', 'تظهر إجراءات المشغّل في سجل التدقيق بوسم "operator".']
+});
+function page() {
+  return { sec: qs('section') || 'idp',
+    get secs() { return [{ id: 'idp', icon: 'key-round', tone: 't-navy' }, { id: 'mfa', icon: 'lock', tone: 't-teal' }, { id: 'sess', icon: 'timer', tone: 't-violet' }, { id: 'op', icon: 'headset', tone: 't-gold', n: this.reqs.filter(r => r.s === 'pending').length }]; },
+    idps: [{ n: 'Microsoft Entra ID', p: 'SAML 2.0 + SCIM 2.0', i: 'building-2', tone: 't-sky', s: 'active', u: '2,416', c: 'Aug 2027' }, { n: 'Local accounts', p: 'Password + MFA', i: 'user-round', tone: 't-slate', s: 'active', u: '64', c: '—' }],
+    reqs: [{ why: 'r1', t: '2h', w: '4 h', s: 'pending' }, { why: 'r2', t: '12 Nov', w: '2 h', s: 'approved' }] };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

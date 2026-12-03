@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onboarding · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="onboarding">
+<div class="page max-w-[1200px]">
+  <section class="hero fade-in"><div class="flex flex-col md:flex-row md:items-center gap-5">
+    <div x-html="ring(Math.round(done/steps.length*100),{size:110,stroke:11,color:'#E7CF7A',track:'rgba(255,255,255,.15)',light:true,sub:t('setup')})"></div>
+    <div class="flex-1"><div class="text-[24px] font-bold" x-text="t('welcome')"></div><div class="text-[#C9D5EE] mt-1" x-text="t('welcomeD',{a:done,b:steps.length})"></div></div></div></section>
+  <div class="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4 mt-4">
+    <nav class="card p-2 h-fit">
+      <template x-for="(s,i) in steps"><button class="w-full flex items-center gap-3 p-3 rounded-xl text-start" :class="cur===i?'bg-[var(--brand-soft)]':'hover:bg-[var(--surface-2)]'" @click="cur=i">
+        <span class="w-8 h-8 rounded-full grid place-items-center text-[12px] font-bold shrink-0" :class="i<done?'bg-success text-white':cur===i?'bg-brand text-white':'bg-[var(--surface-3)] muted'"><span x-show="i<done" class="ic" x-icon="'check'"></span><span x-show="i>=done" x-text="i+1"></span></span>
+        <span class="min-w-0"><span class="block font-semibold text-[13.5px]" x-text="t(s.t)"></span><span class="block text-[11.5px] muted" x-text="t(s.d)"></span></span></button></template>
+    </nav>
+    <section class="card">
+      <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="steps[cur].i"></span></span><div class="flex-1"><div class="card-title" x-text="t(steps[cur].t)"></div><div class="card-sub" x-text="t(steps[cur].d)"></div></div><span class="chip" :class="cur<done?'chip-green':'chip-amber'" x-text="cur<done?t('st.completed'):t('st.pending')"></span></div>
+      <div class="card-b !p-6 flex flex-col gap-4">
+        <template x-if="cur===0"><div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('adminName')"></label><input class="input" :value="uname('u09')"></div><div class="field"><label class="label" x-text="t('adminEmail')"></label><input class="input ltr" value="abdullah.almutairi@nour.example"></div></div></template>
+        <template x-if="cur===1"><div class="flex flex-col gap-3"><label class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]"><input type="checkbox" class="check" checked disabled><span class="font-semibold">English</span><span class="chip chip-navy nodot ms-auto" x-text="t('default')"></span></label><label class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]"><input type="checkbox" class="check" checked><span class="font-semibold">العربية</span><span class="tag ms-auto">RTL</span></label></div></template>
+        <template x-if="cur===2"><div class="flex items-center gap-4"><div class="w-20 h-20 rounded-2xl grid place-items-center text-white text-3xl font-bold" style="background:#1E3A8A">ن</div><div class="flex-1"><button class="btn btn-secondary"><span class="ic" x-icon="'upload'"></span><span x-text="t('upload')"></span></button><div class="text-[12px] muted mt-2" x-text="t('logoHelp')"></div></div></div></template>
+        <template x-if="cur===3"><div class="grid sm:grid-cols-3 gap-3"><template x-for="p in ['Microsoft Entra ID','Okta','Google Workspace']"><div class="option-card" :class="p==='Microsoft Entra ID'&&'on'"><span class="ic c-brand" style="width:22px;height:22px" x-icon="'key-round'"></span><div class="font-bold mt-2 text-[13.5px]" x-text="p"></div><div class="text-[11.5px] muted">SAML 2.0 · OIDC · SCIM</div></div></template></div></template>
+        <template x-if="cur===4"><div class="grid sm:grid-cols-3 gap-3"><template x-for="p in ['Workday','SAP SuccessFactors','CSV / SFTP']"><div class="option-card" :class="p==='CSV / SFTP'&&'on'"><span class="ic c-teal" style="width:22px;height:22px" x-icon="'users'"></span><div class="font-bold mt-2 text-[13.5px]" x-text="p"></div></div></template></div></template>
+        <template x-if="cur===5"><div class="flex flex-col gap-3"><div class="text-[13px] muted" x-text="t('fwHelp')"></div><a href="framework-import.html" class="btn btn-secondary self-start"><span class="ic" x-icon="'file-up'"></span><span x-text="t('importFw')"></span></a></div></template>
+      </div>
+      <div class="sticky-bar"><button class="btn btn-ghost" @click="cur=Math.max(0,cur-1)" x-text="t('w.back')"></button><button class="btn btn-primary" @click="if(cur>=done)done=cur+1; cur=Math.min(steps.length-1,cur+1); if(done===steps.length)toast(t('allDone'))" x-text="t('saveNext')"></button></div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  setup: ['set up', 'مكتمل'], welcome: ['Welcome to EPMS, Nour Holding Co.', 'مرحباً بكم في EPMS، شركة نور القابضة'], welcomeD: ['{a} of {b} setup steps complete — finish the rest to go live.', 'اكتملت {a} من {b} خطوات — أكمل الباقي للانطلاق.'],
+  s1: ['First administrator', 'المدير الأول'], s1d: ['Who manages this tenant', 'من يدير هذه المنشأة'], s2: ['Languages', 'اللغات'], s2d: ['Default and additional', 'الافتراضية والإضافية'], s3: ['Branding', 'الهوية البصرية'], s3d: ['Logo, colours, fonts', 'الشعار والألوان والخطوط'],
+  s4: ['Single sign-on', 'الدخول الموحّد'], s4d: ['Connect your identity provider', 'اربط مزوّد الهوية'], s5: ['Organization data', 'بيانات المنشأة'], s5d: ['Import from HR', 'الاستيراد من الموارد البشرية'], s6: ['Frameworks', 'الأطر'], s6d: ['Add your regulations', 'أضف لوائحك'],
+  adminName: ['Name', 'الاسم'], adminEmail: ['Email', 'البريد'], default: ['Default', 'افتراضية'], upload: ['Upload logo', 'رفع الشعار'], logoHelp: ['SVG or PNG, at least 256 px', 'SVG أو PNG، 256 بكسل على الأقل'],
+  fwHelp: ['Add the regulations and standards that apply to you. EPMS ships the structure, not regulatory content.', 'أضف اللوائح والمعايير التي تنطبق عليك. يوفّر النظام الهيكل لا المحتوى التنظيمي.'], importFw: ['Import a framework', 'استيراد إطار'],
+  saveNext: ['Save & continue', 'حفظ ومتابعة'], allDone: ['Setup complete — you are live!', 'اكتمل الإعداد — أنتم جاهزون!']
+});
+function page() { return { cur: 3, done: 3, steps: [{ t: 's1', d: 's1d', i: 'user-cog' }, { t: 's2', d: 's2d', i: 'languages' }, { t: 's3', d: 's3d', i: 'palette' }, { t: 's4', d: 's4d', i: 'key-round' }, { t: 's5', d: 's5d', i: 'building-2' }, { t: 's6', d: 's6d', i: 'landmark' }] }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

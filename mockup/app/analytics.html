@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analytics · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="analytics">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.analytics')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <div class="flex gap-2"><button class="btn btn-secondary btn-sm" @click="toast(t('scheduled'))"><span class="ic" x-icon="'calendar-clock'"></span><span x-text="t('schedule')"></span></button><button class="btn btn-primary btn-sm" @click="exportX()"><span class="ic" x-icon="'download'"></span><span x-text="t('w.export')"></span></button></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4">
+    <nav class="secmenu">
+      <template x-for="s in secs"><a :href="'?section='+s.id" :class="sec===s.id&&'on'" @click.prevent="sec=s.id; history.replaceState(null,'','?section='+s.id)">
+        <span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t('s.'+s.id)"></span><span class="d block" x-text="t('s.'+s.id+'D')"></span></span></a></template>
+    </nav>
+    <div class="min-w-0 flex flex-col gap-4">
+      <!-- ATTESTATION -->
+      <template x-if="sec==='attestation'"><div class="flex flex-col gap-4">
+        <div x-html="ui.kpis('k.att')"></div>
+        <div class="grid xl:grid-cols-2 gap-4">
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('heatT')"></div><div class="card-sub ms-2" x-text="t('heatD')"></div></div>
+            <div class="card-b overflow-x-auto"><div class="heat min-w-[520px]" style="grid-template-columns:130px repeat(12,1fr)">
+              <div></div><template x-for="m in monthLabels()"><div class="hl justify-center" x-text="m"></div></template>
+              <template x-for="(u,ui) in M.orgUnits"><div class="contents"><div class="hl" x-text="L(u)"></div><template x-for="(m,mi) in 12"><div class="cell" :style="'background:'+heat(hv(ui,mi))+';color:'+(hv(ui,mi)>80?'#fff':'var(--text)')" :title="L(u)+' · '+hv(ui,mi)+'%'" x-text="hv(ui,mi)"></div></template></div></template>
+            </div></div></section>
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('lowT')"></div></div>
+            <div class="card-b"><div class="chart-box" style="height:380px"><canvas x-chart="lowDocs()"></canvas></div></div></section>
+        </div></div></template>
+      <!-- REVIEWS -->
+      <template x-if="sec==='reviews'"><div class="flex flex-col gap-4">
+        <div x-html="ui.kpis('k.rev')"></div>
+        <div class="grid xl:grid-cols-2 gap-4">
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('revByMonth')"></div></div><div class="card-b"><div class="chart-box" style="height:280px"><canvas x-chart="revMonth()"></canvas></div></div></section>
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('revOwner')"></div></div><div class="card-b flex flex-col gap-3">
+            <template x-for="o in owners"><div class="flex items-center gap-3"><span x-html="avatar(o.id,'sm')"></span><span class="w-36 text-[13px] truncate" x-text="uname(o.id)"></span><div class="bar flex-1 stack thick"><span class="bg-success" :style="'width:'+o.ok/o.n*100+'%'"></span><span class="bg-warning" :style="'width:'+o.soon/o.n*100+'%'"></span><span class="bg-danger" :style="'width:'+o.over/o.n*100+'%'"></span></div><span class="text-[12px] num w-8 text-end" x-text="o.n"></span></div></template></div></section>
+        </div></div></template>
+      <!-- APPROVALS -->
+      <template x-if="sec==='approvals'"><div class="flex flex-col gap-4">
+        <div x-html="ui.kpis('k.app')"></div>
+        <div class="grid xl:grid-cols-3 gap-4">
+          <section class="card xl:col-span-2"><div class="card-h no-b"><div class="card-title" x-text="t('cycle')"></div></div><div class="card-b"><div class="chart-box" style="height:280px"><canvas x-chart="cycle()"></canvas></div></div></section>
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('sla')"></div></div><div class="card-b"><div class="chart-box" style="height:200px"><canvas x-chart="slaGauge()"></canvas></div><div class="text-center text-[12.5px] muted" x-text="t('slaD')"></div></div></section>
+        </div>
+        <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('approvers')"></div></div><div class="card-b grid md:grid-cols-2 gap-x-8 gap-y-3">
+          <template x-for="a in approvers"><div class="flex items-center gap-3"><span x-html="avatar(a.id,'sm')"></span><div class="flex-1"><div class="flex justify-between text-[12.5px]"><span class="font-semibold" x-text="uname(a.id)"></span><span class="num" :class="a.d>3?'c-danger':'c-success'" x-text="num(a.d,1)+' d'"></span></div><div class="bar thin mt-1"><span :class="a.d>3?'bg-danger':a.d>2?'bg-warning':'bg-success'" :style="'width:'+a.d/5*100+'%'"></span></div></div></div></template></div></section></div></template>
+      <!-- EXCEPTIONS -->
+      <template x-if="sec==='exceptions'"><div class="flex flex-col gap-4">
+        <div x-html="ui.kpis('k.exc')"></div>
+        <div class="grid xl:grid-cols-3 gap-4">
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('excRisk')"></div></div><div class="card-b"><div class="chart-box" style="height:240px"><canvas x-chart="excRisk()"></canvas></div></div></section>
+          <section class="card xl:col-span-2"><div class="card-h no-b"><div class="card-title" x-text="t('excBubble')"></div></div><div class="card-b"><div class="chart-box" style="height:260px"><canvas x-chart="excBubble()"></canvas></div></div></section>
+        </div>
+        <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('excTrend')"></div></div><div class="card-b"><div class="chart-box" style="height:220px"><canvas x-chart="excTrend()"></canvas></div></div></section></div></template>
+      <!-- COVERAGE -->
+      <template x-if="sec==='coverage'"><div class="flex flex-col gap-4">
+        <div class="grid xl:grid-cols-2 gap-4">
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('radar')"></div></div><div class="card-b"><div class="chart-box" style="height:340px"><canvas x-chart="radar()"></canvas></div></div></section>
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('covTrend')"></div></div><div class="card-b"><div class="chart-box" style="height:340px"><canvas x-chart="covTrend()"></canvas></div></div></section>
+        </div><a href="coverage.html" class="btn btn-secondary self-start"><span class="ic" x-icon="'grid-3x3'"></span><span x-text="t('openCov')"></span></a></div></template>
+      <!-- INVENTORY -->
+      <template x-if="sec==='inventory'"><div class="flex flex-col gap-4">
+        <div class="grid xl:grid-cols-3 gap-4">
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('byType')"></div></div><div class="card-b"><div class="chart-box" style="height:240px"><canvas x-chart="byType()"></canvas></div></div></section>
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('byCls')"></div></div><div class="card-b"><div class="chart-box" style="height:240px"><canvas x-chart="byCls()"></canvas></div></div></section>
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('byLang')"></div></div><div class="card-b flex flex-col gap-4 justify-center h-[272px]"><template x-for="l in langs"><div><div class="flex justify-between text-[13px] mb-1"><span x-text="t(l.k)"></span><b x-text="l.n"></b></div><div class="bar thick"><span :class="l.c" :style="'width:'+l.n/30*100+'%'"></span></div></div></template></div></section>
+        </div>
+        <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('pubRet')"></div></div><div class="card-b"><div class="chart-box" style="height:240px"><canvas x-chart="pubRet()"></canvas></div></div></section></div></template>
+      <!-- VIOLATIONS -->
+      <template x-if="sec==='violations'"><div class="flex flex-col gap-4">
+        <div class="grid xl:grid-cols-2 gap-4">
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('vioCat')"></div></div><div class="card-b"><div class="chart-box" style="height:300px"><canvas x-chart="vioPolar()"></canvas></div></div></section>
+          <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('vioTrend')"></div></div><div class="card-b"><div class="chart-box" style="height:300px"><canvas x-chart="vioTrend()"></canvas></div></div></section>
+        </div><div class="callout text-[12.5px]" x-text="t('vioNote')"></div></div></template>
+      <!-- ACTIVITY -->
+      <template x-if="sec==='activity'"><div class="flex flex-col gap-4">
+        <div x-html="ui.kpis('k.act')"></div>
+        <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('hourHeat')"></div><div class="card-sub ms-2" x-text="t('hourHeatD')"></div></div>
+          <div class="card-b overflow-x-auto"><div class="heat min-w-[640px]" style="grid-template-columns:50px repeat(24,1fr)">
+            <div></div><template x-for="h in 24"><div class="hl justify-center text-[10px]" x-text="(h-1)%3===0?(h-1):''"></div></template>
+            <template x-for="(d,di) in days7"><div class="contents"><div class="hl" x-text="d"></div><template x-for="h in 24"><div class="cell !min-h-[22px]" :style="'background:'+heat(act(di,h-1))" :title="d+' '+(h-1)+':00 · '+act(di,h-1)"></div></template></div></template>
+          </div></div></section>
+        <section class="card"><div class="card-h no-b"><div class="card-title" x-text="t('aiQ')"></div></div><div class="card-b"><div class="chart-box" style="height:220px"><canvas x-chart="aiQ()"></canvas></div></div></section></div></template>
+    </div>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Every BRD dashboard (RP-02 to RP-10) with drill-down, export and scheduling', 'كل لوحات المتطلبات (RP-02 إلى RP-10) مع التعمق والتصدير والجدولة'], schedule: ['Schedule email', 'جدولة الإرسال'], scheduled: ['Weekly report scheduled every Sunday 08:00', 'تمت الجدولة كل أحد 08:00'],
+  's.attestation': ['Attestation', 'الإقرار'], 's.attestationD': ['Completion by unit & document', 'الإنجاز حسب الإدارة والوثيقة'], 's.reviews': ['Reviews', 'المراجعات'], 's.reviewsD': ['On-time vs overdue', 'في الموعد مقابل المتأخر'],
+  's.approvals': ['Approval performance', 'أداء الاعتماد'], 's.approvalsD': ['Cycle time & SLA', 'زمن الدورة والمهلة'], 's.exceptions': ['Exceptions', 'الاستثناءات'], 's.exceptionsD': ['Risk & age', 'الخطر والعمر'],
+  's.coverage': ['Control coverage', 'تغطية الضوابط'], 's.coverageD': ['By framework domain', 'حسب مجال الإطار'], 's.inventory': ['Inventory', 'المخزون'], 's.inventoryD': ['Types, classes, languages', 'الأنواع والتصنيفات واللغات'],
+  's.violations': ['Violation trends', 'اتجاهات المخالفات'], 's.violationsD': ['Aggregated, anonymized', 'مجمّعة ومجهّلة'], 's.activity': ['User activity', 'نشاط المستخدمين'], 's.activityD': ['When people engage', 'متى يتفاعل الناس'],
+  heatT: ['Attestation rate — department × month', 'نسبة الإقرار — الإدارة × الشهر'], heatD: ['% completed of assigned', '% المنجز من المسند'], lowT: ['Lowest attestation documents', 'الوثائق الأقل إقراراً'],
+  'ka.rate': ['Overall attestation rate', 'نسبة الإقرار الإجمالية'], 'ka.on': ['On-time completion', 'الإنجاز في الموعد'], 'ka.time': ['Median time to acknowledge', 'الوسيط لزمن الإقرار'], 'ka.dec': ['Declined (30 d)', 'رفض الإقرار (30 يوماً)'],
+  revByMonth: ['Reviews due per month (next 12)', 'المراجعات المستحقة شهرياً (12 قادمة)'], revOwner: ['Review health by owner', 'سلامة المراجعات حسب المالك'],
+  'kr.due': ['Due this quarter', 'تستحق هذا الربع'], 'kr.over': ['Overdue', 'متأخرة'], 'kr.avg': ['Avg. days late', 'متوسط أيام التأخير'], 'kr.nochange': ['"No change" outcomes', 'نتائج "بلا تغيير"'],
+  cycle: ['Average approval cycle (days) by month', 'متوسط زمن الاعتماد (أيام) شهرياً'], sla: ['Steps within SLA', 'خطوات ضمن المهلة'], slaD: ['Last 90 days · 312 steps', 'آخر 90 يوماً · 312 خطوة'], approvers: ['Approver turnaround (avg. days)', 'سرعة المعتمدين (متوسط الأيام)'],
+  'kp.inflight': ['In flight', 'قيد التنفيذ'], 'kp.done': ['Approved (90 d)', 'معتمدة (90 يوماً)'], 'kp.ret': ['Returned / rejected', 'مُعادة / مرفوضة'], 'kp.fast': ['Fast-track used', 'مسار عاجل'],
+  excRisk: ['Open exceptions by risk', 'الاستثناءات القائمة حسب الخطر'], excBubble: ['Likelihood × impact (bubble = days to expiry)', 'الاحتمالية × الأثر (الفقاعة = أيام للانتهاء)'], excTrend: ['Open exceptions over time', 'الاستثناءات القائمة عبر الزمن'],
+  'ke.open': ['Open', 'قائمة'], 'ke.exp': ['Expiring in 30 days', 'تنتهي خلال 30 يوماً'], 'ke.expd': ['Expired, not closed', 'منتهية غير مغلقة'], 'ke.age': ['Avg. age (days)', 'متوسط العمر (يوم)'],
+  radar: ['Coverage by domain', 'التغطية حسب المجال'], covTrend: ['Coverage trend vs target', 'اتجاه التغطية مقابل الهدف'], openCov: ['Open coverage heatmap', 'فتح خريطة التغطية'],
+  byType: ['By type', 'حسب النوع'], byCls: ['By classification', 'حسب التصنيف'], byLang: ['Language coverage', 'تغطية اللغات'], 'l.both': ['Both languages current', 'اللغتان محدّثتان'], 'l.out': ['Translation out of date', 'ترجمة غير محدّثة'], 'l.miss': ['English only', 'إنجليزي فقط'],
+  pubRet: ['Published vs retired per month', 'المنشور مقابل الملغى شهرياً'], pub: ['Published', 'منشورة'], ret: ['Retired', 'ملغاة'],
+  vioCat: ['Cases by category (12 months)', 'القضايا حسب الفئة (12 شهراً)'], vioTrend: ['New cases per month', 'القضايا الجديدة شهرياً'], vioNote: ['Counts only — case details are visible to the investigation team.', 'أعداد فقط — تفاصيل القضايا متاحة لفريق التحقيق.'],
+  hourHeat: ['Portal activity — weekday × hour', 'نشاط البوابة — اليوم × الساعة'], hourHeatD: ['Sessions, last 30 days (Asia/Riyadh)', 'الجلسات، آخر 30 يوماً (الرياض)'], aiQ: ['Assistant questions per month', 'أسئلة المساعد شهرياً'],
+  'kx.mau': ['Monthly active users', 'المستخدمون النشطون شهرياً'], 'kx.mob': ['Mobile share', 'نسبة الجوال'], 'kx.search': ['Searches (30 d)', 'عمليات البحث (30 يوماً)'], 'kx.ai': ['AI questions (30 d)', 'أسئلة المساعد (30 يوماً)']
+});
+function page() {
+  return {
+    sec: qs('section') || 'attestation',
+    secs: [{ id: 'attestation', icon: 'badge-check', tone: 't-green' }, { id: 'reviews', icon: 'calendar-clock', tone: 't-violet' }, { id: 'approvals', icon: 'stamp', tone: 't-amber' }, { id: 'exceptions', icon: 'file-warning', tone: 't-gold' }, { id: 'coverage', icon: 'grid-3x3', tone: 't-teal' }, { id: 'inventory', icon: 'library-big', tone: 't-navy' }, { id: 'violations', icon: 'siren', tone: 't-red' }, { id: 'activity', icon: 'activity', tone: 't-sky' }],
+    get days7() { return isAr() ? ['أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; },
+    heat(v) { return v < 60 ? hexA('#DC2626', .25 + v / 300) : v < 75 ? hexA('#D97706', .35 + (v - 60) / 60) : hexA('#1E3A8A', .25 + (v - 75) / 33); },
+    hv(u, m) { return Math.min(99, 55 + ((u * 7 + m * 3) % 18) + m * 2 + (u % 3) * 3); },
+    act(d, h) { const work = d >= 0 && d <= 4 && h >= 7 && h <= 17; return work ? 70 + ((d * 13 + h * 7) % 30) : (h >= 20 && h <= 23 ? 50 + (h % 4) * 5 : 35 + ((d + h) % 10)); },
+    get k() { const T = M.trends; return {
+      att: [{ icon: 'badge-check', tone: 't-green', v: '86%', l: t('ka.rate'), trend: '+1 pt', spark: T.attestation, color: '#16A34A' }, { icon: 'clock', tone: 't-navy', v: '79%', l: t('ka.on'), trend: '+3 pts', spark: [70, 72, 71, 74, 75, 76, 78, 79], color: '#1E3A8A' }, { icon: 'timer', tone: 't-violet', v: '2.4 d', l: t('ka.time'), trend: '−0.6 d', arrow: 'down', spark: [4, 3.6, 3.4, 3.1, 2.9, 2.7, 2.5, 2.4], color: '#7C3AED' }, { icon: 'circle-x', tone: 't-red', v: '7', l: t('ka.dec'), trend: '+2', good: false }],
+      rev: [{ icon: 'calendar-range', tone: 't-sky', v: '9', l: t('kr.due') }, { icon: 'flag', tone: 't-red', v: M.documents.filter(d => d.nextReview && days(d.nextReview) < 0).length, l: t('kr.over'), trend: '+1', good: false }, { icon: 'hourglass', tone: 't-amber', v: '11', l: t('kr.avg'), trend: '−4', arrow: 'down' }, { icon: 'check', tone: 't-green', v: '62%', l: t('kr.nochange') }],
+      app: [{ icon: 'loader', tone: 't-amber', v: M.workflowTasks.length, l: t('kp.inflight') }, { icon: 'stamp', tone: 't-green', v: '41', l: t('kp.done'), trend: '+9', spark: [20, 24, 28, 30, 33, 36, 41], color: '#16A34A' }, { icon: 'undo-2', tone: 't-red', v: '6', l: t('kp.ret') }, { icon: 'zap', tone: 't-violet', v: '2', l: t('kp.fast') }],
+      exc: [{ icon: 'file-warning', tone: 't-gold', v: M.exceptions.filter(e => ['approved', 'pending'].includes(e.status)).length, l: t('ke.open') }, { icon: 'alarm-clock', tone: 't-amber', v: M.exceptions.filter(e => e.status === 'approved' && days(e.expiry) <= 30 && days(e.expiry) >= 0).length, l: t('ke.exp') }, { icon: 'flag', tone: 't-red', v: M.exceptions.filter(e => e.status === 'expired').length, l: t('ke.expd') }, { icon: 'hourglass', tone: 't-navy', v: '142', l: t('ke.age') }],
+      act: [{ icon: 'users', tone: 't-navy', v: num(2214), l: t('kx.mau'), trend: '+4%', spark: [1800, 1900, 1950, 2000, 2080, 2150, 2214], color: '#1E3A8A' }, { icon: 'smartphone', tone: 't-teal', v: '38%', l: t('kx.mob'), trend: '+5 pts' }, { icon: 'search', tone: 't-sky', v: num(6420), l: t('kx.search') }, { icon: 'sparkles', tone: 't-violet', v: num(905), l: t('kx.ai'), trend: '+10%', spark: M.trends.aiQuestions, color: '#7C3AED' }]
+    }; },
+    lowDocs() { const D = M.documents.filter(d => d.attestRate != null).sort((a, b) => a.attestRate - b.attestRate).slice(0, 10); return { type: 'bar', data: { labels: D.map(d => d.id), datasets: [{ data: D.map(d => d.attestRate), backgroundColor: D.map(d => pctColor(d.attestRate)), borderRadius: 6, barThickness: 16 }] }, options: { indexAxis: 'y', scales: { x: { min: 0, max: 100, ticks: { callback: v => v + '%' } }, y: { grid: { display: false }, ticks: { font: { family: 'Consolas, monospace', size: 10.5 } } } }, plugins: { tooltip: { callbacks: { title: c => dtitle(c[0].label) } }, targetLine: { value: null } } } }; },
+    revMonth() { const v = [3, 4, 2, 3, 1, 2, 1, 2, 3, 2, 1, 2]; const lbl = Array.from({ length: 12 }, (_, i) => (isAr() ? M.months_ar : M.months_en)[(11 + i) % 12]); return { type: 'bar', data: { labels: lbl, datasets: [{ data: v, backgroundColor: v.map((x, i) => i === 0 ? '#D97706' : '#7C3AED'), borderRadius: 6 }] } }; },
+    get owners() { const ids = [...new Set(M.documents.filter(d => d.nextReview).map(d => d.owner))]; return ids.map(id => { const D = M.documents.filter(d => d.owner === id && d.nextReview); return { id, n: D.length, over: D.filter(d => days(d.nextReview) < 0).length, soon: D.filter(d => days(d.nextReview) >= 0 && days(d.nextReview) < 90).length, ok: D.filter(d => days(d.nextReview) >= 90).length }; }).sort((a, b) => b.n - a.n); },
+    cycle() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: M.trends.approvalDays, borderColor: '#D97706', borderWidth: 3, tension: .4, fill: true, backgroundColor: c => grad(c, '#D97706', .25), pointRadius: 3, pointBackgroundColor: '#D97706' }] }, options: { plugins: { targetLine: { value: 5, label: t('w.target') + ' 5 d' } } } }; },
+    slaGauge() { return { type: 'doughnut', data: { datasets: [{ data: [94, 6], backgroundColor: ['#16A34A', 'rgba(148,163,184,.2)'], borderWidth: 0, borderRadius: 6 }] }, options: { rotation: -90, circumference: 180, cutout: '75%', plugins: { tooltip: { enabled: false }, centerText: { text: '94%', sub: t('sla'), half: true, size: 32 } } } }; },
+    approvers: [{ id: 'u04', d: 1.6 }, { id: 'u06', d: 2.1 }, { id: 'u14', d: 3.4 }, { id: 'u20', d: 2.8 }, { id: 'u30', d: 4.2 }, { id: 'u12', d: 1.2 }, { id: 'u28', d: 2.5 }, { id: 'u05', d: 0.9 }],
+    excRisk() { const lv = ['low', 'medium', 'high', 'critical'], open = M.exceptions.filter(e => ['approved', 'pending'].includes(e.status)); return { type: 'doughnut', data: { labels: lv.map(l => t('risk.' + l)), datasets: [{ data: lv.map(l => open.filter(e => riskLevel(e.l, e.i) === l).length), backgroundColor: ['#16A34A', '#D97706', '#DC2626', '#7F1D1D'] }] }, options: { cutout: '68%', plugins: { legend: { display: true }, centerText: { text: String(open.length), sub: t('ke.open') } } } }; },
+    excBubble() { const open = M.exceptions.filter(e => ['approved', 'pending', 'expired'].includes(e.status)); return { type: 'bubble', data: { datasets: open.map(e => ({ label: e.id, data: [{ x: e.i, y: e.l, r: 6 + Math.max(0, Math.min(20, days(e.expiry) / 12)) }], backgroundColor: hexA(riskColor(e.l * e.i), .55), borderColor: riskColor(e.l * e.i) })) }, options: { scales: { x: { min: 0, max: 6, title: { display: true, text: t('w.risk') + ' — impact' } }, y: { min: 0, max: 6 } }, plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ' · ' + L(M.exceptions.find(e => e.id === c.dataset.label)) } } } } }; },
+    excTrend() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: M.trends.exceptions, borderColor: '#C9A227', backgroundColor: c => grad(c, '#C9A227', .3), fill: true, tension: .35, borderWidth: 2.5, pointRadius: 0 }] } }; },
+    radar() { return { type: 'radar', data: { labels: M.frameworks[0].domains.map(d => L(d)), datasets: M.frameworks.filter(f => f.active).map(f => ({ label: f.short, data: f.domains.slice(0, 5).map(d => Math.round(d.m / d.c * 100)), borderColor: f.color, backgroundColor: hexA(f.color, .15), borderWidth: 2, pointRadius: 3, pointBackgroundColor: f.color })) }, options: { plugins: { legend: { display: true } }, scales: { r: { max: 100, min: 0 } } } }; },
+    covTrend() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: M.trends.coverage, borderColor: '#14B8A6', backgroundColor: c => grad(c, '#14B8A6', .3), fill: true, tension: .4, borderWidth: 3, pointRadius: 0 }] }, options: { scales: { y: { min: 40, max: 100 } }, plugins: { targetLine: { value: 85, label: t('w.target') + ' 85%' } } } }; },
+    byType() { return { type: 'doughnut', data: { labels: M.docTypes.map(x => L(x)), datasets: [{ data: M.docTypes.map(x => x.count), backgroundColor: PAL }] }, options: { cutout: '65%', plugins: { legend: { display: true, position: 'right' } } } }; },
+    byCls() { const c = ['public', 'internal', 'confidential', 'restricted']; return { type: 'pie', data: { labels: c.map(x => t('cls.' + x)), datasets: [{ data: c.map(x => M.documents.filter(d => d.cls === x).length), backgroundColor: ['#14B8A6', '#1E3A8A', '#D97706', '#DC2626'] }] }, options: { plugins: { legend: { display: true, position: 'right' } } } }; },
+    get langs() { return [{ k: 'l.both', n: M.documents.filter(d => d.translation === 'current').length, c: 'bg-success' }, { k: 'l.out', n: M.documents.filter(d => d.translation === 'outdated').length, c: 'bg-warning' }, { k: 'l.miss', n: M.documents.filter(d => d.translation === 'missing').length, c: 'bg-muted' }]; },
+    pubRet() { return { type: 'bar', data: { labels: monthLabels(), datasets: [{ label: t('pub'), data: M.trends.published, backgroundColor: '#1E3A8A', borderRadius: 4 }, { label: t('ret'), data: M.trends.retired.map(x => -x), backgroundColor: '#94A3B8', borderRadius: 4 }] }, options: { plugins: { legend: { display: true } }, scales: { x: { stacked: true }, y: { stacked: true } } } }; },
+    vioPolar() { const cats = ['Conflict of interest', 'Data misuse', 'Harassment', 'Gifts', 'Acceptable use', 'Expense fraud']; const ar = ['تعارض مصالح', 'إساءة البيانات', 'تحرش', 'هدايا', 'الاستخدام المقبول', 'احتيال مصروفات']; return { type: 'polarArea', data: { labels: isAr() ? ar : cats, datasets: [{ data: [7, 5, 3, 6, 9, 4], backgroundColor: PAL.map(c => hexA(c, .7)) }] }, options: { plugins: { legend: { display: true, position: 'right' } } } }; },
+    vioTrend() { return { type: 'bar', data: { labels: monthLabels(), datasets: [{ data: M.trends.violations, backgroundColor: '#E11D48', borderRadius: 6 }] } }; },
+    aiQ() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: M.trends.aiQuestions, borderColor: '#7C3AED', backgroundColor: c => grad(c, '#7C3AED', .3), fill: true, tension: .4, borderWidth: 3, pointRadius: 0 }] } }; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

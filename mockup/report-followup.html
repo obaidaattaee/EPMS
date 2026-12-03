@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Follow up a report · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" class="min-h-screen flex flex-col">
+  <header class="flex items-center gap-3 px-6 h-16 border-b border-[var(--border)] bg-[var(--surface)]">
+    <a href="index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" x-icon="'shield-check'"></span></a><b x-text="L(M.tenant)"></b><span class="muted">·</span><span class="text-[13px] muted" x-text="t('speak')"></span>
+    <div class="flex-1"></div><button class="hdr-btn !w-auto px-3 font-bold text-[13px]" @click="$store.app.toggleLang()" x-text="t('hdr.lang')"></button><button class="hdr-btn" @click="$store.app.toggleTheme()"><span class="ic" x-icon="$store.app.theme==='dark'?'sun':'moon'"></span></button>
+  </header>
+  <main class="flex-1 p-6"><div class="max-w-2xl mx-auto">
+    <template x-if="!found"><section class="card p-8 text-center mt-10 fade-in">
+      <div class="w-16 h-16 rounded-3xl mx-auto grid place-items-center t-violet"><span class="ic" style="width:30px;height:30px" x-icon="'venetian-mask'"></span></div>
+      <h1 class="text-[24px] font-bold mt-4" x-text="t('title')"></h1><p class="muted mt-1" x-text="t('sub')"></p>
+      <form class="flex gap-2 mt-6 max-w-md mx-auto" @submit.prevent="found=true"><input class="input !h-12 text-center font-mono text-[17px] tracking-widest ltr" value="VC-7K2P-91" :aria-label="t('key')"><button class="btn btn-primary btn-lg" x-text="t('open')"></button></form>
+      <div class="text-[12px] muted mt-4 flex items-center justify-center gap-1.5"><span class="ic c-success" x-icon="'shield-check'"></span><span x-text="t('privacy')"></span></div>
+    </section></template>
+    <template x-if="found"><div class="flex flex-col gap-4 fade-in">
+      <section class="card p-5 flex items-center gap-4"><span class="tile lg t-violet"><span class="ic" x-icon="'venetian-mask'"></span></span><div class="flex-1"><div class="font-mono font-bold c-brand ltr">VC-7K2P-91</div><div class="font-bold text-[17px]" x-text="t('cat')"></div></div><span class="chip chip-amber" x-text="t('st.triage')"></span></section>
+      <section class="card p-5"><div class="flex items-center gap-2 overflow-x-auto"><template x-for="(s,i) in ['new','triage','investigating','closed_sub']"><div class="contents"><div class="flex items-center gap-2 whitespace-nowrap"><span class="w-7 h-7 rounded-full grid place-items-center text-[12px] font-bold" :class="i<=1?'bg-brand text-white':'bg-[var(--surface-3)] muted'" x-text="i+1"></span><span class="text-[12.5px] font-semibold" :class="i<=1?'':'muted'" x-text="t(i===3?'closed':'st.'+s)"></span></div><div class="step-line" :class="i<1&&'done'" x-show="i<3"></div></div></template></div></section>
+      <section class="card"><div class="card-h"><div class="card-title" x-text="t('msgs')"></div></div><div class="card-b flex flex-col gap-3">
+        <div class="chat-u text-[13.5px]" x-text="t('m0')"></div><div class="chat-a text-[13.5px]"><div class="text-[11.5px] font-semibold c-brand mb-1" x-text="t('team')"></div><span x-text="t('m1')"></span></div>
+        <div class="flex gap-2 mt-2"><input class="input" :placeholder="t('replyPh')"><button class="btn btn-primary" @click="toast(t('sent'))" x-text="t('send')"></button></div></div></section>
+    </div></template>
+  </div></main>
+</div>
+<script src="data/mock.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
+<script>
+STR({
+  speak: ['Speak-up channel', 'قناة الإبلاغ'], title: ['Follow up an anonymous report', 'متابعة بلاغ مجهول'], sub: ['Enter the case key you received when you submitted the report.', 'أدخل مفتاح البلاغ الذي حصلت عليه عند الإرسال.'], key: ['Case key', 'مفتاح البلاغ'], open: ['Open', 'فتح'],
+  privacy: ['No sign-in. Your identity is never recorded.', 'بدون تسجيل دخول. لا تُسجّل هويتك أبداً.'], cat: ['Conflict of interest', 'تعارض مصالح'], closed: ['Closed', 'مغلق'], msgs: ['Messages with the case team', 'المراسلات مع فريق القضية'],
+  m0: ['A procurement officer approved purchase orders for a supplier owned by a relative.', 'اعتمد موظف مشتريات أوامر شراء لمورد يملكه قريب له.'], team: ['Case team', 'فريق القضية'], m1: ['Thank you. Can you share the approximate dates of the purchase orders?', 'شكراً لك. هل يمكنك مشاركة التواريخ التقريبية لأوامر الشراء؟'],
+  replyPh: ['Write a reply…', 'اكتب رداً…'], send: ['Send', 'إرسال'], sent: ['Message sent anonymously', 'أُرسلت الرسالة دون كشف الهوية']
+});
+function page() { return { found: false }; }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

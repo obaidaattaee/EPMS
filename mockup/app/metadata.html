@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metadata & taxonomy · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="metadata">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.metadata')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4">
+    <nav class="secmenu"><template x-for="s in secs"><a href="#" :class="sec===s.id&&'on'" @click.prevent="sec=s.id"><span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t('s.'+s.id)"></span><span class="d block" x-text="t('s.'+s.id+'D')"></span></span><span class="n" x-text="s.n"></span></a></template></nav>
+    <section class="card min-w-0">
+      <div x-html="ui.toolbar({add:'add', noFilter:true, noExport:true})"></div>
+      <div class="tbl-wrap" x-show="sec==='fields'"><table class="tbl"><thead><tr><th x-text="t('label')"></th><th x-text="t('ftype')"></th><th class="hidden md:table-cell" x-text="t('appliesTo')"></th><th x-text="t('req')"></th><th></th></tr></thead>
+        <tbody><template x-for="f in fields"><tr><td><div class="strong" x-text="t(f[0])"></div></td><td><span class="tag"><span class="ic" x-icon="f[2]"></span><span x-text="t(f[1])"></span></span></td><td class="hidden md:table-cell" x-text="f[3]"></td><td><span class="chip nodot" :class="f[4]?'chip-navy':'chip-grey'" x-text="f[4]?t('w.yes'):t('w.no')"></span></td><td><div class="actions"><button class="icon-btn"><span class="ic" x-icon="'pen-line'"></span></button><button class="icon-btn danger"><span class="ic" x-icon="'trash-2'"></span></button></div></td></tr></template></tbody></table></div>
+      <div class="tbl-wrap" x-show="sec==='cats'"><table class="tbl"><thead><tr><th x-text="t('w.category')"></th><th class="hidden md:table-cell">العربية</th><th x-text="t('docs')"></th><th></th></tr></thead>
+        <tbody><template x-for="c in M.categories"><tr><td><div class="flex items-center gap-3"><span class="tile sm" :class="c.tone"><span class="ic" x-icon="c.icon"></span></span><span class="strong" x-text="c.en"></span></div></td><td class="hidden md:table-cell" dir="rtl" x-text="c.ar"></td><td class="num" x-text="M.documents.filter(d=>d.cat===c.id).length"></td><td><div class="actions"><button class="icon-btn"><span class="ic" x-icon="'pen-line'"></span></button><button class="icon-btn danger"><span class="ic" x-icon="'trash-2'"></span></button></div></td></tr></template></tbody></table></div>
+      <div class="card-b flex flex-wrap gap-2" x-show="sec==='tags'"><template x-for="tg in tags"><span class="tag !h-8 !px-3"><span class="ic muted" x-icon="'tag'"></span><span x-text="tg"></span><button class="ms-1 muted hover:c-danger"><span class="ic" x-icon="'x'"></span></button></span></template></div>
+      <div class="card-b grid sm:grid-cols-2 gap-3" x-show="sec==='cls'"><template x-for="c in clsL"><div class="p-4 rounded-2xl border border-[var(--border)]"><div class="flex items-center gap-2"><span class="chip nodot" :class="clsc(c[0])" x-text="t('cls.'+c[0])"></span><span class="text-[12px] muted ms-auto" x-text="M.documents.filter(d=>d.cls===c[0]).length+' '+t('docs')"></span></div><div class="text-[12.5px] text-2 mt-2" x-text="t(c[1])"></div><div class="flex flex-wrap gap-1.5 mt-2"><template x-for="r in c[2]"><span class="tag" x-text="t(r)"></span></template></div></div></template></div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  sub: ['Custom fields, categories, tags and classification labels — bilingual', 'الحقول المخصصة والفئات والوسوم ومستويات السرية — بلغتين'], add: ['Add', 'إضافة'],
+  's.fields': ['Custom fields', 'الحقول المخصصة'], 's.fieldsD': ['Extra metadata per type', 'بيانات إضافية لكل نوع'], 's.cats': ['Categories', 'الفئات'], 's.catsD': ['Browse structure', 'هيكل التصفح'],
+  's.tags': ['Tags', 'الوسوم'], 's.tagsD': ['Free labels', 'تسميات حرة'], 's.cls': ['Classifications', 'مستويات السرية'], 's.clsD': ['Visibility rules', 'قواعد الظهور'],
+  label: ['Label', 'التسمية'], ftype: ['Field type', 'نوع الحقل'], appliesTo: ['Applies to', 'ينطبق على'], req: ['Required', 'إلزامي'], docs: ['documents', 'وثيقة'],
+  fl1: ['Regulatory reference', 'المرجع التنظيمي'], fl2: ['Business process', 'العملية التشغيلية'], fl3: ['Risk rating', 'تصنيف المخاطر'], fl4: ['Approver committee', 'لجنة الاعتماد'], fl5: ['Applies from date', 'يسري من تاريخ'],
+  ft1: ['Text', 'نص'], ft2: ['Single select', 'اختيار واحد'], ft3: ['Multi select', 'اختيار متعدد'], ft4: ['User', 'مستخدم'], ft5: ['Date', 'تاريخ'],
+  c1: ['Anyone, including the public portal if approved', 'الجميع، بما في ذلك البوابة العامة إن اعتُمدت'], c2: ['All employees and assigned externals', 'جميع الموظفين والخارجيين المُسندين'], c3: ['Need-to-know audiences; reads are logged', 'جماهير الحاجة للمعرفة؛ تُسجّل القراءات'], c4: ['Only explicitly assigned users or groups', 'المستخدمون أو المجموعات المحددون صراحةً فقط'],
+  r1: ['Public URL allowed', 'رابط عام مسموح'], r2: ['Watermark', 'علامة مائية'], r3: ['Read logged', 'تسجيل القراءة'], r4: ['No email content', 'بدون محتوى في البريد'], r5: ['Explicit assignment', 'إسناد صريح']
+});
+function page() {
+  return { sec: qs('section') || 'fields', q: '', showFilters: false,
+    get secs() { return [{ id: 'fields', icon: 'list-plus', tone: 't-navy', n: 5 }, { id: 'cats', icon: 'folder-tree', tone: 't-teal', n: M.categories.length }, { id: 'tags', icon: 'tag', tone: 't-gold', n: this.tags.length }, { id: 'cls', icon: 'shield', tone: 't-red', n: 4 }]; },
+    fields: [['fl1', 'ft1', 'type', 'POL, STD', true], ['fl2', 'ft2', 'git-fork', 'PRC', false], ['fl3', 'ft2', 'gauge', 'POL, STD, PRC', true], ['fl4', 'ft4', 'user', 'POL', false], ['fl5', 'ft5', 'calendar', 'All', false]],
+    tags: ['remote-work', 'mfa', 'vendors', 'ai', 'cloud', 'travel', 'gifts', 'privacy', 'incident', 'onboarding', 'ramadan-hours', 'payments'],
+    clsL: [['public', 'c1', ['r1']], ['internal', 'c2', ['r2']], ['confidential', 'c3', ['r2', 'r3', 'r4']], ['restricted', 'c4', ['r2', 'r3', 'r4', 'r5']]] };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>
