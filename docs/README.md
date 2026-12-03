@@ -31,6 +31,7 @@ The only separate surface is the **Platform Operator console**. It is for vendor
 ## Documents
 | # | File | What it covers |
 |---|---|---|
+| 00 | [00-SRS.md](00-SRS.md) | Source requirements: Software Requirements Specification v1.0 |
 | 01 | [01-tech-stack.md](01-tech-stack.md) | Tools, versions, why each was chosen, how to run the mockup |
 | 02 | [02-personas-and-roles.md](02-personas-and-roles.md) | 11 user classes, their jobs, demo personas, permission-driven navigation |
 | 03 | [03-design-system.md](03-design-system.md) | Colour tokens, type, spacing, status chips, component catalogue |
