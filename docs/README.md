@@ -42,6 +42,7 @@ The only separate surface is the **Platform Operator console**. It is for vendor
 | 08 | [08-build-roadmap.md](08-build-roadmap.md) | Milestones M0–M7 with review gates |
 | 09 | [09-inspiration-references.md](09-inspiration-references.md) | Reference products and design systems, and what we take from each |
 | 10 | [10-verification-checklist.md](10-verification-checklist.md) | Definition of done for each mockup screen |
+| 11 | [11-production-stack-decision.md](11-production-stack-decision.md) | Production stack: criteria, scored comparison, recommended stack, architecture, risks, spike plan (proposed) |
 
 ## Status (3 Dec 2026)
 The mockup is **built**: 65 HTML pages.
