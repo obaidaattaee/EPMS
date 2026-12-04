@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import center · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="import-center">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('title')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <a class="btn btn-secondary" href="integrations.html"><span class="ic" x-icon="'plug'"></span><span x-text="t('connectors')"></span></a></div>
+
+  <!-- Importable entities -->
+  <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <template x-for="e in entities" :key="e.k"><section class="card card-b flex flex-col gap-3">
+      <div class="flex items-start gap-3"><span class="tile" :class="e.tone"><span class="ic" x-icon="e.icon"></span></span>
+        <div class="min-w-0 flex-1"><div class="card-title" x-text="t('e.'+e.k)"></div><div class="card-sub" x-text="t('e.'+e.k+'D')"></div></div></div>
+      <div class="flex flex-wrap gap-1"><template x-for="s in e.src"><span class="tag" x-text="t('s.'+s)"></span></template></div>
+      <div class="text-[12px] muted" x-text="t('last',{d:e.last})" x-show="e.last"></div>
+      <div class="flex-1"></div>
+      <div class="flex gap-2 flex-wrap">
+        <button class="btn btn-ghost btn-sm" @click="exportX()"><span class="ic" x-icon="'file-down'"></span><span x-text="t('tpl')"></span></button>
+        <a class="btn btn-secondary btn-sm" :href="e.href"><span class="ic" x-icon="'upload'"></span><span x-text="t('start')"></span></a>
+      </div>
+    </section></template>
+  </div>
+
+  <!-- History -->
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'history'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('hist')"></span><span class="card-count" x-text="'· '+rows.length"></span></div><div class="card-sub" x-text="t('histD')"></div></div></div>
+    <div x-html="ui.toolbar({noExport:false})"></div>
+    <div class="filter-panel" x-show="showFilters" x-cloak>
+      <div class="field"><label class="label" x-text="t('entity')"></label><select class="input input-sm" x-model="fE"><option value="" x-text="t('w.anyValue')"></option><template x-for="e in entities"><option :value="e.k" x-text="t('e.'+e.k)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.status')"></label><select class="input input-sm" x-model="fS"><option value="" x-text="t('w.anyValue')"></option><template x-for="s in ['done','partial','failed','running','scheduled']"><option :value="s" x-text="t('h.'+s)"></option></template></select></div>
+    </div>
+    <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(6)"></div></template>
+    <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+    <template x-if="$store.app.st==='empty' || ($store.app.st==='ready' && !rows.length)"><div x-html="ui.empty('noHist','noHistD')"></div></template>
+    <template x-if="$store.app.st==='ready' && rows.length"><div><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('entity')"></th><th class="hidden md:table-cell" x-text="t('source')"></th><th class="hidden lg:table-cell" x-text="t('file')"></th><th x-text="t('result')"></th><th x-text="t('w.status')"></th><th class="hidden md:table-cell" x-text="t('by')"></th><th class="hidden sm:table-cell" x-text="t('at')"></th><th></th></tr></thead>
+      <tbody><template x-for="r in rows" :key="r.id"><tr>
+        <td><div class="flex items-center gap-2"><span class="tile sm" :class="ent(r.e).tone"><span class="ic" x-icon="ent(r.e).icon"></span></span><span class="strong" x-text="t('e.'+r.e)"></span></div></td>
+        <td class="hidden md:table-cell"><span class="tag" x-text="t('s.'+r.s)"></span></td>
+        <td class="hidden lg:table-cell"><span class="ltr text-[12.5px]" x-text="r.f"></span></td>
+        <td><div class="flex items-center gap-1.5 text-[12px] num">
+          <span class="chip chip-green nodot" :title="t('ok')" x-text="num(r.ok)"></span>
+          <span class="chip chip-amber nodot" :title="t('warn')" x-show="r.w" x-text="num(r.w)"></span>
+          <span class="chip chip-red nodot" :title="t('err')" x-show="r.x" x-text="num(r.x)"></span></div></td>
+        <td><span class="chip" :class="{done:'chip-green',partial:'chip-amber',failed:'chip-red',running:'chip-sky',scheduled:'chip-grey'}[r.st]" x-text="t('h.'+r.st)"></span></td>
+        <td class="hidden md:table-cell"><div class="flex items-center gap-2"><template x-if="r.by==='sys'"><span class="tile sm t-slate"><span class="ic" x-icon="'bot'"></span></span></template><template x-if="r.by!=='sys'"><span x-html="avatar(r.by,'sm')"></span></template><span class="truncate" x-text="r.by==='sys'?t('system'):uname(r.by)"></span></div></td>
+        <td class="hidden sm:table-cell text-[12.5px]" x-text="r.at"></td>
+        <td><div class="actions"><button class="icon-btn" :title="t('report')" @click="toast(t('opening'),'info')"><span class="ic" x-icon="'file-text'"></span></button><button class="icon-btn" :title="t('errs')" x-show="r.x" @click="exportX()"><span class="ic" x-icon="'file-warning'"></span></button></div></td>
+      </tr></template></tbody></table></div>
+      <div x-html="ui.pager('rows.length')"></div></div></template>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.import-center': ['Import center', 'مركز الاستيراد'], 'nav.user-import': ['Import users', 'استيراد المستخدمين'],
+  title: ['Import center', 'مركز الاستيراد'], sub: ['Bring any data into EPMS from spreadsheets or connected systems — every import runs a dry run first', 'استورد أي بيانات إلى النظام من جداول البيانات أو الأنظمة المتصلة — كل استيراد يبدأ بتشغيل تجريبي'],
+  connectors: ['Manage connectors', 'إدارة الموصلات'], tpl: ['Template', 'القالب'], start: ['Start import', 'بدء الاستيراد'], last: ['Last import {d}', 'آخر استيراد {d}'],
+  'e.users': ['Users', 'المستخدمون'], 'e.usersD': ['People, roles and managers', 'الأشخاص والأدوار والمدراء'],
+  'e.org': ['Org units & groups', 'الوحدات والمجموعات'], 'e.orgD': ['Hierarchy, heads and groups', 'الهيكل والرؤساء والمجموعات'],
+  'e.docs': ['Documents', 'الوثائق'], 'e.docsD': ['Policies with metadata and files', 'السياسات مع بياناتها وملفاتها'],
+  'e.fw': ['Frameworks & controls', 'الأطر والضوابط'], 'e.fwD': ['Domains, controls, requirement text', 'المجالات والضوابط ونص المتطلبات'],
+  'e.att': ['Offline attestations', 'إقرارات ورقية'], 'e.attD': ['Signed paper records with evidence', 'سجلات ورقية موقعة مع الأدلة'],
+  'e.exc': ['Exceptions', 'الاستثناءات'], 'e.excD': ['Existing waivers with expiry dates', 'الاستثناءات القائمة بتواريخ انتهائها'],
+  'e.tax': ['Taxonomy & metadata values', 'التصنيفات وقيم البيانات'], 'e.taxD': ['Categories, tags, list values', 'الفئات والوسوم وقيم القوائم'],
+  'e.loc': ['Locations & job titles', 'المواقع والمسميات'], 'e.locD': ['Sites, cities, job catalogue', 'المواقع والمدن والمسميات الوظيفية'],
+  's.xlsx': ['Excel / CSV', 'Excel / CSV'], 's.ldap': ['LDAP / AD', 'LDAP / AD'], 's.entra': ['Entra ID', 'Entra ID'], 's.okta': ['Okta', 'Okta'], 's.gws': ['Google Workspace', 'Google Workspace'], 's.scim': ['SCIM', 'SCIM'], 's.hr': ['HR system', 'نظام الموارد البشرية'], 's.zip': ['XLSX + ZIP', 'XLSX + ZIP'], 's.sp': ['SharePoint', 'SharePoint'], 's.gd': ['Google Drive', 'Google Drive'], 's.oscal': ['OSCAL', 'OSCAL'],
+  hist: ['Import history', 'سجل الاستيراد'], histD: ['Every run keeps its validation report for audit', 'يحتفظ كل تشغيل بتقرير التحقق للتدقيق'],
+  entity: ['Data', 'البيانات'], source: ['Source', 'المصدر'], file: ['File / connector', 'الملف / الموصل'], result: ['Rows', 'الصفوف'], by: ['By', 'بواسطة'], at: ['When', 'الوقت'],
+  ok: ['Imported', 'مستورد'], warn: ['Warnings', 'تحذيرات'], err: ['Errors', 'أخطاء'], system: ['Scheduled sync', 'مزامنة مجدولة'],
+  'h.done': ['Completed', 'مكتمل'], 'h.partial': ['Completed with errors', 'مكتمل مع أخطاء'], 'h.failed': ['Failed', 'فشل'], 'h.running': ['Running', 'قيد التشغيل'], 'h.scheduled': ['Scheduled', 'مجدول'],
+  report: ['View report', 'عرض التقرير'], errs: ['Download errors', 'تنزيل الأخطاء'], opening: ['Opening validation report…', 'جارٍ فتح تقرير التحقق…'],
+  noHist: ['No imports yet', 'لا توجد عمليات استيراد بعد'], noHistD: ['Pick a data type above to run your first import', 'اختر نوع بيانات بالأعلى لبدء أول استيراد']
+});
+function page() {
+  return { q: '', showFilters: false, fE: '', fS: '',
+    entities: [
+      { k: 'users', icon: 'users', tone: 't-navy', src: ['xlsx', 'ldap', 'entra', 'okta', 'gws', 'scim'], href: 'user-import.html', last: '2 h ago' },
+      { k: 'org', icon: 'network', tone: 't-teal', src: ['xlsx', 'hr', 'ldap', 'entra'], href: 'hr-sync.html', last: '2 h ago' },
+      { k: 'docs', icon: 'files', tone: 't-green', src: ['zip', 'sp', 'gd'], href: 'import.html', last: '12 Nov' },
+      { k: 'fw', icon: 'landmark', tone: 't-violet', src: ['xlsx', 'oscal'], href: 'framework-import.html', last: '3 Oct' },
+      { k: 'att', icon: 'file-signature', tone: 't-amber', src: ['xlsx'], href: 'user-import.html?entity=att', last: '' },
+      { k: 'exc', icon: 'file-warning', tone: 't-red', src: ['xlsx'], href: 'user-import.html?entity=exc', last: '' },
+      { k: 'tax', icon: 'tags', tone: 't-sky', src: ['xlsx'], href: 'metadata.html', last: '20 Sep' },
+      { k: 'loc', icon: 'map-pin', tone: 't-slate', src: ['xlsx', 'hr'], href: 'org.html', last: '20 Sep' }
+    ],
+    hist: [
+      { id: 1, e: 'users', s: 'entra', f: 'Entra ID · nour.onmicrosoft.com', ok: 2412, w: 6, x: 0, st: 'done', by: 'sys', at: 'Today 08:00' },
+      { id: 2, e: 'users', s: 'xlsx', f: 'contractors_q4.xlsx', ok: 58, w: 3, x: 4, st: 'partial', by: 'u09', at: '2 Dec 14:12' },
+      { id: 3, e: 'org', s: 'hr', f: 'SAP SuccessFactors', ok: 31, w: 0, x: 0, st: 'done', by: 'sys', at: '2 Dec 02:00' },
+      { id: 4, e: 'users', s: 'ldap', f: 'ldaps://dc01.nour.local', ok: 0, w: 0, x: 1, st: 'failed', by: 'u09', at: '28 Nov 10:40' },
+      { id: 5, e: 'docs', s: 'zip', f: 'legacy_policies.xlsx + documents.zip', ok: 137, w: 9, x: 5, st: 'partial', by: 'u05', at: '12 Nov 09:05' },
+      { id: 6, e: 'fw', s: 'oscal', f: 'nca-ecc-2-2024.json', ok: 114, w: 0, x: 0, st: 'done', by: 'u06', at: '3 Oct 16:20' },
+      { id: 7, e: 'users', s: 'entra', f: 'Entra ID · nour.onmicrosoft.com', ok: 0, w: 0, x: 0, st: 'scheduled', by: 'sys', at: 'Today 14:00' }
+    ],
+    activeFilters() { return [this.fE, this.fS].filter(Boolean).length; },
+    ent(k) { return this.entities.find(e => e.k === k); },
+    get rows() { const q = this.q.toLowerCase(); return this.hist.filter(r => (!q || r.f.toLowerCase().includes(q) || t('e.' + r.e).toLowerCase().includes(q)) && (!this.fE || r.e === this.fE) && (!this.fS || r.st === this.fS)); }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

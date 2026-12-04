@@ -5,7 +5,7 @@ Every screen lists its SRS IDs, its main elements and its states. Every list or 
 ## A. Public and login
 | Screen | File | SRS | Elements |
 |---|---|---|---|
-| Login + persona picker | `index.html` | IAM-01/02 | Split screen: navy brand panel with product highlights; SSO button, email + password, MFA code step; "Enter the demo as…" persona grid (11 cards); language toggle |
+| Login + persona picker | `index.html` | IAM-01/02 | Split screen: dark-teal brand panel with product highlights; SSO button, email + password, MFA code step; "Enter the demo as…" persona grid (11 cards); language toggle |
 | Anonymous case follow-up | `report-followup.html` | VIO-02 | Case key input, case status, message thread with the investigator, reply box |
 | Design kit | `design-kit.html` | — | Tokens, type, buttons, chips, inputs, table, KPI, charts, states, modal |
 
@@ -119,7 +119,7 @@ Every screen lists its SRS IDs, its main elements and its states. Every list or 
 
 **My Tasks**
 ```
-┌─ HERO (navy gradient) ───────────────────────────────────────────────┐
+┌─ HERO (dark teal band) ──────────────────────────────────────────────┐
 │ Good morning, Sara 👋   Wed 3 Dec 2026 · 12 Jumada II 1448     ( 78% )│
 │ [ 4 to attest ] [ 1 overdue ] [ 2 campaigns ] [ 12 done this year ] ring│
 └──────────────────────────────────────────────────────────────────────┘

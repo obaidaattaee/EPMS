@@ -17,12 +17,12 @@ Show the whole product as a clickable mockup with the **simplest possible toolin
 | Layer | Choice (pinned version) | Why |
 |---|---|---|
 | Markup | Plain HTML5, **one file per screen** | Every screen has its own URL. Easy to review and share. |
-| Styling | **Tailwind CSS 3.4.16** via Play CDN (`https://cdn.tailwindcss.com/3.4.16`), with the navy palette set in `js/tw.js` | Utility classes. Logical `ms-/me-/ps-/pe-/start-/end-` give RTL for free, and `darkMode: 'class'` gives the dark theme. |
+| Styling | **Tailwind CSS 3.4.16** via Play CDN (`https://cdn.tailwindcss.com/3.4.16`), with the green/teal palette set in `js/tw.js` (see DESIGN.md) | Utility classes. Logical `ms-/me-/ps-/pe-/start-/end-` give RTL for free, and `darkMode: 'class'` gives the dark theme. |
 | Design tokens | CSS custom properties in `css/app.css` (`--c-*`), redefined under `.dark` | One source for colours. Component classes (`.btn`, `.card`, `.chip`, `.tbl`…) read the tokens. |
 | Interactivity | **Alpine.js 3.14.1** (jsDelivr) | Behaviour in HTML attributes: tabs, modals, drawers, wizards, filters, reactive language/role switching. Tiny and needs no build. |
 | Charts | **Chart.js 4.4.1** (jsDelivr) | Donut, bar, line and radar charts. Redraws on theme or language change. |
 | Icons | **Lucide 0.460.0** (unpkg UMD) | One consistent outline icon set, rendered through a small `x-icon` Alpine directive. |
-| Fonts | Google Fonts: **Inter** (Latin) and **IBM Plex Sans Arabic** (Arabic) | Matching weights in both scripts. |
+| Fonts | Google Fonts: **Figtree** (Latin), **Almarai** (Arabic), **Source Code Pro** (IDs) | Matching weights in both scripts. |
 | Mock data | `data/mock.js` sets `window.MOCK` | Works over `file://`, where `fetch()` of JSON files is blocked. |
 | i18n | `js/i18n.js` holds the shared strings. Each page registers its own strings as `key: ['English', 'عربي']` pairs. | No hard-coded visible text. Switching language flips `lang`/`dir` instantly without a reload. |
 | Shared shell | `js/shell.js` injects the header, sidebar, role switcher, assistant drawer and toasts into every page | One shell, never copied into each page. |
@@ -34,7 +34,7 @@ Show the whole product as a clickable mockup with the **simplest possible toolin
 |---|---|
 | React / Vue + Vite / Next.js | Needs Node, npm and a build. Too heavy for a mockup, and the owner asked for simple tools. |
 | Bootstrap | Weaker RTL story (needs a separate RTL build). More generic look. |
-| Component libraries (MUI, Ant, PrimeVue) | Lock-in, heavy, and harder to restyle to the navy brand. Not needed for static screens. |
+| Component libraries (MUI, Ant, PrimeVue) | Lock-in, heavy, and harder to restyle to the EPMS brand. Not needed for static screens. |
 | Figma only | Not clickable in a real browser, and does not prove RTL or responsive behaviour with real data lengths. |
 
 ## How it fits together

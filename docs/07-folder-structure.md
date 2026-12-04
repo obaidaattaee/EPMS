@@ -10,7 +10,7 @@ EPMS/
    ├─ css/
    │  └─ app.css              tokens (CSS vars), component classes, dark mode, RTL fixes
    ├─ js/
-   │  ├─ tw.js                Tailwind config (navy palette, fonts, darkMode: 'class')
+   │  ├─ tw.js                Tailwind config (green/teal palette, fonts, darkMode: 'class')
    │  ├─ i18n.js              shared strings + t() + page string registration
    │  ├─ app.js               Alpine store (lang/theme/role), helpers, x-icon directive,
    │  │                       chart helpers, ring(), toast(), hash modals, formatting
@@ -45,7 +45,7 @@ EPMS/
   <title>My Tasks · EPMS</title>
   <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <script src="../js/tw.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">

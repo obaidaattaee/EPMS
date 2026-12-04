@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -14,7 +14,7 @@
 <div class="page">
   <div class="page-h"><div><div class="page-title" x-text="t('nav.audit')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
   <div class="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-4">
-    <section class="card p-5 flex items-center gap-4" style="background:linear-gradient(135deg,var(--success-soft),transparent)">
+    <section class="card p-5 flex items-center gap-4" style="background:var(--feature);border-color:var(--green-soft)">
       <div class="w-16 h-16 rounded-2xl grid place-items-center bg-[var(--success)] text-white"><span class="ic" style="width:30px;height:30px" x-icon="'link-2'"></span></div>
       <div><div class="font-bold text-[16px] flex items-center gap-2"><span x-text="t('chain')"></span><span class="ic c-success" x-icon="'badge-check'"></span></div><div class="text-[12.5px] muted" x-text="t('chainD')"></div><button class="text-[12.5px] c-brand font-semibold mt-1" @click="toast(t('verified'))" x-text="t('verify')"></button></div>
     </section>
@@ -67,7 +67,7 @@ function page() {
     get actions() { return [...new Set(M.audit.map(a => a.action))]; },
     get rows() { const q = this.q.toLowerCase(); let r = M.audit.filter(a => (!q || a.action.includes(q) || a.object.toLowerCase().includes(q) || uname(a.actor).toLowerCase().includes(q)) && (!this.fA || a.action === this.fA)); if (role() === 'tenant_admin') r = r.filter(a => a.action.startsWith('config') || a.action.startsWith('role') || a.action.startsWith('user') || a.action.startsWith('operator')); return r; },
     tone(a) { return a.includes('read_restricted') ? 'chip-red' : a.startsWith('document') ? 'chip-navy' : a.startsWith('attestation') ? 'chip-green' : a.startsWith('workflow') ? 'chip-amber' : a.startsWith('config') || a.startsWith('role') ? 'chip-violet' : a.startsWith('export') ? 'chip-teal' : 'chip-grey'; },
-    vol() { const d = Array.from({ length: 30 }, (_, i) => 2400 + ((i * 37) % 900) - (i % 7 >= 5 ? 1500 : 0)); return { type: 'bar', data: { labels: d.map((_, i) => i + 1), datasets: [{ data: d, backgroundColor: hexA('#1E3A8A', .75), borderRadius: 3 }] }, options: { scales: { x: { display: false }, y: { display: false } } } }; }
+    vol() { const d = Array.from({ length: 30 }, (_, i) => 2400 + ((i * 37) % 900) - (i % 7 >= 5 ? 1500 : 0)); return { type: 'bar', data: { labels: d.map((_, i) => i + 1), datasets: [{ data: d, backgroundColor: hexA('#00684A', .75), borderRadius: 3 }] }, options: { scales: { x: { display: false }, y: { display: false } } } }; }
   };
 }
 </script>

@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -60,7 +60,7 @@ function page() {
     cnt(l, i) { return M.exceptions.filter(e => ['approved', 'pending'].includes(e.status) && e.l === l && e.i === i).length; },
     get filtered() { const q = this.q.toLowerCase(); return M.exceptions.filter(e => (!q || L(e).toLowerCase().includes(q) || e.id.toLowerCase().includes(q)) && (!this.fSt || e.status === this.fSt) && (!this.cell || (e.l === this.cell[0] && e.i === this.cell[1] && ['approved', 'pending'].includes(e.status)))).sort((a, b) => b.l * b.i - a.l * a.i); },
     get kpis() { const E = M.exceptions; return [
-      { icon: 'shield-check', tone: 't-green', v: E.filter(e => e.status === 'approved').length, l: t('k.open'), spark: M.trends.exceptions, color: '#16A34A' },
+      { icon: 'shield-check', tone: 't-green', v: E.filter(e => e.status === 'approved').length, l: t('k.open'), spark: M.trends.exceptions, color: '#00A35C' },
       { icon: 'hourglass', tone: 't-amber', v: E.filter(e => e.status === 'pending').length, l: t('k.pend') },
       { icon: 'alarm-clock', tone: 't-gold', v: E.filter(e => e.status === 'approved' && days(e.expiry) <= 30).length, l: t('k.exp') },
       { icon: 'flag', tone: 't-red', v: E.filter(e => e.status === 'expired').length, l: t('k.expd'), good: false, trend: '+1' }]; }

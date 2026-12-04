@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speak-up settings · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="speakup-settings">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.speakup-settings')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <a class="btn btn-secondary btn-sm" href="../report-followup.html" target="_blank" rel="noopener"><span class="ic" x-icon="'external-link'"></span><span x-text="t('preview')"></span></a></div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4">
+    <nav class="secmenu"><template x-for="s in secs"><a href="#" :class="sec===s.id&&'on'" @click.prevent="sec=s.id"><span class="tile sm" :class="s.tone"><span class="ic" x-icon="s.icon"></span></span><span class="min-w-0"><span class="t block" x-text="t('s.'+s.id)"></span><span class="d block" x-text="t('s.'+s.id+'D')"></span></span></a></template></nav>
+
+    <section class="card min-w-0">
+      <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(6)"></div></template>
+      <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+
+      <!-- Intake -->
+      <template x-if="$store.app.st!=='loading' && $store.app.st!=='error' && sec==='intake'"><div class="card-b flex flex-col gap-5">
+        <template x-for="o in intake"><label class="flex items-start gap-3">
+          <input type="checkbox" class="switch mt-0.5" x-model="o.on"><span class="flex-1"><span class="block text-[14px] font-semibold" x-text="t(o.k)"></span><span class="block text-[12.5px] muted mt-0.5" x-text="t(o.k+'D')"></span></span><span class="tag" x-show="o.ref" x-text="o.ref"></span></label></template>
+        <div class="callout text-[13px]" x-show="intake[0].on" x-text="t('anonNote')"></div>
+        <div class="field max-w-md"><label class="label" x-text="t('keyFmt')"></label><select class="input"><option>16 characters · XXXX-XXXX-XXXX-XXXX</option><option>24 characters</option></select><span class="help" x-text="t('keyHelp')"></span></div>
+      </div></template>
+
+      <!-- Categories -->
+      <template x-if="$store.app.st==='ready' && sec==='cats'"><div>
+        <div class="card-h"><div class="flex-1"><div class="card-title"><span x-text="t('s.cats')"></span><span class="card-count" x-text="'· '+cats.length"></span></div><div class="card-sub" x-text="t('catsHelp')"></div></div><button class="btn btn-secondary btn-sm" @click="cats.push({en:'',ar:'',on:true,sev:'medium'})"><span class="ic" x-icon="'plus'"></span><span x-text="t('addCat')"></span></button></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:28px"></th><th x-text="t('nameEn')"></th><th x-text="t('nameAr')"></th><th class="hidden md:table-cell" x-text="t('defSev')"></th><th x-text="t('w.enabled')"></th><th></th></tr></thead>
+          <tbody><template x-for="(c,i) in cats"><tr>
+            <td><span class="ic muted cursor-grab" x-icon="'grip-vertical'"></span></td>
+            <td><input class="input input-sm" dir="ltr" x-model="c.en"></td><td><input class="input input-sm" dir="rtl" x-model="c.ar"></td>
+            <td class="hidden md:table-cell"><select class="input input-sm" x-model="c.sev"><template x-for="s in sevs"><option :value="s.k" x-text="t('sv.'+s.k)"></option></template></select></td>
+            <td><input type="checkbox" class="switch" x-model="c.on"></td>
+            <td><div class="actions"><button class="icon-btn danger" @click="cats.splice(i,1)" :title="t('w.delete')"><span class="ic" x-icon="'trash-2'"></span></button></div></td></tr></template></tbody></table></div>
+      </div></template>
+      <template x-if="$store.app.st==='empty' && sec==='cats'"><div x-html="ui.empty('emptyT','emptyD')"></div></template>
+
+      <!-- Severity -->
+      <template x-if="$store.app.st!=='loading' && $store.app.st!=='error' && sec==='sev'"><div class="card-b grid sm:grid-cols-2 gap-3">
+        <template x-for="s in sevs"><div class="p-4 rounded-xl border border-[var(--border)]">
+          <div class="flex items-center gap-2"><span class="chip" :class="s.chip" x-text="t('sv.'+s.k)"></span><span class="flex-1"></span><span class="text-[12px] muted" x-text="t('triageIn',{h:s.h})"></span></div>
+          <div class="text-[12.5px] text-2 mt-2" x-text="t('sv.'+s.k+'D')"></div>
+          <div class="grid grid-cols-2 gap-2 mt-3"><div class="field"><label class="label" x-text="t('triageSla')"></label><input class="input input-sm num" type="number" x-model.number="s.h"></div><div class="field"><label class="label" x-text="t('notify')"></label><select class="input input-sm"><option x-text="t('n.lead')"></option><option x-text="t('n.leadComp')"></option><option x-text="t('n.leadCeo')"></option></select></div></div>
+        </div></template>
+      </div></template>
+
+      <!-- Team & assignment -->
+      <template x-if="$store.app.st!=='loading' && $store.app.st!=='error' && sec==='team'"><div class="card-b flex flex-col gap-5">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="field"><label class="label"><span x-text="t('lead')"></span><span class="req">*</span></label><select class="input"><template x-for="u in M.users.filter(u=>u.roles.includes('investigator'))"><option x-text="L(u,'name')"></option></template></select><span class="help" x-text="t('leadHelp')"></span></div>
+          <div class="field"><label class="label" x-text="t('intakeTeam')"></label><div class="flex flex-wrap gap-2 p-2 rounded-lg border border-[var(--border-strong)] min-h-[40px]"><template x-for="u in M.users.filter(u=>u.roles.includes('investigator')).slice(0,3)"><span class="tag !h-7"><span x-html="avatar(u.id,'sm')"></span><span x-text="L(u,'name')"></span></span></template></div></div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 mb-2"><div class="card-title" x-text="t('autoRules')"></div><span class="flex-1"></span><button class="btn btn-ghost btn-sm" @click="auto.push({cat:'',to:'lead'})"><span class="ic" x-icon="'plus'"></span><span x-text="t('addRule')"></span></button></div>
+          <div class="flex flex-col gap-2"><template x-for="(a,i) in auto"><div class="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-[var(--border)]">
+            <span class="text-[13px] muted" x-text="t('when')"></span>
+            <select class="input input-sm" style="width:auto" x-model="a.cat"><template x-for="c in cats"><option :value="c.en" x-text="isAr()?c.ar:c.en"></option></template></select>
+            <span class="ic muted flip-rtl" x-icon="'arrow-right'"></span>
+            <select class="input input-sm" style="width:auto" x-model="a.to"><option value="lead" x-text="t('to.lead')"></option><option value="hr" x-text="t('to.hr')"></option><option value="sec" x-text="t('to.sec')"></option><option value="ext" x-text="t('to.ext')"></option></select>
+            <span class="flex-1"></span><button class="icon-btn danger" @click="auto.splice(i,1)"><span class="ic" x-icon="'trash-2'"></span></button></div></template></div>
+          <div class="help mt-2" x-text="t('conflict')"></div>
+        </div>
+      </div></template>
+
+      <!-- Retention -->
+      <template x-if="$store.app.st!=='loading' && $store.app.st!=='error' && sec==='ret'"><div class="card-b flex flex-col gap-4">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="field"><label class="label" x-text="t('retClosed')"></label><div class="flex items-center gap-2"><input type="number" class="input num" x-model.number="retYears" min="1"><span class="muted text-[13px]" x-text="t('years')"></span></div><span class="help" x-text="t('retHelp')"></span></div>
+          <div class="field"><label class="label" x-text="t('keyExpiry')"></label><div class="flex items-center gap-2"><input type="number" class="input num" value="90"><span class="muted text-[13px]" x-text="t('daysAfter')"></span></div></div>
+        </div>
+        <div class="rounded-xl p-3 bg-[var(--warning-soft)] text-[var(--warning-ink)] text-[13px] flex gap-2"><span class="ic mt-0.5" x-icon="'lock-keyhole'"></span><span x-text="t('holdNote')"></span></div>
+      </div></template>
+
+      <div class="sticky-bar" x-show="$store.app.st==='ready'"><span class="text-[12.5px] muted self-center" x-text="t('audited')"></span><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div>
+    </section>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.speakup-settings': ['Speak-up settings', 'إعدادات الإبلاغ'],
+  sub: ['How violations and concerns are reported, triaged and kept (VIO-01..04)', 'كيف تُبلَّغ المخالفات والمخاوف وتُفرز وتُحفظ (VIO-01..04)'], preview: ['Preview follow-up page', 'معاينة صفحة المتابعة'],
+  's.intake': ['Reporting channel', 'قناة الإبلاغ'], 's.intakeD': ['Anonymity and access', 'إخفاء الهوية والوصول'], 's.cats': ['Categories', 'الفئات'], 's.catsD': ['What reporters choose', 'ما يختاره المبلِّغ'],
+  's.sev': ['Severity levels', 'مستويات الخطورة'], 's.sevD': ['Triage SLAs', 'مهل الفرز'], 's.team': ['Case team', 'فريق القضايا'], 's.teamD': ['Lead and auto-assignment', 'المسؤول والإسناد التلقائي'], 's.ret': ['Retention', 'الاحتفاظ'], 's.retD': ['How long cases are kept', 'مدة حفظ القضايا'],
+  anon: ['Allow anonymous reports', 'السماح بالبلاغات المجهولة'], anonD: ['Reporters get a case key to follow up and message the team without revealing identity', 'يحصل المبلِّغ على مفتاح قضية للمتابعة والمراسلة دون كشف هويته'],
+  ext: ['Allow external users to report', 'السماح للمستخدمين الخارجيين بالإبلاغ'], extD: ['Vendors and contractors can report on their assigned documents', 'يمكن للموردين والمتعاقدين الإبلاغ عن الوثائق المسندة لهم'],
+  link: ['Require a related document', 'اشتراط وثيقة ذات علاقة'], linkD: ['Each report must reference a policy', 'يجب أن يشير كل بلاغ إلى سياسة'],
+  attach: ['Allow evidence attachments', 'السماح بإرفاق أدلة'], attachD: ['Files are malware-scanned before the team can open them', 'تُفحص الملفات من البرمجيات الخبيثة قبل أن يفتحها الفريق'],
+  anonNote: ['Anonymous reports store no user ID, IP address or device data. Only a hash of the case key is kept.', 'البلاغات المجهولة لا تحفظ معرّف المستخدم أو عنوان IP أو بيانات الجهاز. يُحفظ فقط تجزئة مفتاح القضية.'],
+  keyFmt: ['Case key format', 'صيغة مفتاح القضية'], keyHelp: ['Shown once to the reporter; it cannot be recovered', 'يظهر مرة واحدة للمبلِّغ ولا يمكن استرجاعه'],
+  catsHelp: ['Bilingual labels shown on the report form', 'تسميات بلغتين تظهر في نموذج الإبلاغ'], addCat: ['Add category', 'إضافة فئة'], nameEn: ['English', 'إنجليزي'], nameAr: ['Arabic', 'عربي'], defSev: ['Default severity', 'الخطورة الافتراضية'],
+  'sv.low': ['Low', 'منخفضة'], 'sv.medium': ['Medium', 'متوسطة'], 'sv.high': ['High', 'مرتفعة'], 'sv.critical': ['Critical', 'حرجة'],
+  'sv.lowD': ['Minor policy deviations with no harm', 'انحرافات بسيطة دون ضرر'], 'sv.mediumD': ['Repeated deviations or limited exposure', 'انحرافات متكررة أو تعرّض محدود'],
+  'sv.highD': ['Data exposure, fraud indicators or safety concerns', 'تسرب بيانات أو مؤشرات احتيال أو مخاوف سلامة'], 'sv.criticalD': ['Ongoing harm, legal exposure or senior management involved', 'ضرر مستمر أو تعرض قانوني أو تورط الإدارة العليا'],
+  triageIn: ['Triage within {h} h', 'الفرز خلال {h} ساعة'], triageSla: ['Triage SLA (hours)', 'مهلة الفرز (ساعات)'], notify: ['Notify', 'إشعار'],
+  'n.lead': ['Investigator lead', 'مسؤول التحقيقات'], 'n.leadComp': ['Lead + Compliance', 'المسؤول + الامتثال'], 'n.leadCeo': ['Lead + Audit committee', 'المسؤول + لجنة التدقيق'],
+  lead: ['Investigator lead', 'مسؤول التحقيقات'], leadHelp: ['Triages new cases and assigns investigators', 'يفرز القضايا الجديدة ويسند المحققين'], intakeTeam: ['Intake team', 'فريق الاستقبال'],
+  autoRules: ['Auto-assignment rules', 'قواعد الإسناد التلقائي'], addRule: ['Add rule', 'إضافة قاعدة'], when: ['When category is', 'عندما تكون الفئة'],
+  'to.lead': ['Investigator lead', 'مسؤول التحقيقات'], 'to.hr': ['HR investigations', 'تحقيقات الموارد البشرية'], 'to.sec': ['Security team', 'فريق الأمن'], 'to.ext': ['External ombudsman', 'جهة تحقيق خارجية'],
+  conflict: ['If the assigned person is named in the report, the case goes to the lead instead (conflict of interest).', 'إذا ورد اسم المُسند إليه في البلاغ تُحال القضية إلى المسؤول بدلاً منه (تعارض مصالح).'],
+  retClosed: ['Keep closed cases for', 'الاحتفاظ بالقضايا المغلقة لمدة'], years: ['years', 'سنوات'], retHelp: ['Then purged unless under legal hold', 'ثم تُحذف ما لم تكن تحت حجز قانوني'],
+  keyExpiry: ['Anonymous follow-up stays open', 'تبقى متابعة المجهول مفتوحة'], daysAfter: ['days after closure', 'يوماً بعد الإغلاق'],
+  holdNote: ['Cases under a legal hold are never purged, regardless of this setting.', 'القضايا الخاضعة لحجز قانوني لا تُحذف أبداً بغض النظر عن هذا الإعداد.'],
+  audited: ['Only the case team can see case content. Settings changes are audited.', 'لا يرى محتوى القضايا إلا فريقها. تغييرات الإعدادات مُدقَّقة.'],
+  emptyT: ['No categories', 'لا توجد فئات'], emptyD: ['Add at least one category so people can report', 'أضف فئة واحدة على الأقل ليتمكن الموظفون من الإبلاغ']
+});
+function page() {
+  return {
+    sec: qs('section') || 'intake', retYears: 7,
+    secs: [{ id: 'intake', icon: 'megaphone', tone: 't-navy' }, { id: 'cats', icon: 'tags', tone: 't-teal' }, { id: 'sev', icon: 'gauge', tone: 't-red' }, { id: 'team', icon: 'users-round', tone: 't-violet' }, { id: 'ret', icon: 'archive', tone: 't-slate' }],
+    intake: [{ k: 'anon', on: true, ref: 'VIO-02' }, { k: 'ext', on: true, ref: 'VIO-01' }, { k: 'link', on: false }, { k: 'attach', on: true, ref: 'NFR-SEC-03' }],
+    cats: [
+      { en: 'Data protection breach', ar: 'خرق حماية البيانات', sev: 'high', on: true }, { en: 'Fraud or bribery', ar: 'احتيال أو رشوة', sev: 'critical', on: true },
+      { en: 'Harassment or conduct', ar: 'تحرش أو سوء سلوك', sev: 'high', on: true }, { en: 'Information security', ar: 'أمن المعلومات', sev: 'medium', on: true },
+      { en: 'Conflict of interest', ar: 'تعارض مصالح', sev: 'medium', on: true }, { en: 'Other policy breach', ar: 'مخالفة سياسة أخرى', sev: 'low', on: true }],
+    sevs: [{ k: 'low', chip: 'chip-grey', h: 72 }, { k: 'medium', chip: 'chip-amber', h: 48 }, { k: 'high', chip: 'chip-red', h: 24 }, { k: 'critical', chip: 'chip-dark', h: 4 }],
+    auto: [{ cat: 'Harassment or conduct', to: 'hr' }, { cat: 'Information security', to: 'sec' }]
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

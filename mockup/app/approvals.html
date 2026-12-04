@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -60,7 +60,7 @@ function page() {
       { icon: 'inbox', tone: 't-navy', v: T.length + this.excs.length, l: t('k.pend') },
       { icon: 'timer', tone: 't-amber', v: T.filter(w => days(w.due) >= 0 && days(w.due) <= 2).length, l: t('k.today') },
       { icon: 'flag', tone: 't-red', v: T.filter(w => days(w.due) < 0).length, l: t('k.over') },
-      { icon: 'gauge', tone: 't-green', v: '1.6 d', l: t('k.avg'), trend: '−0.3 d', arrow: 'down', spark: [3.1, 2.8, 2.6, 2.4, 2.2, 2.0, 1.9, 1.8, 1.7, 1.6], color: '#16A34A' }]; }
+      { icon: 'gauge', tone: 't-green', v: '1.6 d', l: t('k.avg'), trend: '−0.3 d', arrow: 'down', spark: [3.1, 2.8, 2.6, 2.4, 2.2, 2.0, 1.9, 1.8, 1.7, 1.6], color: '#00A35C' }]; }
   };
 }
 </script>

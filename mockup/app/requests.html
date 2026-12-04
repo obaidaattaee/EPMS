@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -59,8 +59,8 @@
         <div class="field"><label class="label" x-text="t('comp')"></label><input class="input" :placeholder="t('compPh')"></div>
       </div>
       <div class="grid sm:grid-cols-[1fr_1fr_auto] gap-4 items-end">
-        <div class="field"><label class="label" x-text="t('likelihood')+' (1–5)'"></label><input type="range" min="1" max="5" x-model.number="f.l" class="accent-[#1E3A8A]"></div>
-        <div class="field"><label class="label" x-text="t('impact')+' (1–5)'"></label><input type="range" min="1" max="5" x-model.number="f.i" class="accent-[#1E3A8A]"></div>
+        <div class="field"><label class="label" x-text="t('likelihood')+' (1–5)'"></label><input type="range" min="1" max="5" x-model.number="f.l" class="accent-[#00684A]"></div>
+        <div class="field"><label class="label" x-text="t('impact')+' (1–5)'"></label><input type="range" min="1" max="5" x-model.number="f.i" class="accent-[#00684A]"></div>
         <div class="p-3 rounded-xl text-center min-w-[110px]" :style="'background:'+hexA(riskColor(f.l*f.i),.14)"><div class="text-[22px] font-bold" :style="'color:'+riskColor(f.l*f.i)" x-text="f.l*f.i"></div><div class="text-[11px] font-semibold" x-text="t('risk.'+riskLevel(f.l,f.i))"></div></div>
       </div>
       <div class="grid sm:grid-cols-2 gap-4">

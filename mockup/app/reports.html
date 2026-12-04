@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -66,7 +66,7 @@ function page() {
     q: '', showFilters: false, gb: 'unit', ct: 'bar',
     reps: [{ n: 'r1', src: 's.att', o: 'u06', s: 'monthly', l: '1 Dec', icon: 'presentation', tone: 't-gold' }, { n: 'r2', src: 's.att', o: 'u05', s: 'weekly', l: '30 Nov', icon: 'users', tone: 't-red' }, { n: 'r3', src: 's.exc', o: 'u06', s: 'weekly', l: '30 Nov', icon: 'file-warning', tone: 't-amber' }, { n: 'r4', src: 's.doc', o: 'u05', s: null, l: '22 Nov', icon: 'calendar-x', tone: 't-violet' }, { n: 'r5', src: 's.ai', o: 'u06', s: null, l: '18 Nov', icon: 'sparkles', tone: 't-sky' }],
     apis: [{ i: 'plug', t: 'a1', d: 'a1d' }, { i: 'calendar-sync', t: 'a2', d: 'a2d' }, { i: 'shield-check', t: 'a3', d: 'a3d' }],
-    prev() { const D = this.gb === 'unit' ? M.deptAttest.map(d => ({ l: unit(d.unit), v: Math.round(d.done / (d.done + d.prog + d.over) * 100) })) : M.docTypes.map(x => ({ l: L(x), v: x.count })); return { type: this.ct, data: { labels: D.map(d => d.l), datasets: [{ data: D.map(d => d.v), backgroundColor: this.ct === 'doughnut' ? PAL : hexA('#1E3A8A', .8), borderColor: this.ct === 'line' ? '#1E3A8A' : undefined, borderRadius: 6, tension: .35, fill: this.ct === 'line' }] }, options: this.ct === 'doughnut' ? { plugins: { legend: { display: true, position: 'right' } } } : {} }; }
+    prev() { const D = this.gb === 'unit' ? M.deptAttest.map(d => ({ l: unit(d.unit), v: Math.round(d.done / (d.done + d.prog + d.over) * 100) })) : M.docTypes.map(x => ({ l: L(x), v: x.count })); return { type: this.ct, data: { labels: D.map(d => d.l), datasets: [{ data: D.map(d => d.v), backgroundColor: this.ct === 'doughnut' ? PAL : hexA('#00684A', .8), borderColor: this.ct === 'line' ? '#00684A' : undefined, borderRadius: 6, tension: .35, fill: this.ct === 'line' }] }, options: this.ct === 'doughnut' ? { plugins: { legend: { display: true, position: 'right' } } } : {} }; }
   };
 }
 </script>

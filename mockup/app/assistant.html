@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -20,7 +20,7 @@
       <div class="mt-5 p-3 rounded-xl bg-[var(--surface-2)] text-[12px] muted flex gap-2"><span class="ic c-success shrink-0" x-icon="'shield-check'"></span><span x-text="t('privacy')"></span></div>
     </aside>
     <section class="card flex flex-col min-h-[640px]" x-data="assistant()" @new-chat.window="msgs=[]">
-      <div class="p-5 border-b border-[var(--border)] flex items-center gap-3" style="background:linear-gradient(135deg,rgba(124,58,237,.10),rgba(14,165,233,.08))">
+      <div class="p-5 border-b border-[var(--border)] flex items-center gap-3" style="background:var(--surface-2)">
         <span class="tile lg t-violet"><span class="ic" x-icon="'sparkles'"></span></span>
         <div class="flex-1"><div class="font-bold text-[17px]" x-text="t('ai.title')"></div><div class="text-[12.5px] muted" x-text="t('ai.sub')"></div></div>
         <span class="chip chip-green" x-text="t('inRegion')"></span>

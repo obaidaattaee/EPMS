@@ -6,13 +6,13 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
 <div id="content" data-page="health" data-console="operator">
 <div class="page">
-  <section class="card p-5 flex items-center gap-4" style="background:linear-gradient(135deg,var(--success-soft),transparent)">
+  <section class="card p-5 flex items-center gap-4" style="background:var(--feature);border-color:var(--green-soft)">
     <span class="w-4 h-4 rounded-full bg-success pulse"></span><div class="flex-1"><div class="font-bold text-[18px]" x-text="t('ok')"></div><div class="text-[13px] muted" x-text="t('okD')"></div></div><span class="chip chip-green" x-text="'99.97% · 90 d'"></span></section>
   <section class="card mt-4">
     <div class="card-h"><span class="tile t-green"><span class="ic" x-icon="'activity'"></span></span><div class="flex-1"><div class="card-title" x-text="t('services')"></div><div class="card-sub" x-text="t('servicesD')"></div></div><div class="legend"><span><i class="dot-s bg-success"></i><span x-text="t('up')"></span></span><span><i class="dot-s bg-warning"></i><span x-text="t('deg')"></span></span><span><i class="dot-s bg-danger"></i><span x-text="t('down')"></span></span></div></div>
@@ -40,7 +40,7 @@ STR({
   i1: ['AI assistant latency elevated (resolved)', 'ارتفاع زمن المساعد الذكي (تم الحل)'], i2: ['Scheduled maintenance — search re-index', 'صيانة مجدولة — إعادة فهرسة البحث'], i3: ['Notification queue delay (resolved)', 'تأخر طابور الإشعارات (تم الحل)']
 });
 function page() { return { inc: [['i1', '28 Nov · 34 min', 't-amber', 'triangle-alert'], ['i2', '16 Nov · 02:00–03:00', 't-sky', 'wrench'], ['i3', '2 Nov · 12 min', 't-amber', 'triangle-alert']],
-  lat() { const h = Array.from({ length: 24 }, (_, i) => i + ':00'); return { type: 'line', data: { labels: h, datasets: [{ label: 'API', data: h.map((_, i) => 200 + ((i * 37) % 90) + (i > 8 && i < 16 ? 60 : 0)), borderColor: '#1E3A8A', tension: .35, borderWidth: 2.5, pointRadius: 0 }, { label: 'Search', data: h.map((_, i) => 520 + ((i * 53) % 160)), borderColor: '#14B8A6', tension: .35, borderWidth: 2, pointRadius: 0 }] }, options: { plugins: { legend: { display: true }, targetLine: { value: 500, label: 'SLO 500 ms', color: '#DC2626' } } } }; } }; }
+  lat() { const h = Array.from({ length: 24 }, (_, i) => i + ':00'); return { type: 'line', data: { labels: h, datasets: [{ label: 'API', data: h.map((_, i) => 200 + ((i * 37) % 90) + (i > 8 && i < 16 ? 60 : 0)), borderColor: '#00684A', tension: .35, borderWidth: 2.5, pointRadius: 0 }, { label: 'Search', data: h.map((_, i) => 520 + ((i * 53) % 160)), borderColor: '#00869B', tension: .35, borderWidth: 2, pointRadius: 0 }] }, options: { plugins: { legend: { display: true }, targetLine: { value: 500, label: 'SLO 500 ms', color: '#DB3030' } } } }; } }; }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>

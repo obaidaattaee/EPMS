@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -19,13 +19,13 @@
       <div class="flex items-center gap-6 flex-wrap flex-1">
         <div class="relative" style="width:230px;height:130px"><canvas x-chart="gauge()"></canvas></div>
         <div>
-          <div class="text-[12.5px] uppercase tracking-wider text-[#E7CF7A] font-semibold" x-text="t('idx')"></div>
+          <div class="text-[12.5px] uppercase tracking-wider text-[#00ED64] font-semibold" x-text="t('idx')"></div>
           <div class="text-[22px] font-bold mt-1" x-text="scopeTitle()"></div>
-          <div class="text-[#C9D5EE] text-[13px] mt-1 max-w-md" x-text="t('idxNote')"></div>
-          <div class="flex items-center gap-2 mt-3"><span class="trend up !bg-white/15 !text-[#86EFAC]"><span class="ic" x-icon="'arrow-up-right'"></span>+4.1</span><span class="text-[12.5px] text-[#C9D5EE]" x-text="t('w.vsLast')"></span></div>
+          <div class="text-[#A8B3BC] text-[13px] mt-1 max-w-md" x-text="t('idxNote')"></div>
+          <div class="flex items-center gap-2 mt-3"><span class="trend up !bg-white/15 !text-[#71F6BA]"><span class="ic" x-icon="'arrow-up-right'"></span>+4.1</span><span class="text-[12.5px] text-[#A8B3BC]" x-text="t('w.vsLast')"></span></div>
         </div>
         <div class="flex sm:flex-col gap-2 no-print ms-auto">
-          <div class="seg !bg-white/10"><template x-for="p in ['30d','qtr','ytd']"><button :class="period===p ? 'on !text-[#0B1B3F]' : '!text-white/80'" @click="period=p" x-text="t('p.'+p)"></button></template></div>
+          <div class="seg !bg-white/10"><template x-for="p in ['30d','qtr','ytd']"><button :class="period===p ? 'on !text-[#001E2B]' : '!text-white/80'" @click="period=p" x-text="t('p.'+p)"></button></template></div>
           <button class="btn btn-glass btn-sm" @click="exportX()"><span class="ic" x-icon="'download'"></span><span x-text="t('exportPdf')"></span></button>
         </div>
       </div>
@@ -45,7 +45,7 @@
     <section class="card xl:col-span-2 fade-in">
       <div class="card-h no-b"><span class="tile t-navy"><span class="ic" x-icon="'trending-up'"></span></span>
         <div class="flex-1"><div class="card-title" x-text="t('trendT')"></div><div class="card-sub" x-text="t('trendS')"></div></div>
-        <div class="legend hidden sm:flex"><span><i class="dot-s" style="background:#1E3A8A"></i><span x-text="t('lg.rate')"></span></span><span><i class="dot-s" style="background:#14B8A6"></i><span x-text="t('lg.cov')"></span></span><span><i class="dot-s" style="background:#C9A227"></i><span x-text="t('w.target')+' 90%'"></span></span></div></div>
+        <div class="legend hidden sm:flex"><span><i class="dot-s" style="background:#00684A"></i><span x-text="t('lg.rate')"></span></span><span><i class="dot-s" style="background:#00869B"></i><span x-text="t('lg.cov')"></span></span><span><i class="dot-s" style="background:#00A35C"></i><span x-text="t('w.target')+' 90%'"></span></span></div></div>
       <div class="card-b"><div class="chart-box" style="height:290px"><canvas x-chart="trend()"></canvas></div></div>
     </section>
     <section class="card fade-in">
@@ -167,31 +167,31 @@ function page() {
     get covRate() { const c = M.frameworks.filter(f => f.active); return Math.round(c.reduce((s, f) => s + f.mapped, 0) / c.reduce((s, f) => s + f.controls, 0) * 100); },
     get revRate() { const w = this.docs.filter(d => d.nextReview); return Math.round(w.filter(d => days(d.nextReview) >= 0).length / w.length * 100); },
     get index() { return Math.round(this.attRate * .4 + this.revRate * .25 + this.covRate * .25 + 94 * .1); },
-    get heroStats() { return [{ v: this.attRate + '%', p: this.attRate, c: '#86EFAC', l: t('hs.att') }, { v: this.revRate + '%', p: this.revRate, c: '#7DD3FC', l: t('hs.rev') }, { v: this.covRate + '%', p: this.covRate, c: '#E7CF7A', l: t('hs.cov') }, { v: '94%', p: 94, c: '#C4B5FD', l: t('hs.sla') }]; },
+    get heroStats() { return [{ v: this.attRate + '%', p: this.attRate, c: '#71F6BA', l: t('hs.att') }, { v: this.revRate + '%', p: this.revRate, c: '#C3E7FE', l: t('hs.rev') }, { v: this.covRate + '%', p: this.covRate, c: '#00ED64', l: t('hs.cov') }, { v: '94%', p: 94, c: '#E4C8FA', l: t('hs.sla') }]; },
     gauge() {
       const v = this.index;
-      return { type: 'doughnut', data: { datasets: [{ data: [v, 100 - v], backgroundColor: ['#E7CF7A', 'rgba(255,255,255,.14)'], borderWidth: 0, borderRadius: 8 }] },
+      return { type: 'doughnut', data: { datasets: [{ data: [v, 100 - v], backgroundColor: ['#00ED64', 'rgba(255,255,255,.14)'], borderWidth: 0, borderRadius: 8 }] },
         options: { rotation: -90, circumference: 180, cutout: '78%', plugins: { tooltip: { enabled: false }, centerText: { text: String(v), sub: t('idx'), half: true, size: 38, color: '#fff' } } } };
     },
     get kpis() {
       const T = M.trends, pub = this.docs.filter(d => d.status === 'published').length;
       return [
-        { icon: 'file-check-2', tone: 't-navy', v: num(pub), l: t('k.pub'), trend: '+6', spark: [18, 19, 19, 20, 21, 21, 22, 22, 23, 23, 24, pub], color: '#1E3A8A', href: 'library.html' },
-        { icon: 'badge-check', tone: 't-green', v: num(4182), l: t('k.att'), trend: '+12%', spark: [2100, 2400, 2250, 2600, 2900, 2800, 3100, 3300, 3200, 3600, 3900, 4182], color: '#16A34A', href: 'analytics.html?section=attestation' },
-        { icon: 'calendar-x', tone: 't-red', v: this.docs.filter(d => d.nextReview && days(d.nextReview) < 0).length, l: t('k.rev'), trend: '+1', good: false, arrow: 'up', spark: [4, 3, 3, 2, 3, 2, 2, 1, 2, 1, 2, 3], color: '#DC2626', href: 'reviews.html' },
-        { icon: 'file-warning', tone: 't-amber', v: M.exceptions.filter(e => ['approved', 'pending'].includes(e.status)).length, l: t('k.exc'), trend: '−1', good: 'flat', arrow: 'down', spark: T.exceptions, color: '#D97706', href: 'exceptions.html' },
-        { icon: 'timer', tone: 't-violet', v: num(T.approvalDays[11], 1), l: t('k.days'), trend: '−0.4', arrow: 'down', spark: T.approvalDays, color: '#7C3AED', href: 'analytics.html?section=approvals' },
-        { icon: 'sparkles', tone: 't-sky', v: T.aiAnswered[11] + '%', l: t('k.ai'), trend: '+1 pt', spark: T.aiAnswered, color: '#0EA5E9', href: 'ai-insights.html' }
+        { icon: 'file-check-2', tone: 't-navy', v: num(pub), l: t('k.pub'), trend: '+6', spark: [18, 19, 19, 20, 21, 21, 22, 22, 23, 23, 24, pub], color: '#00684A', href: 'library.html' },
+        { icon: 'badge-check', tone: 't-green', v: num(4182), l: t('k.att'), trend: '+12%', spark: [2100, 2400, 2250, 2600, 2900, 2800, 3100, 3300, 3200, 3600, 3900, 4182], color: '#00A35C', href: 'analytics.html?section=attestation' },
+        { icon: 'calendar-x', tone: 't-red', v: this.docs.filter(d => d.nextReview && days(d.nextReview) < 0).length, l: t('k.rev'), trend: '+1', good: false, arrow: 'up', spark: [4, 3, 3, 2, 3, 2, 2, 1, 2, 1, 2, 3], color: '#DB3030', href: 'reviews.html' },
+        { icon: 'file-warning', tone: 't-amber', v: M.exceptions.filter(e => ['approved', 'pending'].includes(e.status)).length, l: t('k.exc'), trend: '−1', good: 'flat', arrow: 'down', spark: T.exceptions, color: '#E9A100', href: 'exceptions.html' },
+        { icon: 'timer', tone: 't-violet', v: num(T.approvalDays[11], 1), l: t('k.days'), trend: '−0.4', arrow: 'down', spark: T.approvalDays, color: '#7B3FF2', href: 'analytics.html?section=approvals' },
+        { icon: 'sparkles', tone: 't-sky', v: T.aiAnswered[11] + '%', l: t('k.ai'), trend: '+1 pt', spark: T.aiAnswered, color: '#016BF8', href: 'ai-insights.html' }
       ];
     },
     trend() {
       return { type: 'line', data: { labels: monthLabels(), datasets: [
-        { label: t('lg.rate'), data: M.trends.attestation, borderColor: '#1E3A8A', borderWidth: 3, tension: .4, pointRadius: 0, pointHoverRadius: 6, fill: true, backgroundColor: (c) => grad(c, '#1E3A8A', .25) },
-        { label: t('lg.cov'), data: M.trends.coverage, borderColor: '#14B8A6', borderWidth: 2.5, tension: .4, pointRadius: 0, pointHoverRadius: 6, borderDash: [] }
+        { label: t('lg.rate'), data: M.trends.attestation, borderColor: '#00684A', borderWidth: 3, tension: .4, pointRadius: 0, pointHoverRadius: 6, fill: true, backgroundColor: (c) => grad(c, '#00684A', .25) },
+        { label: t('lg.cov'), data: M.trends.coverage, borderColor: '#00869B', borderWidth: 2.5, tension: .4, pointRadius: 0, pointHoverRadius: 6, borderDash: [] }
       ] }, options: { interaction: { mode: 'index', intersect: false }, scales: { y: { min: 50, max: 100, ticks: { callback: v => v + '%' } } }, plugins: { targetLine: { value: 90, label: t('w.target') + ' 90%' } } } };
     },
     get statusCounts() {
-      const keys = ['published', 'in_review', 'approved', 'draft', 'under_revision', 'retired', 'archived'], cs = ['#16A34A', '#D97706', '#0284C7', '#94A3B8', '#7C3AED', '#64748B', '#334155'];
+      const keys = ['published', 'in_review', 'approved', 'draft', 'under_revision', 'retired', 'archived'], cs = ['#00A35C', '#E9A100', '#016BF8', '#A8B3BC', '#7B3FF2', '#5C6C7A', '#3D4F5B'];
       return keys.map((k, i) => ({ k, n: this.docs.filter(d => d.status === k).length, c: cs[i] })).filter(s => s.n);
     },
     statusDonut() {
@@ -203,14 +203,14 @@ function page() {
       const D = M.deptAttest.map(d => ({ l: unit(d.unit), done: d.done, prog: d.prog, over: d.over, tot: d.done + d.prog + d.over })).sort((a, b) => b.done / b.tot - a.done / a.tot);
       const p = (v, d) => +(v / d.tot * 100).toFixed(1);
       return { type: 'bar', data: { labels: D.map(d => d.l), datasets: [
-        { label: t('st.completed'), data: D.map(d => p(d.done, d)), backgroundColor: '#16A34A', borderRadius: 4, barThickness: 16 },
-        { label: t('st.in_progress'), data: D.map(d => p(d.prog, d)), backgroundColor: '#F59E0B', barThickness: 16 },
-        { label: t('st.overdue'), data: D.map(d => p(d.over, d)), backgroundColor: '#DC2626', borderRadius: 4, barThickness: 16 }
+        { label: t('st.completed'), data: D.map(d => p(d.done, d)), backgroundColor: '#00A35C', borderRadius: 4, barThickness: 16 },
+        { label: t('st.in_progress'), data: D.map(d => p(d.prog, d)), backgroundColor: '#E9A100', barThickness: 16 },
+        { label: t('st.overdue'), data: D.map(d => p(d.over, d)), backgroundColor: '#DB3030', borderRadius: 4, barThickness: 16 }
       ] }, options: { indexAxis: 'y', scales: { x: { stacked: true, max: 100, ticks: { callback: v => v + '%' } }, y: { stacked: true, grid: { display: false } } }, plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ': ' + c.raw + '%' } } } } };
     },
     get pipeline() {
       const c = (k) => this.docs.filter(d => d.status === k).length;
-      return [{ k: 'draft', n: c('draft') + c('under_revision'), c: '#64748B', i: 'pen-line' }, { k: 'in_review', n: c('in_review') + 2, c: '#D97706', i: 'search-check' }, { k: 'approved', n: c('approved'), c: '#0284C7', i: 'stamp' }, { k: 'published', n: c('published'), c: '#16A34A', i: 'send' }];
+      return [{ k: 'draft', n: c('draft') + c('under_revision'), c: '#5C6C7A', i: 'pen-line' }, { k: 'in_review', n: c('in_review') + 2, c: '#E9A100', i: 'search-check' }, { k: 'approved', n: c('approved'), c: '#016BF8', i: 'stamp' }, { k: 'published', n: c('published'), c: '#00A35C', i: 'send' }];
     },
     cnt(l, i) { return M.exceptions.filter(e => ['approved', 'pending'].includes(e.status) && e.l === l && e.i === i).length; },
     get overdue() {

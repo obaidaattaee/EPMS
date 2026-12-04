@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -14,11 +14,11 @@
 <div class="page">
   <section class="hero fade-in">
     <div class="flex flex-col lg:flex-row gap-6 lg:items-center">
-      <div x-html="ring(rate,{size:150,stroke:14,color:'#E7CF7A',track:'rgba(255,255,255,.14)',light:true,sub:t('ack')})"></div>
+      <div x-html="ring(rate,{size:150,stroke:14,color:'#00ED64',track:'rgba(255,255,255,.14)',light:true,sub:t('ack')})"></div>
       <div class="flex-1">
-        <div class="text-[12px] uppercase tracking-wider text-[#E7CF7A] font-semibold" x-text="t('nav.campaign')"></div>
+        <div class="text-[12px] uppercase tracking-wider text-[#00ED64] font-semibold" x-text="t('nav.campaign')"></div>
         <div class="text-[26px] font-bold" x-text="L(c)"></div>
-        <div class="text-[#C9D5EE] text-[13px] mt-1" x-text="t('meta',{d:c.docs.length,n:num(c.audience),s:fmtDate(c.start),e:fmtDate(c.due)})"></div>
+        <div class="text-[#A8B3BC] text-[13px] mt-1" x-text="t('meta',{d:c.docs.length,n:num(c.audience),s:fmtDate(c.start),e:fmtDate(c.due)})"></div>
         <div class="flex flex-wrap gap-2 mt-4"><template x-for="d in c.docs"><a :href="'document.html?id='+d" class="tag !bg-white/10 !text-white hover:!bg-white/20 ltr" x-text="d"></a></template></div>
       </div>
       <div class="flex lg:flex-col gap-2"><button class="btn btn-gold" @click="toast(t('toast.reminded'))"><span class="ic" x-icon="'bell-ring'"></span><span x-text="t('remind')"></span></button><button class="btn btn-glass" @click="exportX()"><span class="ic" x-icon="'file-down'"></span><span x-text="t('evidence')"></span></button></div>
@@ -68,12 +68,12 @@ function page() {
   return {
     get c() { return M.campaigns.find(x => x.id === qs('id')) || M.campaigns[0]; },
     get rate() { return Math.round(this.c.ack / this.c.assigned * 100); },
-    get funnel() { const c = this.c; return [{ l: 'f.as', n: c.assigned, c: '#1E3A8A' }, { l: 'f.op', n: c.opened, c: '#2563EB' }, { l: 'f.rd', n: c.read, c: '#0EA5E9' }, { l: 'f.ak', n: c.ack, c: '#16A34A' }]; },
+    get funnel() { const c = this.c; return [{ l: 'f.as', n: c.assigned, c: '#00684A' }, { l: 'f.op', n: c.opened, c: '#3D4F9F' }, { l: 'f.rd', n: c.read, c: '#016BF8' }, { l: 'f.ak', n: c.ack, c: '#00A35C' }]; },
     get depts() { return M.deptAttest.map(d => { const tot = d.done + d.prog + d.over; return { unit: d.unit, a: Math.round(d.done / tot * 100), p: Math.round(d.prog / tot * 100), o: Math.round(d.over / tot * 100) }; }).sort((a, b) => b.a - a.a).slice(0, 8); },
     daily() {
       const per = [210, 260, 180, 95, 120, 240, 170, 130, 60, 40, 85, 0, 0, 0, 0, 0, 0, 0].slice(0, 18), labels = per.map((_, i) => fmtDate('2026-11-' + String(15 + i > 30 ? 30 : 15 + i).padStart(2, '0'), 'short'));
       let s = 0; const cum = per.map(v => { s += v; return Math.round(s / this.c.assigned * 100); });
-      return { type: 'bar', data: { labels: labels.slice(0, 18), datasets: [{ type: 'bar', label: t('perDay'), data: per, backgroundColor: hexA('#1E3A8A', .8), borderRadius: 5, yAxisID: 'y' }, { type: 'line', label: t('cum'), data: cum, borderColor: '#C9A227', borderWidth: 2.5, tension: .35, pointRadius: 0, yAxisID: 'y1' }] },
+      return { type: 'bar', data: { labels: labels.slice(0, 18), datasets: [{ type: 'bar', label: t('perDay'), data: per, backgroundColor: hexA('#00684A', .8), borderRadius: 5, yAxisID: 'y' }, { type: 'line', label: t('cum'), data: cum, borderColor: '#00A35C', borderWidth: 2.5, tension: .35, pointRadius: 0, yAxisID: 'y1' }] },
         options: { plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true }, y1: { position: 'right', max: 100, grid: { display: false }, ticks: { callback: v => v + '%' } } } } };
     }
   };

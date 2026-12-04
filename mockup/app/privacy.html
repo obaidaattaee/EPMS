@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy requests · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="privacy">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.privacy')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div x-html="ui.kpis('kpis')"></div>
+
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'user-search'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('listT')"></span><span class="card-count" x-text="'· '+reqs.length"></span></div><div class="card-sub" x-text="t('listD')"></div></div></div>
+    <div x-html="ui.toolbar({add:'newReq'})"></div>
+    <div class="filter-panel" x-show="showFilters" x-cloak>
+      <div class="field"><label class="label" x-text="t('c.type')"></label><select class="input input-sm" x-model="fT"><option value="" x-text="t('w.anyValue')"></option><template x-for="k in types"><option :value="k" x-text="t('ty.'+k)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.status')"></label><select class="input input-sm" x-model="fS"><option value="" x-text="t('w.anyValue')"></option><template x-for="s in ['new','in_progress','completed','rejected']"><option :value="s" x-text="t('st.'+s)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('c.law')"></label><select class="input input-sm"><option x-text="t('w.anyValue')"></option><option>PDPL</option><option>GDPR</option></select></div>
+    </div>
+    <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(6)"></div></template>
+    <template x-if="$store.app.st==='empty'"><div x-html="ui.empty('emptyT','emptyD')"></div></template>
+    <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+    <template x-if="$store.app.st==='ready'"><div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th x-text="t('c.id')"></th><th x-text="t('c.type')"></th><th x-text="t('c.subject')"></th><th class="hidden md:table-cell" x-text="t('c.law')"></th><th class="hidden lg:table-cell" x-text="t('c.received')"></th><th x-text="t('c.due')"></th><th x-text="t('w.status')"></th><th class="hidden lg:table-cell" x-text="t('c.assignee')"></th><th></th></tr></thead>
+        <tbody><template x-for="r in rows" :key="r.id"><tr class="cursor-pointer" @click="sel=r">
+          <td><span class="id" x-text="r.id"></span></td>
+          <td><span class="chip nodot" :class="tyc(r.ty)"><span class="ic" x-icon="tyi(r.ty)"></span><span x-text="t('ty.'+r.ty)"></span></span></td>
+          <td><div class="strong" x-text="L(r,'n')"></div><div class="text-[11.5px] muted ltr" x-text="r.em"></div></td>
+          <td class="hidden md:table-cell"><span class="tag" x-text="r.law"></span></td>
+          <td class="hidden lg:table-cell num" x-text="fmtDate(r.rec)"></td>
+          <td><span class="flag" x-show="r.left<0"><span class="ic" x-icon="'flag'"></span><span x-text="t('overdueD',{n:-r.left})"></span></span><span x-show="r.left>=0" class="text-[12.5px] font-semibold" :class="r.left<=7?'c-warning':''" x-text="t('inD',{n:r.left})"></span></td>
+          <td><span class="chip" :class="stc(r.s)" x-text="t('st.'+r.s)"></span></td>
+          <td class="hidden lg:table-cell" x-text="L(r,'as')"></td>
+          <td><span class="ic muted flip-rtl" x-icon="'chevron-right'"></span></td>
+        </tr></template></tbody></table></div>
+      <div x-html="ui.pager('rows.length')"></div>
+    </div></template>
+  </section>
+</div>
+
+<!-- Detail drawer -->
+<template x-if="sel"><div><div class="backdrop" @click="sel=null"></div><aside class="drawer fade-in">
+  <div class="p-4 flex items-start gap-3 border-b border-[var(--border)]"><span class="tile" :class="tyc(sel.ty).replace('chip','t')"><span class="ic" x-icon="tyi(sel.ty)"></span></span>
+    <div class="flex-1 min-w-0"><div class="font-bold"><span x-text="t('ty.'+sel.ty)"></span> · <span x-text="L(sel,'n')"></span></div><div class="text-[12px] muted"><span class="ltr" x-text="sel.id"></span> · <span x-text="sel.law"></span> · <span x-text="t('inD',{n:sel.left})"></span></div></div>
+    <button class="icon-btn" @click="sel=null"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="p-4 flex flex-col gap-5 overflow-y-auto flex-1">
+    <div class="grid grid-cols-2 gap-2 text-[12.5px]">
+      <div class="p-2.5 rounded-lg bg-[var(--surface-2)]"><div class="muted" x-text="t('c.received')"></div><b x-text="fmtDate(sel.rec)"></b></div>
+      <div class="p-2.5 rounded-lg bg-[var(--surface-2)]"><div class="muted" x-text="t('idv')"></div><b class="c-success" x-text="t('idvOk')"></b></div>
+    </div>
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-[1px] muted mb-2" x-text="t('found')"></div>
+      <div class="flex flex-col gap-1.5"><template x-for="m in mods" :key="m.k"><label class="flex items-center gap-3 p-2.5 rounded-lg border border-[var(--border)]">
+        <input type="checkbox" class="check" x-model="m.on">
+        <div class="flex-1 min-w-0"><div class="font-semibold text-[13px]" x-text="t('m.'+m.k)"></div><div class="text-[11.5px] muted" x-text="t('records',{n:m.n})"></div></div>
+        <span class="chip nodot" :class="m.keep?'chip-amber':'chip-green'" x-text="m.keep?t('pseudo'):t('erasable')"></span>
+      </label></template></div>
+    </div>
+    <div class="callout">
+      <div class="font-semibold text-[13px] mb-1 flex items-center gap-2"><span class="ic" x-icon="'scale'"></span><span x-text="t('exT')"></span></div>
+      <div class="text-[12.5px] muted" x-text="t('exD')"></div>
+      <ul class="mt-2 text-[12.5px] text-2 list-disc ps-5 flex flex-col gap-0.5"><li x-text="t('ex1')"></li><li x-text="t('ex2')"></li><li x-text="t('ex3')"></li></ul>
+    </div>
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-[1px] muted mb-2" x-text="t('timeline')"></div>
+      <div class="timeline"><template x-for="e in tl"><div class="tl-item"><span class="tr-dot !w-8 !h-8"><span class="ic" x-icon="e.i"></span></span><div><div class="text-[13px] font-semibold" x-text="t(e.k)"></div><div class="text-[11.5px] muted" x-text="e.d"></div></div></div></template></div>
+    </div>
+  </div>
+  <div class="p-4 border-t border-[var(--border)] flex flex-wrap gap-2 justify-end">
+    <button class="btn btn-secondary" @click="toast(t('exportT'),'info')"><span class="ic" x-icon="'file-archive'"></span><span x-text="t('genExport')"></span></button>
+    <button class="btn btn-danger" x-show="sel.ty==='erasure'" @click="openModal('erase')"><span class="ic" x-icon="'eraser'"></span><span x-text="t('execErase')"></span></button>
+    <button class="btn btn-primary" x-show="sel.ty!=='erasure'" @click="sel.s='completed';toast(t('doneT'));sel=null"><span class="ic" x-icon="'check'"></span><span x-text="t('complete')"></span></button>
+  </div>
+</aside></div></template>
+
+<!-- New request -->
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal lg fade-in">
+  <div class="modal-h"><span class="tile t-navy"><span class="ic" x-icon="'user-search'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('newReq')"></div><div class="text-[12.5px] muted" x-text="t('newD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="field"><label class="label"><span x-text="t('c.type')"></span><span class="req">*</span></label>
+      <div class="grid sm:grid-cols-4 gap-2"><template x-for="k in types"><label class="option-card !p-3" :class="nt===k&&'on'" @click="nt=k"><span class="ic mb-1" x-icon="tyi(k)"></span><div class="font-semibold text-[13px]" x-text="t('ty.'+k)"></div></label></template></div></div>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div class="field"><label class="label"><span x-text="t('c.subject')"></span><span class="req">*</span></label><input class="input" :placeholder="t('subjPh')"></div>
+      <div class="field"><label class="label"><span x-text="t('email')"></span><span class="req">*</span></label><input class="input ltr" type="email" placeholder="name@example.com"></div>
+      <div class="field"><label class="label" x-text="t('c.law')"></label><select class="input"><option>PDPL</option><option>GDPR</option></select></div>
+      <div class="field"><label class="label" x-text="t('c.received')"></label><input type="date" class="input" value="2026-12-04"><span class="help" x-text="t('dueHelp')"></span></div>
+    </div>
+    <div class="field"><label class="label" x-text="t('details')"></label><textarea class="input" :placeholder="t('detailsPh')"></textarea></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('createdT'))" x-text="t('create')"></button></div>
+</div></div></div></template>
+
+<!-- Erasure confirmation -->
+<template x-if="$store.app.modal==='erase'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-red"><span class="ic" x-icon="'eraser'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('confT')"></div><div class="text-[12.5px] muted" x-text="t('confD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="grid grid-cols-2 gap-2 text-[13px]"><div class="p-3 rounded-lg bg-[var(--danger-soft)]"><div class="muted text-[12px]" x-text="t('willErase')"></div><b x-text="t('records',{n:eraseN})"></b></div><div class="p-3 rounded-lg bg-[var(--warning-soft)]"><div class="muted text-[12px]" x-text="t('willPseudo')"></div><b x-text="t('records',{n:keepN})"></b></div></div>
+    <div class="field"><label class="label" x-text="t('typeConfirm')"></label><input class="input ltr" x-model="conf" placeholder="ERASE"></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-danger" :disabled="conf!=='ERASE'" @click="closeModal();if(sel){sel.s='completed'};sel=null;conf='';toast(t('erasedT'))" x-text="t('execErase')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.privacy': ['Privacy requests', 'طلبات الخصوصية'],
+  sub: ['Data subject requests under PDPL and GDPR — access, correction, erasure and export (NFR-PRV-01)', 'طلبات أصحاب البيانات وفق نظام حماية البيانات الشخصية وGDPR'],
+  listT: ['Data subject requests', 'طلبات أصحاب البيانات'], listD: ['Respond within 30 days. Legally retained evidence is pseudonymised, not deleted.', 'الرد خلال 30 يوماً. الأدلة المحفوظة نظامياً تُخفى هويتها ولا تُحذف.'],
+  newReq: ['New request', 'طلب جديد'], newD: ['Log a request received by email, letter or the privacy portal', 'سجّل طلباً ورد بالبريد أو الخطاب أو بوابة الخصوصية'],
+  'c.id': ['Request', 'الطلب'], 'c.type': ['Type', 'النوع'], 'c.subject': ['Data subject', 'صاحب البيانات'], 'c.law': ['Law', 'النظام'], 'c.received': ['Received', 'تاريخ الاستلام'], 'c.due': ['Due', 'الاستحقاق'], 'c.assignee': ['Assignee', 'المسؤول'],
+  'ty.access': ['Access', 'اطلاع'], 'ty.correction': ['Correction', 'تصحيح'], 'ty.erasure': ['Erasure', 'حذف'], 'ty.export': ['Export', 'تصدير'],
+  inD: ['in {n} d', 'خلال {n} يوم'], overdueD: ['{n} d overdue', 'متأخر {n} يوم'],
+  emptyT: ['No privacy requests', 'لا توجد طلبات خصوصية'], emptyD: ['Requests from employees or former employees appear here.', 'تظهر هنا طلبات الموظفين الحاليين أو السابقين.'],
+  idv: ['Identity check', 'التحقق من الهوية'], idvOk: ['Verified via SSO', 'تم عبر الدخول الموحد'],
+  found: ['Personal data found', 'البيانات الشخصية المكتشفة'], records: ['{n} records', '{n} سجل'], pseudo: ['Retain · pseudonymise', 'احتفاظ · إخفاء الهوية'], erasable: ['Can erase', 'قابل للحذف'],
+  'm.iam': ['Profile & sign-in history', 'الملف وسجل الدخول'], 'm.att': ['Attestations', 'الإقرارات'], 'm.wf': ['Approval decisions', 'قرارات الاعتماد'], 'm.ai': ['AI assistant questions', 'أسئلة المساعد الذكي'], 'm.ntf': ['Notifications', 'الإشعارات'], 'm.aud': ['Audit log entries', 'سجلات التدقيق'], 'm.vio': ['Violation reports (named)', 'البلاغات المسماة'],
+  exT: ['Legal retention exemptions', 'استثناءات الاحتفاظ النظامي'], exD: ['These records must be kept for at least 7 years (BR-16). The person\'s name and email are replaced with a pseudonym; the record and its hash chain stay intact.', 'يجب الاحتفاظ بهذه السجلات 7 سنوات على الأقل. يُستبدل الاسم والبريد باسم مستعار ويبقى السجل وسلسلته سليمين.'],
+  ex1: ['Attestations — compliance evidence', 'الإقرارات — دليل امتثال'], ex2: ['Approval decisions — governance record', 'قرارات الاعتماد — سجل حوكمة'], ex3: ['Audit log — tamper-evident chain', 'سجل التدقيق — سلسلة مقاومة للتلاعب'],
+  timeline: ['Activity', 'النشاط'], 'tl.rec': ['Request received', 'استلام الطلب'], 'tl.idv': ['Identity verified', 'التحقق من الهوية'], 'tl.scan': ['Data located in 7 modules', 'تحديد البيانات في 7 وحدات'],
+  genExport: ['Generate export', 'إنشاء ملف التصدير'], exportT: ['Export is being prepared (JSON + PDF) — you will be notified', 'جارٍ تجهيز ملف التصدير وسيتم إشعارك'],
+  execErase: ['Execute erasure', 'تنفيذ الحذف'], complete: ['Mark completed', 'تحديد كمكتمل'], doneT: ['Request completed — subject notified', 'اكتمل الطلب — تم إشعار صاحب البيانات'],
+  confT: ['Execute erasure?', 'تنفيذ الحذف؟'], confD: ['This cannot be undone. Retained records are pseudonymised.', 'لا يمكن التراجع. السجلات المحفوظة تُخفى هويتها.'],
+  willErase: ['Will be deleted', 'سيُحذف'], willPseudo: ['Will be pseudonymised', 'سيُخفى'], typeConfirm: ['Type ERASE to confirm', 'اكتب ERASE للتأكيد'], erasedT: ['Erasure completed — certificate added to the request', 'اكتمل الحذف — أُضيفت الشهادة إلى الطلب'],
+  email: ['Email', 'البريد'], subjPh: ['Full name', 'الاسم الكامل'], dueHelp: ['Due date is set to 30 days after receipt', 'يُحدد الاستحقاق بعد 30 يوماً من الاستلام'], details: ['Details', 'التفاصيل'], detailsPh: ['What exactly is the person asking for?', 'ما الذي يطلبه الشخص تحديداً؟'],
+  create: ['Create request', 'إنشاء الطلب'], createdT: ['Request created — due in 30 days', 'أُنشئ الطلب — يستحق خلال 30 يوماً'],
+  'k.open': ['Open requests', 'طلبات مفتوحة'], 'k.due': ['Due within 7 days', 'تستحق خلال 7 أيام'], 'k.avg': ['Avg. response (days)', 'متوسط الرد (أيام)'], 'k.ontime': ['On time (12 mo)', 'في الموعد (12 شهراً)']
+});
+function page() {
+  return { q: '', showFilters: false, fT: '', fS: '', sel: null, nt: 'access', conf: '',
+    types: ['access', 'correction', 'erasure', 'export'],
+    activeFilters() { return [this.fT, this.fS].filter(Boolean).length; },
+    reqs: [
+      { id: 'DSR-0031', ty: 'erasure', n_en: 'Faisal Al-Qahtani', n_ar: 'فيصل القحطاني', em: 'f.alqahtani@gmail.com', law: 'PDPL', rec: '2026-11-12', left: 8, s: 'in_progress', as_en: 'Omar Al-Zahrani', as_ar: 'عمر الزهراني' },
+      { id: 'DSR-0030', ty: 'access', n_en: 'Maha Al-Shammari', n_ar: 'مها الشمري', em: 'maha.s@nourholding.com', law: 'PDPL', rec: '2026-11-20', left: 16, s: 'new', as_en: '—', as_ar: '—' },
+      { id: 'DSR-0029', ty: 'export', n_en: 'Daniel Weber', n_ar: 'دانيال ويبر', em: 'd.weber@nour-eu.de', law: 'GDPR', rec: '2026-11-02', left: -2, s: 'in_progress', as_en: 'Omar Al-Zahrani', as_ar: 'عمر الزهراني' },
+      { id: 'DSR-0028', ty: 'correction', n_en: 'Abdullah Al-Ghamdi', n_ar: 'عبدالله الغامدي', em: 'a.ghamdi@nourholding.com', law: 'PDPL', rec: '2026-10-18', left: 0, s: 'completed', as_en: 'Noura Al-Harbi', as_ar: 'نورة الحربي' },
+      { id: 'DSR-0027', ty: 'erasure', n_en: 'Hessa Al-Mutairi', n_ar: 'حصة المطيري', em: 'hessa.m@outlook.com', law: 'PDPL', rec: '2026-09-30', left: 0, s: 'rejected', as_en: 'Omar Al-Zahrani', as_ar: 'عمر الزهراني' }
+    ],
+    mods: [{ k: 'iam', n: 214, keep: false, on: true }, { k: 'ntf', n: 1380, keep: false, on: true }, { k: 'ai', n: 46, keep: false, on: true }, { k: 'att', n: 38, keep: true, on: true }, { k: 'wf', n: 12, keep: true, on: true }, { k: 'aud', n: 2904, keep: true, on: true }, { k: 'vio', n: 1, keep: true, on: true }],
+    tl: [{ k: 'tl.rec', i: 'inbox', d: '12 Nov 2026' }, { k: 'tl.idv', i: 'badge-check', d: '13 Nov 2026' }, { k: 'tl.scan', i: 'scan-search', d: '13 Nov 2026' }],
+    get eraseN() { return num(this.mods.filter(m => m.on && !m.keep).reduce((a, m) => a + m.n, 0)); },
+    get keepN() { return num(this.mods.filter(m => m.on && m.keep).reduce((a, m) => a + m.n, 0)); },
+    get rows() { const q = this.q.toLowerCase(); return this.reqs.filter(r => (!q || L(r, 'n').toLowerCase().includes(q) || r.id.toLowerCase().includes(q)) && (!this.fT || r.ty === this.fT) && (!this.fS || r.s === this.fS)); },
+    tyc(k) { return ({ access: 'chip-sky', correction: 'chip-violet', erasure: 'chip-red', export: 'chip-teal' })[k]; },
+    tyi(k) { return ({ access: 'eye', correction: 'pen-line', erasure: 'eraser', export: 'file-down' })[k]; },
+    get kpis() { return [{ icon: 'inbox', tone: 't-navy', v: '3', l: t('k.open') }, { icon: 'hourglass', tone: 't-amber', v: '1', l: t('k.due') }, { icon: 'timer', tone: 't-sky', v: '18', l: t('k.avg') }, { icon: 'circle-check', tone: 't-green', v: '96%', l: t('k.ontime'), bar: 96, barTone: 'bg-success' }]; } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

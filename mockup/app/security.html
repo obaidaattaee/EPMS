@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -39,7 +39,7 @@
       <section class="card" x-show="sec==='op'">
         <div class="card-h"><span class="tile t-gold"><span class="ic" x-icon="'headset'"></span></span><div class="flex-1"><div class="card-title" x-text="t('s.op')"></div><div class="card-sub" x-text="t('opD')"></div></div></div>
         <template x-for="r in reqs"><div class="flex flex-wrap items-center gap-4 px-5 py-4 border-b border-[var(--border)]">
-          <span class="avatar" style="background:#C9A227">OP</span>
+          <span class="avatar" style="background:#00A35C">OP</span>
           <div class="flex-1 min-w-[200px]"><div class="font-semibold text-[13.5px]" x-text="t(r.why)"></div><div class="text-[12px] muted"><span x-text="r.t"></span> · <span x-text="t('window')+': '+r.w"></span></div></div>
           <span class="chip" :class="stc(r.s)" x-text="t('st.'+r.s)"></span>
           <div class="flex gap-2" x-show="r.s==='pending'"><button class="btn btn-success btn-sm" @click="r.s='approved';toast(t('granted'))" x-text="t('approve')"></button><button class="btn btn-ghost btn-sm c-danger" @click="r.s='rejected'" x-text="t('deny')"></button></div>

@@ -25,7 +25,7 @@
 │ [persona]  │                                                              │
 └────────────┴──────────────────────────────────────────────────────────────┘
 ```
-- **Sidebar**: dark navy, grouped by job. Only items the role may use are shown, and empty groups are hidden. Under 1024 px it becomes an off-canvas drawer opened from a ☰ button.
+- **Sidebar**: dark teal, grouped by job. Only items the role may use are shown, and empty groups are hidden. Under 1024 px it becomes an off-canvas drawer opened from a ☰ button.
 - **Header**:
   - page title
   - global search, which goes to `search.html?q=`

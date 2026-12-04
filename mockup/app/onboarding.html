@@ -6,15 +6,15 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
 <div id="content" data-page="onboarding">
 <div class="page max-w-[1200px]">
   <section class="hero fade-in"><div class="flex flex-col md:flex-row md:items-center gap-5">
-    <div x-html="ring(Math.round(done/steps.length*100),{size:110,stroke:11,color:'#E7CF7A',track:'rgba(255,255,255,.15)',light:true,sub:t('setup')})"></div>
-    <div class="flex-1"><div class="text-[24px] font-bold" x-text="t('welcome')"></div><div class="text-[#C9D5EE] mt-1" x-text="t('welcomeD',{a:done,b:steps.length})"></div></div></div></section>
+    <div x-html="ring(Math.round(done/steps.length*100),{size:110,stroke:11,color:'#00ED64',track:'rgba(255,255,255,.15)',light:true,sub:t('setup')})"></div>
+    <div class="flex-1"><div class="text-[24px] font-bold" x-text="t('welcome')"></div><div class="text-[#A8B3BC] mt-1" x-text="t('welcomeD',{a:done,b:steps.length})"></div></div></div></section>
   <div class="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4 mt-4">
     <nav class="card p-2 h-fit">
       <template x-for="(s,i) in steps"><button class="w-full flex items-center gap-3 p-3 rounded-xl text-start" :class="cur===i?'bg-[var(--brand-soft)]':'hover:bg-[var(--surface-2)]'" @click="cur=i">
@@ -26,7 +26,7 @@
       <div class="card-b !p-6 flex flex-col gap-4">
         <template x-if="cur===0"><div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label" x-text="t('adminName')"></label><input class="input" :value="uname('u09')"></div><div class="field"><label class="label" x-text="t('adminEmail')"></label><input class="input ltr" value="abdullah.almutairi@nour.example"></div></div></template>
         <template x-if="cur===1"><div class="flex flex-col gap-3"><label class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]"><input type="checkbox" class="check" checked disabled><span class="font-semibold">English</span><span class="chip chip-navy nodot ms-auto" x-text="t('default')"></span></label><label class="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]"><input type="checkbox" class="check" checked><span class="font-semibold">العربية</span><span class="tag ms-auto">RTL</span></label></div></template>
-        <template x-if="cur===2"><div class="flex items-center gap-4"><div class="w-20 h-20 rounded-2xl grid place-items-center text-white text-3xl font-bold" style="background:#1E3A8A">ن</div><div class="flex-1"><button class="btn btn-secondary"><span class="ic" x-icon="'upload'"></span><span x-text="t('upload')"></span></button><div class="text-[12px] muted mt-2" x-text="t('logoHelp')"></div></div></div></template>
+        <template x-if="cur===2"><div class="flex items-center gap-4"><div class="w-20 h-20 rounded-2xl grid place-items-center text-white text-3xl font-bold" style="background:#00684A">ن</div><div class="flex-1"><button class="btn btn-secondary"><span class="ic" x-icon="'upload'"></span><span x-text="t('upload')"></span></button><div class="text-[12px] muted mt-2" x-text="t('logoHelp')"></div></div></div></template>
         <template x-if="cur===3"><div class="grid sm:grid-cols-3 gap-3"><template x-for="p in ['Microsoft Entra ID','Okta','Google Workspace']"><div class="option-card" :class="p==='Microsoft Entra ID'&&'on'"><span class="ic c-brand" style="width:22px;height:22px" x-icon="'key-round'"></span><div class="font-bold mt-2 text-[13.5px]" x-text="p"></div><div class="text-[11.5px] muted">SAML 2.0 · OIDC · SCIM</div></div></template></div></template>
         <template x-if="cur===4"><div class="grid sm:grid-cols-3 gap-3"><template x-for="p in ['Workday','SAP SuccessFactors','CSV / SFTP']"><div class="option-card" :class="p==='CSV / SFTP'&&'on'"><span class="ic c-teal" style="width:22px;height:22px" x-icon="'users'"></span><div class="font-bold mt-2 text-[13.5px]" x-text="p"></div></div></template></div></template>
         <template x-if="cur===5"><div class="flex flex-col gap-3"><div class="text-[13px] muted" x-text="t('fwHelp')"></div><a href="framework-import.html" class="btn btn-secondary self-start"><span class="ic" x-icon="'file-up'"></span><span x-text="t('importFw')"></span></a></div></template>

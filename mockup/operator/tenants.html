@@ -6,14 +6,14 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
 <div id="content" data-page="tenants" data-console="operator">
 <div class="page">
   <section class="hero fade-in"><div class="flex flex-col lg:flex-row gap-6 lg:items-center">
-    <div class="flex-1"><div class="text-[12px] uppercase tracking-wider text-[#E7CF7A] font-semibold" x-text="t('app.operator')"></div><div class="text-[26px] font-bold" x-text="t('h')"></div><div class="text-[#C9D5EE] text-[13px]" x-text="t('hd')"></div></div>
+    <div class="flex-1"><div class="text-[12px] uppercase tracking-wider text-[#00ED64] font-semibold" x-text="t('app.operator')"></div><div class="text-[26px] font-bold" x-text="t('h')"></div><div class="text-[#A8B3BC] text-[13px]" x-text="t('hd')"></div></div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 flex-1"><template x-for="s in stats"><div class="hero-stat"><div class="v num" x-text="s.v"></div><div class="l" x-text="t(s.l)"></div></div></template></div>
   </div></section>
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
@@ -53,9 +53,9 @@ function page() {
   return { q: '', showFilters: false,
     get rows() { const q = this.q.toLowerCase(); return M.tenants.filter(x => !q || x.name.toLowerCase().includes(q) || x.ar.includes(this.q)); },
     get stats() { return [{ v: M.tenants.length, l: 's.t' }, { v: num(M.tenants.reduce((s, x) => s + x.users, 0)), l: 's.u' }, { v: '99.97%', l: 's.up' }, { v: '14.9M', l: 's.ai' }]; },
-    region() { const r = ['KSA', 'UAE', 'EU']; return { type: 'doughnut', data: { labels: r, datasets: [{ data: r.map(x => M.tenants.filter(t => t.region === x).reduce((s, t) => s + t.users, 0)), backgroundColor: ['#1E3A8A', '#C9A227', '#14B8A6'] }] }, options: { cutout: '66%', plugins: { legend: { display: true, position: 'right' } } } }; },
-    edition() { const e = ['shared', 'dedicated', 'onprem']; return { type: 'bar', data: { labels: e.map(x => t('ed.' + x)), datasets: [{ data: e.map(x => M.tenants.filter(t => t.edition === x).length), backgroundColor: ['#1E3A8A', '#7C3AED', '#C9A227'], borderRadius: 8, barThickness: 36 }] } }; },
-    growth() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: [18, 21, 25, 28, 31, 34, 38, 41, 44, 48, 51, 54].map(x => x * 1000), borderColor: '#C9A227', backgroundColor: c => grad(c, '#C9A227', .3), fill: true, tension: .4, borderWidth: 3, pointRadius: 0 }] } }; } };
+    region() { const r = ['KSA', 'UAE', 'EU']; return { type: 'doughnut', data: { labels: r, datasets: [{ data: r.map(x => M.tenants.filter(t => t.region === x).reduce((s, t) => s + t.users, 0)), backgroundColor: ['#00684A', '#00A35C', '#00869B'] }] }, options: { cutout: '66%', plugins: { legend: { display: true, position: 'right' } } } }; },
+    edition() { const e = ['shared', 'dedicated', 'onprem']; return { type: 'bar', data: { labels: e.map(x => t('ed.' + x)), datasets: [{ data: e.map(x => M.tenants.filter(t => t.edition === x).length), backgroundColor: ['#00684A', '#7B3FF2', '#00A35C'], borderRadius: 8, barThickness: 36 }] } }; },
+    growth() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: [18, 21, 25, 28, 31, 34, 38, 41, 44, 48, 51, 54].map(x => x * 1000), borderColor: '#00A35C', backgroundColor: c => grad(c, '#00A35C', .3), fill: true, tension: .4, borderWidth: 3, pointRadius: 0 }] } }; } };
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

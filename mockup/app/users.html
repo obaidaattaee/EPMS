@@ -6,13 +6,13 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
 <div id="content" data-page="users">
 <div class="page">
-  <div class="page-h"><div><div class="page-title" x-text="t('nav.users')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.users')"></div><div class="page-sub" x-text="t('sub')"></div></div><div class="flex gap-2 flex-wrap"><a class="btn btn-secondary" href="roles.html"><span class="ic" x-icon="'key-round'"></span><span x-text="t('nav.roles')"></span></a><a class="btn btn-secondary" href="user-import.html"><span class="ic" x-icon="'upload'"></span><span x-text="t('importU')"></span></a></div></div>
   <div x-html="ui.kpis('kpis')"></div>
   <section class="card mt-4">
     <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'users'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('nav.users')"></span><span class="card-count" x-text="'· '+num(2480)"></span></div><div class="card-sub" x-text="t('cardD')"></div></div></div>
@@ -31,7 +31,7 @@
         <td class="hidden lg:table-cell"><span class="tag" x-text="u.source"></span></td>
         <td class="hidden lg:table-cell" x-text="u.lastActive===0?t('w.today'):t('w.daysAgo',{n:u.lastActive})"></td>
         <td><span class="chip" :class="stc(u.status)" x-text="t('st.'+u.status)"></span></td>
-        <td><div class="actions"><button class="icon-btn" @click="openModal('add')" :title="t('w.edit')"><span class="ic" x-icon="'pen-line'"></span></button><button class="icon-btn" :title="t('resetMfa')" @click="toast(t('mfaReset'))"><span class="ic" x-icon="'shield-off'"></span></button><button class="icon-btn danger" :title="t('suspend')"><span class="ic" x-icon="'user-x'"></span></button></div></td>
+        <td><div class="actions"><button class="icon-btn" @click="pu=u.id;openModal('perm')" :title="t('effP')"><span class="ic" x-icon="'key-round'"></span></button><button class="icon-btn" @click="openModal('add')" :title="t('w.edit')"><span class="ic" x-icon="'pen-line'"></span></button><button class="icon-btn" :title="t('resetMfa')" @click="toast(t('mfaReset'))"><span class="ic" x-icon="'shield-off'"></span></button><button class="icon-btn danger" :title="t('suspend')"><span class="ic" x-icon="'user-x'"></span></button></div></td>
       </tr></template></tbody></table></div>
     <div x-html="ui.pager('2480')"></div>
   </section>
@@ -47,6 +47,20 @@
   <div class="field"><label class="label" x-text="t('roles')"></label><div class="flex flex-wrap gap-2"><template x-for="r in ROLES"><label class="tag !h-8 !px-3 cursor-pointer"><input type="checkbox" class="check" :checked="r==='employee'"><span x-text="t('role.'+r)"></span></label></template></div></div></div>
   <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('sent'))" x-text="t('send')"></button></div>
 </div></div></div></template>
+<template x-if="$store.app.modal==='perm'"><div><div class="backdrop" @click="closeModal()"></div><aside class="drawer fade-in" role="dialog" aria-modal="true" :aria-label="t('effP')">
+  <div class="modal-h border-b border-[var(--border)]"><span x-html="avatar(pu)"></span><div class="flex-1 min-w-0"><div class="modal-t truncate" x-text="uname(pu)"></div><div class="text-[12.5px] muted" x-text="t('effP')"></div></div><button class="icon-btn" @click="closeModal()" :aria-label="t('w.cancel')"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="flex-1 overflow-y-auto p-5 flex flex-col gap-5">
+    <div><div class="label mb-2" x-text="t('heldRoles')"></div><div class="flex flex-wrap gap-2"><template x-for="r in puRoles"><span class="chip chip-navy nodot" x-text="t('role.'+r)"></span></template><button class="chip chip-outline nodot" @click="toast(t('roleAdded'))"><span class="ic" x-icon="'plus'"></span><span x-text="t('addRole')"></span></button></div>
+      <div class="help mt-2" x-text="t('heldD')"></div></div>
+    <div><div class="label mb-2" x-text="t('direct')"></div>
+      <div class="flex items-center gap-2 p-3 rounded-lg border border-[var(--border)]"><span class="ic c-brand" x-icon="'clock-alert'"></span><div class="flex-1 text-[13px]"><span x-text="t('dirEx')"></span><div class="text-[11.5px] muted" x-text="t('dirExD')"></div></div><span class="chip chip-amber" x-text="t('timeboxed')"></span></div></div>
+    <div><div class="flex items-center gap-2 mb-2"><div class="label flex-1" x-text="t('effList')"></div><span class="text-[12px] muted" x-text="t('effN',{n:eff.length})"></span></div>
+      <div class="border border-[var(--border)] rounded-lg overflow-hidden"><table class="tbl"><thead><tr><th x-text="t('perm')"></th><th x-text="t('scope')"></th><th x-text="t('from')"></th></tr></thead>
+        <tbody><template x-for="e in eff" :key="e[0]"><tr><td class="strong !whitespace-normal" x-text="t(e[0])"></td><td><span class="tag" x-text="t('sc.'+e[1])"></span></td><td><div class="flex flex-wrap gap-1"><template x-for="r in e[2]"><span class="text-[12px]" :class="r==='direct'?'c-warning font-semibold':'text-2'" x-text="r==='direct'?t('direct'):t('role.'+r)"></span></template></div></td></tr></template></tbody></table></div>
+      <div class="callout text-[12.5px] mt-3" x-show="puRoles.includes('author')&&puRoles.includes('approver')" x-text="t('sodHint')"></div></div>
+  </div>
+  <div class="modal-f !rounded-none"><a class="btn btn-ghost" href="roles.html" x-text="t('nav.roles')"></a><button class="btn btn-primary" @click="closeModal()" x-text="t('done')"></button></div>
+</aside></div></template>
 </div>
 <script src="../data/mock.js"></script>
 <script src="../js/i18n.js"></script>
@@ -59,13 +73,36 @@ STR({
   resetMfa: ['Reset MFA', 'إعادة ضبط التحقق'], mfaReset: ['MFA reset — user will re-enrol', 'تمت إعادة الضبط — سيعيد المستخدم التسجيل'], suspend: ['Suspend', 'إيقاف'],
   nameEn: ['Name (English)', 'الاسم (إنجليزي)'], nameEnPh: ['e.g. Ahmed Al-Salem', 'e.g. Ahmed Al-Salem'], nameAr: ['Name (Arabic)', 'الاسم (عربي)'], nameArPh: ['مثال: أحمد السالم', 'مثال: أحمد السالم'], email: ['Email', 'البريد'],
   send: ['Send invitation', 'إرسال الدعوة'], sent: ['Invitation sent', 'تم إرسال الدعوة'],
+  importU: ['Import users', 'استيراد المستخدمين'], effP: ['Effective permissions', 'الصلاحيات الفعلية'], heldRoles: ['Roles held', 'الأدوار الممنوحة'], heldD: ['Permissions from every role add up. Roles from directory groups are marked in Import rules.', 'تُجمع صلاحيات كل الأدوار. الأدوار القادمة من مجموعات الدليل تظهر في قواعد الاستيراد.'], addRole: ['Add role', 'إضافة دور'], roleAdded: ['Role added — effective at next sign-in', 'أُضيف الدور — يسري عند الدخول التالي'],
+  direct: ['Direct grant', 'منح مباشر'], dirEx: ['Auditor (read-only) — until 31 Dec 2026', 'مدقق (قراءة فقط) — حتى 31 ديسمبر 2026'], dirExD: ['Approved by Omar Al-Zahrani · expires automatically', 'اعتمده عمر الزهراني · ينتهي تلقائياً'], timeboxed: ['Time-boxed', 'محدد المدة'],
+  effList: ['What this person can do', 'ما يستطيع هذا الشخص فعله'], effN: ['{n} permissions', '{n} صلاحية'], perm: ['Permission', 'الصلاحية'], scope: ['Scope', 'النطاق'], from: ['Granted by', 'مصدر المنح'], done: ['Done', 'تم'],
+  'sc.all': ['All', 'الكل'], 'sc.own': ['Own items', 'العناصر الخاصة'], 'sc.asg': ['Assigned', 'المسندة'], 'sc.team': ['Team', 'الفريق'], 'sc.aud': ['Targeted to them', 'الموجّهة إليه'],
+  'e.view': ['View published documents', 'عرض الوثائق المنشورة'], 'e.draft': ['View drafts', 'عرض المسودات'], 'e.create': ['Create / edit drafts', 'إنشاء / تعديل المسودات'], 'e.approve': ['Review / approve versions', 'مراجعة / اعتماد الإصدارات'], 'e.publish': ['Publish & retire', 'النشر والإلغاء'], 'e.attest': ['Attest', 'الإقرار'], 'e.status': ['View attestation status', 'عرض حالة الإقرار'], 'e.exc': ['Approve exception', 'اعتماد استثناء'], 'e.map': ['Map documents to controls', 'ربط الوثائق بالضوابط'], 'e.audit': ['View audit log', 'عرض سجل التدقيق'], 'e.evidence': ['Export evidence packs', 'تصدير حزم الأدلة'], 'e.request': ['Request exception', 'طلب استثناء'],
+  sodHint: ['This person can author and approve — segregation of duties still blocks approving any version they authored or edited.', 'يستطيع هذا الشخص التأليف والاعتماد — يمنع فصل المهام اعتماد أي إصدار ألّفه أو عدّله.'],
   'k.act': ['Active', 'نشطون'], 'k.ext': ['External users', 'مستخدمون خارجيون'], 'k.mfa': ['MFA coverage', 'تغطية التحقق الثنائي'], 'k.left': ['Leavers (30 d)', 'المغادرون (30 يوماً)']
 });
 function page() {
-  return { q: '', showFilters: false, fU: '', fS: '',
+  return { q: '', showFilters: false, fU: '', fS: '', pu: 'u12',
+    get puRoles() { const u = M.users.find(x => x.id === this.pu); return u ? u.roles : ['employee']; },
+    get eff() { const r = this.puRoles; const out = [];
+      const add = (k, sc, src) => { if (src.length) out.push([k, sc, src]); };
+      const by = (list) => r.filter(x => list.includes(x));
+      add('e.view', r.some(x => x !== 'employee' && x !== 'external') ? 'all' : 'aud', by(['employee', 'manager', 'author', 'approver', 'policy_admin', 'compliance', 'auditor', 'external']));
+      add('e.draft', r.includes('policy_admin') || r.includes('compliance') || r.includes('auditor') ? 'all' : r.includes('author') ? 'own' : 'asg', by(['author', 'approver', 'policy_admin', 'compliance', 'auditor']));
+      add('e.create', r.includes('policy_admin') || r.includes('compliance') ? 'all' : 'own', by(['author', 'policy_admin', 'compliance']));
+      add('e.approve', 'asg', by(['approver', 'compliance']));
+      add('e.publish', 'all', by(['policy_admin']));
+      add('e.attest', 'aud', by(['employee', 'manager', 'author', 'approver', 'policy_admin', 'compliance', 'investigator', 'external']));
+      add('e.status', r.includes('policy_admin') || r.includes('compliance') || r.includes('auditor') ? 'all' : r.includes('manager') ? 'team' : 'own', by(['employee', 'manager', 'policy_admin', 'compliance', 'auditor']));
+      add('e.request', 'all', by(['employee', 'manager', 'author', 'approver', 'policy_admin', 'compliance']));
+      add('e.exc', r.includes('approver') || r.includes('compliance') ? 'asg' : 'own', by(['author', 'approver', 'compliance']));
+      add('e.map', r.includes('compliance') ? 'all' : 'own', by(['author', 'compliance']));
+      add('e.evidence', 'all', by(['policy_admin', 'compliance', 'auditor']).concat(['direct']));
+      add('e.audit', 'all', by(['compliance', 'auditor', 'tenant_admin']).concat(['direct']));
+      return out; },
     activeFilters() { return [this.fU, this.fS].filter(Boolean).length; },
     get rows() { const q = this.q.toLowerCase(); return M.users.filter(u => (!q || L(u, 'name').toLowerCase().includes(q) || u.email.includes(q)) && (!this.fU || u.unit === this.fU) && (!this.fS || u.status === this.fS)); },
-    get kpis() { return [{ icon: 'user-check', tone: 't-green', v: num(2412), l: t('k.act'), spark: [2300, 2330, 2350, 2380, 2400, 2412], color: '#16A34A' }, { icon: 'user-round', tone: 't-sky', v: '64', l: t('k.ext') }, { icon: 'shield-check', tone: 't-navy', v: '100%', l: t('k.mfa'), bar: 100, barTone: 'bg-success' }, { icon: 'user-minus', tone: 't-red', v: '19', l: t('k.left') }]; } };
+    get kpis() { return [{ icon: 'user-check', tone: 't-green', v: num(2412), l: t('k.act'), spark: [2300, 2330, 2350, 2380, 2400, 2412], color: '#00A35C' }, { icon: 'user-round', tone: 't-sky', v: '64', l: t('k.ext') }, { icon: 'shield-check', tone: 't-navy', v: '100%', l: t('k.mfa'), bar: 100, barTone: 'bg-success' }, { icon: 'user-minus', tone: 't-red', v: '19', l: t('k.left') }]; } };
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -65,7 +65,7 @@ function page() {
     q: '', showFilters: false,
     get kpis() { const A = M.campaigns.filter(c => c.status === 'active'); const ack = A.reduce((s, c) => s + c.ack, 0), as = A.reduce((s, c) => s + c.assigned, 0); return [
       { icon: 'megaphone', tone: 't-gold', v: A.length, l: t('k.act') },
-      { icon: 'badge-check', tone: 't-green', v: num(ack), l: t('k.ack'), trend: '+318', spark: [200, 600, 900, 1200, 1500, 1800, 2000, 2230], color: '#16A34A' },
+      { icon: 'badge-check', tone: 't-green', v: num(ack), l: t('k.ack'), trend: '+318', spark: [200, 600, 900, 1200, 1500, 1800, 2000, 2230], color: '#00A35C' },
       { icon: 'percent', tone: 't-navy', v: Math.round(ack / as * 100) + '%', l: t('k.rate'), bar: Math.round(ack / as * 100) },
       { icon: 'flag', tone: 't-red', v: num(412), l: t('k.over'), trend: '−58', arrow: 'down' }]; }
   };

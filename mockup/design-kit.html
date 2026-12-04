@@ -6,20 +6,20 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body x-data="page()">
 <div id="content">
   <header class="flex items-center gap-3 px-6 h-16 border-b border-[var(--border)] bg-[var(--surface)] sticky top-0 z-30">
-    <a href="index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" x-icon="'shield-check'"></span></a>
+    <a href="index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:#00ED64"><span class="ic text-[#001E2B]" x-icon="'shield-check'"></span></a>
     <div class="flex-1"><div class="font-bold" x-text="t('title')"></div><div class="text-[12px] muted" x-text="t('sub')"></div></div>
     <button class="hdr-btn !w-auto px-3 font-bold text-[13px]" @click="$store.app.toggleLang()" x-text="t('hdr.lang')"></button>
     <button class="hdr-btn" @click="$store.app.toggleTheme()"><span class="ic" x-icon="$store.app.theme==='dark'?'sun':'moon'"></span></button>
   </header>
   <div class="page flex flex-col gap-8">
     <section><h2 class="text-[18px] font-bold mb-3" x-text="t('colors')"></h2>
-      <div class="flex rounded-2xl overflow-hidden"><template x-for="(c,k) in brand"><div class="flex-1 h-20 p-2 flex flex-col justify-end text-[10.5px] font-semibold" :style="'background:'+c+';color:'+(k>=500?'#fff':'#0B1B3F')"><span x-text="k"></span><span class="font-mono opacity-80" x-text="c"></span></div></template></div>
+      <div class="flex rounded-2xl overflow-hidden"><template x-for="(c,k) in brand"><div class="flex-1 h-20 p-2 flex flex-col justify-end text-[10.5px] font-semibold" :style="'background:'+c+';color:'+(k>=500?'#fff':'#001E2B')"><span x-text="k"></span><span class="font-mono opacity-80" x-text="c"></span></div></template></div>
       <div class="grid grid-cols-3 md:grid-cols-6 gap-3 mt-3"><template x-for="s in sem"><div class="card p-3"><div class="h-10 rounded-lg" :style="'background:var(--'+s+')'"></div><div class="text-[12px] font-semibold mt-2" x-text="s"></div></div></template></div></section>
 
     <section><h2 class="text-[18px] font-bold mb-3" x-text="t('type')"></h2><div class="card p-5 flex flex-col gap-2">
@@ -49,9 +49,9 @@
       <div class="card p-4"><div class="chart-box" style="height:140px"><canvas x-chart="gauge()"></canvas></div><div class="text-[12px] muted text-center">Gauge</div></div>
       <div class="card p-4"><div class="chart-box" style="height:140px"><canvas x-chart="donut()"></canvas></div><div class="text-[12px] muted text-center">Donut</div></div>
       <div class="card p-4"><div class="chart-box" style="height:140px"><canvas x-chart="line()"></canvas></div><div class="text-[12px] muted text-center">Trend + target</div></div>
-      <div class="card p-4"><div class="funnel"><template x-for="(f,i) in [['#1E3A8A',100],['#2563EB',82],['#0EA5E9',68],['#16A34A',56]]"><div class="fs !h-8 text-[12px]" :style="'width:'+(100-i*14)+'%;background:'+f[0]"><span>Stage</span><span x-text="f[1]+'%'"></span></div></template></div><div class="text-[12px] muted text-center mt-2">Funnel</div></div>
+      <div class="card p-4"><div class="funnel"><template x-for="(f,i) in [['#00684A',100],['#3D4F9F',82],['#016BF8',68],['#00A35C',56]]"><div class="fs !h-8 text-[12px]" :style="'width:'+(100-i*14)+'%;background:'+f[0]"><span>Stage</span><span x-text="f[1]+'%'"></span></div></template></div><div class="text-[12px] muted text-center mt-2">Funnel</div></div>
       <div class="card p-4"><div class="risk"><template x-for="l in [5,4,3,2,1]"><div class="contents"><div class="rl" x-text="l"></div><template x-for="i in [1,2,3,4,5]"><div class="rc !text-[11px]" :style="'background:'+hexA(riskColor(l*i),.85)" x-text="l*i"></div></template></div></template></div><div class="text-[12px] muted text-center mt-2">Risk matrix</div></div>
-      <div class="card p-4"><div class="heat" style="grid-template-columns:repeat(6,1fr)"><template x-for="i in 24"><div class="cell !min-h-[22px]" :style="'background:'+hexA('#1E3A8A',.15+((i*37)%85)/100)"></div></template></div><div class="text-[12px] muted text-center mt-2">Heatmap</div></div>
+      <div class="card p-4"><div class="heat" style="grid-template-columns:repeat(6,1fr)"><template x-for="i in 24"><div class="cell !min-h-[22px]" :style="'background:'+hexA('#00684A',.15+((i*37)%85)/100)"></div></template></div><div class="text-[12px] muted text-center mt-2">Heatmap</div></div>
       <div class="card p-4"><div class="tracker"><div class="tr-step done"><div class="tr-dot"><span class="ic" x-icon="'check'"></span></div><div class="text-[12.5px] pt-1">Submitted</div></div><div class="tr-step cur"><div class="tr-dot"><span class="ic" x-icon="'clock'"></span></div><div class="text-[12.5px] pt-1">Legal review</div></div><div class="tr-step"><div class="tr-dot"><span class="ic" x-icon="'circle'"></span></div><div class="text-[12.5px] pt-1">Compliance</div></div></div><div class="text-[12px] muted text-center mt-2">Tracker</div></div>
     </div></section>
 
@@ -75,12 +75,12 @@ STR({
 });
 function page() {
   return { q: '', showFilters: false,
-    brand: { 50: '#EEF2FA', 100: '#DCE4F4', 200: '#B9C8E8', 300: '#8EA5D6', 400: '#5F7DBF', 500: '#3D5CA8', 600: '#1E3A8A', 700: '#172F6E', 800: '#122656', 900: '#0B1B3F', 950: '#07112A' },
+    brand: { 50: '#E3FCEF', 100: '#C3F0D2', 200: '#71F6BA', 300: '#00ED64', 400: '#00A35C', 500: '#00684A', 600: '#00593F', 700: '#003D4F', 800: '#023430', 900: '#001E2B', 950: '#00141D' },
     sem: ['success', 'warning', 'danger', 'info', 'violet', 'gold'],
-    kpis: [{ icon: 'file-check-2', tone: 't-navy', v: '22', l: 'Published documents', trend: '+6', spark: [10, 12, 13, 15, 18, 20, 22], color: '#1E3A8A' }, { icon: 'badge-check', tone: 't-green', v: '86%', l: 'Attestation rate', trend: '+1 pt', spark: M.trends.attestation, color: '#16A34A' }, { icon: 'flag', tone: 't-red', v: '3', l: 'Overdue reviews', trend: '+1', good: false }, { icon: 'percent', tone: 't-gold', v: '75%', l: 'Coverage', bar: 75 }],
-    gauge() { return { type: 'doughnut', data: { datasets: [{ data: [83, 17], backgroundColor: ['#1E3A8A', 'rgba(148,163,184,.2)'], borderWidth: 0, borderRadius: 6 }] }, options: { rotation: -90, circumference: 180, cutout: '76%', plugins: { tooltip: { enabled: false }, centerText: { text: '83', half: true, size: 26 } } } }; },
+    kpis: [{ icon: 'file-check-2', tone: 't-navy', v: '22', l: 'Published documents', trend: '+6', spark: [10, 12, 13, 15, 18, 20, 22], color: '#00684A' }, { icon: 'badge-check', tone: 't-green', v: '86%', l: 'Attestation rate', trend: '+1 pt', spark: M.trends.attestation, color: '#00A35C' }, { icon: 'flag', tone: 't-red', v: '3', l: 'Overdue reviews', trend: '+1', good: false }, { icon: 'percent', tone: 't-gold', v: '75%', l: 'Coverage', bar: 75 }],
+    gauge() { return { type: 'doughnut', data: { datasets: [{ data: [83, 17], backgroundColor: ['#00684A', 'rgba(148,163,184,.2)'], borderWidth: 0, borderRadius: 6 }] }, options: { rotation: -90, circumference: 180, cutout: '76%', plugins: { tooltip: { enabled: false }, centerText: { text: '83', half: true, size: 26 } } } }; },
     donut() { return { type: 'doughnut', data: { labels: ['A', 'B', 'C', 'D'], datasets: [{ data: [12, 5, 3, 2], backgroundColor: PAL }] }, options: { cutout: '70%', plugins: { centerText: { text: '22', sub: 'total' } } } }; },
-    line() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: M.trends.attestation, borderColor: '#1E3A8A', backgroundColor: c => grad(c, '#1E3A8A', .25), fill: true, tension: .4, pointRadius: 0, borderWidth: 2.5 }] }, options: { scales: { x: { display: false }, y: { display: false, min: 60, max: 100 } }, plugins: { targetLine: { value: 90, label: '90%' } } } }; } };
+    line() { return { type: 'line', data: { labels: monthLabels(), datasets: [{ data: M.trends.attestation, borderColor: '#00684A', backgroundColor: c => grad(c, '#00684A', .25), fill: true, tension: .4, pointRadius: 0, borderWidth: 2.5 }] }, options: { scales: { x: { display: false }, y: { display: false, min: 60, max: 100 } }, plugins: { targetLine: { value: 90, label: '90%' } } } }; } };
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

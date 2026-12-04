@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -33,13 +33,13 @@
             <div class="flex gap-6 mt-3 relative"><div class="absolute -top-1.5 start-[90px] end-[90px] h-0.5 bg-[var(--border-strong)]"></div>
               <template x-for="(b,bi) in n.branches"><div class="wf-node !min-w-[180px]" :class="sel===i+'-'+bi&&'on'" @click="sel=i+'-'+bi"><div class="flex items-center gap-2"><span class="tile sm t-violet"><span class="ic" x-icon="b.icon"></span></span><div><div class="font-bold text-[13px]" x-text="t(b.l)"></div><div class="text-[11.5px] muted" x-text="t(b.who)"></div></div></div><span class="tag mt-2"><span class="ic" x-icon="'timer'"></span><span x-text="b.sla+' d'"></span></span></div></template></div></div></template>
           <template x-if="n.kind==='cond'"><div class="flex flex-col items-center">
-            <div class="w-44 h-14 grid place-items-center text-center text-[11.5px] font-bold text-[#0B1B3F]" style="background:#E7CF7A;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"><span x-text="t(n.l)"></span></div>
+            <div class="w-44 h-14 grid place-items-center text-center text-[11.5px] font-bold text-[#001E2B]" style="background:#00ED64;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"><span x-text="t(n.l)"></span></div>
             <div class="flex gap-10 text-[11px] font-semibold mt-1"><span class="c-success" x-text="t('yes')"></span><span class="muted" x-text="t('no')"></span></div></div></template>
           <div class="w-0.5 h-8 bg-[var(--border-strong)]"></div>
         </div></template>
         <button class="w-9 h-9 rounded-full border-2 border-dashed border-[var(--brand)] c-brand grid place-items-center bg-[var(--surface)]" @click="toast(t('addStep'),'info')"><span class="ic" x-icon="'plus'"></span></button>
         <div class="w-0.5 h-8 bg-[var(--border-strong)]"></div>
-        <div class="px-4 py-2 rounded-full bg-[#0B1B3F] text-white text-[12.5px] font-bold flex items-center gap-2"><span class="ic" x-icon="'flag'"></span><span x-text="t('end')"></span></div>
+        <div class="px-4 py-2 rounded-full bg-[#001E2B] text-white text-[12.5px] font-bold flex items-center gap-2"><span class="ic" x-icon="'flag'"></span><span x-text="t('end')"></span></div>
       </div>
     </section>
     <aside class="card h-fit xl:sticky xl:top-20">

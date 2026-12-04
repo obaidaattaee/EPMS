@@ -2,81 +2,55 @@
 
 The live version of this page is `mockup/design-kit.html`. Every screen is built only from the tokens and components listed here.
 
-## 1. Colour tokens
-### Brand: navy scale (`brand-*` in Tailwind)
-| Step | Hex | Use |
-|---|---|---|
-| 50 | `#EEF2FA` | Selected row, subtle fills |
-| 100 | `#DCE4F4` | Hover fills, chip backgrounds |
-| 200 | `#B9C8E8` | Borders on brand elements |
-| 300 | `#8EA5D6` | Dark-mode accents |
-| 400 | `#5F7DBF` | Dark-mode links |
-| 500 | `#3D5CA8` | Focus ring |
-| **600** | `#1E3A8A` | **Primary buttons, links, active nav** |
-| 700 | `#172F6E` | Primary hover |
-| 800 | `#122656` | Sidebar |
-| 900 | `#0B1B3F` | Headings, hero bands |
-| 950 | `#07112A` | Dark-mode background |
+## 1. Visual language
+**Source of truth: [DESIGN.md](DESIGN.md)** (v2, 4 Dec 2026). It is adapted from the MongoDB DESIGN.md: deep teal + bright green, white surfaces, hairline borders, flat 12 px cards, pill buttons. It replaces the earlier navy/gold style. Tokens live in `mockup/css/app.css` (CSS variables, redefined under `.dark`) and `mockup/js/tw.js` (Tailwind `brand-*` = green/teal ramp, `ink-*` = text scale).
 
-**Accent:** gold `#C9A227`, used sparingly for highlights, "new" badges and the hero gradient edge.
-
-### Neutrals and semantics (CSS variables, redefined under `.dark`)
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#F3F5FA` | `#070F24` | Page background |
-| `--surface` | `#FFFFFF` | `#0D1830` | Cards, modals |
-| `--surface-2` | `#F7F9FC` | `#122042` | Table header, inputs |
-| `--border` | `#E3E8F0` | `#1E2C4D` | Dividers |
-| `--text` | `#0F172A` | `#E6EBF5` | Body text |
-| `--muted` | `#64748B` | `#94A3B8` | Secondary text |
-| success | `#16A34A` | `#4ADE80` | Published, completed |
-| warning | `#D97706` | `#FBBF24` | In review, due soon |
-| danger | `#DC2626` | `#F87171` | Overdue, reject, delete |
-| info | `#0284C7` | `#38BDF8` | Approved (document) |
-| violet | `#7C3AED` | `#A78BFA` | Under revision, AI label |
+| `--primary` | `#00ED64` | `#00ED64` | Primary button fill only (ink text) |
+| `--brand` / `--brand-ink` | `#00684A` | `#00ED64` / `#71F6BA` | Links, active tab, progress, focus |
+| `--feature` | `#E3FCEF` | green 8% | Selected / featured surfaces |
+| `--bg` | `#F9FBFA` | `#00141D` | Page background |
+| `--surface` | `#FFFFFF` | `#001E2B` | Cards, modals |
+| `--border` | `#E1E5E8` | `#1C2D38` | Hairlines |
+| `--text` | `#001E2B` | `#E8EDEB` | Body text |
+| `--muted` | `#5C6C7A` | `#A8B3BC` | Secondary text |
+| success / warning / danger / info / violet | `#00A35C` / `#E9A100` / `#DB3030` / `#016BF8` / `#7B3FF2` | brighter variants | Status semantics |
+| `--sidebar` | `#001E2B` | `#00141D` | Sidebar, hero band |
 
-### Chart palette (fixed meaning, same order everywhere)
-| Order | Colour |
-|---|---|
-| 1 | navy `#1E3A8A` |
-| 2 | sky `#0EA5E9` |
-| 3 | teal `#14B8A6` |
-| 4 | gold `#C9A227` |
-| 5 | violet `#7C3AED` |
-| 6 | rose `#E11D48` |
-| 7 | slate `#94A3B8` |
-
-Status charts always use the semantic colours above.
+**Chart palette (fixed order):** `#00684A`, `#016BF8`, `#00A35C`, `#7B3FF2`, `#FA6E39`, `#F06BB8`, `#A8B3BC`, `#3D4F9F`. Status charts always use the semantic colours.
 
 ## 2. Typography
-- **Latin:** Inter 400–800. **Arabic:** IBM Plex Sans Arabic 400–700. The font switches with `html[lang]`.
+- **Latin:** Figtree 400–700 (a free stand-in for Euclid Circular A). **Arabic:** Almarai 400–700. **Mono:** Source Code Pro for IDs and clause numbers. The font switches with `html[lang]`.
 - **Scale:**
 
-| Size | Use |
+| Size / weight | Use |
 |---|---|
-| 11–12 | Chips, captions |
+| 11 / 600 uppercase, 1 px tracking | Table headers, eyebrows |
+| 12 / 600 | Chips, badges |
 | 13 | Tables |
 | 14 | Body |
-| 16 | Card titles |
-| 22 | Page title |
-| 30 | KPI numbers |
-| 40 | Hero figures |
+| 15 / 1.75 line | Document reading |
+| 16 / 600 | Card titles |
+| 22 / 500 | Modal titles |
+| 28 / 500, -0.5 px | Page title, KPI numbers |
 
-- Tabular figures for numbers.
+- Tabular figures for numbers. Arabic headings use weight 600 and no tracking.
 
 ## 3. Spacing, radius, elevation
-- **Spacing:** 4-px grid. Page padding 16 px on mobile, 24 px on desktop. Grid gap 16 px.
+- **Spacing:** 4 px grid (4, 8, 12, 16, 20, 24, 32, 40). Page padding 16 px on mobile, 24 px on desktop. Grid gap 16 px.
 - **Radius:**
 
 | Radius | Use |
 |---|---|
-| 8 | Inputs, chips |
-| 10 | Buttons |
-| 16 | Cards |
-| 22 | Modals |
-| 36 | Phone frames |
+| 4 | Tags, AI label |
+| 8 | Inputs, search, nav items, ghost buttons |
+| 12 | Cards, hero band, dropdowns, toasts |
+| 16 | Modals |
+| pill | All buttons, chips, pill tabs, icon buttons |
+| 42 | Phone frames |
 
-- **Elevation:** cards have a 1 px border and a soft layered shadow. Hover lifts interactive cards by 1 px. Modals and drawers get a large shadow over a blurred backdrop.
+- **Elevation:** cards are flat, with a 1 px hairline and no shadow. Interactive cards darken their border on hover. Only overlays (dropdowns, modals, toasts) get a shadow. The backdrop is flat, with no blur.
 
 ## 4. Status model
 | Status | Chip style |
@@ -98,10 +72,10 @@ Status charts always use the semantic colours above.
 ## 5. Component catalogue
 | Component | Class / helper | Notes |
 |---|---|---|
-| App shell | `js/shell.js` | Dark navy sidebar grouped by job and filtered by role. Collapses into a drawer under 1024 px. |
+| App shell | `js/shell.js` | Dark teal sidebar grouped by job and filtered by role. Collapses into a drawer under 1024 px. |
 | Header | shell | Global search (⌘K), AI assistant, notifications, EN/ع, theme, role switcher, avatar |
-| Hero band | `.hero` | Navy gradient greeting with key personal figures (My Tasks, Dashboard) |
-| Button | `.btn .btn-primary/.btn-secondary/.btn-ghost/.btn-danger` | Delete is always red |
+| Hero band | `.hero` | Flat dark-teal greeting band with key personal figures (My Tasks, Dashboard) |
+| Button | `.btn .btn-primary/.btn-secondary/.btn-ghost/.btn-danger` | Pills. One green primary per view, with ink text. Delete is always red. |
 | Icon button | `.icon-btn` (+ `.danger`) | Row actions, each with a tooltip |
 | Card | `.card`, `.card-h`, `.card-b` | Header = icon tile + title + count + subtitle |
 | KPI tile | `.kpi` | Icon tile, value, label, trend ▲/▼ vs last period, sparkline |

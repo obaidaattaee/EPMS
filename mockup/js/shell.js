@@ -42,30 +42,38 @@
       { id: 'coverage', icon: 'grid-3x3', roles: ['compliance', 'auditor'], also: ['control'] },
       { id: 'evidence', icon: 'package-check', roles: ['policy_admin', 'compliance', 'auditor'] },
       { id: 'audit', icon: 'scroll-text', roles: ['compliance', 'auditor', 'tenant_admin'] },
+      { id: 'elevated-access', icon: 'key-square', roles: ['compliance', 'auditor', 'tenant_admin'] },
+      { id: 'legal-holds', icon: 'lock-keyhole', roles: ['compliance', 'auditor'] },
       { id: 'reports', icon: 'file-bar-chart', roles: ['policy_admin', 'compliance', 'auditor'] },
       { id: 'ai-insights', icon: 'brain-circuit', roles: ['policy_admin', 'compliance'] }
     ] },
     { g: 'g.cases', items: [
-      { id: 'cases', icon: 'siren', roles: ['investigator'], also: ['case'], badge: 2 }
+      { id: 'cases', icon: 'siren', roles: ['investigator'], also: ['case'], badge: 2 },
+      { id: 'speakup-settings', icon: 'megaphone', roles: ['investigator', 'tenant_admin'] }
     ] },
     { g: 'g.setup', items: [
       { id: 'doc-types', icon: 'file-cog', roles: ['policy_admin'] },
       { id: 'metadata', icon: 'tags', roles: ['policy_admin'] },
       { id: 'workflows', icon: 'workflow', roles: ['policy_admin'], also: ['workflow'] },
       { id: 'reminders', icon: 'bell-ring', roles: ['policy_admin'] },
-      { id: 'templates', icon: 'mail', roles: ['policy_admin'] }
+      { id: 'templates', icon: 'mail', roles: ['policy_admin'] },
+      { id: 'doc-templates', icon: 'layout-template', roles: ['policy_admin'] },
+      { id: 'exception-rules', icon: 'route', roles: ['policy_admin'] }
     ] },
     { g: 'g.org', items: [
       { id: 'onboarding', icon: 'rocket', roles: ['tenant_admin'] },
       { id: 'org', icon: 'building-2', roles: ['tenant_admin'] },
       { id: 'users', icon: 'users', roles: ['tenant_admin'] },
+      { id: 'import-center', icon: 'upload', roles: ['tenant_admin'], also: ['user-import'] },
       { id: 'roles', icon: 'key-round', roles: ['tenant_admin'] },
       { id: 'security', icon: 'shield-check', roles: ['tenant_admin'], badge: 1 },
+      { id: 'domains', icon: 'globe', roles: ['tenant_admin'] },
       { id: 'hr-sync', icon: 'refresh-cw', roles: ['tenant_admin'] },
       { id: 'branding', icon: 'palette', roles: ['tenant_admin'] },
       { id: 'integrations', icon: 'plug', roles: ['tenant_admin'] },
       { id: 'ai-settings', icon: 'bot', roles: ['tenant_admin'] },
       { id: 'config-history', icon: 'history', roles: ['tenant_admin'] },
+      { id: 'privacy', icon: 'user-search', roles: ['tenant_admin', 'compliance'] },
       { id: 'subscription', icon: 'gauge', roles: ['tenant_admin'] }
     ] }
   ];
@@ -76,7 +84,8 @@
     new: ['author', 'policy_admin', 'compliance'], editor: ['author', 'policy_admin', 'compliance'], translate: ['author', 'policy_admin', 'compliance'],
     versions: ['author', 'policy_admin', 'compliance', 'auditor', 'approver'], quiz: ['author', 'policy_admin'], publish: ['policy_admin'],
     'framework-import': ['compliance'], approval: ['approver', 'compliance', 'author'],
-    exception: ['policy_admin', 'compliance', 'auditor', 'approver', 'author', 'employee', 'manager']
+    exception: ['policy_admin', 'compliance', 'auditor', 'approver', 'author', 'employee', 'manager'],
+    'user-import': ['tenant_admin'], 'import-center': ['tenant_admin', 'policy_admin', 'compliance'], 'exception-rules': ['policy_admin', 'compliance']
   };
   const allowedRoles = (id) => {
     if (isOp) return ['operator'];
@@ -114,7 +123,7 @@
     </template>
     <div class="divider my-1"></div>
     <button class="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[var(--surface-3)] text-start" @click="$store.app.setRole('operator')">
-      <span class="avatar sm" style="background:#C9A227">OP</span>
+      <span class="avatar sm" style="background:#00A35C">OP</span>
       <span class="min-w-0 flex-1"><span class="block text-[13px] font-semibold" x-text="t('role.operator')"></span><span class="block text-[11.5px] muted" x-text="t('app.operator')"></span></span>
     </button>`;
 
@@ -123,15 +132,15 @@
     <div class="fixed inset-0 bg-black/50 z-40 lg:hidden" x-show="$store.app.sidebar" x-transition.opacity @click="$store.app.sidebar=false" x-cloak></div>
     <aside class="sidebar fixed inset-y-0 start-0 w-[264px] z-50 flex flex-col transition-transform duration-200 ltr:-translate-x-full rtl:translate-x-full lg:!translate-x-0" :class="$store.app.sidebar && '!translate-x-0'">
       <div class="flex items-center gap-3 px-5 h-16 shrink-0 border-b border-white/5">
-        <div class="w-9 h-9 rounded-xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" style="width:20px;height:20px" x-icon="'${isOp ? 'server-cog' : 'shield-check'}'"></span></div>
+        <div class="w-9 h-9 rounded-xl grid place-items-center" style="background:#00ED64"><span class="ic text-[#001E2B]" style="width:20px;height:20px" x-icon="'${isOp ? 'server-cog' : 'shield-check'}'"></span></div>
         <div class="min-w-0"><div class="text-white font-bold text-[15px] leading-tight">EPMS</div>
-          <div class="text-[11.5px] text-[#8EA5D6] truncate" x-text="${isOp ? "t('app.operator')" : "$store.app.role==='external' ? t('app.partner') : L(M.tenant)"}"></div></div>
+          <div class="text-[11.5px] text-[#A8B3BC] truncate" x-text="${isOp ? "t('app.operator')" : "$store.app.role==='external' ? t('app.partner') : L(M.tenant)"}"></div></div>
       </div>
       <nav class="flex-1 overflow-y-auto py-2">${navHtml}</nav>
       <div class="p-3 border-t border-white/5">
         <a href="${isOp ? '#' : 'profile.html'}" class="flex items-center gap-3 p-2 rounded-xl hover:bg-white/5">
-          <span x-html="${isOp ? `'<span class=&quot;avatar&quot; style=&quot;background:#C9A227&quot;>OP</span>'` : "avatar(me().id)"}"></span>
-          <span class="min-w-0"><span class="block text-white text-[13px] font-semibold truncate" x-text="L(me(),'name')"></span><span class="block text-[11.5px] text-[#8EA5D6] truncate" x-text="t('role.'+$store.app.role)"></span></span>
+          <span x-html="${isOp ? `'<span class=&quot;avatar&quot; style=&quot;background:#00A35C&quot;>OP</span>'` : "avatar(me().id)"}"></span>
+          <span class="min-w-0"><span class="block text-white text-[13px] font-semibold truncate" x-text="L(me(),'name')"></span><span class="block text-[11.5px] text-[#A8B3BC] truncate" x-text="t('role.'+$store.app.role)"></span></span>
         </a>
       </div>
     </aside>
@@ -161,7 +170,7 @@
         <button class="hdr-btn" @click="$store.app.toggleTheme()" :aria-label="t('hdr.theme')"><span class="ic" x-icon="$store.app.theme==='dark' ? 'sun' : 'moon'"></span></button>
         <div class="relative" x-data="{o:false}">
           <button class="flex items-center gap-2 ps-1 pe-2 h-10 rounded-xl hover:bg-[var(--surface-3)] border border-[var(--border)]" @click="o=!o">
-            <span x-html="${isOp ? `'<span class=&quot;avatar sm&quot; style=&quot;background:#C9A227&quot;>OP</span>'` : "avatar(me().id,'sm')"}"></span>
+            <span x-html="${isOp ? `'<span class=&quot;avatar sm&quot; style=&quot;background:#00A35C&quot;>OP</span>'` : "avatar(me().id,'sm')"}"></span>
             <span class="hidden xl:block text-start leading-tight"><span class="block text-[12.5px] font-semibold" x-text="L(me(),'name')"></span><span class="block text-[11px] muted" x-text="t('role.'+$store.app.role)"></span></span>
             <span class="ic muted" x-icon="'chevrons-up-down'"></span>
           </button>
@@ -180,7 +189,7 @@
     <!-- AI assistant drawer -->
     <div class="backdrop" x-show="$store.app.ai" x-transition.opacity @click="$store.app.ai=false" x-cloak></div>
     <aside class="drawer" x-show="$store.app.ai" x-transition:enter="transition duration-200" x-transition:enter-start="opacity-0 ltr:translate-x-8 rtl:-translate-x-8" x-cloak x-data="assistant()">
-      <div class="p-4 flex items-start gap-3 border-b border-[var(--border)]" style="background:linear-gradient(135deg,rgba(124,58,237,.10),rgba(14,165,233,.08))">
+      <div class="p-4 flex items-start gap-3 border-b border-[var(--border)]" style="background:var(--surface-2)">
         <span class="tile t-violet"><span class="ic" x-icon="'sparkles'"></span></span>
         <div class="flex-1"><div class="font-bold" x-text="t('ai.title')"></div><div class="text-xs muted" x-text="t('ai.sub')"></div></div>
         <button class="icon-btn" @click="$store.app.ai=false"><span class="ic" x-icon="'x'"></span></button>
@@ -218,7 +227,7 @@
       <template x-for="ts in $store.app.toasts" :key="ts.id"><div class="toast fade-in" :class="ts.tone">
         <span class="ic" x-icon="ts.tone==='error' ? 'circle-alert' : ts.tone==='info' ? 'info' : 'circle-check'"></span>
         <div class="flex-1" x-text="ts.msg"></div>
-        <template x-if="ts.undo"><button class="text-[#E7CF7A] font-bold text-sm" @click="ts.undo(); $store.app.toasts=$store.app.toasts.filter(x=>x.id!==ts.id)" x-text="ts.undoLabel"></button></template>
+        <template x-if="ts.undo"><button class="text-[#00ED64] font-bold text-sm" @click="ts.undo(); $store.app.toasts=$store.app.toasts.filter(x=>x.id!==ts.id)" x-text="ts.undoLabel"></button></template>
       </div></template>
     </div>
   </div>`;

@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -40,7 +40,7 @@ STR({
 });
 function page() {
   return { log: [['03 Dec 06:00', 'join', 'Ahmed Al-Salem', 'f1', 'success'], ['03 Dec 06:00', 'move', 'Mishal Al-Enezi', 'f2', 'success'], ['03 Dec 06:00', 'leave', 'Maha Al-Tamimi', 'f3', 'success'], ['02 Dec 06:00', 'leave', 'Badr Al-Qahtani', 'f4', 'success'], ['02 Dec 06:00', 'join', 'Yara Al-Otaibi', 'f5', 'failed']],
-    trend() { return { type: 'bar', data: { labels: ['W40', 'W41', 'W42', 'W43', 'W44', 'W45', 'W46', 'W47', 'W48', 'W49'], datasets: [{ label: t('joiners'), data: [8, 12, 6, 10, 14, 9, 11, 7, 13, 12], backgroundColor: '#16A34A', borderRadius: 4 }, { label: t('movers'), data: [4, 3, 6, 2, 5, 4, 7, 3, 4, 7], backgroundColor: '#0284C7', borderRadius: 4 }, { label: t('leavers'), data: [2, 4, 3, 5, 2, 3, 4, 6, 2, 3], backgroundColor: '#DC2626', borderRadius: 4 }] }, options: { plugins: { legend: { display: true } }, scales: { x: { stacked: true }, y: { stacked: true } } } }; } };
+    trend() { return { type: 'bar', data: { labels: ['W40', 'W41', 'W42', 'W43', 'W44', 'W45', 'W46', 'W47', 'W48', 'W49'], datasets: [{ label: t('joiners'), data: [8, 12, 6, 10, 14, 9, 11, 7, 13, 12], backgroundColor: '#00A35C', borderRadius: 4 }, { label: t('movers'), data: [4, 3, 6, 2, 5, 4, 7, 3, 4, 7], backgroundColor: '#016BF8', borderRadius: 4 }, { label: t('leavers'), data: [2, 4, 3, 5, 2, 3, 4, 6, 2, 3], backgroundColor: '#DB3030', borderRadius: 4 }] }, options: { plugins: { legend: { display: true } }, scales: { x: { stacked: true }, y: { stacked: true } } } }; } };
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

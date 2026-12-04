@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -57,8 +57,8 @@ function page() {
     get tn() { return M.tenants.find(x => x.id === qs('id')) || M.tenants[0]; },
     init() { this.st = this.tn.status; },
     flags: [['fl1', true], ['fl2', true], ['fl3', true], ['fl4', true], ['fl5', true], ['fl6', false], ['fl7', true]],
-    get kpis() { const x = this.tn; return [{ icon: 'users', tone: 't-navy', v: num(x.users), l: t('k.u'), spark: [70, 74, 78, 80, 84, 86, 90, 92, 95, 100].map(v => v * x.users / 100), color: '#1E3A8A' }, { icon: 'files', tone: 't-gold', v: num(x.docs), l: t('k.d') }, { icon: 'database', tone: 't-teal', v: x.storage + ' GB', l: t('k.s') }, { icon: 'sparkles', tone: 't-violet', v: x.ai + 'M', l: t('k.ai') }]; },
-    usage() { const n = this.tn.users; return { type: 'line', data: { labels: Array.from({ length: 30 }, (_, i) => i + 1), datasets: [{ data: Array.from({ length: 30 }, (_, i) => Math.round(n * (i % 7 >= 5 ? .25 : .6 + ((i * 13) % 20) / 100))), borderColor: '#1E3A8A', backgroundColor: c => grad(c, '#1E3A8A', .25), fill: true, tension: .35, borderWidth: 2.5, pointRadius: 0 }] } }; } };
+    get kpis() { const x = this.tn; return [{ icon: 'users', tone: 't-navy', v: num(x.users), l: t('k.u'), spark: [70, 74, 78, 80, 84, 86, 90, 92, 95, 100].map(v => v * x.users / 100), color: '#00684A' }, { icon: 'files', tone: 't-gold', v: num(x.docs), l: t('k.d') }, { icon: 'database', tone: 't-teal', v: x.storage + ' GB', l: t('k.s') }, { icon: 'sparkles', tone: 't-violet', v: x.ai + 'M', l: t('k.ai') }]; },
+    usage() { const n = this.tn.users; return { type: 'line', data: { labels: Array.from({ length: 30 }, (_, i) => i + 1), datasets: [{ data: Array.from({ length: 30 }, (_, i) => Math.round(n * (i % 7 >= 5 ? .25 : .6 + ((i * 13) % 20) / 100))), borderColor: '#00684A', backgroundColor: c => grad(c, '#00684A', .25), fill: true, tension: .35, borderWidth: 2.5, pointRadius: 0 }] } }; } };
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

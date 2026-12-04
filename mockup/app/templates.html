@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -29,7 +29,7 @@
         <div class="field"><label class="label" x-text="t('subject')"></label><input class="input" :dir="tl==='ar'?'rtl':'ltr'" :value="tl==='ar'?'إجراء مطلوب: الإقرار بـ {{document.title}}':'Action needed: acknowledge {{document.title}}'"></div>
         <div class="flex flex-wrap gap-1.5"><template x-for="p in ['{{user.first_name}}','{{document.title}}','{{document.id}}','{{due_date}}','{{deep_link}}']"><button class="tag font-mono !text-[11px] ltr hover:!bg-[var(--brand-soft)]" x-text="p"></button></template></div>
         <div class="rounded-2xl border border-[var(--border)] overflow-hidden" :dir="tl==='ar'?'rtl':'ltr'">
-          <div class="px-4 py-3 text-white flex items-center gap-2" style="background:#0B1B3F"><span class="w-6 h-6 rounded-md grid place-items-center" style="background:#C9A227"><span class="ic text-[#0B1B3F]" style="width:13px;height:13px" x-icon="'shield-check'"></span></span><b class="text-[13px]" x-text="tl==='ar'?'شركة نور القابضة':'Nour Holding Co.'"></b></div>
+          <div class="px-4 py-3 text-white flex items-center gap-2" style="background:#001E2B"><span class="w-6 h-6 rounded-md grid place-items-center" style="background:#00A35C"><span class="ic text-[#001E2B]" style="width:13px;height:13px" x-icon="'shield-check'"></span></span><b class="text-[13px]" x-text="tl==='ar'?'شركة نور القابضة':'Nour Holding Co.'"></b></div>
           <div class="p-4 text-[13px] leading-relaxed bg-[var(--surface)]" :lang="tl">
             <p x-text="tl==='ar'?'مرحباً سارة،':'Hi Sara,'"></p>
             <p class="mt-2" x-text="tl==='ar'?'يُرجى قراءة سياسة الاستخدام المقبول والإقرار بها قبل 17 ديسمبر 2026.':'Please read and acknowledge the Acceptable Use Policy by 17 Dec 2026.'"></p>

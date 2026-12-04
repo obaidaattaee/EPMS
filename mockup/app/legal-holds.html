@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legal holds · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="legal-holds">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.legal-holds')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+
+  <div class="callout flex gap-3 items-start mb-4"><span class="ic mt-0.5 c-brand" x-icon="'info'"></span><div class="text-[13.5px]"><b x-text="t('infoT')"></b> <span x-text="t('infoD')"></span></div></div>
+
+  <div x-html="ui.kpis('kpis')"></div>
+
+  <section class="card mt-4">
+    <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'lock-keyhole'"></span></span><div class="flex-1"><div class="card-title"><span x-text="t('all')"></span><span class="card-count" x-text="'· '+rows().length"></span></div><div class="card-sub" x-text="t('allD')"></div></div>
+      <div class="seg"><template x-for="f in ['active','released','all']"><button :class="flt===f&&'on'" @click="flt=f" x-text="t('f.'+f)"></button></template></div></div>
+    <div x-html="ui.toolbar({add:'place', noFilter:true})"></div>
+    <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(5)"></div></template>
+    <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+    <template x-if="$store.app.st==='empty' || ($store.app.st==='ready' && rows().length===0)"><div x-html="ui.empty('emptyT','emptyD')"></div></template>
+    <template x-if="$store.app.st==='ready' && rows().length>0"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th x-text="t('hold')"></th><th class="hidden md:table-cell" x-text="t('scope')"></th><th class="hidden lg:table-cell" x-text="t('placedBy')"></th><th class="hidden md:table-cell" x-text="t('placedAt')"></th><th class="num" x-text="t('items')"></th><th x-text="t('w.status')"></th><th></th></tr></thead>
+      <tbody><template x-for="h in rows()" :key="h.id"><tr>
+        <td class="max-w-[300px]"><div class="strong truncate" x-text="isAr()?h.ar:h.en"></div><div class="id" x-text="h.id+' · '+h.ref"></div></td>
+        <td class="hidden md:table-cell"><div class="flex flex-wrap gap-1"><template x-for="s in h.scope"><span class="tag"><span class="ic" x-icon="s[0]"></span><span x-text="t(s[1])+(s[2]?': '+s[2]:'')"></span></span></template></div></td>
+        <td class="hidden lg:table-cell"><div class="flex items-center gap-2"><span x-html="avatar(h.by,'sm')"></span><span class="text-[13px]" x-text="L(user(h.by),'name')"></span></div></td>
+        <td class="hidden md:table-cell" x-text="fmtDate(h.at)"></td>
+        <td class="num strong" x-text="num(h.items)"></td>
+        <td><span class="chip" :class="h.status==='active'?'chip-red':'chip-slate'" x-text="t('s.'+h.status)"></span><div class="text-[11.5px] muted mt-1" x-show="h.status==='released'" x-text="t('releasedOn',{d:fmtDate(h.rel)})"></div></td>
+        <td><div class="actions"><button class="icon-btn" @click="exportX()" :title="t('w.export')"><span class="ic" x-icon="'download'"></span></button><button class="icon-btn danger" x-show="h.status==='active'" @click="sel=h;openModal('release')" :title="t('release')"><span class="ic" x-icon="'lock-keyhole-open'"></span></button></div></td>
+      </tr></template></tbody></table></div></template>
+    <div x-show="$store.app.st==='ready' && rows().length>0" x-html="ui.pager('rows().length')"></div>
+  </section>
+</div>
+
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal lg fade-in">
+  <div class="modal-h"><span class="tile t-red"><span class="ic" x-icon="'lock-keyhole'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('place')"></div><div class="text-[12.5px] muted" x-text="t('placeD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label"><span x-text="t('nameEn')"></span><span class="req">*</span></label><input class="input" dir="ltr" placeholder="e.g. Vendor dispute — ACME 2026"></div><div class="field"><label class="label"><span x-text="t('nameAr')"></span><span class="req">*</span></label><input class="input" dir="rtl" placeholder="مثال: نزاع المورد — 2026"></div></div>
+    <div class="field"><label class="label"><span x-text="t('ref')"></span><span class="req">*</span></label><input class="input" dir="ltr" placeholder="LGL-2026-031"><span class="help" x-text="t('refHelp')"></span></div>
+    <div class="field"><label class="label" x-text="t('scope')"></label>
+      <div class="grid sm:grid-cols-2 gap-2"><template x-for="o in scopeOpts"><label class="option-card !p-3 flex items-center gap-3" :class="scopeSel.includes(o[0])&&'on'"><input type="checkbox" class="check" :value="o[0]" x-model="scopeSel"><span class="ic" x-icon="o[1]"></span><span class="text-[13px] font-semibold" x-text="t(o[2])"></span></label></template></div></div>
+    <div class="grid sm:grid-cols-2 gap-4" x-show="scopeSel.includes('dates')"><div class="field"><label class="label" x-text="t('w.from')"></label><input type="date" class="input"></div><div class="field"><label class="label" x-text="t('w.to')"></label><input type="date" class="input"></div></div>
+    <div class="field" x-show="scopeSel.includes('docs')"><label class="label" x-text="t('w.documents')"></label><select class="input" multiple style="height:96px"><template x-for="d in M.documents.slice(0,12)"><option x-text="d.id+' — '+L(d,'title')"></option></template></select></div>
+    <div class="field"><label class="label"><span x-text="t('reason')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('reasonPh')"></textarea></div>
+    <div class="rounded-xl p-3 bg-[var(--warning-soft)] text-[var(--warning-ink)] text-[13px] flex gap-2"><span class="ic mt-0.5" x-icon="'triangle-alert'"></span><span x-text="t('placeWarn')"></span></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('placed'))" x-text="t('place')"></button></div>
+</div></div></div></template>
+
+<template x-if="$store.app.modal==='release'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-amber"><span class="ic" x-icon="'lock-keyhole-open'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('release')"></div><div class="text-[12.5px] muted" x-text="sel ? (isAr()?sel.ar:sel.en)+' · '+sel.ref : ''"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="text-[13.5px] text-2" x-text="t('releaseD',{n: sel?num(sel.items):0})"></div>
+    <div class="field"><label class="label"><span x-text="t('reason')"></span><span class="req">*</span></label><textarea class="input" x-model="relReason" :placeholder="t('relPh')"></textarea><span class="err" x-show="relTried && relReason.trim().length<10" x-text="t('relErr')"></span></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-danger" @click="relTried=true; if(relReason.trim().length>=10){closeModal();relReason='';relTried=false;toast(t('releasedT'))}" x-text="t('release')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.legal-holds': ['Legal holds', 'الحجز القانوني'],
+  sub: ['Suspend archiving and purging for records tied to a legal matter (REV-05)', 'إيقاف الأرشفة والحذف للسجلات المرتبطة بقضية قانونية (REV-05)'],
+  infoT: ['Holds override retention.', 'الحجز يتجاوز سياسة الاحتفاظ.'], infoD: ['While a hold is active, nothing in its scope can be archived, purged or deleted — including at tenant termination. Placing and releasing holds is audited.', 'طالما الحجز نشط لا يمكن أرشفة أو حذف أي شيء ضمن نطاقه — حتى عند إنهاء الاشتراك. وضع الحجز ورفعه مُدقَّق.'],
+  all: ['Legal holds', 'الحجوزات القانونية'], allD: ['Active and released holds', 'الحجوزات النشطة والمرفوعة'],
+  'f.active': ['Active', 'نشطة'], 'f.released': ['Released', 'مرفوعة'], 'f.all': ['All', 'الكل'],
+  hold: ['Hold', 'الحجز'], scope: ['Scope', 'النطاق'], placedBy: ['Placed by', 'بواسطة'], placedAt: ['Placed on', 'تاريخ الوضع'], items: ['Items held', 'العناصر المحجوزة'],
+  's.active': ['Active', 'نشط'], 's.released': ['Released', 'مرفوع'], releasedOn: ['on {d}', 'في {d}'],
+  'sc.docs': ['Documents', 'وثائق'], 'sc.types': ['Document types', 'أنواع وثائق'], 'sc.users': ['People', 'أشخاص'], 'sc.dates': ['Date range', 'فترة زمنية'], 'sc.cases': ['Cases', 'قضايا'],
+  place: ['Place hold', 'وضع حجز'], placeD: ['Freeze records in scope until the matter closes', 'تجميد السجلات ضمن النطاق حتى إغلاق القضية'],
+  nameEn: ['Hold name (English)', 'اسم الحجز (إنجليزي)'], nameAr: ['Hold name (Arabic)', 'اسم الحجز (عربي)'], ref: ['Matter / reference', 'رقم القضية / المرجع'], refHelp: ['Reference from Legal or the external counsel', 'المرجع من الإدارة القانونية أو المستشار الخارجي'],
+  reason: ['Reason', 'السبب'], reasonPh: ['Why these records must be preserved', 'لماذا يجب حفظ هذه السجلات'],
+  placeWarn: ['Records in scope will be excluded from all retention and purge jobs immediately.', 'ستُستثنى السجلات ضمن النطاق من جميع مهام الاحتفاظ والحذف فوراً.'],
+  placed: ['Legal hold placed', 'تم وضع الحجز القانوني'], release: ['Release hold', 'رفع الحجز'],
+  releaseD: ['{n} items will return to their normal retention schedule. Items already past retention will be purged at the next nightly run.', 'ستعود {n} عناصر إلى جدول الاحتفاظ المعتاد. العناصر التي تجاوزت مدة الاحتفاظ ستُحذف في التشغيل الليلي التالي.'],
+  relPh: ['e.g. Matter closed by court ruling on 1 Dec 2026', 'مثال: أُغلقت القضية بحكم المحكمة في 1 ديسمبر 2026'], relErr: ['Give a reason of at least 10 characters', 'اكتب سبباً لا يقل عن 10 أحرف'], releasedT: ['Hold released', 'تم رفع الحجز'],
+  k1: ['Active holds', 'حجوزات نشطة'], k2: ['Items preserved', 'عناصر محفوظة'], k3: ['Purges skipped (30 d)', 'عمليات حذف متخطاة (30 يوماً)'], k4: ['Released this year', 'رُفعت هذا العام'],
+  emptyT: ['No legal holds', 'لا توجد حجوزات قانونية'], emptyD: ['Place a hold when Legal asks you to preserve records', 'ضع حجزاً عندما تطلب الإدارة القانونية حفظ السجلات']
+});
+function page() {
+  return {
+    flt: 'active', sel: null, relReason: '', relTried: false, scopeSel: ['docs'],
+    scopeOpts: [['docs', 'files', 'sc.docs'], ['types', 'file-cog', 'sc.types'], ['users', 'users', 'sc.users'], ['dates', 'calendar-range', 'sc.dates']],
+    holds: [
+      { id: 'LH-004', ref: 'LGL-2026-031', en: 'Vendor dispute — data handling', ar: 'نزاع مورد — معالجة البيانات', scope: [['files', 'sc.docs', '3'], ['calendar-range', 'sc.dates', '2024–2026']], by: 'u06', at: '2026-11-18', items: 412, status: 'active' },
+      { id: 'LH-003', ref: 'LGL-2026-022', en: 'Labour case — HR policies', ar: 'قضية عمالية — سياسات الموارد البشرية', scope: [['file-cog', 'sc.types', 'POL'], ['users', 'sc.users', '2']], by: 'u06', at: '2026-08-02', items: 1286, status: 'active' },
+      { id: 'LH-002', ref: 'REG-2026-007', en: 'Regulator inquiry — AML', ar: 'استفسار جهة رقابية — مكافحة غسل الأموال', scope: [['files', 'sc.docs', '5'], ['siren', 'sc.cases', '1']], by: 'u05', at: '2026-03-10', items: 238, status: 'released', rel: '2026-09-30' },
+      { id: 'LH-001', ref: 'LGL-2025-090', en: 'Insurance claim — IT outage', ar: 'مطالبة تأمين — انقطاع تقني', scope: [['calendar-range', 'sc.dates', '2025']], by: 'u05', at: '2025-11-04', items: 97, status: 'released', rel: '2026-02-14' }],
+    rows() { return this.holds.filter(h => this.flt === 'all' || h.status === this.flt).filter(h => !this.q || (h.en + h.ar + h.ref + h.id).toLowerCase().includes(this.q.toLowerCase())); },
+    q: '',
+    get kpis() { return [
+      { icon: 'lock-keyhole', tone: 't-red', v: '2', l: t('k1') }, { icon: 'archive', tone: 't-navy', v: num(1698), l: t('k2') },
+      { icon: 'shield-off', tone: 't-amber', v: '14', l: t('k3') }, { icon: 'lock-keyhole-open', tone: 't-slate', v: '2', l: t('k4') }]; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

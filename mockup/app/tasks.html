@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -17,11 +17,11 @@
   <section class="hero fade-in">
     <div class="flex flex-col lg:flex-row lg:items-center gap-6">
       <div class="flex-1 min-w-0">
-        <div class="text-[13px] text-[#C9D5EE] flex items-center gap-2 flex-wrap">
+        <div class="text-[13px] text-[#A8B3BC] flex items-center gap-2 flex-wrap">
           <span class="ic" x-icon="'calendar'"></span><span x-text="fmtDate(M.TODAY,'long')"></span><span class="opacity-50">•</span><span x-text="hijri()"></span>
         </div>
         <h2 class="text-[26px] lg:text-[30px] font-bold mt-1.5 leading-tight" x-text="greet()"></h2>
-        <p class="text-[#C9D5EE] mt-1 text-[14px]" x-text="heroLine()"></p>
+        <p class="text-[#A8B3BC] mt-1 text-[14px]" x-text="heroLine()"></p>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
           <template x-for="s in heroStats"><a :href="s.href" class="hero-stat block">
             <div class="flex items-center justify-between"><span class="v num" x-text="s.v"></span><span class="ic opacity-70" x-icon="s.icon"></span></div>
@@ -29,8 +29,8 @@
         </div>
       </div>
       <div class="flex lg:flex-col items-center gap-4 lg:ps-6 lg:border-s border-white/10">
-        <div x-html="ring(myRate, {size:132, stroke:12, color:'#E7CF7A', track:'rgba(255,255,255,.14)', light:true, sub:t('ringSub')})"></div>
-        <div class="text-[12.5px] text-[#C9D5EE] max-w-[180px] lg:text-center" x-text="t('ringNote')"></div>
+        <div x-html="ring(myRate, {size:132, stroke:12, color:'#00ED64', track:'rgba(255,255,255,.14)', light:true, sub:t('ringSub')})"></div>
+        <div class="text-[12.5px] text-[#A8B3BC] max-w-[180px] lg:text-center" x-text="t('ringNote')"></div>
       </div>
     </div>
   </section>
