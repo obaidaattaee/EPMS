@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M01 · step A · read prompts/M01-identity-and-access.md and write qa/M01/plan.md
+Current: M01 · step A · permission matrix YAML + catalogue, then Iam module (qa/M01/plan.md)
 Updated: 2026-12-04
 
 ## Environment
@@ -12,7 +12,7 @@ Updated: 2026-12-04
 | Module | Status | Tag | QA report | Open issues |
 |---|---|---|---|---|
 | M00 Kernel & shell | done | M00-done | qa/M00/qa-report.md | L1–L4 env limits, O-1, O-2 (minor) |
-| M01 Identity & access | todo | | | |
+| M01 Identity & access | in-progress | M01-done | qa/M01/qa-report.md | – |
 | M02 Organization & configuration | todo | | | |
 | M03 Library & search | todo | | | |
 | M04 Authoring & templates | todo | | | |
