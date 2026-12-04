@@ -17,9 +17,9 @@ public sealed class CreateItemValidator : AbstractValidator<CreateItemRequest>
 {
     public CreateItemValidator()
     {
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(Item.CodeMax).Matches("^[A-Za-z0-9-]+$");
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Item.NameMax);
-        RuleFor(x => x.Description).MaximumLength(Item.DescriptionMax);
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(Item.CodeMax).Matches("^[A-Za-z0-9-]+$").Label("Code", "الرمز");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Item.NameMax).Label("Name", "الاسم");
+        RuleFor(x => x.Description).MaximumLength(Item.DescriptionMax).Label("Description", "الوصف");
     }
 }
 
@@ -27,8 +27,8 @@ public sealed class UpdateItemValidator : AbstractValidator<UpdateItemRequest>
 {
     public UpdateItemValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(Item.NameMax);
-        RuleFor(x => x.Description).MaximumLength(Item.DescriptionMax);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(Item.NameMax).Label("Name", "الاسم");
+        RuleFor(x => x.Description).MaximumLength(Item.DescriptionMax).Label("Description", "الوصف");
     }
 }
 

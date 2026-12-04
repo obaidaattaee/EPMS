@@ -1,0 +1,71 @@
+import { lazy, Suspense } from 'react';
+import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useParams } from '@tanstack/react-router';
+import { perm, type Rule } from '@epms/permissions';
+import { Card, ScreenState } from '@epms/ui';
+import { AppShell } from './shell/AppShell';
+import { itemForPage } from './shell/nav';
+import { useSession } from './lib/session';
+import { TasksPage } from './pages/TasksPage';
+import { SearchPage } from './pages/SearchPage';
+import { ForbiddenPage, NotFoundPage, Page, PlaceholderPage, RouteErrorPage } from './pages/system';
+
+/** Pages outside the sidebar and the permission that opens them. */
+const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
+  profile: { rule: perm('self.service'), titleKey: 'nav.profile' },
+  notifications: { rule: perm('self.service'), titleKey: 'nav.notifications' },
+};
+
+/** Shows the forbidden state (not a redirect) when the permission is missing. The API enforces it independently. */
+function Guard({ rule, children }: { rule: Rule; children: React.ReactNode }) {
+  const { loading, error, can } = useSession();
+  if (loading) return <Page><Card><ScreenState kind="loading" /></Card></Page>;
+  if (error) return <Page><Card className="mt-6 max-w-xl mx-auto"><ScreenState kind="error" traceId={error.traceId} onRetry={() => window.location.reload()} /></Card></Page>;
+  return can(rule) ? <>{children}</> : <ForbiddenPage />;
+}
+
+const rootRoute = createRootRoute({
+  validateSearch: (s: Record<string, unknown>): { modal?: string } => (typeof s.modal === 'string' ? { modal: s.modal } : {}),
+  component: () => <AppShell><Outlet /></AppShell>,
+  notFoundComponent: NotFoundPage,
+  errorComponent: RouteErrorPage,
+});
+
+const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <Navigate to="/$page" params={{ page: 'tasks' }} replace /> });
+const tasksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/tasks', component: () => <Guard rule={perm('self.service')}><TasksPage /></Guard> });
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/search',
+  validateSearch: (s: Record<string, unknown>): { q?: string; modal?: string } => ({ ...(typeof s.q === 'string' ? { q: s.q } : {}), ...(typeof s.modal === 'string' ? { modal: s.modal } : {}) }),
+  component: () => <Guard rule={perm('doc.view_published')}><SearchPage /></Guard>,
+});
+const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
+
+function ModulePage() {
+  const { page } = useParams({ from: '/$page' });
+  const item = itemForPage(page);
+  const extra = EXTRA_PAGES[page];
+  if (!item && !extra) return <NotFoundPage />;
+  const rule = item?.permission ?? extra!.rule;
+  return <Guard rule={rule}><PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} /></Guard>;
+}
+const pageRoute = createRoute({ getParentRoute: () => rootRoute, path: '/$page', component: ModulePage });
+
+// Dev pages are code-split: ECharts and the kit never load for normal users.
+const DesignKitPage = lazy(() => import('./pages/DesignKitPage').then((m) => ({ default: m.DesignKitPage })));
+const SamplePage = lazy(() => import('./pages/SamplePage').then((m) => ({ default: m.SamplePage })));
+const Loading = () => <Page><Card><ScreenState kind="loading" /></Card></Page>;
+
+// Dev-only routes (excluded from production builds by the DEV check).
+const devRoutes = import.meta.env.DEV || import.meta.env.VITE_DEV_ROUTES === 'true'
+  ? [
+      createRoute({ getParentRoute: () => rootRoute, path: '/dev/design-kit', component: () => <Suspense fallback={<Loading />}><DesignKitPage /></Suspense> }),
+      createRoute({ getParentRoute: () => rootRoute, path: '/dev/sample', component: () => <Guard rule={perm('self.service')}><Suspense fallback={<Loading />}><SamplePage /></Suspense></Guard> }),
+    ]
+  : [];
+
+const routeTree = rootRoute.addChildren([indexRoute, tasksRoute, searchRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+
+export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
+
+declare module '@tanstack/react-router' {
+  interface Register { router: typeof router }
+}

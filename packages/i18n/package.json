@@ -1,0 +1,9 @@
+{
+  "name": "@epms/i18n",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./locales/*": "./src/locales/*" },
+  "scripts": { "typecheck": "tsc -p .", "test": "node scripts/check-parity.mjs", "lint": "eslint ." },
+  "dependencies": { "i18next": "^25.3.0", "react-i18next": "^15.6.0" },
+  "devDependencies": { "@epms/config": "workspace:*", "eslint": "^9.30.0", "typescript": "^5.9.0", "react": "^19.1.0", "@types/react": "^19.1.0" }
+}

@@ -1,0 +1,15 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.turbo
+**/TestResults
+**/playwright-report
+**/test-results
+.git
+mockup
+launch-video
+docs
+prompts
+qa
+**/.env

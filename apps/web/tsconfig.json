@@ -1,0 +1,5 @@
+{
+  "extends": "@epms/config/tsconfig.base.json",
+  "compilerOptions": { "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"] },
+  "include": ["src", "vite.config.ts", "vitest.setup.ts", "playwright.config.ts", "e2e"]
+}

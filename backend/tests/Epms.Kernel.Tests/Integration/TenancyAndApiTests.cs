@@ -227,6 +227,10 @@ public sealed class ApiConventionTests(EpmsFixture f)
         Assert.False(string.IsNullOrEmpty(p.GetProperty("traceId").GetString()));
         Assert.True(p.GetProperty("errors").TryGetProperty("code", out _));
         Assert.Contains("الحقول", p.GetProperty("title").GetString());
+        // Field label and message are both in the request language.
+        Assert.Contains("الرمز", p.GetProperty("errors").GetProperty("code")[0].GetString());
+        var en = await (await f.Client(lang: "en").PostAsJsonAsync("/api/v1/sample/items", new { code = "", name = "" })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("'Code' must not be empty.", en.GetProperty("errors").GetProperty("code")[0].GetString());
     }
 
     [Fact]

@@ -1,0 +1,19 @@
+{
+  "name": "epms",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @epms/web dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "i18n:check": "node packages/i18n/scripts/check-parity.mjs",
+    "e2e": "pnpm --filter @epms/web e2e"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.9.0"
+  }
+}

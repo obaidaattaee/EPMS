@@ -1,0 +1,17 @@
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+// Tenants are subdomains (nour.localhost:5173). The proxy keeps the original Host so the API resolves the tenant.
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    port: 5173,
+    strictPort: true,
+    host: true,
+    allowedHosts: ['.localhost'],
+    proxy: { '/api': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false } },
+  },
+  build: { sourcemap: true, chunkSizeWarningLimit: 1500 },
+  test: { environment: 'jsdom', globals: true, setupFiles: ['./vitest.setup.ts'], css: false, include: ['src/**/*.test.{ts,tsx}'] },
+});

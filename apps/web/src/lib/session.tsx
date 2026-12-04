@@ -1,0 +1,79 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { configureApi, useApiQuery, type ApiError, type MeDto } from '@epms/api-client';
+import { devIdentities, evaluate, type PermissionSet, type Rule } from '@epms/permissions';
+import { i18n, useTranslation } from '@epms/i18n';
+
+const USER_KEY = 'epms.devUser';
+const PERMS_KEY = 'epms.devPerms';
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* storage blocked */ } };
+
+/** Dev builds sign in with a seed persona (X-Dev-User). M01 replaces this with OIDC. */
+export const DEFAULT_DEV_USER = 'u01';
+
+export interface Session {
+  me: MeDto | undefined;
+  loading: boolean;
+  error: ApiError | null;
+  permissions: PermissionSet;
+  flags: Readonly<Record<string, boolean>>;
+  can: (rule: Rule) => boolean;
+  devUser: string;
+  devExtraPermissions: string[];
+  setDevUser: (id: string, extraPermissions?: string[]) => void;
+  refetch: () => void;
+}
+
+const Ctx = createContext<Session | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const [devUser, setUser] = useState(() => read(USER_KEY) ?? DEFAULT_DEV_USER);
+  const [devExtra, setExtra] = useState<string[]>(() => (read(PERMS_KEY) ?? '').split(',').filter(Boolean));
+
+  // Configure synchronously so the first /me request already carries the identity.
+  configureApi({ language: () => i18n.language || 'en', devIdentity: () => ({ user: devUser, extraPermissions: devExtra }) });
+
+  const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1 });
+  const permissions = useMemo<PermissionSet>(() => q.data?.permissions ?? {}, [q.data]);
+  const flags = useMemo(() => q.data?.flags ?? {}, [q.data]);
+  const can = useCallback((rule: Rule) => evaluate(permissions, rule), [permissions]);
+
+  const setDevUser = useCallback((id: string, extra: string[] = []) => {
+    write(USER_KEY, id);
+    write(PERMS_KEY, extra.length ? extra.join(',') : null);
+    setUser(id);
+    setExtra(extra);
+  }, []);
+
+  // Identity change: everything cached belongs to the previous user.
+  useEffect(() => { void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'me' }); }, [devUser, devExtra, qc]);
+
+  const value: Session = {
+    me: q.data, loading: q.isPending, error: q.error, permissions, flags, can,
+    devUser, devExtraPermissions: devExtra, setDevUser, refetch: () => void q.refetch(),
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession(): Session {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSession outside SessionProvider');
+  return s;
+}
+
+/** Renders children only when the rule passes (permission-only; SDC-23). */
+export function Can({ rule, children, fallback = null }: { rule: Rule; children: ReactNode; fallback?: ReactNode }) {
+  return <>{useSession().can(rule) ? children : fallback}</>;
+}
+
+/** Name in the UI language. Dev personas carry both names; M01 profiles supply them from the directory. */
+export function useDisplayName(): string {
+  const { me } = useSession();
+  const { i18n: inst } = useTranslation();
+  if (!me) return '';
+  const persona = devIdentities.find((d) => d.id === me.userId);
+  if (persona) return inst.language === 'ar' ? persona.nameAr : persona.nameEn;
+  return me.displayName ?? me.userId;
+}

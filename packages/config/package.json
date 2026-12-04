@@ -1,0 +1,17 @@
+{
+  "name": "@epms/config",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./eslint": "./eslint/index.js"
+  },
+  "scripts": { "test": "node --test eslint/plugin.test.mjs" },
+  "dependencies": {
+    "@eslint/js": "^9.30.0",
+    "eslint": "^9.30.0",
+    "eslint-plugin-i18next": "^6.1.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "typescript-eslint": "^8.38.0"
+  }
+}

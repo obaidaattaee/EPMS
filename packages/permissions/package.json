@@ -1,0 +1,8 @@
+{
+  "name": "@epms/permissions",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./role-templates.json": "./role-templates.json" },
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run", "lint": "eslint ." },
+  "devDependencies": { "@epms/config": "workspace:*", "vitest": "^3.2.0", "eslint": "^9.30.0", "typescript": "^5.9.0" }
+}

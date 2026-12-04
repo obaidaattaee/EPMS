@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M00 · step B · build backend kernel (solution, tenancy, RLS, audit, outbox)
+Current: M00 · step C · Dockerfiles, compose extras, then frontend shell (backend kernel committed 2611bea, 77 tests green)
 Updated: 2026-12-04
 
 ## Environment
@@ -37,8 +37,12 @@ Updated: 2026-12-04
 | M23 Hardening & go-live | todo | | | |
 
 ## Decisions made during build
-- Nav visibility uses permission rules (`perm` + optional allowed scopes, `anyOf`, `allOf`) over the M01 seed keys. Known differences from the mockup's role-based NAV are listed in `apps/web/src/shell/nav.test.ts`.
+- Nav visibility uses permission rules (`perm` + optional allowed scopes, `anyOf`, `allOf`) over the M01 seed keys. Checked against the mockup's role-based NAV for all 10 templates: no differences.
 - Base key `self.service` (held by every template) gates My Tasks, Profile and Notifications.
+
+- Migrations are SQL-first (embedded `*.sql` per module, tracked in `epms_meta.schema_migrations`) rather than EF migrations: RLS policies, grants and triggers are plain SQL anyway.
+- Uploads go through a signed API proxy URL (`/kernel/files/{id}/content?exp&sig`) instead of a direct S3 presigned PUT, so the bucket never needs to be reachable from browsers.
+- XLSX/CSV import and export use ClosedXML (MIT).
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.

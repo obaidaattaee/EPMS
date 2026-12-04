@@ -1,0 +1,91 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template approver sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks, approvals",
+  "g.knowledge: library, assistant",
+  "g.me: acknowledgments, requests",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template auditor sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks, dashboard",
+  "g.knowledge: library, assistant",
+  "g.authoring: documents",
+  "g.compliance: analytics, exceptions, frameworks, coverage, evidence, audit, elevated-access, legal-holds, reports",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template author sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks, approvals, dashboard",
+  "g.knowledge: library, assistant",
+  "g.me: acknowledgments, requests",
+  "g.authoring: documents, reviews",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template compliance sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks, approvals, dashboard",
+  "g.knowledge: library, assistant",
+  "g.me: acknowledgments, requests",
+  "g.authoring: documents, campaigns",
+  "g.compliance: analytics, exceptions, frameworks, coverage, evidence, audit, elevated-access, legal-holds, reports, ai-insights",
+  "g.org: privacy",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template employee sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks",
+  "g.knowledge: library, assistant",
+  "g.me: acknowledgments, requests",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template external sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks",
+  "g.knowledge: library, assistant",
+  "g.me: acknowledgments, requests",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template investigator sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks",
+  "g.knowledge: assistant",
+  "g.me: acknowledgments",
+  "g.cases: cases, speakup-settings",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template manager sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks, team, dashboard",
+  "g.knowledge: library, assistant",
+  "g.me: acknowledgments, requests",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template policy_admin sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks, dashboard",
+  "g.knowledge: library, assistant",
+  "g.me: acknowledgments, requests",
+  "g.authoring: documents, reviews, campaigns, import",
+  "g.compliance: analytics, exceptions, evidence, reports, ai-insights",
+  "g.setup: doc-types, metadata, workflows, reminders, templates, doc-templates, exception-rules",
+]
+`;
+
+exports[`permission-driven navigation (M00-US-09, US-16) > template tenant_admin sees exactly the mockup menu 1`] = `
+[
+  "g.work: tasks",
+  "g.compliance: audit, elevated-access",
+  "g.cases: speakup-settings",
+  "g.org: onboarding, org, users, import-center, roles, security, domains, hr-sync, branding, integrations, ai-settings, config-history, privacy, subscription",
+]
+`;
