@@ -21,13 +21,13 @@ Research done on 3 Dec 2026 before designing (design gate, step 1). We take idea
 | 14 | DGA UI (community theme) | https://cdn.jsdelivr.net/npm/sdga-ui@1.0.37/README.md | Confirms **IBM Plex Sans Arabic** as the expected Arabic typeface and `dir="rtl"` mirroring |
 
 ## 2. Design direction ("wow, but clear")
-1. **Navy hero band** on My Tasks and the Dashboard: a personal greeting, today's date in Gregorian and Hijri, and 3–4 headline figures in large type over a subtle gradient with a geometric pattern.
+1. **Dark-teal hero band** on My Tasks and the Dashboard: a personal greeting, today's date in Gregorian and Hijri, and 3–4 headline figures in large type over a subtle gradient with a geometric pattern.
 2. **KPI row**: 4–6 tiles. Each has a coloured icon tile, a big number, a trend vs last period and a sparkline.
 3. **One primary chart per dashboard**, with supporting charts in a 2–3 column grid underneath.
 4. **Every figure is clickable** and drills into the filtered table.
 5. **Activity feed** beside the charts ("Sara acknowledged POL-HR-0003 · 2 min ago").
 6. **Role-specific dashboards** from the same data (executive, compliance, manager-team, owner-own-docs, auditor).
-7. Polished **dark mode** with deep navy surfaces and the same chart palette.
+7. Polished **dark mode** with deep teal surfaces and the same chart palette.
 8. **Restraint**: generous alignment and fixed meaning per colour. No decoration cards.
 
 ## 3. Chart and indicator catalogue (where each is used)
