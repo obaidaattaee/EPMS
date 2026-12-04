@@ -57,6 +57,7 @@ public static class KernelSetup
         services.AddSingleton<ITenantScopeFactory, TenantScopeFactory>();
         services.AddSingleton(_ => RoleTemplates.Load());
         services.AddScoped<CurrentUser>();
+        services.TryAddScoped<IPrincipalResolver, TemplatePrincipalResolver>(); // replaced by the identity module
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IPermissionService, PermissionService>();
 
@@ -162,6 +163,7 @@ public static class KernelSetup
         app.UseExceptionHandler();
         app.UseMiddleware<DevAuthMiddleware>();
         app.UseMiddleware<TenantResolutionMiddleware>();
+        app.UseMiddleware<PrincipalMiddleware>();
         app.UseMiddleware<RateLimitMiddleware>();
         app.UseMiddleware<IdempotencyMiddleware>();
 

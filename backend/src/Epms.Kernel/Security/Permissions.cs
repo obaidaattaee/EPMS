@@ -41,6 +41,17 @@ public interface ICurrentUser
     /// <summary>Organization (tenant slug) claimed by the identity; checked against the subdomain.</summary>
     string? Organization { get; }
     IReadOnlyDictionary<string, IReadOnlySet<string>> Permissions { get; }
+    /// <summary>Arabic display name (the English one is <see cref="DisplayName"/>).</summary>
+    string? DisplayNameAr { get; }
+    /// <summary>Role ids, for display only. Never use them for checks (SDC-23).</summary>
+    IReadOnlyList<string> RoleIds { get; }
+    string PreferredLanguage { get; }
+    string CalendarPref { get; }
+    bool IsExternal { get; }
+    /// <summary>"sso", "local", "dev" or "api".</summary>
+    string? AuthMethod { get; }
+    /// <summary>BFF session id (null for bearer and system callers).</summary>
+    string? SessionId { get; }
 }
 
 public sealed class CurrentUser : ICurrentUser
@@ -55,6 +66,29 @@ public sealed class CurrentUser : ICurrentUser
 
     /// <summary>Roles shown in the UI footer only (labels). Not used for any check.</summary>
     public IReadOnlyList<string> RoleLabels { get; private set; } = [];
+    public string? DisplayNameAr { get; private set; }
+    public IReadOnlyList<string> RoleIds { get; private set; } = [];
+    public string PreferredLanguage { get; private set; } = "en";
+    public string CalendarPref { get; private set; } = "gregorian";
+    public bool IsExternal { get; private set; }
+    public string? AuthMethod { get; private set; }
+    public string? SessionId { get; private set; }
+
+    /// <summary>Identity claimed before the tenant is known; resolved by <see cref="PrincipalMiddleware"/>.</summary>
+    public IdentityClaim? Claimed { get; private set; }
+
+    public void Claim(IdentityClaim claim)
+    {
+        Claimed = claim;
+        Organization = claim.Organization;
+    }
+
+    public void SignIn(ResolvedPrincipal p, IdentityClaim claim)
+    {
+        SignIn(p.UserId, p.NameEn, claim.Organization, p.Permissions, p.RoleLabels);
+        (DisplayNameAr, RoleIds, PreferredLanguage, CalendarPref, IsExternal, AuthMethod, SessionId) =
+            (p.NameAr, p.RoleIds, p.PreferredLanguage, p.CalendarPref, p.IsExternal, claim.AuthMethod, claim.SessionId);
+    }
 
     public void SignIn(string userId, string? displayName, string? organization,
         IReadOnlyDictionary<string, IReadOnlySet<string>> permissions, IReadOnlyList<string> roleLabels,

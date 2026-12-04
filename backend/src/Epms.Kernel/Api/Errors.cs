@@ -65,6 +65,9 @@ public static class ErrorCatalog
         ["invalid_cursor"] = ("The page cursor is invalid.", "مؤشر الصفحة غير صالح."),
         ["import_invalid_state"] = ("The import can't do this in its current state.", "لا يمكن تنفيذ ذلك على عملية الاستيراد في حالتها الحالية."),
         ["unknown_importer"] = ("Unknown importer.", "نوع استيراد غير معروف."),
+        ["unknown_user"] = ("Your account isn't set up in this organization.", "حسابك غير مُعد في هذه الجهة."),
+        ["account_inactive"] = ("Your account is not active. Contact your administrator.", "حسابك غير نشط. تواصل مع مسؤول النظام."),
+        ["session_expired"] = ("Your session expired. Sign in again.", "انتهت جلستك. سجّل الدخول مرة أخرى."),
         ["internal_error"] = ("Something went wrong. Try again.", "حدث خطأ. حاول مرة أخرى."),
     };
 
