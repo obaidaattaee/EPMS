@@ -38,9 +38,19 @@ public sealed class IamModule : IModule
         services.AddScoped<PolicyHandlers>();
         services.AddScoped<MeHandlers>();
         services.AddScoped<IImporter, UserImporter>();
+        services.Configure<OidcOptions>(configuration.GetSection(OidcOptions.Section));
+        services.AddHttpClient("oidc", c => c.Timeout = TimeSpan.FromSeconds(10));
+        services.TryAddSingleton<OidcClient>();
+        services.AddScoped<BffService>();
+        services.AddScoped<IIdentitySource, BffIdentitySource>();
+        services.AddScoped<IRequestGuard, IamRequestGuard>();
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => IamEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        IamEndpoints.Map(app);
+        BffEndpoints.Map(app);
+    }
 
     public Task SeedAsync(IServiceProvider services, TenantInfo tenant, CancellationToken ct) => IamSeeder.SeedAsync(services, tenant, ct);
 }

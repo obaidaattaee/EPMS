@@ -1,0 +1,562 @@
+{
+  "realm": "epms",
+  "enabled": true,
+  "displayName": "EPMS",
+  "displayNameHtml": "EPMS",
+  "loginTheme": "epms",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "ar"
+  ],
+  "defaultLocale": "en",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 900,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "minimumQuickLoginWaitSeconds": 60,
+  "passwordPolicy": "length(12) and passwordHistory(10) and notUsername and notEmail",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "epms-bff",
+      "name": "EPMS web (BFF)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-bff-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://nour.localhost:5173/bff/callback",
+        "http://nour.localhost:8080/bff/callback",
+        "http://test-b.localhost:5173/bff/callback",
+        "http://test-b.localhost:8080/bff/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://nour.localhost:5173/login*##http://nour.localhost:8080/login*##http://test-b.localhost:5173/login*##http://test-b.localhost:8080/login*",
+        "use.refresh.tokens": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "organization",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "organization",
+            "claim.name": "organization",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "identity_provider",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "config": {
+            "user.session.note": "identity_provider",
+            "claim.name": "identity_provider",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "locale",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "locale",
+            "claim.name": "locale",
+            "jsonType.label": "String",
+            "id.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles",
+        "web-origins",
+        "basic"
+      ]
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "okta-test",
+      "displayName": "Okta (test)",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "hideOnLogin": false,
+      "config": {
+        "clientId": "epms-broker",
+        "clientSecret": "dev-broker-secret",
+        "clientAuthMethod": "client_secret_post",
+        "authorizationUrl": "http://localhost:8081/realms/okta-test/protocol/openid-connect/auth",
+        "tokenUrl": "http://localhost:8080/realms/okta-test/protocol/openid-connect/token",
+        "userInfoUrl": "http://localhost:8080/realms/okta-test/protocol/openid-connect/userinfo",
+        "logoutUrl": "http://localhost:8081/realms/okta-test/protocol/openid-connect/logout",
+        "issuer": "http://localhost:8081/realms/okta-test",
+        "validateSignature": "false",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "defaultScope": "openid profile email",
+        "syncMode": "FORCE"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "organization",
+      "identityProviderAlias": "okta-test",
+      "identityProviderMapper": "hardcoded-attribute-idp-mapper",
+      "config": {
+        "attribute": "organization",
+        "attribute.value": "nour",
+        "syncMode": "INHERIT"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "sara.alqahtani@nour.example",
+      "email": "sara.alqahtani@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sara",
+      "lastName": "Al-Qahtani",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "khalid.alotaibi@nour.example",
+      "email": "khalid.alotaibi@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Khalid",
+      "lastName": "Al-Otaibi",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "noura.alharbi@nour.example",
+      "email": "noura.alharbi@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Noura",
+      "lastName": "Al-Harbi",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "faisal.alshehri@nour.example",
+      "email": "faisal.alshehri@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Faisal",
+      "lastName": "Al-Shehri",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "reem.aldosari@nour.example",
+      "email": "reem.aldosari@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Reem",
+      "lastName": "Al-Dosari",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "omar.alzahrani@nour.example",
+      "email": "omar.alzahrani@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Omar",
+      "lastName": "Al-Zahrani",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "lina.haddad@nour.example",
+      "email": "lina.haddad@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Lina",
+      "lastName": "Haddad",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "majed.alghamdi@nour.example",
+      "email": "majed.alghamdi@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Majed",
+      "lastName": "Al-Ghamdi",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "abdullah.almutairi@nour.example",
+      "email": "abdullah.almutairi@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Abdullah",
+      "lastName": "Al-Mutairi",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "john.carter@partner.example",
+      "email": "john.carter@partner.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "John",
+      "lastName": "Carter",
+      "attributes": {
+        "organization": [
+          "nour"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u01@test-b.example",
+      "email": "u01@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "01",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u02@test-b.example",
+      "email": "u02@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "02",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u03@test-b.example",
+      "email": "u03@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "03",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u04@test-b.example",
+      "email": "u04@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "04",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u05@test-b.example",
+      "email": "u05@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "05",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u06@test-b.example",
+      "email": "u06@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "06",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u07@test-b.example",
+      "email": "u07@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "07",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u08@test-b.example",
+      "email": "u08@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "08",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u09@test-b.example",
+      "email": "u09@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "09",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "u10@test-b.example",
+      "email": "u10@test-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "User",
+      "lastName": "10",
+      "attributes": {
+        "organization": [
+          "test-b"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

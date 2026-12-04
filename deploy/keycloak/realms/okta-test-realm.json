@@ -1,0 +1,59 @@
+{
+  "realm": "okta-test",
+  "enabled": true,
+  "displayName": "Okta (test IdP)",
+  "loginTheme": "keycloak",
+  "sslRequired": "external",
+  "clients": [
+    {
+      "clientId": "epms-broker",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-broker-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8081/realms/epms/broker/okta-test/endpoint*"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "hessa.alqahtani@nour.example",
+      "email": "hessa.alqahtani@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Hessa",
+      "lastName": "Al-Qahtani",
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "abdullah.almutairi@nour.example",
+      "email": "abdullah.almutairi@nour.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Abdullah",
+      "lastName": "Al-Mutairi",
+      "attributes": {},
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-Pass-2026!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

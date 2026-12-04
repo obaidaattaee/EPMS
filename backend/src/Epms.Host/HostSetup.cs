@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Diagnostics;
 using System.Globalization;
 using Epms.Kernel;
@@ -66,6 +67,14 @@ internal static class HostSetup
 
     public static WebApplication UseEpmsHost(this WebApplication app)
     {
+        // Client IP and scheme from the ingress / dev proxy, trusted only from configured networks (the IP allow-list depends on it).
+        var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto, ForwardLimit = 2 };
+        forwarded.KnownIPNetworks.Clear();
+        forwarded.KnownProxies.Clear();
+        foreach (var cidr in (app.Configuration["Epms:TrustedProxies"] ?? "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16")
+                     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+        app.UseForwardedHeaders(forwarded);
         app.UseRequestLocalization();
         app.Use(async (ctx, next) =>
         {

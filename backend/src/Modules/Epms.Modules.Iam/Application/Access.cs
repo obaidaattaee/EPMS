@@ -128,5 +128,12 @@ internal static class IamErrors
         ErrorCatalog.Register("invalid_cidr", "One or more IP ranges are invalid.", "نطاق أو أكثر من عناوين IP غير صالح.");
         ErrorCatalog.Register("ip_not_allowed", "Access from your network isn't allowed.", "الوصول من شبكتك غير مسموح.");
         ErrorCatalog.Register("unknown_permission", "Unknown permission.", "صلاحية غير معروفة.");
+        ErrorCatalog.Register("ip_lockout", "This allow-list doesn't include your current IP address, so saving it would lock you out.", "قائمة السماح هذه لا تتضمن عنوان IP الحالي، وحفظها سيمنعك من الدخول.");
+        ErrorCatalog.Register("csrf_failed", "Your session check failed. Reload the page and try again.", "فشل التحقق من الجلسة. أعد تحميل الصفحة وحاول مرة أخرى.");
+        ErrorCatalog.Register("signed_out_elsewhere", "You were signed out because you signed in on another device.", "تم تسجيل خروجك لأنك سجلت الدخول من جهاز آخر.");
+        ErrorCatalog.Register("sso_not_configured", "Sign-in isn't configured for this environment.", "تسجيل الدخول غير مُعد في هذه البيئة.");
+        ErrorCatalog.Register("login_expired", "The sign-in took too long. Try again.", "استغرق تسجيل الدخول وقتًا طويلًا. حاول مرة أخرى.");
+        ErrorCatalog.Register("idp_error", "Your identity provider returned an error.", "أعاد مزود الهوية خطأ.");
+        ErrorCatalog.Register("idp_unavailable", "The sign-in service isn't reachable right now.", "خدمة تسجيل الدخول غير متاحة حاليًا.");
     }
 }

@@ -132,5 +132,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
+      - name: DevAuth is never enabled in Helm values
+        run: |
+          if grep -RInE '^\s*devAuth:\s*(true|"true"|yes)' deploy/helm/epms/values*.yaml; then
+            echo "devAuth must stay false in every Helm values file"; exit 1
+          fi
+          if helm template epms deploy/helm/epms --set devAuth=true > /dev/null 2>&1; then
+            echo "chart rendered with devAuth=true"; exit 1
+          fi
       - run: helm lint deploy/helm/epms -f deploy/helm/epms/values-shared.yaml
       - run: helm template epms deploy/helm/epms -f deploy/helm/epms/values-shared.yaml > /dev/null

@@ -20,7 +20,7 @@ namespace Epms.Modules.Iam.Application;
 /// before tenant resolution; the tenant middleware then checks it against the subdomain (TEN-03).
 /// </summary>
 public sealed record BffSession(Guid Id, Guid TenantId, string TenantSlug, Guid UserId, string AuthMethod, string? IdpAlias,
-    DateTimeOffset CreatedAt, DateTimeOffset LastSeenAt, int IdleMinutes, string CsrfToken, string? IdToken = null);
+    DateTimeOffset CreatedAt, DateTimeOffset LastSeenAt, int IdleMinutes, string CsrfToken, string? IdToken = null, string? RefreshToken = null);
 
 public sealed record SessionDto(Guid Id, string AuthMethod, string? DeviceLabel, string? UserAgent, string? Ip, string? City,
     DateTimeOffset CreatedAt, DateTimeOffset LastSeenAt, bool Current);
@@ -30,6 +30,8 @@ public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis
     IClock clock, ITenantContext tenant, ICurrentUser me)
 {
     internal static string Key(Guid id) => $"bff:sess:{id:N}";
+    /// <summary>Why a session ended (kept a day so the device can say "signed out elsewhere").</summary>
+    internal static string GoneKey(Guid id) => $"bff:gone:{id:N}";
 
     public static async Task<BffSession?> ReadAsync(IConnectionMultiplexer redis, Guid id)
     {
@@ -39,12 +41,12 @@ public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis
 
     /// <summary>Starts a session, evicting the oldest ones over the tenant's limit. Returns the session and the evicted ids.</summary>
     public async Task<(BffSession Session, IReadOnlyList<Guid> Evicted)> StartAsync(Guid userId, string authMethod, string? idpAlias,
-        IPAddress? ip, string? userAgent, string? idToken, CancellationToken ct)
+        IPAddress? ip, string? userAgent, string? idToken, CancellationToken ct, string? refreshToken = null)
     {
         var policy = await db.SecurityPolicies.AsNoTracking().FirstOrDefaultAsync(ct) ?? new SecurityPolicy();
         var now = clock.UtcNow;
         var s = new BffSession(Guid.CreateVersion7(), tenant.TenantId, tenant.Tenant!.Slug, userId, authMethod, idpAlias, now, now,
-            policy.SessionTimeoutMin, Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)), idToken);
+            policy.SessionTimeoutMin, Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)), idToken, refreshToken);
         IReadOnlyList<Guid> evicted = [];
         await uow.ExecuteAsync(async c =>
         {
@@ -67,7 +69,11 @@ public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis
         }, ct);
         var dbr = redis.GetDatabase();
         await dbr.StringSetAsync(Key(s.Id), JsonSerializer.Serialize(s), TimeSpan.FromMinutes(s.IdleMinutes));
-        foreach (var e in evicted) await dbr.KeyDeleteAsync(Key(e));
+        foreach (var e in evicted)
+        {
+            await dbr.KeyDeleteAsync(Key(e));
+            await dbr.StringSetAsync(GoneKey(e), "signed_in_elsewhere", TimeSpan.FromDays(1));
+        }
         return (s, evicted);
     }
 
@@ -118,7 +124,11 @@ public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis
             }
         }, ct);
         var dbr = redis.GetDatabase();
-        foreach (var id in ids) await dbr.KeyDeleteAsync(Key(id));
+        foreach (var id in ids)
+        {
+            await dbr.KeyDeleteAsync(Key(id));
+            await dbr.StringSetAsync(GoneKey(id), reason, TimeSpan.FromDays(1));
+        }
     }
 
     public async Task EndAsync(Guid sessionId, CancellationToken ct)

@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M01 · step C · Keycloak realm as code, BFF login/callback/logout, CSRF, IP allow-list (qa/M01/plan.md). Steps A–B done.
+Current: M01 · step D · frontend screens: login, users + import wizard, roles matrix, security, profile (qa/M01/plan.md). Steps A–C done.
 Updated: 2026-12-04
 
 ## Environment
@@ -56,6 +56,11 @@ Updated: 2026-12-04
 - Users endpoints accept `config.org` or `users.manage`; security/IdP endpoints accept `config.org` or `security.manage`. Assigning a role needs `roles.manage` or already covering its permissions (privilege-escalation guard).
 - Non-demo tenants (test-b, new ones) are seeded with the ten dev identities so dev headers keep working; "nour" gets the 121-person demo organization.
 - `iam.user.manager_id` and `iam.role.cloned_from` are DEFERRABLE INITIALLY DEFERRED so bulk inserts don't depend on row order.
+- BFF: a hand-written OIDC code + PKCE client (Microsoft.IdentityModel.JsonWebTokens validates the id_token) rather than the ASP.NET OIDC handler, because the redirect URI and session are per tenant subdomain and the session lives in Valkey. Kernel extension points `IIdentitySource` (cookie → claim before tenant resolution) and `IRequestGuard` (IP allow-list, CSRF after sign-in).
+- Dev Keycloak realm (`deploy/keycloak/realms`): the tenant claim `organization` comes from a user attribute (and a hard-coded IdP mapper for brokered users) instead of Keycloak Organizations membership, so the realm imports cleanly. Production maps the same claim from Organizations. "Okta (test)" is a second realm brokered over OIDC; the SAML test IdP is deferred.
+- Keycloak runs with `KC_HOSTNAME=http://localhost:8081` + dynamic back channel, so the issuer is the same for browser and API.
+- Saving an IP allow-list that excludes the caller's own IP is refused (`422 ip_lockout`).
+- Helm refuses to render with `devAuth: true`, and CI greps every values file.
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.

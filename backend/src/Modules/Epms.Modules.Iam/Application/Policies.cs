@@ -32,7 +32,7 @@ public sealed record SaveIdpRequest(string Kind, string DisplayName, string? Met
 /// <summary>SoD policy, security policy and identity providers (M01 §6, §7.3, §7.4).</summary>
 public sealed class PolicyHandlers(
     IamDbContext db, IUnitOfWork uow, IAuditWriter audit, IOutbox outbox, IPermissionService permissions, ICurrentUser me, IClock clock,
-    IIdentityAdmin idpAdmin)
+    IIdentityAdmin idpAdmin, ITenantCache tenantCache)
 {
     internal static readonly string[] SecurityKeys = [IamPermissions.ConfigOrg, IamPermissions.SecurityManage];
 
@@ -80,6 +80,7 @@ public sealed class PolicyHandlers(
         var (blocks, bad) = CidrBlock.ParseList((req.IpAllowlist ?? "").Split('\n'));
         if (bad.Count > 0) errors["ipAllowlist"] = bad.Select(n => $"line {n}").ToArray();
         if (errors.Count > 0) throw new EpmsProblemException(400, bad.Count > 0 ? "invalid_cidr" : "validation_failed", errors);
+        if (blocks.Count > 0 && !CidrBlock.Allowed(blocks, caller)) throw new EpmsProblemException(422, "ip_lockout");
 
         SecurityPolicy saved = null!;
         await uow.ExecuteAsync(async c =>
@@ -102,7 +103,11 @@ public sealed class PolicyHandlers(
             outbox.Publish(new SecurityPolicyChanged("security", fields));
             saved = p;
         }, ct);
-        if (saved is not null) await idpAdmin.ApplySecurityPolicyAsync(saved, ct);
+        if (saved is not null)
+        {
+            await tenantCache.RemoveAsync(IamRequestGuard.AllowListKey, ct);
+            await idpAdmin.ApplySecurityPolicyAsync(saved, ct);
+        }
         return await GetSecurityAsync(caller, ct);
     }
 

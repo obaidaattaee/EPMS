@@ -31,9 +31,11 @@ export interface ApiConfig {
   baseUrl: string;
   language: () => string;
   devIdentity: () => DevIdentitySelection | null;
+  /** CSRF token from /me; sent on every mutation of a cookie session (M01). */
+  csrfToken: () => string | null;
 }
 
-let config: ApiConfig = { baseUrl: '/api/v1', language: () => 'en', devIdentity: () => null };
+let config: ApiConfig = { baseUrl: '/api/v1', language: () => 'en', devIdentity: () => null, csrfToken: () => null };
 export const configureApi = (c: Partial<ApiConfig>) => { config = { ...config, ...c }; };
 
 /** W3C traceparent → trace id (the 32-hex second field). */
@@ -64,6 +66,8 @@ export function headersFor(opts: RequestOptions = {}): Record<string, string> {
   if (opts.ifMatch) h['If-Match'] = opts.ifMatch;
   const method = opts.method ?? 'GET';
   if (method === 'POST') h['Idempotency-Key'] = opts.idempotencyKey ?? crypto.randomUUID();
+  const csrf = method === 'GET' ? null : config.csrfToken();
+  if (csrf) h['X-CSRF-Token'] = csrf;
   return h;
 }
 
@@ -74,6 +78,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     headers: headersFor(opts),
     body: opts.body === undefined ? undefined : opts.body instanceof Blob ? opts.body : JSON.stringify(opts.body),
     signal: opts.signal,
+    credentials: 'same-origin',
   });
   const traceId = traceIdFrom(res.headers.get('traceparent'));
   if (!res.ok) {

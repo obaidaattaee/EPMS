@@ -157,13 +157,15 @@ public static class KernelSetup
         return b.Build();
     }
 
-    /// <summary>Middleware order: errors → dev identity → tenant (ARC-01) → rate limit → idempotency.</summary>
+    /// <summary>Middleware order: errors → dev identity → identity sources (BFF session) → tenant (ARC-01) → principal → guards (IP, CSRF) → rate limit → idempotency.</summary>
     public static WebApplication UseEpmsKernel(this WebApplication app)
     {
         app.UseExceptionHandler();
         app.UseMiddleware<DevAuthMiddleware>();
+        app.UseMiddleware<IdentitySourceMiddleware>();
         app.UseMiddleware<TenantResolutionMiddleware>();
         app.UseMiddleware<PrincipalMiddleware>();
+        app.UseMiddleware<RequestGuardMiddleware>();
         app.UseMiddleware<RateLimitMiddleware>();
         app.UseMiddleware<IdempotencyMiddleware>();
 

@@ -1,0 +1,53 @@
+/* EPMS tokens (docs/DESIGN.md). Logical properties only, so RTL needs no overrides. */
+@font-face { font-family: Figtree; font-weight: 400; font-display: swap; src: url(../fonts/figtree-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Figtree; font-weight: 600; font-display: swap; src: url(../fonts/figtree-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: Figtree; font-weight: 700; font-display: swap; src: url(../fonts/figtree-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: Almarai; font-weight: 400; font-display: swap; src: url(../fonts/almarai-arabic-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Almarai; font-weight: 700; font-display: swap; src: url(../fonts/almarai-arabic-700-normal.woff2) format("woff2"); }
+
+:root {
+  --epms-teal-deep: #001E2B;
+  --epms-teal: #003D4F;
+  --epms-primary: #00ED64;
+  --epms-primary-hover: #00B545;
+  --epms-green-dark: #00684A;
+  --epms-ink: #001E2B;
+  --epms-muted: #5C6C75;
+  --epms-border: #E8EDEB;
+  --pf-v5-global--FontFamily--text: Figtree, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: Figtree, system-ui, sans-serif;
+  --pf-v5-global--link--Color: var(--epms-green-dark);
+  --pf-v5-global--primary-color--100: var(--epms-green-dark);
+}
+html[lang="ar"], html[dir="rtl"] {
+  --pf-v5-global--FontFamily--text: Almarai, Figtree, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: Almarai, Figtree, system-ui, sans-serif;
+}
+.pf-v5-c-login {
+  background: linear-gradient(135deg, var(--epms-teal-deep) 0%, var(--epms-teal) 100%);
+  color: var(--epms-ink);
+}
+.pf-v5-c-login__main {
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -24px rgb(0 30 43 / 0.45);
+  border: 1px solid var(--epms-border);
+}
+.pf-v5-c-login__main-header { padding-block-start: 32px; }
+.pf-v5-c-title.pf-m-3xl { font-weight: 700; letter-spacing: -0.01em; color: var(--epms-ink); }
+#kc-header-wrapper, .kc-logo-text {
+  color: #fff;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+.pf-v5-c-button.pf-m-primary {
+  background: var(--epms-primary);
+  color: var(--epms-ink);
+  border-radius: 999px;
+  font-weight: 700;
+}
+.pf-v5-c-button.pf-m-primary:hover, .pf-v5-c-button.pf-m-primary:focus { background: var(--epms-primary-hover); color: var(--epms-ink); }
+.pf-v5-c-form-control { border-radius: 10px; }
+.pf-v5-c-form-control:focus-within { outline: 2px solid var(--epms-green-dark); outline-offset: 1px; }
+/* OTP inputs stay LTR in Arabic (M01 §7.1 step 2). */
+#otp, input[autocomplete="one-time-code"] { direction: ltr; text-align: center; letter-spacing: 0.4em; font-variant-numeric: tabular-nums; }

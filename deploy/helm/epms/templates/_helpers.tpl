@@ -12,8 +12,9 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 
 {{- define "epms.backendEnv" -}}
+{{- if .Values.devAuth }}{{ fail "devAuth must never be enabled in a Helm deployment (dev identity headers are for Compose and tests only)" }}{{ end }}
 - { name: ASPNETCORE_URLS, value: "http://+:8080" }
-- { name: Epms__DevAuth, value: {{ .Values.devAuth | quote }} }
+- { name: Epms__DevAuth, value: "false" }
 {{- range $i, $d := .Values.deployment.baseDomains }}
 - { name: Epms__BaseDomains__{{ $i }}, value: {{ $d | quote }} }
 {{- end }}
@@ -22,6 +23,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 - { name: Epms__Files__ClamAvHost, value: {{ .Values.external.clamav.host | quote }} }
 - { name: Epms__Search__Url, value: {{ .Values.external.opensearch.url | quote }} }
 - { name: Epms__KeycloakUrl, value: {{ .Values.external.keycloak.url | quote }} }
+- { name: Epms__Oidc__Authority, value: {{ .Values.external.oidc.authority | quote }} }
+- { name: Epms__Oidc__ClientId, value: {{ .Values.external.oidc.clientId | quote }} }
 - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.external.otlp.endpoint | quote }} }
 - { name: ConnectionStrings__Valkey, value: {{ .Values.external.valkey.host | quote }} }
 {{- $pg := .Values.external.postgres }}
@@ -40,6 +43,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   valueFrom: { secretKeyRef: { name: {{ $s }}, key: EPMS_MASTER_KEY } }
 - name: Epms__Crypto__UrlSigningKey
   valueFrom: { secretKeyRef: { name: {{ $s }}, key: EPMS_URL_SIGNING_KEY } }
+- name: Epms__Oidc__ClientSecret
+  valueFrom: { secretKeyRef: { name: {{ $s }}, key: KEYCLOAK_BFF_SECRET } }
 {{- end -}}
 
 {{- define "epms.securityContext" -}}

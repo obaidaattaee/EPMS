@@ -14,6 +14,9 @@ x-backend-env: &backend-env
   Epms__DevAuth: "true"
   Epms__BaseDomains__0: localhost
   Epms__KeycloakUrl: http://keycloak:8080
+  Epms__Oidc__Authority: http://keycloak:8080/realms/epms
+  Epms__Oidc__ClientSecret: ${KEYCLOAK_BFF_SECRET}
+  Epms__Oidc__SecureCookies: "false"
   Epms__Files__S3Endpoint: http://seaweedfs:8333
   Epms__Files__S3AccessKey: ${S3_ACCESS_KEY}
   Epms__Files__S3SecretKey: ${S3_SECRET_KEY}
@@ -93,10 +96,18 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: start-dev --http-port=8080 --health-enabled=true
+    # Realm "epms" (BFF client, mappers, dev accounts) and the "okta-test" IdP realm are code: deploy/keycloak/realms.
+    command: start-dev --import-realm --http-port=8080 --health-enabled=true
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # One issuer for browser and back channel: tokens say localhost:8081, the API talks to keycloak:8080.
+      KC_HOSTNAME: http://localhost:8081
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_SPI_THEME_CACHE_THEMES: "false"
+    volumes:
+      - ../keycloak/realms:/opt/keycloak/data/import:ro
+      - ../keycloak/themes/epms:/opt/keycloak/themes/epms:ro
     ports: ["8081:8080"]
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]

@@ -12,8 +12,11 @@ paths = [
   '''backend/tests/.*''',
   '''deploy/helm/epms/values-dev\.yaml''',
   '''pnpm-lock\.yaml''',
+  '''deploy/keycloak/realms/.*\.json''',
 ]
 regexes = [
   '''dev-(app|resolver|migrator|postgres-superuser)''',
   '''epms-dev-secret-key''',
+  '''dev-(bff|broker)-secret''',
+  '''Dev-Pass-2026!''',
 ]

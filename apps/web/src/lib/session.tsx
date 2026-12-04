@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { configureApi, useApiQuery, type ApiError, type MeDto } from '@epms/api-client';
 import { evaluate, type PermissionSet, type Rule } from '@epms/permissions';
 import { i18n, useTranslation } from '@epms/i18n';
+import { devTools } from './env';
 
 const USER_KEY = 'epms.devUser';
 const PERMS_KEY = 'epms.devPerms';
@@ -33,9 +34,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [devExtra, setExtra] = useState<string[]>(() => (read(PERMS_KEY) ?? '').split(',').filter(Boolean));
 
   // Configure synchronously so the first /me request already carries the identity.
-  configureApi({ language: () => i18n.language || 'en', devIdentity: () => ({ user: devUser, extraPermissions: devExtra }) });
+  const meRef = useRef<MeDto | undefined>(undefined);
+  configureApi({
+    language: () => i18n.language || 'en',
+    devIdentity: () => (devTools ? { user: devUser, extraPermissions: devExtra } : null),
+    csrfToken: () => meRef.current?.csrfToken ?? null,
+  });
 
   const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1 });
+  meRef.current = q.data;
   const permissions = useMemo<PermissionSet>(() => q.data?.permissions ?? {}, [q.data]);
   const flags = useMemo(() => q.data?.flags ?? {}, [q.data]);
   const can = useCallback((rule: Rule) => evaluate(permissions, rule), [permissions]);

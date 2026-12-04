@@ -19,6 +19,15 @@ describe('api client', () => {
     expect(headersFor({ method: 'GET' })['Idempotency-Key']).toBeUndefined();
   });
 
+  it('sends the CSRF token on mutations only (M01 cookie sessions)', () => {
+    configureApi({ devIdentity: () => null, csrfToken: () => 'abc123' });
+    expect(headersFor({ method: 'PATCH', body: {} })['X-CSRF-Token']).toBe('abc123');
+    expect(headersFor({ method: 'DELETE' })['X-CSRF-Token']).toBe('abc123');
+    expect(headersFor({ method: 'GET' })['X-CSRF-Token']).toBeUndefined();
+    expect(headersFor({ method: 'GET' })['X-Dev-User']).toBeUndefined();
+    configureApi({ csrfToken: () => null });
+  });
+
   it('turns problem details into ApiError with code, field errors and trace id', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ title: 'Invalid', code: 'validation_failed', errors: { name: ['Required'] } }), {
       status: 400, headers: { 'Content-Type': 'application/problem+json', traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' },

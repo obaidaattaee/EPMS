@@ -47,6 +47,13 @@ internal static class IamSeeder
             }
             if (!await db.SodPolicies.AnyAsync(c)) db.SodPolicies.Add(new SodPolicy());
             if (!await db.SecurityPolicies.AnyAsync(c)) db.SecurityPolicies.Add(new SecurityPolicy());
+            // Demo tenant: the "Okta (test)" OIDC IdP brokered by the dev Keycloak realm (deploy/keycloak/realms).
+            if (tenant.Slug == "nour" && !await db.Idps.AnyAsync(c))
+                db.Idps.Add(new IdpConnection
+                {
+                    Id = Guid.CreateVersion7(), Kind = "oidc", DisplayName = "Okta (test)", KeycloakAlias = "okta-test", Status = "active",
+                    MetadataUrl = "http://localhost:8081/realms/okta-test/.well-known/openid-configuration", CreatedAt = now, UpdatedAt = now,
+                });
             await db.SaveChangesAsync(c);
 
             if (await db.Users.AnyAsync(c)) return;

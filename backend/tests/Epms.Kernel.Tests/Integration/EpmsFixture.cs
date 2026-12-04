@@ -60,6 +60,10 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             ["Epms:Files:PublicBaseUrl"] = "",
             ["Epms:Search:Url"] = "http://127.0.0.1:1",
             ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:1",
+            // BFF on a fake IdP (FakeOidcClient); plain-HTTP cookies in tests.
+            ["Epms:Oidc:Authority"] = "https://idp.test/realms/epms",
+            ["Epms:Oidc:ClientSecret"] = "test-only",
+            ["Epms:Oidc:SecureCookies"] = "false",
         };
         foreach (var (k, v) in Settings) Environment.SetEnvironmentVariable(k.Replace(":", "__"), v);
 
@@ -87,6 +91,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             s.RemoveAll<IBackgroundJobClient>();
             s.AddSingleton<IBackgroundJobClient>(Jobs);
             s.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
+            s.RemoveAll<Epms.Modules.Iam.Infrastructure.OidcClient>();
+            s.AddSingleton<Epms.Modules.Iam.Infrastructure.OidcClient, FakeOidcClient>();
         });
     }
 

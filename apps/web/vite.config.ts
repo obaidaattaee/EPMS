@@ -10,7 +10,10 @@ export default defineConfig({
     strictPort: true,
     host: true,
     allowedHosts: ['.localhost'],
-    proxy: { '/api': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false } },
+    proxy: {
+      '/api': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false },
+      '/bff': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false },
+    },
   },
   build: { sourcemap: true, chunkSizeWarningLimit: 1500 },
   test: { environment: 'jsdom', globals: true, setupFiles: ['./vitest.setup.ts'], css: false, include: ['src/**/*.test.{ts,tsx}'] },
