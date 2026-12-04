@@ -1,0 +1,61 @@
+{
+  "$comment": "Permission catalogue (M01 §5.3): module group, EN/AR label and description, allowed scopes. Later modules add keys here and in docs/srs-permission-matrix.yaml. Scope order is broadest first.",
+  "scopeLabels": {
+    "all": ["All", "الكل"],
+    "own": ["Own", "الخاصة"],
+    "own_docs": ["Own docs", "وثائقه"],
+    "asg": ["Assigned", "المُسندة"],
+    "team": ["Team", "الفريق"],
+    "aud": ["Audience", "الجمهور"],
+    "view": ["View only", "عرض فقط"],
+    "cases": ["Cases", "القضايا"],
+    "config_events": ["Config events", "أحداث الإعداد"]
+  },
+  "scopeShort": {
+    "all": ["Y", "✓"], "own": ["Own", "خاص"], "own_docs": ["Own", "خاص"], "asg": ["Asg", "مُسند"], "team": ["Team", "فريق"],
+    "aud": ["Aud", "جمهور"], "view": ["View", "عرض"], "cases": ["Cases", "قضايا"], "config_events": ["Cfg", "إعداد"]
+  },
+  "groups": [
+    { "key": "documents", "label": ["Documents", "الوثائق"] },
+    { "key": "workflow", "label": ["Approval & publishing", "الاعتماد والنشر"] },
+    { "key": "attestation", "label": ["Attestation", "الإقرارات"] },
+    { "key": "exceptions", "label": ["Exceptions", "الاستثناءات"] },
+    { "key": "compliance", "label": ["Compliance & cases", "الامتثال والقضايا"] },
+    { "key": "ai", "label": ["AI assistant", "المساعد الذكي"] },
+    { "key": "insight", "label": ["Reports & audit", "التقارير والتدقيق"] },
+    { "key": "configuration", "label": ["Configuration", "الإعدادات"] },
+    { "key": "administration", "label": ["Administration", "الإدارة"] }
+  ],
+  "permissions": [
+    { "key": "self.service", "group": "administration", "scopes": ["all"], "label": ["Use My Tasks, profile and notifications", "استخدام المهام والملف الشخصي والإشعارات"], "description": ["Basic access every signed-in user needs.", "الوصول الأساسي لكل مستخدم مسجّل."] },
+    { "key": "doc.view_published", "group": "documents", "scopes": ["all", "aud", "asg"], "label": ["View published documents", "عرض الوثائق المنشورة"], "description": ["Read published policies and procedures.", "قراءة السياسات والإجراءات المنشورة."] },
+    { "key": "doc.view_drafts", "group": "documents", "scopes": ["all", "asg", "own"], "label": ["View drafts", "عرض المسودات"], "description": ["Read drafts before publication.", "قراءة المسودات قبل النشر."] },
+    { "key": "doc.edit", "group": "documents", "scopes": ["all", "own"], "label": ["Create / edit drafts", "إنشاء المسودات وتحريرها"], "description": ["Author new documents and new versions.", "تأليف وثائق وإصدارات جديدة."] },
+    { "key": "doc.submit", "group": "documents", "scopes": ["all", "own"], "label": ["Submit for approval", "الإرسال للاعتماد"], "description": ["Send a draft into its approval workflow.", "إرسال المسودة إلى مسار الاعتماد."] },
+    { "key": "wf.review_approve", "group": "workflow", "scopes": ["all", "asg"], "label": ["Review / approve", "المراجعة والاعتماد"], "description": ["Decide review and approval tasks.", "البت في مهام المراجعة والاعتماد."] },
+    { "key": "pub.publish_retire", "group": "workflow", "scopes": ["all"], "label": ["Publish, withdraw, retire", "النشر والسحب والإيقاف"], "description": ["Make approved versions effective or retire them.", "تفعيل الإصدارات المعتمدة أو إيقافها."] },
+    { "key": "att.manage_campaigns", "group": "attestation", "scopes": ["all"], "label": ["Manage campaigns", "إدارة الحملات"], "description": ["Create and run acknowledgment campaigns.", "إنشاء حملات الإقرار وإدارتها."] },
+    { "key": "att.attest", "group": "attestation", "scopes": ["aud", "asg"], "label": ["Attest", "الإقرار"], "description": ["Acknowledge documents targeted to you.", "الإقرار بالوثائق الموجهة إليك."] },
+    { "key": "att.view_status", "group": "attestation", "scopes": ["all", "team", "own_docs", "own"], "label": ["View attestation status", "عرض حالة الإقرارات"], "description": ["See who has and hasn't acknowledged.", "معرفة من أقرّ ومن لم يُقرّ."] },
+    { "key": "exc.request", "group": "exceptions", "scopes": ["all"], "label": ["Request exception", "طلب استثناء"], "description": ["Ask for a time-boxed exception to a policy.", "طلب استثناء مؤقت من سياسة."] },
+    { "key": "exc.approve", "group": "exceptions", "scopes": ["all", "asg"], "label": ["Approve exception", "اعتماد الاستثناءات"], "description": ["Decide exception requests.", "البت في طلبات الاستثناء."] },
+    { "key": "cmp.manage_mapping", "group": "compliance", "scopes": ["all", "own_docs", "view"], "label": ["Manage frameworks and mapping", "إدارة الأطر والربط"], "description": ["Map documents to regulatory controls.", "ربط الوثائق بالضوابط التنظيمية."] },
+    { "key": "vio.report", "group": "compliance", "scopes": ["all"], "label": ["Report violation", "الإبلاغ عن مخالفة"], "description": ["Raise a policy violation, optionally anonymously.", "الإبلاغ عن مخالفة، مع إمكانية إخفاء الهوية."] },
+    { "key": "vio.manage_cases", "group": "compliance", "scopes": ["all", "asg"], "label": ["Manage violation cases", "إدارة قضايا المخالفات"], "description": ["Investigate and close violation cases.", "التحقيق في قضايا المخالفات وإغلاقها."] },
+    { "key": "ai.qa", "group": "ai", "scopes": ["all", "asg"], "label": ["Use AI assistant (Q&A)", "استخدام المساعد الذكي (أسئلة وأجوبة)"], "description": ["Ask questions answered from your documents.", "طرح أسئلة تُجاب من وثائقك."] },
+    { "key": "ai.authoring", "group": "ai", "scopes": ["all", "own"], "label": ["Use AI authoring", "استخدام التأليف الذكي"], "description": ["Draft and improve documents with AI.", "صياغة الوثائق وتحسينها بالذكاء الاصطناعي."] },
+    { "key": "rpt.view", "group": "insight", "scopes": ["all", "team", "own_docs", "cases", "own"], "label": ["View reports and dashboards", "عرض التقارير ولوحات المؤشرات"], "description": ["Open dashboards and reports.", "فتح لوحات المؤشرات والتقارير."] },
+    { "key": "evidence.export", "group": "insight", "scopes": ["all", "own"], "label": ["Export evidence packs", "تصدير حزم الأدلة"], "description": ["Export signed evidence for auditors.", "تصدير أدلة موقّعة للمدققين."] },
+    { "key": "audit.view", "group": "insight", "scopes": ["all", "config_events"], "label": ["View audit log", "عرض سجل التدقيق"], "description": ["Read the tamper-evident audit log.", "قراءة سجل التدقيق المحمي من العبث."] },
+    { "key": "audit.verify", "group": "insight", "scopes": ["all"], "label": ["Verify audit chain", "التحقق من سلسلة التدقيق"], "description": ["Check that no audit record was altered.", "التأكد من عدم تعديل أي سجل تدقيق."] },
+    { "key": "config.documents", "group": "configuration", "scopes": ["all"], "label": ["Configure templates, types, workflows, notifications", "إعداد القوالب والأنواع ومسارات العمل والإشعارات"], "description": ["Document setup for the tenant.", "إعداد الوثائق للمنشأة."] },
+    { "key": "config.org", "group": "configuration", "scopes": ["all"], "label": ["Configure users, roles, SSO, integrations, branding", "إعداد المستخدمين والأدوار والدخول الموحد والتكاملات والهوية"], "description": ["Organization setup (coarse key).", "إعداد المنظمة (صلاحية شاملة)."] },
+    { "key": "import.run", "group": "configuration", "scopes": ["all"], "label": ["Run data imports", "تشغيل استيراد البيانات"], "description": ["Use the import centre.", "استخدام مركز الاستيراد."] },
+    { "key": "users.manage", "group": "administration", "scopes": ["all"], "label": ["Manage users", "إدارة المستخدمين"], "description": ["Invite, edit, suspend users and reset MFA.", "دعوة المستخدمين وتعديلهم وإيقافهم وإعادة ضبط التحقق."] },
+    { "key": "users.import", "group": "administration", "scopes": ["all"], "label": ["Import users", "استيراد المستخدمين"], "description": ["Bulk-load users from Excel or CSV.", "تحميل المستخدمين دفعة واحدة من Excel أو CSV."] },
+    { "key": "roles.manage", "group": "administration", "scopes": ["all"], "label": ["Manage roles", "إدارة الأدوار"], "description": ["Create, edit, clone and reset roles.", "إنشاء الأدوار وتعديلها ونسخها وإعادتها."] },
+    { "key": "sod.policy.manage", "group": "administration", "scopes": ["all"], "label": ["Manage separation of duties", "إدارة فصل المهام"], "description": ["Turn the self-approval block on or off.", "تفعيل منع الاعتماد الذاتي أو إيقافه."] },
+    { "key": "security.manage", "group": "administration", "scopes": ["all"], "label": ["Manage security policy", "إدارة سياسة الأمان"], "description": ["Identity providers, MFA, sessions and IP allow-list.", "مزودو الهوية والتحقق الثنائي والجلسات وقائمة عناوين IP."] },
+    { "key": "operator_access.approve", "group": "administration", "scopes": ["all"], "label": ["Approve operator access (TEN-09)", "اعتماد وصول المشغّل"], "description": ["Allow platform staff into tenant data.", "السماح لفريق المنصة بالوصول إلى بيانات المنشأة."] }
+  ]
+}

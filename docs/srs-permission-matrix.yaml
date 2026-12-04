@@ -1,0 +1,108 @@
+# Transcription of docs/00-SRS.md §10 "Roles and permission matrix" (cell by cell).
+# Tests compare packages/permissions/role-templates.json and the seeded tenant roles (GET /api/v1/iam/roles)
+# against this file. Change it only when SRS §10 changes.
+
+roles: [tenant_admin, policy_admin, compliance, author, approver, manager, employee, auditor, investigator, external]
+
+# SRS cell text → EPMS scope. "–" means the permission is not granted.
+cells:
+  "Y": all
+  "Y (read-only)": all        # read-only is enforced by the drafts screen (M03/M04), not by scope
+  Own: own
+  Own docs: own_docs
+  Own docs (map): own_docs
+  Asg: asg
+  Asg (own docs): asg         # approval of exceptions on own documents arrives as assigned tasks (M14)
+  Asg docs: asg
+  Team: team
+  Aud: aud
+  View: view
+  Cases: cases
+  Config events: config_events
+
+matrix:
+  - srs: View published documents
+    key: doc.view_published
+    cells: ["–", "Y", "Y", "Y", "Y", "Y", "Aud", "Y", "–", "Asg"]
+  - srs: View drafts
+    key: doc.view_drafts
+    cells: ["–", "Y", "Y", "Own", "Asg", "–", "–", "Y (read-only)", "–", "–"]
+  - srs: Create / edit drafts
+    key: doc.edit
+    cells: ["–", "Y", "Y", "Own", "–", "–", "–", "–", "–", "–"]
+  - srs: Submit for approval
+    key: doc.submit
+    cells: ["–", "Y", "Y", "Own", "–", "–", "–", "–", "–", "–"]
+  - srs: Review / approve
+    key: wf.review_approve
+    cells: ["–", "–", "Asg", "–", "Asg", "–", "–", "–", "–", "–"]
+  - srs: Publish, withdraw, retire
+    key: pub.publish_retire
+    cells: ["–", "Y", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - srs: Manage campaigns
+    key: att.manage_campaigns
+    cells: ["–", "Y", "Y", "–", "–", "–", "–", "–", "–", "–"]
+  - srs: Attest
+    key: att.attest
+    cells: ["–", "Aud", "Aud", "Aud", "Aud", "Aud", "Aud", "–", "Aud", "Asg"]
+  - srs: View attestation status
+    key: att.view_status
+    cells: ["–", "Y", "Y", "Own docs", "–", "Team", "Own", "Y", "–", "Own"]
+  - srs: Request exception
+    key: exc.request
+    cells: ["–", "Y", "Y", "Y", "Y", "Y", "Y", "–", "–", "–"]
+  - srs: Approve exception
+    key: exc.approve
+    cells: ["–", "–", "Asg", "Asg (own docs)", "Asg", "–", "–", "–", "–", "–"]
+  - srs: Manage frameworks and mapping
+    key: cmp.manage_mapping
+    cells: ["–", "–", "Y", "Own docs (map)", "–", "–", "–", "View", "–", "–"]
+  - srs: Report violation
+    key: vio.report
+    cells: ["–", "Y", "Y", "Y", "Y", "Y", "Y", "–", "–", "Y"]
+  - srs: Manage violation cases
+    key: vio.manage_cases
+    cells: ["–", "–", "–", "–", "–", "–", "–", "–", "Asg", "–"]
+  - srs: Use AI assistant (Q&A)
+    key: ai.qa
+    cells: ["–", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Asg docs"]
+  - srs: Use AI authoring
+    key: ai.authoring
+    cells: ["–", "Y", "Y", "Own", "–", "–", "–", "–", "–", "–"]
+  - srs: View reports and dashboards
+    key: rpt.view
+    cells: ["–", "Y", "Y", "Own docs", "–", "Team", "Own", "Y", "Cases", "–"]
+  - srs: Export evidence packs
+    key: evidence.export
+    cells: ["–", "Y", "Y", "–", "–", "–", "Own", "Y", "–", "–"]
+  - srs: View audit log
+    key: audit.view
+    cells: ["Config events", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]
+  - srs: Configure templates, types, workflows, notifications
+    key: config.documents
+    cells: ["–", "Y", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - srs: Configure users, roles, SSO, integrations, branding
+    key: config.org
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - srs: Approve operator access (TEN-09)
+    key: operator_access.approve
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+
+# Keys EPMS adds on top of SRS §10 (granular admin keys, base self-service, kernel keys). Same notation.
+extensions:
+  - key: self.service           # every signed-in user: My Tasks, Profile, Notifications
+    cells: ["Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y"]
+  - key: users.manage           # split out of config.org (M01 §5.3)
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: users.import
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: roles.manage
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: sod.policy.manage
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: security.manage
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: import.run             # M00 import centre
+    cells: ["Y", "Y", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: audit.verify           # M00 audit chain verify
+    cells: ["–", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]
