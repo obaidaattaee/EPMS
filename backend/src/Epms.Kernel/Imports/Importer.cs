@@ -1,0 +1,75 @@
+using System.Globalization;
+using System.Net.Mail;
+
+namespace Epms.Kernel.Imports;
+
+public enum ImportFieldType { Text, Integer, Decimal, Date, Boolean, Email }
+
+public sealed record ImportField(
+    string Key, string LabelEn, string LabelAr, bool Required, ImportFieldType Type = ImportFieldType.Text,
+    string? Example = null, int MaxLength = 500);
+
+public sealed record ImportSchema(IReadOnlyList<ImportField> Fields);
+
+/// <summary>One data row after column mapping: field key → raw cell text.</summary>
+public sealed class ImportRow(int rowNo, IReadOnlyDictionary<string, string?> values)
+{
+    public int RowNo { get; } = rowNo;
+    public IReadOnlyDictionary<string, string?> Values { get; } = values;
+    public string? Get(string key) => Values.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
+}
+
+public sealed record RowError(string? Column, string Code, string MessageEn, string MessageAr);
+
+public enum RowOutcome { Create, Update, Unchanged }
+
+public sealed record ImportApplyResult(int Created, int Updated, int Unchanged);
+
+/// <summary>
+/// Extension point every data-owning module implements (SDC-24). The kernel handles files, mapping,
+/// type checks, dry run, chunking, resume, error files and history.
+/// </summary>
+public interface IImporter
+{
+    string Key { get; }
+    string LabelEn { get; }
+    string LabelAr { get; }
+    /// <summary>Permission key needed to run this importer (never a role).</summary>
+    string Permission { get; }
+    ImportSchema Schema { get; }
+
+    /// <summary>Business validation beyond required/type checks. Must not write.</summary>
+    IReadOnlyList<RowError> Validate(ImportRow row);
+
+    /// <summary>Stable natural key used for idempotent re-runs (e.g. a code or an email).</summary>
+    string NaturalKey(ImportRow row);
+
+    /// <summary>Classifies valid rows against current data, keyed by natural key. Must not write.</summary>
+    Task<IReadOnlyDictionary<string, RowOutcome>> ClassifyAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct);
+
+    /// <summary>Upserts one chunk inside the caller's transaction. Must be idempotent by natural key.</summary>
+    Task<ImportApplyResult> ApplyAsync(IReadOnlyList<ImportRow> chunk, CancellationToken ct);
+}
+
+internal static class FieldChecks
+{
+    public static RowError? Check(ImportField f, string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return f.Required ? new RowError(f.Key, "required", $"{f.LabelEn} is required.", $"{f.LabelAr} مطلوب.") : null;
+        var v = raw.Trim();
+        if (v.Length > f.MaxLength)
+            return new RowError(f.Key, "too_long", $"{f.LabelEn} is longer than {f.MaxLength} characters.", $"{f.LabelAr} أطول من {f.MaxLength} حرفًا.");
+        var ok = f.Type switch
+        {
+            ImportFieldType.Integer => long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
+            ImportFieldType.Decimal => decimal.TryParse(v, NumberStyles.Number, CultureInfo.InvariantCulture, out _),
+            ImportFieldType.Date => DateOnly.TryParse(v, CultureInfo.InvariantCulture, out _),
+            ImportFieldType.Boolean => v.ToLowerInvariant() is "true" or "false" or "yes" or "no" or "1" or "0" or "نعم" or "لا",
+            ImportFieldType.Email => MailAddress.TryCreate(v, out var m) && m.Address == v,
+            _ => true,
+        };
+        return ok ? null : new RowError(f.Key, "invalid_" + f.Type.ToString().ToLowerInvariant(),
+            $"{f.LabelEn} has an invalid value.", $"قيمة {f.LabelAr} غير صحيحة.");
+    }
+}

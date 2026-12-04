@@ -2,3 +2,21 @@
 .DS_Store
 Thumbs.db
 .playwright-mcp/
+
+# Build output
+bin/
+obj/
+node_modules/
+dist/
+.turbo/
+coverage/
+TestResults/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Local env / secrets (commit only *.example)
+.env
+.env.*
+!.env.example
+deploy/compose/.env

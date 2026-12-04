@@ -1,0 +1,168 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Headers;
+using Epms.Host;
+using Epms.Kernel.Events;
+using Epms.Kernel.Files;
+using Epms.Kernel.Modules;
+using Epms.Kernel.Tenancy;
+using Epms.Kernel.Time;
+using Hangfire;
+using Hangfire.Common;
+using Hangfire.States;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Testcontainers.PostgreSql;
+using Testcontainers.Redis;
+
+namespace Epms.Kernel.Tests.Integration;
+
+/// <summary>Boots the real host against throwaway Postgres + Valkey containers, migrated and seeded.</summary>
+public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private const string SuperPassword = "test-super";
+    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("postgres:17-alpine")
+        .WithDatabase("epms").WithUsername("postgres").WithPassword(SuperPassword).Build();
+    private readonly RedisContainer _redis = new RedisBuilder("valkey/valkey:8-alpine").Build();
+
+    public MutableClock Clock { get; } = new();
+    public InMemoryObjectStore Store { get; } = new();
+    public CapturingJobClient Jobs { get; } = new();
+    public IReadOnlyDictionary<string, string?> Settings { get; private set; } = new Dictionary<string, string?>();
+
+    public string SuperConnectionString => _pg.GetConnectionString();
+    public string AppConnectionString => Role("epms_app", "test-app");
+    public string MigratorConnectionString => Role("epms_migrator", "test-migrator");
+    public TenantInfo Nour { get; private set; } = null!;
+    public TenantInfo TestB { get; private set; } = null!;
+
+    private string Role(string user, string pw) =>
+        new NpgsqlConnectionStringBuilder(_pg.GetConnectionString()) { Username = user, Password = pw }.ConnectionString;
+
+    public async ValueTask InitializeAsync()
+    {
+        await Task.WhenAll(_pg.StartAsync(), _redis.StartAsync());
+        Settings = new Dictionary<string, string?>
+        {
+            ["EPMS_ROLE"] = "api",
+            ["ConnectionStrings:App"] = AppConnectionString,
+            ["ConnectionStrings:Resolver"] = Role("epms_resolver", "test-resolver"),
+            ["ConnectionStrings:Migrator"] = MigratorConnectionString,
+            ["ConnectionStrings:Admin"] = SuperConnectionString,
+            ["ConnectionStrings:Valkey"] = _redis.GetConnectionString(),
+            ["Epms:DevAuth"] = "true",
+            ["Epms:Crypto:MasterKey"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 1)).ToArray()),
+            ["Epms:Crypto:UrlSigningKey"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 7)).ToArray()),
+            ["Epms:Files:PublicBaseUrl"] = "",
+            ["Epms:Search:Url"] = "http://127.0.0.1:1",
+            ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:1",
+        };
+        foreach (var (k, v) in Settings) Environment.SetEnvironmentVariable(k.Replace(":", "__"), v);
+
+        var modules = Services.GetRequiredService<IReadOnlyList<IModule>>();
+        var config = Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        await HostCommands.MigrateAsync(config, modules, NullLogger.Instance, CancellationToken.None);
+        await HostCommands.SeedAsync(Services, config, modules, NullLogger.Instance, CancellationToken.None);
+        var dir = Services.GetRequiredService<ITenantDirectoryReader>();
+        Nour = (await dir.FindBySlugAsync("nour", CancellationToken.None))!;
+        TestB = (await dir.FindBySlugAsync("test-b", CancellationToken.None))!;
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        foreach (var (k, v) in Settings) builder.UseSetting(k, v);
+        builder.ConfigureServices(s =>
+        {
+            s.RemoveAll<IClock>();
+            s.AddSingleton<IClock>(Clock);
+            s.RemoveAll<IObjectStore>();
+            s.AddSingleton<IObjectStore>(Store);
+            s.RemoveAll<IMalwareScanner>();
+            s.AddSingleton<IMalwareScanner, EicarScanner>();
+            s.RemoveAll<IBackgroundJobClient>();
+            s.AddSingleton<IBackgroundJobClient>(Jobs);
+        });
+    }
+
+    /// <summary>HTTP client for a tenant host with a dev identity.</summary>
+    public HttpClient Client(string tenant = "nour", string? user = "u06", string? roles = null, string? org = null, string? lang = null)
+    {
+        var c = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"http://{tenant}.localhost"), AllowAutoRedirect = false });
+        if (user is not null) c.DefaultRequestHeaders.Add("X-Dev-User", user);
+        if (roles is not null) c.DefaultRequestHeaders.Add("X-Dev-Roles", roles);
+        if (org is not null) c.DefaultRequestHeaders.Add("X-Dev-Org", org);
+        if (lang is not null) c.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(lang));
+        return c;
+    }
+
+    public Task<AsyncServiceScope> TenantScope(TenantInfo t) =>
+        Services.GetRequiredService<ITenantScopeFactory>().CreateAsync(t.Id, "test", CancellationToken.None);
+
+    /// <summary>Runs every captured background job (as the worker would), repeating until the queue is empty.</summary>
+    public async Task DrainJobsAsync()
+    {
+        for (var guard = 0; guard < 1000 && Jobs.Pending.TryDequeue(out var job); guard++)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            var target = scope.ServiceProvider.GetRequiredService(job.Type);
+            await (Task)job.Method.Invoke(target, job.Args.ToArray())!;
+        }
+    }
+
+    public async Task<long> ScalarAsync(string sql, Guid? tenant = null, string? cs = null)
+    {
+        await using var conn = new NpgsqlConnection(cs ?? SuperConnectionString);
+        await conn.OpenAsync();
+        if (tenant is not null)
+        {
+            await using var set = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenant}', false)", conn);
+            await set.ExecuteNonQueryAsync();
+        }
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync());
+    }
+
+    public new async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _pg.DisposeAsync();
+        await _redis.DisposeAsync();
+    }
+}
+
+[CollectionDefinition("epms")]
+public sealed class EpmsCollection : ICollectionFixture<EpmsFixture>;
+
+public sealed class MutableClock : IClock
+{
+    public TimeSpan Offset { get; set; }
+    public DateTimeOffset UtcNow => DateTimeOffset.UtcNow + Offset;
+}
+
+public sealed class InMemoryObjectStore : IObjectStore
+{
+    public ConcurrentDictionary<string, byte[]> Objects { get; } = new();
+    public Task PutAsync(string key, byte[] content, CancellationToken ct) { Objects[key] = content; return Task.CompletedTask; }
+    public Task<byte[]?> GetAsync(string key, CancellationToken ct) => Task.FromResult(Objects.TryGetValue(key, out var v) ? v : null);
+    public Task DeleteAsync(string key, CancellationToken ct) { Objects.TryRemove(key, out _); return Task.CompletedTask; }
+}
+
+/// <summary>Flags the standard EICAR test string like ClamAV does.</summary>
+public sealed class EicarScanner : IMalwareScanner
+{
+    public const string Eicar = @"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+    public Task<ScanResult> ScanAsync(byte[] content, CancellationToken ct) =>
+        Task.FromResult(System.Text.Encoding.ASCII.GetString(content).Contains(Eicar) ? new ScanResult(false, "Eicar-Signature") : new ScanResult(true, null));
+}
+
+/// <summary>Captures Hangfire jobs so tests run them deterministically (the worker isn't started in tests).</summary>
+public sealed class CapturingJobClient : IBackgroundJobClient
+{
+    public ConcurrentQueue<Job> Pending { get; } = new();
+    public string Create(Job job, IState state) { Pending.Enqueue(job); return Guid.NewGuid().ToString(); }
+    public bool ChangeState(string jobId, IState state, string expectedState) => true;
+}
