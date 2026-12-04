@@ -1,0 +1,67 @@
+{
+  "durations": [
+    147,
+    131,
+    239,
+    158,
+    150,
+    150,
+    150,
+    173,
+    120,
+    165
+  ],
+  "music": "audio/music-en.wav",
+  "voice": [
+    {
+      "file": "vo/en/01.wav",
+      "from": 10,
+      "frames": 111
+    },
+    {
+      "file": "vo/en/02.wav",
+      "from": 12,
+      "frames": 93
+    },
+    {
+      "file": "vo/en/03.wav",
+      "from": 16,
+      "frames": 197
+    },
+    {
+      "file": "vo/en/04.wav",
+      "from": 16,
+      "frames": 116
+    },
+    {
+      "file": "vo/en/05.wav",
+      "from": 16,
+      "frames": 100
+    },
+    {
+      "file": "vo/en/06.wav",
+      "from": 16,
+      "frames": 93
+    },
+    {
+      "file": "vo/en/07.wav",
+      "from": 16,
+      "frames": 93
+    },
+    {
+      "file": "vo/en/08.wav",
+      "from": 18,
+      "frames": 129
+    },
+    {
+      "file": "vo/en/09.wav",
+      "from": 14,
+      "frames": 65
+    },
+    {
+      "file": "vo/en/10.wav",
+      "from": 18,
+      "frames": 77
+    }
+  ]
+}

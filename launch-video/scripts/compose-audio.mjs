@@ -1,21 +1,28 @@
 // Original soundtrack for EpmsLaunchPro, synthesised from scratch (no samples, no licence needed).
 // Writes public/audio/music.wav, whoosh.wav and impact.wav.
-// usage: node scripts/compose-audio.mjs
-import { writeFileSync, mkdirSync } from "node:fs";
+// usage: node scripts/compose-audio.mjs [en|ar]
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const SR = 44100;
 const OUT = new URL("../public/audio/", import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
-// Scene timing (seconds) — mirrors src/pro/EpmsLaunchPro.tsx at 30 fps.
+// Scene timing (seconds). With a language argument it follows src/pro/timing/<lang>.json
+// (stretched to the voiceover); without one it uses the default scene lengths.
+const LANG = process.argv[2];
+const durations = LANG
+  ? JSON.parse(readFileSync(new URL(`../src/pro/timing/${LANG}.json`, import.meta.url))).durations
+  : [120, 90, 180, 150, 150, 150, 150, 165, 120, 165];
+const starts = durations.map((_, i) => durations.slice(0, i).reduce((x, y) => x + y, 0) - 14 * i);
 const T = {
-  logo: 106 / 30,
-  hero: 182 / 30,
-  author: 348 / 30,
-  analytics: 1043 / 30,
-  close: 1149 / 30,
-  end: 1314 / 30,
+  logo: starts[1] / 30,
+  hero: starts[2] / 30,
+  author: starts[3] / 30,
+  analytics: starts[8] / 30,
+  close: starts[9] / 30,
+  end: (durations.reduce((x, y) => x + y, 0) - 14 * 9) / 30,
 };
+const MUSIC_FILE = LANG ? `music-${LANG}.wav` : "music.wav";
 
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 let seed = 12345;
@@ -284,11 +291,13 @@ for (let c = 0; c < 2; c++) {
     mix[c][s] = Math.tanh(v * 1.3) / 1.3;
   }
 }
-writeWav("music.wav", mix);
+writeWav(MUSIC_FILE, mix);
 
 /* ============================================================
    SFX
    ============================================================ */
+// Fixed seed so the effects are identical whatever the music length.
+seed = 777;
 // Whoosh: filtered noise, peak at 0.45 s, panning left → right.
 {
   const len = 1.0, b = buf(len), n = b[0].length;

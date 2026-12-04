@@ -1,7 +1,9 @@
+import React from "react";
 import { Audio } from "@remotion/media";
-import { staticFile, Track } from "remotion";
+import { CalculateMetadataFunction, interpolate, staticFile, Track } from "remotion";
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
+import { AR, CopyContext, EN, SceneLength, type Lang } from "./copy";
 import {
   ProAnalytics,
   ProAssistant,
@@ -12,102 +14,116 @@ import {
   ProLogo,
   ProOpen,
 } from "./scenes";
+import enTiming from "./timing/en.json";
+import arTiming from "./timing/ar.json";
 
-// Scenes: 120+90+180+150+150+150+150+165+120+165 = 1440 frames.
-// Nine 14-frame crossfades overlap: 1440 - 126 = 1314 frames (43.8 s at 30 fps).
-const T = () => (
-  <TransitionSeries.Transition presentation={fade()} timing={linearTiming({ durationInFrames: 14 })} />
-);
+// Scene lengths and voiceover placement come from timing/<lang>.json, which
+// scripts/split-voiceover.mjs rewrites from the recorded narration.
+type VoiceLine = { file: string; from: number; frames: number };
+type Timing = { durations: number[]; music: string; voice: VoiceLine[] | null };
+const TIMINGS: Record<Lang, Timing> = { en: enTiming as Timing, ar: arTiming as Timing };
 
-export const EpmsLaunchPro: React.FC = () => {
+const FADE = 14;
+const SCENES = [
+  "Opening",
+  "Logo",
+  "Hero",
+  "Author",
+  "Approve",
+  "Prove",
+  "Bilingual",
+  "Assistant",
+  "Analytics",
+  "Close",
+] as const;
+
+/** Global start frame of each scene, accounting for crossfade overlaps. */
+const sceneStarts = (d: number[]) => d.map((_, i) => d.slice(0, i).reduce((a, b) => a + b, 0) - FADE * i);
+const totalFrames = (d: number[]) => d.reduce((a, b) => a + b, 0) - FADE * (d.length - 1);
+
+export type ProProps = { lang: Lang };
+
+export const calculateProMetadata: CalculateMetadataFunction<ProProps> = ({ props }) => ({
+  durationInFrames: totalFrames(TIMINGS[props.lang].durations),
+});
+
+const sceneFor = (i: number) => {
+  switch (i) {
+    case 0:
+      return <ProOpen />;
+    case 1:
+      return <ProLogo />;
+    case 2:
+      return <ProHero />;
+    case 3:
+      return <ProFeature which={0} />;
+    case 4:
+      return <ProFeature which={1} />;
+    case 5:
+      return <ProFeature which={2} />;
+    case 6:
+      return <ProBilingual />;
+    case 7:
+      return <ProAssistant />;
+    case 8:
+      return <ProAnalytics />;
+    default:
+      return <ProClose />;
+  }
+};
+
+export const EpmsLaunchPro: React.FC<ProProps> = ({ lang }) => {
+  const timing = TIMINGS[lang];
+  const d = timing.durations;
+  const starts = sceneStarts(d);
+  const voice = timing.voice;
+  // Absolute voice windows, used to duck the music under the narration.
+  const windows = (voice ?? []).map((v, i) => [starts[i] + v.from, starts[i] + v.from + v.frames]);
+  const musicVolume = (f: number) => {
+    if (!voice) return 0.9;
+    let duck = 0;
+    for (const [a, b] of windows) {
+      duck = Math.max(duck, interpolate(f, [a - 8, a, b, b + 12], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
+    }
+    // Music bed sits low under the narration and lifts in the gaps.
+    return 0.42 - 0.27 * duck;
+  };
   return (
-    <>
-    <TransitionSeries name="EPMS launch (Pro)">
-      <TransitionSeries.Sequence name="Opening" durationInFrames={120}>
-        <ProOpen />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Logo" durationInFrames={90}>
-        <ProLogo />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Hero" durationInFrames={180}>
-        <ProHero />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Author" durationInFrames={150}>
-        <ProFeature
-          index="01"
-          kicker="Author"
-          title="Write with AI beside you."
-          text="Templates, co-authoring and suggested clauses, mapped to controls as you write."
-          src="screens/editor.png"
-          label="EPMS · Editor"
-          side="right"
-          pan={0.25}
-        />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Approve" durationInFrames={150}>
-        <ProFeature
-          index="02"
-          kicker="Approve"
-          title="Decide in seconds."
-          text="Clear change summaries, SLA tracking and decisions sealed to the version."
-          src="screens/approval.png"
-          label="EPMS · Approval"
-          side="left"
-          pan={0.1}
-        />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Prove" durationInFrames={150}>
-        <ProFeature
-          index="03"
-          kicker="Prove"
-          title="Show coverage, not promises."
-          text="Map every clause to framework controls and close the gaps you can see."
-          src="screens/coverage.png"
-          label="EPMS · Coverage"
-          side="right"
-          pan={0}
-        />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Bilingual" durationInFrames={150}>
-        <ProBilingual />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Assistant" durationInFrames={165}>
-        <ProAssistant />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Analytics" durationInFrames={120}>
-        <ProAnalytics />
-      </TransitionSeries.Sequence>
-      {T()}
-      <TransitionSeries.Sequence name="Close" durationInFrames={165}>
-        <ProClose />
-      </TransitionSeries.Sequence>
-    </TransitionSeries>
-    {/* Original soundtrack: generated by scripts/compose-audio.mjs */}
-    <Track name="Music">
-      <Audio name="Soundtrack" src={staticFile("audio/music.wav")} volume={0.9} />
-    </Track>
-    {/* Whoosh peaks 13 frames in, so each starts 6 frames before its crossfade begins. */}
-    <Track name="Whooshes">
-      <Audio name="Whoosh to hero" src={staticFile("audio/whoosh.wav")} from={176} volume={0.32} />
-      <Audio name="Whoosh to author" src={staticFile("audio/whoosh.wav")} from={342} volume={0.32} />
-      <Audio name="Whoosh to approve" src={staticFile("audio/whoosh.wav")} from={478} volume={0.32} />
-      <Audio name="Whoosh to prove" src={staticFile("audio/whoosh.wav")} from={614} volume={0.32} />
-      <Audio name="Whoosh to bilingual" src={staticFile("audio/whoosh.wav")} from={750} volume={0.32} />
-      <Audio name="Whoosh to assistant" src={staticFile("audio/whoosh.wav")} from={886} volume={0.32} />
-    </Track>
-    <Track name="Impacts">
-      <Audio name="Logo impact" src={staticFile("audio/impact.wav")} from={106} volume={0.75} />
-      <Audio name="Analytics impact" src={staticFile("audio/impact.wav")} from={1043} volume={0.5} />
-      <Audio name="Close impact" src={staticFile("audio/impact.wav")} from={1149} volume={0.4} />
-    </Track>
-    </>
+    <CopyContext.Provider value={lang === "ar" ? AR : EN}>
+      <TransitionSeries name={`EPMS launch (${lang.toUpperCase()})`}>
+        {SCENES.map((name, i) => (
+          <React.Fragment key={name}>
+            {i > 0 ? (
+              <TransitionSeries.Transition presentation={fade()} timing={linearTiming({ durationInFrames: FADE })} />
+            ) : null}
+            <TransitionSeries.Sequence name={name} durationInFrames={d[i]}>
+              <SceneLength.Provider value={d[i]}>{sceneFor(i)}</SceneLength.Provider>
+            </TransitionSeries.Sequence>
+          </React.Fragment>
+        ))}
+      </TransitionSeries>
+      {/* Original soundtrack: generated by scripts/compose-audio.mjs */}
+      <Track name="Music">
+        <Audio name="Soundtrack" src={staticFile(timing.music)} volume={musicVolume} />
+      </Track>
+      {voice ? (
+        <Track name="Voiceover">
+          {voice.map((v, i) => (
+            <Audio key={v.file} name={`VO ${SCENES[i]}`} src={staticFile(v.file)} from={starts[i] + v.from} volume={0.92} />
+          ))}
+        </Track>
+      ) : null}
+      {/* Whoosh peaks 13 frames in, so each starts 6 frames before its crossfade. */}
+      <Track name="Whooshes">
+        {[2, 3, 4, 5, 6, 7].map((i) => (
+          <Audio key={i} name={`Whoosh to ${SCENES[i]}`} src={staticFile("audio/whoosh.wav")} from={starts[i] - 6} volume={voice ? 0.22 : 0.32} />
+        ))}
+      </Track>
+      <Track name="Impacts">
+        <Audio name="Logo impact" src={staticFile("audio/impact.wav")} from={starts[1]} volume={voice ? 0.5 : 0.75} />
+        <Audio name="Analytics impact" src={staticFile("audio/impact.wav")} from={starts[8]} volume={voice ? 0.32 : 0.5} />
+        <Audio name="Close impact" src={staticFile("audio/impact.wav")} from={starts[9]} volume={voice ? 0.28 : 0.4} />
+      </Track>
+    </CopyContext.Provider>
   );
 };

@@ -6,11 +6,11 @@ import {
   interpolate,
   staticFile,
   useCurrentFrame,
-  useVideoConfig,
 } from "remotion";
 import { loadFont as loadInterTight } from "@remotion/google-fonts/InterTight";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { loadFont as loadPlex } from "@remotion/google-fonts/IBMPlexSansArabic";
+import { useCopy, useSceneLength } from "./copy";
 
 export const display = loadInterTight("normal", {
   weights: ["500", "600", "700", "800"],
@@ -21,7 +21,7 @@ export const body = loadInter("normal", {
   subsets: ["latin"],
 }).fontFamily;
 export const arabic = loadPlex("normal", {
-  weights: ["500", "700"],
+  weights: ["400", "500", "600", "700"],
   subsets: ["arabic"],
 }).fontFamily;
 
@@ -54,7 +54,7 @@ export const Stage: React.FC<{
   lightX?: number;
 }> = ({ children, light = P.navyGlow, lightX = 50 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const durationInFrames = useSceneLength();
   const drift = interpolate(frame, [0, durationInFrames], [-4, 4]);
   return (
     <AbsoluteFill style={{ background: P.ink, overflow: "hidden" }}>
@@ -87,7 +87,7 @@ export const Camera: React.FC<{
   to?: number;
 }> = ({ children, from = 1, to = 1.05 }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const durationInFrames = useSceneLength();
   return (
     <AbsoluteFill
       style={{
@@ -154,22 +154,36 @@ export const Hairline: React.FC<{ delay: number; width: number }> = ({
 export const Kicker: React.FC<{ children: React.ReactNode; delay: number }> = ({
   children,
   delay,
-}) => (
-  <FadeUp delay={delay} y={12}>
-    <div
-      style={{
-        fontFamily: body,
-        fontSize: 22,
-        fontWeight: 600,
-        letterSpacing: 7,
-        textTransform: "uppercase",
-        color: P.gold,
-      }}
-    >
-      {children}
-    </div>
-  </FadeUp>
-);
+}) => {
+  const rtl = useCopy().dir === "rtl";
+  return (
+    <FadeUp delay={delay} y={12}>
+      <div
+        style={{
+          fontFamily: rtl ? `${arabic}, ${body}` : body,
+          fontSize: rtl ? 30 : 22,
+          fontWeight: rtl ? 700 : 600,
+          letterSpacing: rtl ? 0 : 7,
+          textTransform: "uppercase",
+          color: P.gold,
+        }}
+      >
+        {children}
+      </div>
+    </FadeUp>
+  );
+};
+
+/** Headline style for the current language. */
+export const useH1 = (): React.CSSProperties => {
+  const rtl = useCopy().dir === "rtl";
+  return rtl
+    ? { fontFamily: `${arabic}, ${display}`, fontWeight: 700, color: P.text, letterSpacing: 0, lineHeight: 1.3 }
+    : { fontFamily: display, fontWeight: 700, color: P.text, letterSpacing: "-0.035em", lineHeight: 1.02 };
+};
+
+/** Body-copy font for the current language. */
+export const useBody = () => (useCopy().dir === "rtl" ? `${arabic}, ${body}` : body);
 
 /** EPMS shield mark with a drawn check. */
 export const Mark: React.FC<{ size: number; delay?: number }> = ({
@@ -230,6 +244,7 @@ export const Window: React.FC<{
       }}
     >
       <div
+        dir="ltr"
         style={{
           height: 44,
           display: "flex",
@@ -248,7 +263,7 @@ export const Window: React.FC<{
             margin: "0 auto",
             padding: "5px 60px",
             borderRadius: 8,
-            fontFamily: body,
+            fontFamily: `${body}, ${arabic}`,
             fontSize: 15,
             color: dark ? "#8EA5D6" : "#64748B",
             background: dark ? "#0B1328" : "#F7F9FC",

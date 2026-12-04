@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { useCopy, useSceneLength, type Feature } from "./copy";
 import {
   Camera,
   FadeUp,
@@ -16,39 +17,46 @@ import {
   display,
   ease,
   easeInOut,
+  useBody,
+  useH1,
 } from "./kit";
 
 const cl = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-const H1: React.CSSProperties = {
-  fontFamily: display,
-  fontWeight: 700,
-  color: P.text,
-  letterSpacing: "-0.035em",
-  lineHeight: 1.02,
+/** Reveal text progressively: by character for Latin, by word for Arabic (keeps letters joined). */
+const typed = (text: string, p: number, rtl: boolean) => {
+  if (!rtl) return text.slice(0, Math.round(p * text.length));
+  const words = text.split(" ");
+  return words.slice(0, Math.round(p * words.length)).join(" ");
 };
 
 /* 1 ─ Opening statement ─────────────────────────────────────────── */
 export const ProOpen: React.FC = () => {
   const frame = useCurrentFrame();
-  const dim = interpolate(frame, [62, 78], [1, 0.28], cl);
+  const durationInFrames = useSceneLength();
+  const c = useCopy();
+  const H1 = useH1();
+  // Final line lands at ~58% of the scene so it stretches with the voiceover.
+  const last = Math.round(durationInFrames * 0.58);
+  const dim = interpolate(frame, [last - 8, last + 8], [1, 0.28], cl);
+  const size = c.dir === "rtl" ? 120 : 132;
   return (
     <Stage light={P.navy}>
       <Camera to={1.06}>
-        <AbsoluteFill style={{ justifyContent: "center", paddingLeft: 220 }}>
+        <AbsoluteFill dir={c.dir} style={{ justifyContent: "center", paddingInlineStart: 220 }}>
           <div style={{ opacity: dim }}>
-            <MaskLine delay={6} style={{ ...H1, fontSize: 132 }}>
-              Every policy.
+            <MaskLine delay={6} style={{ ...H1, fontSize: size }}>
+              {c.open[0]}
             </MaskLine>
-            <MaskLine delay={18} style={{ ...H1, fontSize: 132 }}>
-              Every approval.
+            <MaskLine delay={Math.round(last * 0.27)} style={{ ...H1, fontSize: size }}>
+              {c.open[1]}
             </MaskLine>
-            <MaskLine delay={30} style={{ ...H1, fontSize: 132 }}>
-              Every signature.
+            <MaskLine delay={Math.round(last * 0.5)} style={{ ...H1, fontSize: size }}>
+              {c.open[2]}
             </MaskLine>
           </div>
-          <MaskLine delay={70} style={{ ...H1, fontSize: 132, color: P.gold }}>
-            One system of record.
+          <MaskLine delay={last} style={{ ...H1, fontSize: size, color: P.gold }}>
+            {c.open[3]}
           </MaskLine>
         </AbsoluteFill>
       </Camera>
@@ -59,13 +67,15 @@ export const ProOpen: React.FC = () => {
 /* 2 ─ Logo lockup ───────────────────────────────────────────────── */
 export const ProLogo: React.FC = () => {
   const frame = useCurrentFrame();
+  const c = useCopy();
+  const rtl = c.dir === "rtl";
   const markIn = interpolate(frame, [0, 26], [0, 1], { ...cl, easing: ease });
   const spacing = interpolate(frame, [10, 60], [60, 22], { ...cl, easing: ease });
   return (
     <Stage light={P.navyGlow}>
       <Camera to={1.04}>
         <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 48 }}>
+          <div dir="ltr" style={{ display: "flex", alignItems: "center", gap: 48 }}>
             <div
               style={{
                 opacity: markIn,
@@ -93,16 +103,17 @@ export const ProLogo: React.FC = () => {
           </div>
           <FadeUp delay={42} style={{ marginTop: 30 }}>
             <div
+              dir={c.dir}
               style={{
-                fontFamily: body,
-                fontSize: 36,
+                fontFamily: rtl ? `${arabic}, ${body}` : body,
+                fontSize: rtl ? 44 : 36,
                 fontWeight: 500,
                 color: P.muted,
-                letterSpacing: 10,
+                letterSpacing: rtl ? 0 : 10,
                 textTransform: "uppercase",
               }}
             >
-              Enterprise Policy Management
+              {c.logoSub}
             </div>
           </FadeUp>
         </AbsoluteFill>
@@ -115,14 +126,17 @@ export const ProLogo: React.FC = () => {
 export const ProHero: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const durationInFrames = useSceneLength();
+  const c = useCopy();
+  const H1 = useH1();
   const t = interpolate(frame, [0, 3 * fps], [0, 1], { ...cl, easing: easeInOut });
-  const pan = interpolate(frame, [3 * fps, 6 * fps], [0, 0.35], { ...cl, easing: easeInOut });
+  const pan = interpolate(frame, [3 * fps, durationInFrames], [0, 0.35], { ...cl, easing: easeInOut });
   return (
     <Stage light={P.navyGlow}>
-      <AbsoluteFill style={{ alignItems: "center", paddingTop: 90 }}>
-        <Kicker delay={4}>Introducing EPMS</Kicker>
+      <AbsoluteFill dir={c.dir} style={{ alignItems: "center", paddingTop: 90 }}>
+        <Kicker delay={4}>{c.heroKicker}</Kicker>
         <MaskLine delay={10} style={{ ...H1, fontSize: 84, marginTop: 18, textAlign: "center" }}>
-          Your whole policy program. One view.
+          {c.heroTitle}
         </MaskLine>
       </AbsoluteFill>
       <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center" }}>
@@ -138,7 +152,7 @@ export const ProHero: React.FC = () => {
             rz={interpolate(t, [0, 1], [4, 0])}
             z={interpolate(t, [0, 1], [-500, 0])}
           >
-            <Window src="screens/dashboard.png" width={1500} pan={pan} sweepAt={48} label="EPMS · Dashboard" />
+            <Window src={c.heroSrc} width={1500} pan={pan} sweepAt={48} label={c.heroLabel} />
           </Tilt>
         </div>
       </AbsoluteFill>
@@ -147,21 +161,20 @@ export const ProHero: React.FC = () => {
 };
 
 /* 4 ─ Feature: screen on one side, story on the other ──────────── */
-export const ProFeature: React.FC<{
-  index: string;
-  kicker: string;
-  title: string;
-  text: string;
-  src: string;
-  label: string;
-  side: "left" | "right";
-  pan?: number;
-}> = ({ index, kicker, title, text, src, label, side, pan = 0.2 }) => {
+export const ProFeature: React.FC<{ which: 0 | 1 | 2 }> = ({ which }) => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const durationInFrames = useSceneLength();
+  const c = useCopy();
+  const H1 = useH1();
+  const bodyFont = useBody();
+  const rtl = c.dir === "rtl";
+  const f: Feature = c.features[which];
+  // Text leads on alternate sides; in RTL the row mirrors automatically.
+  const textFirst = which !== 1;
   const t = interpolate(frame, [0, 36], [0, 1], { ...cl, easing: ease });
   const drift = interpolate(frame, [0, durationInFrames], [0, 1]);
-  const dir = side === "right" ? 1 : -1;
+  // +1 when the screen sits on the physical right.
+  const dir = textFirst !== rtl ? 1 : -1;
   const textBlock = (
     <div style={{ width: 740 }}>
       <FadeUp delay={6} y={10}>
@@ -176,42 +189,48 @@ export const ProFeature: React.FC<{
             gap: 18,
           }}
         >
-          {index}
+          {f.index}
           <span style={{ width: 60, height: 2, background: P.gold, opacity: 0.6 }} />
-          <span style={{ fontFamily: body, fontSize: 22, letterSpacing: 6, textTransform: "uppercase" }}>
-            {kicker}
+          <span
+            style={{
+              fontFamily: rtl ? `${arabic}, ${body}` : body,
+              fontSize: rtl ? 30 : 22,
+              fontWeight: rtl ? 700 : 600,
+              letterSpacing: rtl ? 0 : 6,
+              textTransform: "uppercase",
+            }}
+          >
+            {f.kicker}
           </span>
         </div>
       </FadeUp>
-      <MaskLine delay={12} style={{ ...H1, fontSize: 92, marginTop: 30 }}>
-        {title}
+      <MaskLine delay={12} style={{ ...H1, fontSize: rtl ? 76 : 92, marginTop: 30 }}>
+        {f.title}
       </MaskLine>
       <FadeUp delay={26} style={{ marginTop: 34 }}>
-        <div style={{ fontFamily: body, fontSize: 36, lineHeight: 1.45, color: P.muted }}>{text}</div>
+        <div style={{ fontFamily: bodyFont, fontSize: rtl ? 38 : 36, lineHeight: rtl ? 1.6 : 1.45, color: P.muted }}>
+          {f.text}
+        </div>
       </FadeUp>
     </div>
   );
   const screen = (
-    <div
-      style={{
-        opacity: t,
-        translate: `${(1 - t) * 160 * dir}px 0px`,
-      }}
-    >
+    <div style={{ opacity: t, translate: `${(1 - t) * 160 * dir}px 0px` }}>
       <Tilt rx={6} ry={dir * -(16 - drift * 6)} perspective={2200}>
         <Window
-          src={src}
+          src={f.src}
           width={1080}
-          pan={interpolate(frame, [20, durationInFrames], [0, pan], { ...cl, easing: easeInOut })}
+          pan={interpolate(frame, [20, durationInFrames], [0, f.pan], { ...cl, easing: easeInOut })}
           sweepAt={30}
-          label={label}
+          label={f.label}
         />
       </Tilt>
     </div>
   );
   return (
-    <Stage light={P.navy} lightX={side === "right" ? 70 : 30}>
+    <Stage light={P.navy} lightX={dir === 1 ? 70 : 30}>
       <AbsoluteFill
+        dir={c.dir}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -220,7 +239,7 @@ export const ProFeature: React.FC<{
           padding: "0 110px",
         }}
       >
-        {side === "right" ? (
+        {textFirst ? (
           <>
             {textBlock}
             {screen}
@@ -239,42 +258,41 @@ export const ProFeature: React.FC<{
 /* 5 ─ Bilingual: EN and AR side by side ─────────────────────────── */
 export const ProBilingual: React.FC = () => {
   const frame = useCurrentFrame();
+  const c = useCopy();
+  const H1 = useH1();
+  const rtl = c.dir === "rtl";
   const t = interpolate(frame, [6, 46], [0, 1], { ...cl, easing: ease });
   return (
     <Stage light={P.navyGlow}>
-      <AbsoluteFill style={{ alignItems: "center", paddingTop: 96 }}>
-        <Kicker delay={2}>Bilingual by design</Kicker>
+      <AbsoluteFill dir={c.dir} style={{ alignItems: "center", paddingTop: 96 }}>
+        <Kicker delay={2}>{c.biKicker}</Kicker>
         <MaskLine delay={8} style={{ ...H1, fontSize: 84, marginTop: 18 }}>
-          Arabic and English. Equally native.
+          {c.biTitle}
         </MaskLine>
         <FadeUp delay={22} style={{ marginTop: 16 }}>
-          <div dir="rtl" lang="ar" style={{ fontFamily: arabic, fontSize: 44, fontWeight: 500, color: P.goldSoft }}>
-            العربية والإنجليزية، بنفس الإتقان
+          <div
+            dir={rtl ? "ltr" : "rtl"}
+            lang={rtl ? "en" : "ar"}
+            style={{
+              fontFamily: rtl ? display : arabic,
+              fontSize: rtl ? 40 : 44,
+              fontWeight: 500,
+              color: P.goldSoft,
+              letterSpacing: rtl ? "-0.01em" : 0,
+            }}
+          >
+            {c.biSub}
           </div>
         </FadeUp>
       </AbsoluteFill>
       <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 40 }}>
         <div style={{ position: "relative", width: 1800, height: 640 }}>
-          <div
-            style={{
-              position: "absolute",
-              left: interpolate(t, [0, 1], [380, 40]),
-              bottom: 0,
-              opacity: t,
-            }}
-          >
+          <div style={{ position: "absolute", left: interpolate(t, [0, 1], [380, 40]), bottom: 0, opacity: t }}>
             <Tilt rx={10} ry={interpolate(t, [0, 1], [0, 14])} perspective={2400}>
               <Window src="screens/dashboard.png" width={960} sweepAt={50} label="English · LTR" />
             </Tilt>
           </div>
-          <div
-            style={{
-              position: "absolute",
-              right: interpolate(t, [0, 1], [380, 40]),
-              bottom: 0,
-              opacity: t,
-            }}
-          >
+          <div style={{ position: "absolute", right: interpolate(t, [0, 1], [380, 40]), bottom: 0, opacity: t }}>
             <Tilt rx={10} ry={interpolate(t, [0, 1], [0, -14])} perspective={2400}>
               <Window src="screens/dashboard-ar.png" width={960} sweepAt={58} label="العربية · RTL" />
             </Tilt>
@@ -286,44 +304,49 @@ export const ProBilingual: React.FC = () => {
 };
 
 /* 6 ─ AI assistant ─────────────────────────────────────────────── */
-const Q = "How fast must I report a lost laptop?";
-const A = "Report a lost or stolen device to the IT Service Desk within 2 hours.";
-
 export const ProAssistant: React.FC = () => {
   const frame = useCurrentFrame();
-  const qChars = Math.round(interpolate(frame, [20, 48], [0, Q.length], cl));
-  const aChars = Math.round(interpolate(frame, [62, 112], [0, A.length], cl));
-  const bubbleIn = interpolate(frame, [54, 66], [0, 1], { ...cl, easing: ease });
-  const citeIn = interpolate(frame, [114, 126], [0, 1], { ...cl, easing: ease });
+  const durationInFrames = useSceneLength();
+  const c = useCopy();
+  const H1 = useH1();
+  const bodyFont = useBody();
+  const rtl = c.dir === "rtl";
+  const qEnd = Math.round(durationInFrames * 0.3);
+  const aStart = qEnd + 14;
+  const aEnd = Math.round(durationInFrames * 0.7);
+  const qP = interpolate(frame, [20, qEnd], [0, 1], cl);
+  const aP = interpolate(frame, [aStart, aEnd], [0, 1], cl);
+  const bubbleIn = interpolate(frame, [aStart - 8, aStart + 4], [0, 1], { ...cl, easing: ease });
+  const citeIn = interpolate(frame, [aEnd + 2, aEnd + 14], [0, 1], { ...cl, easing: ease });
   return (
-    <Stage light="#5B3FD1" lightX={65}>
-      <AbsoluteFill style={{ flexDirection: "row", alignItems: "center", padding: "0 150px", gap: 80 }}>
-        <div style={{ width: 620 }}>
-          <Kicker delay={2}>AI policy assistant</Kicker>
-          <MaskLine delay={8} style={{ ...H1, fontSize: 92, marginTop: 26 }}>
-            Ask anything.
+    <Stage light="#5B3FD1" lightX={rtl ? 35 : 65}>
+      <AbsoluteFill dir={c.dir} style={{ flexDirection: "row", alignItems: "center", padding: "0 150px", gap: 80 }}>
+        <div style={{ width: 640 }}>
+          <Kicker delay={2}>{c.aiKicker}</Kicker>
+          <MaskLine delay={8} style={{ ...H1, fontSize: rtl ? 84 : 92, marginTop: 26 }}>
+            {c.aiLines[0]}
           </MaskLine>
-          <MaskLine delay={16} style={{ ...H1, fontSize: 92 }}>
-            Get the clause.
+          <MaskLine delay={16} style={{ ...H1, fontSize: rtl ? 84 : 92 }}>
+            {c.aiLines[1]}
           </MaskLine>
           <FadeUp delay={28} style={{ marginTop: 34 }}>
-            <div style={{ fontFamily: body, fontSize: 34, lineHeight: 1.45, color: P.muted }}>
-              Answers come only from your published policies, with a citation every time.
+            <div style={{ fontFamily: bodyFont, fontSize: 34, lineHeight: rtl ? 1.6 : 1.45, color: P.muted }}>
+              {c.aiText}
             </div>
           </FadeUp>
         </div>
         <div style={{ position: "relative", flex: 1, height: 760 }}>
           <div style={{ position: "absolute", inset: 0, opacity: 0.9 }}>
-            <Tilt rx={4} ry={-10}>
-              <Window src="screens/assistant.png" width={1040} sweepAt={12} label="EPMS · AI Assistant" />
+            <Tilt rx={4} ry={rtl ? 10 : -10}>
+              <Window src={c.aiSrc} width={1040} sweepAt={12} label={c.aiLabel} />
             </Tilt>
           </div>
           <div
             style={{
               position: "absolute",
-              right: -20,
+              insetInlineEnd: -20,
               top: 120,
-              width: 760,
+              width: 780,
               display: "flex",
               flexDirection: "column",
               gap: 22,
@@ -333,22 +356,22 @@ export const ProAssistant: React.FC = () => {
               style={{
                 alignSelf: "flex-end",
                 padding: "22px 30px",
-                borderRadius: "26px 26px 6px 26px",
+                borderRadius: rtl ? "26px 26px 26px 6px" : "26px 26px 6px 26px",
                 background: P.navy,
                 color: "white",
-                fontFamily: body,
+                fontFamily: bodyFont,
                 fontSize: 32,
                 fontWeight: 500,
                 boxShadow: "0 30px 60px -20px rgba(0,0,0,.7)",
-                opacity: qChars > 0 ? 1 : 0,
+                opacity: qP > 0 ? 1 : 0,
               }}
             >
-              {Q.slice(0, qChars)}
+              {typed(c.aiQ, qP, rtl)}
             </div>
             <div
               style={{
                 padding: "26px 32px",
-                borderRadius: "26px 26px 26px 6px",
+                borderRadius: rtl ? "26px 26px 6px 26px" : "26px 26px 26px 6px",
                 background: "rgba(10,20,48,0.92)",
                 border: "1px solid rgba(167,139,250,0.35)",
                 boxShadow: "0 40px 80px -20px rgba(0,0,0,.8)",
@@ -356,13 +379,31 @@ export const ProAssistant: React.FC = () => {
                 translate: `0px ${(1 - bubbleIn) * 20}px`,
               }}
             >
-              <div style={{ fontFamily: body, fontSize: 20, fontWeight: 600, letterSpacing: 3, color: "#A78BFA" }}>
-                ✦ POLICY ASSISTANT
-              </div>
-              <div style={{ fontFamily: body, fontSize: 32, lineHeight: 1.45, color: P.text, marginTop: 12, minHeight: 92 }}>
-                {A.slice(0, aChars)}
+              <div
+                style={{
+                  fontFamily: bodyFont,
+                  fontSize: rtl ? 24 : 20,
+                  fontWeight: 600,
+                  letterSpacing: rtl ? 0 : 3,
+                  color: "#A78BFA",
+                }}
+              >
+                {c.aiName}
               </div>
               <div
+                style={{
+                  fontFamily: bodyFont,
+                  fontSize: 32,
+                  lineHeight: rtl ? 1.6 : 1.45,
+                  color: P.text,
+                  marginTop: 12,
+                  minHeight: rtl ? 104 : 92,
+                }}
+              >
+                {typed(c.aiA, aP, rtl)}
+              </div>
+              <div
+                dir="ltr"
                 style={{
                   marginTop: 16,
                   display: "inline-block",
@@ -377,7 +418,7 @@ export const ProAssistant: React.FC = () => {
                   opacity: citeIn,
                 }}
               >
-                POL-IT-0012 · v3.1 · §3.6
+                {c.aiCite}
               </div>
             </div>
           </div>
@@ -390,31 +431,24 @@ export const ProAssistant: React.FC = () => {
 /* 7 ─ Analytics (dark mode) ─────────────────────────────────────── */
 export const ProAnalytics: React.FC = () => {
   const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
+  const durationInFrames = useSceneLength();
+  const c = useCopy();
+  const H1 = useH1();
   const t = interpolate(frame, [0, 40], [0, 1], { ...cl, easing: ease });
   return (
     <Stage light={P.navy}>
       <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
-        <div
-          style={{
-            opacity: t,
-            scale: String(interpolate(frame, [0, durationInFrames], [1.0, 1.12])),
-          }}
-        >
+        <div style={{ opacity: t, scale: String(interpolate(frame, [0, durationInFrames], [1.0, 1.12])) }}>
           <Tilt rx={interpolate(t, [0, 1], [24, 14])} ry={0} rz={interpolate(t, [0, 1], [-6, -3])}>
-            <Window src="screens/analytics.png" width={1700} dark sweepAt={20} label="EPMS · Analytics" />
+            <Window src={c.anSrc} width={1700} dark sweepAt={20} label={c.anLabel} />
           </Tilt>
         </div>
       </AbsoluteFill>
-      <AbsoluteFill
-        style={{
-          background: `linear-gradient(0deg, ${P.ink} 6%, ${P.ink}D9 34%, transparent 70%)`,
-        }}
-      />
-      <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 120 }}>
-        <Kicker delay={8}>Live analytics</Kicker>
+      <AbsoluteFill style={{ background: `linear-gradient(0deg, ${P.ink} 6%, ${P.ink}D9 34%, transparent 70%)` }} />
+      <AbsoluteFill dir={c.dir} style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 120 }}>
+        <Kicker delay={8}>{c.anKicker}</Kicker>
         <MaskLine delay={14} style={{ ...H1, fontSize: 96, marginTop: 18 }}>
-          See risk before auditors do.
+          {c.anTitle}
         </MaskLine>
       </AbsoluteFill>
     </Stage>
@@ -423,35 +457,31 @@ export const ProAnalytics: React.FC = () => {
 
 /* 8 ─ Close ─────────────────────────────────────────────────────── */
 export const ProClose: React.FC = () => {
+  const c = useCopy();
+  const H1 = useH1();
+  const bodyFont = useBody();
+  const rtl = c.dir === "rtl";
   return (
     <Stage light={P.navyGlow}>
       <Camera to={1.03}>
-        <AbsoluteFill style={{ justifyContent: "center", alignItems: "center" }}>
+        <AbsoluteFill dir={c.dir} style={{ justifyContent: "center", alignItems: "center" }}>
           <FadeUp delay={0} y={10}>
             <Mark size={110} delay={0} />
           </FadeUp>
-          <MaskLine delay={14} style={{ ...H1, fontSize: 140, marginTop: 40, textAlign: "center" }}>
-            Govern with confidence.
+          <MaskLine delay={14} style={{ ...H1, fontSize: rtl ? 150 : 140, marginTop: 40, textAlign: "center" }}>
+            {c.closeTitle}
           </MaskLine>
           <div style={{ marginTop: 40 }}>
             <Hairline delay={30} width={900} />
           </div>
           <FadeUp delay={40} style={{ marginTop: 36 }}>
-            <div
-              style={{
-                fontFamily: display,
-                fontSize: 54,
-                fontWeight: 700,
-                color: P.text,
-                letterSpacing: 14,
-              }}
-            >
+            <div style={{ fontFamily: display, fontSize: 54, fontWeight: 700, color: P.text, letterSpacing: 14 }}>
               EPMS
             </div>
           </FadeUp>
           <FadeUp delay={52} style={{ marginTop: 18 }}>
-            <div style={{ fontFamily: body, fontSize: 28, color: P.muted, letterSpacing: 3 }}>
-              Arabic &amp; English · Cloud, dedicated or on-premises
+            <div style={{ fontFamily: bodyFont, fontSize: rtl ? 32 : 28, color: P.muted, letterSpacing: rtl ? 0 : 3 }}>
+              {c.closeTag}
             </div>
           </FadeUp>
         </AbsoluteFill>
