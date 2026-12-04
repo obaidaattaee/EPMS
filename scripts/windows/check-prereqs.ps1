@@ -46,7 +46,7 @@ if ($dv) {
   docker info --format '{{.ServerVersion}}' *> $null
   Add-Result 'Docker engine running' ($LASTEXITCODE -eq 0) 'docker info' $true 'Start Docker Desktop (WSL2 backend)'
   $cv = (docker compose version 2>&1 | Select-Object -First 1)
-  Add-Result 'Docker Compose v2' ($cv -match 'v2') "$cv" $true 'Update Docker Desktop'
+  Add-Result 'Docker Compose v2+' (Test-MinVersion $cv 2) "$cv" $true 'Update Docker Desktop'
   $mem = (docker info --format '{{.MemTotal}}' 2>$null); if ($mem) { $memGB = [math]::Round([double]$mem / 1GB) } else { $memGB = 0 }
   Add-Result 'Docker memory >= 8 GB' ($memGB -ge 8) "$memGB GB" $true 'Set memory=10GB in %UserProfile%\.wslconfig, then wsl --shutdown'
 }
