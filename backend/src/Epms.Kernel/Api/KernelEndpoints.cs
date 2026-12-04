@@ -13,10 +13,6 @@ namespace Epms.Kernel.Api;
 
 public sealed record BeginUploadBody(string OwnerModule, string? OwnerRef, string Name, string? ContentType, long Size);
 public sealed record StartImportBody(string ImporterKey, Guid FileId);
-public sealed record MeDto(string UserId, string? DisplayName, IReadOnlyList<string> RoleLabels,
-    IReadOnlyDictionary<string, IReadOnlyCollection<string>> Permissions, IReadOnlyDictionary<string, bool> Flags,
-    TenantDto Tenant);
-public sealed record TenantDto(Guid Id, string Slug, string NameEn, string NameAr, string TimeZone, string DefaultLanguage);
 public sealed record DevIdentityDto(string Id, string NameEn, string NameAr, string[] Roles);
 
 internal static class KernelEndpoints
@@ -25,15 +21,7 @@ internal static class KernelEndpoints
     {
         var api = app.MapGroup("/api/v1").WithTags("kernel");
 
-        // Shell bootstrap. M01 replaces the dev implementation with the real session-backed /me.
-        api.MapGet("/me", async (CurrentUser user, ITenantContext tenant, IFeatureFlags flags, CancellationToken ct) =>
-        {
-            var t = tenant.Tenant!;
-            return Results.Ok(new MeDto(user.UserId!, user.DisplayName, user.RoleLabels,
-                user.Permissions.ToDictionary(kv => kv.Key, kv => (IReadOnlyCollection<string>)kv.Value.ToArray()),
-                await flags.AllAsync(ct),
-                new TenantDto(t.Id, t.Slug, t.NameEn, t.NameAr, t.TimeZone, t.DefaultLanguage)));
-        }).RequireUser().WithName("GetMe");
+        // GET /api/v1/me is owned by the identity module (M01).
 
         if (devAuth)
             api.MapGet("/dev/identities", (RoleTemplates templates) =>

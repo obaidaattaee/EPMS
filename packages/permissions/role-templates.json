@@ -1,76 +1,342 @@
 {
   "$comment": "Checked-in copy of SRS §10 (roles and permission matrix). Seed templates only: code never checks role keys (SDC-23). Scopes: all, own, own_docs, asg, team, aud, view, cases, config_events.",
-  "scopes": ["all", "own", "own_docs", "asg", "team", "aud", "view", "cases", "config_events"],
+  "scopes": [
+    "all",
+    "own",
+    "own_docs",
+    "asg",
+    "team",
+    "aud",
+    "view",
+    "cases",
+    "config_events"
+  ],
   "permissions": [
     "self.service",
-    "doc.view_published", "doc.view_drafts", "doc.edit", "doc.submit",
-    "wf.review_approve", "pub.publish_retire",
-    "att.manage_campaigns", "att.attest", "att.view_status",
-    "exc.request", "exc.approve", "cmp.manage_mapping",
-    "vio.report", "vio.manage_cases",
-    "ai.qa", "ai.authoring",
-    "rpt.view", "evidence.export", "audit.view", "audit.verify",
-    "config.documents", "config.org", "operator_access.approve",
-    "users.manage", "users.import", "roles.manage", "sod.policy.manage", "security.manage", "import.run"
+    "doc.view_published",
+    "doc.view_drafts",
+    "doc.edit",
+    "doc.submit",
+    "wf.review_approve",
+    "pub.publish_retire",
+    "att.manage_campaigns",
+    "att.attest",
+    "att.view_status",
+    "exc.request",
+    "exc.approve",
+    "cmp.manage_mapping",
+    "vio.report",
+    "vio.manage_cases",
+    "ai.qa",
+    "ai.authoring",
+    "rpt.view",
+    "evidence.export",
+    "audit.view",
+    "audit.verify",
+    "config.documents",
+    "config.org",
+    "operator_access.approve",
+    "users.manage",
+    "users.import",
+    "roles.manage",
+    "sod.policy.manage",
+    "security.manage",
+    "import.run"
   ],
   "templates": {
     "tenant_admin": {
-      "self.service": "all", "audit.view": "config_events", "config.org": "all", "operator_access.approve": "all",
-      "users.manage": "all", "users.import": "all", "roles.manage": "all", "sod.policy.manage": "all",
-      "security.manage": "all", "import.run": "all"
+      "self.service": "all",
+      "audit.view": "config_events",
+      "config.org": "all",
+      "operator_access.approve": "all",
+      "users.manage": "all",
+      "users.import": "all",
+      "roles.manage": "all",
+      "sod.policy.manage": "all",
+      "security.manage": "all",
+      "import.run": "all"
     },
     "policy_admin": {
-      "self.service": "all", "doc.view_published": "all", "doc.view_drafts": "all", "doc.edit": "all", "doc.submit": "all",
-      "pub.publish_retire": "all", "att.manage_campaigns": "all", "att.attest": "aud", "att.view_status": "all",
-      "exc.request": "all", "vio.report": "all", "ai.qa": "all", "ai.authoring": "all", "rpt.view": "all",
-      "evidence.export": "all", "config.documents": "all", "import.run": "all"
+      "self.service": "all",
+      "doc.view_published": "all",
+      "doc.view_drafts": "all",
+      "doc.edit": "all",
+      "doc.submit": "all",
+      "pub.publish_retire": "all",
+      "att.manage_campaigns": "all",
+      "att.attest": "aud",
+      "att.view_status": "all",
+      "exc.request": "all",
+      "vio.report": "all",
+      "ai.qa": "all",
+      "ai.authoring": "all",
+      "rpt.view": "all",
+      "evidence.export": "all",
+      "config.documents": "all",
+      "import.run": "all"
     },
     "compliance": {
-      "self.service": "all", "doc.view_published": "all", "doc.view_drafts": "all", "doc.edit": "all", "doc.submit": "all",
-      "wf.review_approve": "asg", "att.manage_campaigns": "all", "att.attest": "aud", "att.view_status": "all",
-      "exc.request": "all", "exc.approve": "asg", "cmp.manage_mapping": "all", "vio.report": "all", "ai.qa": "all",
-      "ai.authoring": "all", "rpt.view": "all", "evidence.export": "all", "audit.view": "all", "audit.verify": "all"
+      "self.service": "all",
+      "doc.view_published": "all",
+      "doc.view_drafts": "all",
+      "doc.edit": "all",
+      "doc.submit": "all",
+      "wf.review_approve": "asg",
+      "att.manage_campaigns": "all",
+      "att.attest": "aud",
+      "att.view_status": "all",
+      "exc.request": "all",
+      "exc.approve": "asg",
+      "cmp.manage_mapping": "all",
+      "vio.report": "all",
+      "ai.qa": "all",
+      "ai.authoring": "all",
+      "rpt.view": "all",
+      "evidence.export": "all",
+      "audit.view": "all",
+      "audit.verify": "all"
     },
     "author": {
-      "self.service": "all", "doc.view_published": "all", "doc.view_drafts": "own", "doc.edit": "own", "doc.submit": "own",
-      "att.attest": "aud", "att.view_status": "own_docs", "exc.request": "all", "exc.approve": "asg",
-      "cmp.manage_mapping": "own_docs", "vio.report": "all", "ai.qa": "all", "ai.authoring": "own", "rpt.view": "own_docs"
+      "self.service": "all",
+      "doc.view_published": "all",
+      "doc.view_drafts": "own",
+      "doc.edit": "own",
+      "doc.submit": "own",
+      "att.attest": "aud",
+      "att.view_status": "own_docs",
+      "exc.request": "all",
+      "exc.approve": "asg",
+      "cmp.manage_mapping": "own_docs",
+      "vio.report": "all",
+      "ai.qa": "all",
+      "ai.authoring": "own",
+      "rpt.view": "own_docs"
     },
     "approver": {
-      "self.service": "all", "doc.view_published": "all", "doc.view_drafts": "asg", "wf.review_approve": "asg",
-      "att.attest": "aud", "exc.request": "all", "exc.approve": "asg", "vio.report": "all", "ai.qa": "all"
+      "self.service": "all",
+      "doc.view_published": "all",
+      "doc.view_drafts": "asg",
+      "wf.review_approve": "asg",
+      "att.attest": "aud",
+      "exc.request": "all",
+      "exc.approve": "asg",
+      "vio.report": "all",
+      "ai.qa": "all"
     },
     "manager": {
-      "self.service": "all", "doc.view_published": "all", "att.attest": "aud", "att.view_status": "team",
-      "exc.request": "all", "vio.report": "all", "ai.qa": "all", "rpt.view": "team"
+      "self.service": "all",
+      "doc.view_published": "all",
+      "att.attest": "aud",
+      "att.view_status": "team",
+      "exc.request": "all",
+      "vio.report": "all",
+      "ai.qa": "all",
+      "rpt.view": "team"
     },
     "employee": {
-      "self.service": "all", "doc.view_published": "aud", "att.attest": "aud", "att.view_status": "own",
-      "exc.request": "all", "vio.report": "all", "ai.qa": "all", "rpt.view": "own", "evidence.export": "own"
+      "self.service": "all",
+      "doc.view_published": "aud",
+      "att.attest": "aud",
+      "att.view_status": "own",
+      "exc.request": "all",
+      "vio.report": "all",
+      "ai.qa": "all",
+      "rpt.view": "own",
+      "evidence.export": "own"
     },
     "auditor": {
-      "self.service": "all", "doc.view_published": "all", "doc.view_drafts": "all", "att.view_status": "all",
-      "cmp.manage_mapping": "view", "ai.qa": "all", "rpt.view": "all", "evidence.export": "all",
-      "audit.view": "all", "audit.verify": "all"
+      "self.service": "all",
+      "doc.view_published": "all",
+      "doc.view_drafts": "all",
+      "att.view_status": "all",
+      "cmp.manage_mapping": "view",
+      "ai.qa": "all",
+      "rpt.view": "all",
+      "evidence.export": "all",
+      "audit.view": "all",
+      "audit.verify": "all"
     },
     "investigator": {
-      "self.service": "all", "att.attest": "aud", "vio.manage_cases": "asg", "ai.qa": "all", "rpt.view": "cases"
+      "self.service": "all",
+      "att.attest": "aud",
+      "vio.manage_cases": "asg",
+      "ai.qa": "all",
+      "rpt.view": "cases"
     },
     "external": {
-      "self.service": "all", "doc.view_published": "asg", "att.attest": "asg", "att.view_status": "own",
-      "vio.report": "all", "ai.qa": "asg"
+      "self.service": "all",
+      "doc.view_published": "asg",
+      "att.attest": "asg",
+      "att.view_status": "own",
+      "vio.report": "all",
+      "ai.qa": "asg"
     }
   },
+  "templateVersion": 1,
+  "templateMeta": {
+    "tenant_admin": {
+      "nameEn": "Tenant Administrator",
+      "nameAr": "مدير النظام",
+      "descriptionEn": "Sets up users, roles, sign-in, integrations and branding.",
+      "descriptionAr": "يُعد المستخدمين والأدوار وتسجيل الدخول والتكاملات والهوية.",
+      "order": 10
+    },
+    "policy_admin": {
+      "nameEn": "Policy Administrator",
+      "nameAr": "مدير السياسات",
+      "descriptionEn": "Runs the policy programme: documents, publishing and campaigns.",
+      "descriptionAr": "يدير برنامج السياسات: الوثائق والنشر والحملات.",
+      "order": 20
+    },
+    "compliance": {
+      "nameEn": "Compliance Officer",
+      "nameAr": "مسؤول الامتثال",
+      "descriptionEn": "Maps policies to frameworks, approves and audits.",
+      "descriptionAr": "يربط السياسات بالأطر ويعتمد ويدقق.",
+      "order": 30
+    },
+    "author": {
+      "nameEn": "Policy Owner / Author",
+      "nameAr": "مالك وثيقة / كاتب",
+      "descriptionEn": "Writes and maintains the documents they own.",
+      "descriptionAr": "يكتب الوثائق التي يملكها ويحدّثها.",
+      "order": 40
+    },
+    "approver": {
+      "nameEn": "Reviewer / Approver",
+      "nameAr": "مراجع / معتمِد",
+      "descriptionEn": "Reviews and approves assigned documents and exceptions.",
+      "descriptionAr": "يراجع ويعتمد الوثائق والاستثناءات المسندة إليه.",
+      "order": 50
+    },
+    "manager": {
+      "nameEn": "Line Manager",
+      "nameAr": "مدير مباشر",
+      "descriptionEn": "Follows the team's acknowledgments.",
+      "descriptionAr": "يتابع إقرارات فريقه.",
+      "order": 60
+    },
+    "employee": {
+      "nameEn": "Employee",
+      "nameAr": "موظف",
+      "descriptionEn": "Reads and acknowledges policies, requests exceptions.",
+      "descriptionAr": "يقرأ السياسات ويُقرّ بها ويطلب الاستثناءات.",
+      "order": 70
+    },
+    "auditor": {
+      "nameEn": "Auditor",
+      "nameAr": "مدقق",
+      "descriptionEn": "Read-only access to documents, evidence and the audit log.",
+      "descriptionAr": "وصول للقراءة فقط إلى الوثائق والأدلة وسجل التدقيق.",
+      "order": 80
+    },
+    "investigator": {
+      "nameEn": "Investigator",
+      "nameAr": "محقق",
+      "descriptionEn": "Handles assigned violation cases.",
+      "descriptionAr": "يتولى قضايا المخالفات المسندة إليه.",
+      "order": 90
+    },
+    "external": {
+      "nameEn": "External User",
+      "nameAr": "مستخدم خارجي",
+      "descriptionEn": "Vendors and contractors: assigned documents only.",
+      "descriptionAr": "الموردون والمتعاقدون: الوثائق المسندة فقط.",
+      "order": 100
+    }
+  },
+  "defaults": {
+    "$comment": "Data, not code: which template a JIT SSO user, an external invitee and the UI baseline use.",
+    "jitTemplate": "employee",
+    "externalTemplate": "external",
+    "baselineTemplate": "employee"
+  },
   "devIdentities": [
-    { "id": "u01", "nameEn": "Sara Al-Qahtani", "nameAr": "سارة القحطاني", "roles": ["employee"] },
-    { "id": "u02", "nameEn": "Khalid Al-Otaibi", "nameAr": "خالد العتيبي", "roles": ["manager", "employee"] },
-    { "id": "u03", "nameEn": "Noura Al-Harbi", "nameAr": "نورة الحربي", "roles": ["author", "employee"] },
-    { "id": "u04", "nameEn": "Dr. Faisal Al-Shehri", "nameAr": "د. فيصل الشهري", "roles": ["approver", "employee"] },
-    { "id": "u05", "nameEn": "Reem Al-Dosari", "nameAr": "ريم الدوسري", "roles": ["policy_admin", "employee"] },
-    { "id": "u06", "nameEn": "Omar Al-Zahrani", "nameAr": "عمر الزهراني", "roles": ["compliance", "approver", "employee"] },
-    { "id": "u07", "nameEn": "Lina Haddad", "nameAr": "لينا حداد", "roles": ["auditor"] },
-    { "id": "u08", "nameEn": "Majed Al-Ghamdi", "nameAr": "ماجد الغامدي", "roles": ["investigator"] },
-    { "id": "u09", "nameEn": "Abdullah Al-Mutairi", "nameAr": "عبدالله المطيري", "roles": ["tenant_admin"] },
-    { "id": "u10", "nameEn": "John Carter", "nameAr": "جون كارتر", "roles": ["external"] }
+    {
+      "id": "u01",
+      "nameEn": "Sara Al-Qahtani",
+      "nameAr": "سارة القحطاني",
+      "roles": [
+        "employee"
+      ]
+    },
+    {
+      "id": "u02",
+      "nameEn": "Khalid Al-Otaibi",
+      "nameAr": "خالد العتيبي",
+      "roles": [
+        "manager",
+        "employee"
+      ]
+    },
+    {
+      "id": "u03",
+      "nameEn": "Noura Al-Harbi",
+      "nameAr": "نورة الحربي",
+      "roles": [
+        "author",
+        "employee"
+      ]
+    },
+    {
+      "id": "u04",
+      "nameEn": "Dr. Faisal Al-Shehri",
+      "nameAr": "د. فيصل الشهري",
+      "roles": [
+        "approver",
+        "employee"
+      ]
+    },
+    {
+      "id": "u05",
+      "nameEn": "Reem Al-Dosari",
+      "nameAr": "ريم الدوسري",
+      "roles": [
+        "policy_admin",
+        "employee"
+      ]
+    },
+    {
+      "id": "u06",
+      "nameEn": "Omar Al-Zahrani",
+      "nameAr": "عمر الزهراني",
+      "roles": [
+        "compliance",
+        "approver",
+        "employee"
+      ]
+    },
+    {
+      "id": "u07",
+      "nameEn": "Lina Haddad",
+      "nameAr": "لينا حداد",
+      "roles": [
+        "auditor"
+      ]
+    },
+    {
+      "id": "u08",
+      "nameEn": "Majed Al-Ghamdi",
+      "nameAr": "ماجد الغامدي",
+      "roles": [
+        "investigator"
+      ]
+    },
+    {
+      "id": "u09",
+      "nameEn": "Abdullah Al-Mutairi",
+      "nameAr": "عبدالله المطيري",
+      "roles": [
+        "tenant_admin"
+      ]
+    },
+    {
+      "id": "u10",
+      "nameEn": "John Carter",
+      "nameAr": "جون كارتر",
+      "roles": [
+        "external"
+      ]
+    }
   ]
 }

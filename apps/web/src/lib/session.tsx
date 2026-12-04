@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { configureApi, useApiQuery, type ApiError, type MeDto } from '@epms/api-client';
-import { devIdentities, evaluate, type PermissionSet, type Rule } from '@epms/permissions';
+import { evaluate, type PermissionSet, type Rule } from '@epms/permissions';
 import { i18n, useTranslation } from '@epms/i18n';
 
 const USER_KEY = 'epms.devUser';
@@ -68,12 +68,20 @@ export function Can({ rule, children, fallback = null }: { rule: Rule; children:
   return <>{useSession().can(rule) ? children : fallback}</>;
 }
 
-/** Name in the UI language. Dev personas carry both names; M01 profiles supply them from the directory. */
+/** Name in the UI language, from the directory (M01). */
 export function useDisplayName(): string {
   const { me } = useSession();
   const { i18n: inst } = useTranslation();
   if (!me) return '';
-  const persona = devIdentities.find((d) => d.id === me.userId);
-  if (persona) return inst.language === 'ar' ? persona.nameAr : persona.nameEn;
+  if (inst.language === 'ar' && me.displayNameAr) return me.displayNameAr;
   return me.displayName ?? me.userId;
+}
+
+/** The user's role names in the UI language; the baseline role is listed only when it is the only one. */
+export function useRoleNames(): string[] {
+  const { me } = useSession();
+  const { i18n: inst } = useTranslation();
+  const roles = me?.roles ?? [];
+  const shown = roles.some((r) => !r.baseline) ? roles.filter((r) => !r.baseline) : roles;
+  return shown.map((r) => (inst.language === 'ar' ? r.nameAr : r.nameEn));
 }

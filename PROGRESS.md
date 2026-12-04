@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M01 · step A · permission matrix YAML + catalogue, then Iam module (qa/M01/plan.md)
+Current: M01 · step C · Keycloak realm as code, BFF login/callback/logout, CSRF, IP allow-list (qa/M01/plan.md). Steps A–B done.
 Updated: 2026-12-04
 
 ## Environment
@@ -50,6 +50,12 @@ Updated: 2026-12-04
 - One image flag `VITE_DEV_ROUTES` (build arg) turns on dev pages and the dev identity switcher; on in Compose/CI, off in release images.
 - Kernel metrics on the `Epms` meter: `epms.outbox.lag`, `epms.jobs.enqueued`, `epms.jobs.failed`; HTTP metrics tagged `tenant.id` + `module`.
 - Backend tests run from `backend/` (its global.json selects Microsoft.Testing.Platform).
+
+- Role templates are not stored in the database: they are read from `packages/permissions/role-templates.json` and copied into each tenant as ordinary roles (with `template_key`/`template_version`) so they can be edited and reset.
+- Template choices for JIT users, external invitees and the baseline role are data (`defaults` in role-templates.json); C# never names a role (SDC-23). Employment type is an enum (`EmploymentKind`).
+- Users endpoints accept `config.org` or `users.manage`; security/IdP endpoints accept `config.org` or `security.manage`. Assigning a role needs `roles.manage` or already covering its permissions (privilege-escalation guard).
+- Non-demo tenants (test-b, new ones) are seeded with the ten dev identities so dev headers keep working; "nour" gets the 121-person demo organization.
+- `iam.user.manager_id` and `iam.role.cloned_from` are DEFERRABLE INITIALLY DEFERRED so bulk inserts don't depend on row order.
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.

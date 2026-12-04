@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Epms.Modules.Iam</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Epms.Kernel\Epms.Kernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\*.sql" />
+    <EmbeddedResource Include="Seed\*.json" LogicalName="Epms.Modules.Iam.Seed.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\..\packages\permissions\catalogue.json" LogicalName="Epms.Modules.Iam.catalogue.json" />
+    <EmbeddedResource Include="..\..\..\..\packages\permissions\role-templates.json" LogicalName="Epms.Modules.Iam.role-templates.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Epms.Modules.Iam.Tests" />
+    <InternalsVisibleTo Include="Epms.Kernel.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,102 @@
+using Epms.Kernel.Api;
+using Epms.Kernel.Audit;
+using Epms.Kernel.Imports;
+using Epms.Kernel.Security;
+using Epms.Modules.Iam.Contracts;
+using Epms.Modules.Iam.Domain;
+using Epms.Modules.Iam.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace Epms.Modules.Iam.Application;
+
+/// <summary>Bulk users importer (M01-US-05, SDC-24). Upserts by email; the kernel handles files, dry run and chunks.</summary>
+public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning, IAuditWriter audit, IPermissionService permissions,
+    ICurrentUser me, IamCache cache, TemplateData templates) : IImporter
+{
+
+    public string Key => "iam.users";
+    public string LabelEn => "Users";
+    public string LabelAr => "المستخدمون";
+    public string Permission => IamPermissions.UsersImport;
+
+    public ImportSchema Schema => _schema ??= new(
+    [
+        new ImportField("email", "Email", "البريد الإلكتروني", true, ImportFieldType.Email, "sara.alqahtani@nour.example", 254),
+        new ImportField("name_en", "Name (English)", "الاسم (إنجليزي)", true, ImportFieldType.Text, "Sara Al-Qahtani", 200),
+        new ImportField("name_ar", "Name (Arabic)", "الاسم (عربي)", false, ImportFieldType.Text, "سارة القحطاني", 200),
+        new ImportField("org_unit_code", "Department code", "رمز الإدارة", false, ImportFieldType.Text, "FIN", 50),
+        new ImportField("org_unit_en", "Department (English)", "الإدارة (إنجليزي)", false, ImportFieldType.Text, "Finance", 200),
+        new ImportField("org_unit_ar", "Department (Arabic)", "الإدارة (عربي)", false, ImportFieldType.Text, "المالية", 200),
+        new ImportField("manager_email", "Manager email", "بريد المدير", false, ImportFieldType.Email, "khalid.alotaibi@nour.example", 254),
+        new ImportField("job_title_en", "Job title (English)", "المسمى الوظيفي (إنجليزي)", false, ImportFieldType.Text, "Accountant", 200),
+        new ImportField("job_title_ar", "Job title (Arabic)", "المسمى الوظيفي (عربي)", false, ImportFieldType.Text, "محاسبة", 200),
+        new ImportField("employment_type", "Employment type", "نوع التوظيف", false, ImportFieldType.Text, Domain.EmploymentTypes.Employee, 20),
+        new ImportField("roles", "Roles (keys, comma-separated)", "الأدوار (رموز مفصولة بفواصل)", false, ImportFieldType.Text, templates.BaselineTemplate, 500),
+    ]);
+
+    private ImportSchema? _schema;
+
+    public IReadOnlyList<RowError> Validate(ImportRow row)
+    {
+        var errors = new List<RowError>();
+        var type = row.Get("employment_type");
+        if (type is not null && !Domain.EmploymentTypes.All.Contains(type.ToLowerInvariant()))
+            errors.Add(new RowError("employment_type", "invalid_employment_type", "Employment type must be employee, contractor or external.",
+                "يجب أن يكون نوع التوظيف: موظف أو متعاقد أو خارجي."));
+        if (row.Get("manager_email") is { } m && m.Equals(row.Get("email"), StringComparison.OrdinalIgnoreCase))
+            errors.Add(new RowError("manager_email", "self_manager", "A user can't be their own manager.", "لا يمكن أن يكون المستخدم مديرًا لنفسه."));
+        if (row.Get("roles") is { } roles && roles.Split(',').Any(r => r.Trim().Any(ch => !(char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-'))))
+            errors.Add(new RowError("roles", "invalid_role_key", "Role keys may contain only letters, digits, - and _.", "رموز الأدوار تحتوي على حروف وأرقام و - و _ فقط."));
+        return errors;
+    }
+
+    public string NaturalKey(ImportRow row) => row.Get("email")!.ToLowerInvariant();
+
+    public async Task<IReadOnlyDictionary<string, RowOutcome>> ClassifyAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct)
+    {
+        var existing = new Dictionary<string, User>();
+        foreach (var batch in rows.Select(NaturalKey).Chunk(1000))
+            foreach (var u in await db.Users.AsNoTracking().Where(u => batch.Contains(u.Email.ToLower())).ToListAsync(ct))
+                existing[u.Email.ToLowerInvariant()] = u;
+        var result = new Dictionary<string, RowOutcome>();
+        foreach (var r in rows)
+        {
+            var key = NaturalKey(r);
+            result[key] = !existing.TryGetValue(key, out var u) ? RowOutcome.Create
+                : u.NameEn == r.Get("name_en") && u.NameAr == r.Get("name_ar") && (r.Get("org_unit_code") ?? u.OrgUnitCode) == u.OrgUnitCode
+                  && u.JobTitleEn == r.Get("job_title_en") && r.Get("roles") is null ? RowOutcome.Unchanged : RowOutcome.Update;
+        }
+        return result;
+    }
+
+    public async Task<ImportApplyResult> ApplyAsync(IReadOnlyList<ImportRow> chunk, CancellationToken ct)
+    {
+        var keys = chunk.SelectMany(r => (r.Get("roles") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Distinct().ToList();
+        if (keys.Count > 0) await GuardRolesAsync(keys, ct);
+        int created = 0, updated = 0, unchanged = 0;
+        // Managers first, so a report's manager_email resolves within the same chunk.
+        var ordered = chunk.OrderBy(r => chunk.Any(o => o.Get("manager_email")?.Equals(r.Get("email"), StringComparison.OrdinalIgnoreCase) == true) ? 0 : 1);
+        foreach (var r in ordered)
+        {
+            var res = await provisioning.UpsertAsync(new ProvisionedUser(r.Get("email")!, r.Get("name_en")!, r.Get("name_ar"), null,
+                r.Get("org_unit_code"), r.Get("org_unit_en"), r.Get("org_unit_ar"), r.Get("manager_email"), r.Get("job_title_en"),
+                r.Get("job_title_ar"), r.Get("employment_type")?.ToLowerInvariant() ?? Domain.EmploymentTypes.Employee, AuthSource.Local,
+                r.Get("roles")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)), ct);
+            if (res.Created) created++; else if (res.Changed) updated++; else unchanged++;
+            await db.SaveChangesAsync(ct);
+        }
+        audit.Record("iam.user.imported", "iam.user", "bulk", after: new { created, updated, unchanged });
+        await cache.BumpAsync(ct);
+        return new ImportApplyResult(created, updated, unchanged);
+    }
+
+    private async Task GuardRolesAsync(IReadOnlyList<string> keys, CancellationToken ct)
+    {
+        var roles = await db.Roles.AsNoTracking().Include(r => r.Permissions).Where(r => keys.Contains(r.Key)).ToListAsync(ct);
+        var unknown = keys.Except(roles.Select(r => r.Key)).ToList();
+        if (unknown.Count > 0) throw new ValidationFailedException(new Dictionary<string, string[]> { ["roles"] = [.. unknown] });
+        if (permissions.Has(IamPermissions.RolesManage)) return;
+        if (roles.Any(r => !PermissionMath.Covers(me.Permissions, r.Permissions.ToDictionary(p => p.PermissionKey, p => p.Scope))))
+            throw new EpmsProblemException(403, "role_not_grantable");
+    }
+}

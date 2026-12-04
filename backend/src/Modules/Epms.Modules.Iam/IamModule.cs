@@ -1,0 +1,46 @@
+using Epms.Kernel.Imports;
+using Epms.Kernel.Modules;
+using Epms.Kernel.Security;
+using Epms.Kernel.Tenancy;
+using Epms.Modules.Iam.Application;
+using Epms.Modules.Iam.Contracts;
+using Epms.Modules.Iam.Endpoints;
+using Epms.Modules.Iam.Infrastructure;
+using Epms.Kernel.Data;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Epms.Modules.Iam;
+
+/// <summary>Identity and access (M01): users, roles, effective permissions, SoD, security policy, sessions, IdPs.</summary>
+public sealed class IamModule : IModule
+{
+    public string Key => "iam";
+
+    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    {
+        IamErrors.Register();
+        services.AddDbContext<IamDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
+        services.AddSingleton(TemplateData.Load());
+        services.AddSingleton<IPermissionCatalogue, PermissionCatalogue>();
+        services.AddScoped<IamCache>();
+        services.Replace(ServiceDescriptor.Scoped<IPrincipalResolver, IamPrincipalResolver>());
+        services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<IUserProvisioning, UserProvisioning>();
+        services.AddScoped<ISeparationOfDuties, SeparationOfDuties>();
+        services.AddScoped<IScopeEvaluator, ScopeEvaluator>();
+        services.TryAddScoped<IIdentityAdmin, NoopIdentityAdmin>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<UserHandlers>();
+        services.AddScoped<RoleHandlers>();
+        services.AddScoped<PolicyHandlers>();
+        services.AddScoped<MeHandlers>();
+        services.AddScoped<IImporter, UserImporter>();
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder app) => IamEndpoints.Map(app);
+
+    public Task SeedAsync(IServiceProvider services, TenantInfo tenant, CancellationToken ct) => IamSeeder.SeedAsync(services, tenant, ct);
+}

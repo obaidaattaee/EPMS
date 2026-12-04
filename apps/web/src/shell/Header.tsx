@@ -4,7 +4,7 @@ import { Bell, Check, LogOut, Menu, Monitor, Moon, Search, Sparkles, Sun, User }
 import { applyLang, useTranslation } from '@epms/i18n';
 import { devIdentities, perm } from '@epms/permissions';
 import { Avatar, Button, DropdownMenu, IconButton, Popover, cn } from '@epms/ui';
-import { useDisplayName, useSession } from '../lib/session';
+import { useDisplayName, useRoleNames, useSession } from '../lib/session';
 import type { ThemePref } from '../lib/theme';
 import { devTools } from '../lib/env';
 
@@ -22,6 +22,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
   const [q, setQ] = useState('');
   const ar = i18n.language === 'ar';
   const name = useDisplayName();
+  const roleNames = useRoleNames();
   const showSearch = can(perm('doc.view_published'));
   const showAi = flags['ai.assistant'] === true && can(perm('ai.qa'));
   const isDev = devTools;
@@ -61,7 +62,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
             {me && <Avatar name={name} seed={me.userId} size="sm" />}
             <span className="hidden xl:block text-start leading-tight">
               <span className="block text-[12.5px] font-semibold">{name}</span>
-              <span className="block text-[11px] muted">{me?.roleLabels[0] ? t(`role.${me.roleLabels[0]}`) : ''}</span>
+              <span className="block text-[11px] muted">{roleNames[0] ?? ''}</span>
             </span>
           </button>
         }

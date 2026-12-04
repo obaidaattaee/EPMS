@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ShieldCheck, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { Avatar, IconButton, cn } from '@epms/ui';
-import { useDisplayName, useSession } from '../lib/session';
+import { useDisplayName, useRoleNames, useSession } from '../lib/session';
 import { visibleNav } from './nav';
 import type { NavItem } from './nav-types';
 
@@ -25,6 +25,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const groups = visibleNav(permissions, flags);
   const tenantName = me ? (i18n.language === 'ar' ? me.tenant.nameAr : me.tenant.nameEn) : '';
   const name = useDisplayName();
+  const roleNames = useRoleNames();
   return (
     <>
       <div className="flex items-center gap-3 px-5 h-16 shrink-0 border-b border-white/5">
@@ -47,7 +48,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           {me && <Avatar name={name} seed={me.userId} />}
           <span className="min-w-0">
             <span className="block text-white text-[13px] font-semibold truncate">{name}</span>
-            <span className="block text-[11.5px] text-[#A8B3BC] truncate">{me?.roleLabels.map((r) => t(`role.${r}`)).join(' · ')}</span>
+            <span className="block text-[11.5px] text-[#A8B3BC] truncate">{roleNames.join(' · ')}</span>
           </span>
         </div>
       </div>

@@ -179,6 +179,13 @@ public sealed class AuditTests(EpmsFixture f)
             await flag.ExecuteNonQueryAsync();
         }
         var tenant = (await f.Services.GetRequiredService<Epms.Kernel.Tenancy.ITenantDirectoryReader>().FindByIdAsync(tenantId, default))!;
+        // A new tenant is provisioned like the seed command does: every module seeds it (M01 adds its users and roles).
+        await using (var scope = await f.TenantScope(tenant))
+            foreach (var m in scope.ServiceProvider.GetRequiredService<IReadOnlyList<Epms.Kernel.Modules.IModule>>())
+                await m.SeedAsync(scope.ServiceProvider, tenant, default);
+        var client = f.Client($"audit-{tenantId:N}", "u07");
+        var seeded = (await client.GetFromJsonAsync<JsonElement>("/api/v1/kernel/audit/verify")).GetProperty("checked").GetInt64();
+
         await using (var scope = await f.TenantScope(tenant))
         {
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -191,10 +198,9 @@ public sealed class AuditTests(EpmsFixture f)
                 });
         }
 
-        var client = f.Client($"audit-{tenantId:N}", "u07");
         var ok = await client.GetFromJsonAsync<JsonElement>("/api/v1/kernel/audit/verify");
         Assert.True(ok.GetProperty("ok").GetBoolean());
-        Assert.Equal(1000, ok.GetProperty("checked").GetInt64());
+        Assert.Equal(seeded + 1000, ok.GetProperty("checked").GetInt64());
 
         // Superuser tampers with row 500 (bypassing the trigger).
         await using (var sc = new NpgsqlConnection(f.SuperConnectionString))
@@ -202,14 +208,14 @@ public sealed class AuditTests(EpmsFixture f)
             await sc.OpenAsync();
             await using var t = new NpgsqlCommand($"""
                 SET session_replication_role = replica;
-                UPDATE kernel.audit_event SET object_id = 'tampered' WHERE tenant_id = '{tenantId}' AND seq = 500;
+                UPDATE kernel.audit_event SET object_id = 'tampered' WHERE tenant_id = '{tenantId}' AND seq = {seeded + 500};
                 SET session_replication_role = DEFAULT;
                 """, sc);
             await t.ExecuteNonQueryAsync();
         }
         var broken = await client.GetFromJsonAsync<JsonElement>("/api/v1/kernel/audit/verify");
         Assert.False(broken.GetProperty("ok").GetBoolean());
-        Assert.Equal(500, broken.GetProperty("firstBrokenSeq").GetInt64());
+        Assert.Equal(seeded + 500, broken.GetProperty("firstBrokenSeq").GetInt64());
     }
 }
 
