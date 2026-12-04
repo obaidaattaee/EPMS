@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -52,9 +52,9 @@ function page() {
   return {
     topics: [['tp1', 64, 0], ['tp2', 52, 1], ['tp3', 41, 2], ['tp4', 38, 4], ['tp5', 29, 3], ['tp6', 18, 5], ['tp7', 22, 7], ['tp8', 15, 6]],
     gapsL: [['g1', 23, 0, null], ['g2', 17, 38, 'POL-IT-0012'], ['g3', 12, 0, null], ['g4', 9, 31, 'POL-LG-0006']],
-    get kpis() { return [{ icon: 'message-circle-question', tone: 't-violet', v: num(905), l: t('k.q'), trend: '+10%', spark: M.trends.aiQuestions, color: '#7C3AED' }, { icon: 'users', tone: 't-sky', v: num(612), l: t('k.u'), trend: '+8%' }, { icon: 'triangle-alert', tone: 't-amber', v: '61', l: t('k.low'), trend: '−12', arrow: 'down' }]; },
-    gauge() { return { type: 'doughnut', data: { datasets: [{ data: [92, 8], backgroundColor: ['#7C3AED', 'rgba(148,163,184,.2)'], borderWidth: 0, borderRadius: 6 }] }, options: { rotation: -90, circumference: 180, cutout: '76%', plugins: { tooltip: { enabled: false }, centerText: { text: '92%', half: true, size: 30 } } } }; },
-    trend() { return { type: 'bar', data: { labels: monthLabels(), datasets: [{ type: 'bar', label: t('asked'), data: M.trends.aiQuestions, backgroundColor: hexA('#7C3AED', .75), borderRadius: 5, yAxisID: 'y' }, { type: 'line', label: t('answered'), data: M.trends.aiAnswered, borderColor: '#14B8A6', borderWidth: 2.5, tension: .4, pointRadius: 0, yAxisID: 'y1' }] }, options: { plugins: { legend: { display: true } }, scales: { y1: { position: 'right', min: 70, max: 100, grid: { display: false }, ticks: { callback: v => v + '%' } } } } }; }
+    get kpis() { return [{ icon: 'message-circle-question', tone: 't-violet', v: num(905), l: t('k.q'), trend: '+10%', spark: M.trends.aiQuestions, color: '#7B3FF2' }, { icon: 'users', tone: 't-sky', v: num(612), l: t('k.u'), trend: '+8%' }, { icon: 'triangle-alert', tone: 't-amber', v: '61', l: t('k.low'), trend: '−12', arrow: 'down' }]; },
+    gauge() { return { type: 'doughnut', data: { datasets: [{ data: [92, 8], backgroundColor: ['#7B3FF2', 'rgba(148,163,184,.2)'], borderWidth: 0, borderRadius: 6 }] }, options: { rotation: -90, circumference: 180, cutout: '76%', plugins: { tooltip: { enabled: false }, centerText: { text: '92%', half: true, size: 30 } } } }; },
+    trend() { return { type: 'bar', data: { labels: monthLabels(), datasets: [{ type: 'bar', label: t('asked'), data: M.trends.aiQuestions, backgroundColor: hexA('#7B3FF2', .75), borderRadius: 5, yAxisID: 'y' }, { type: 'line', label: t('answered'), data: M.trends.aiAnswered, borderColor: '#00869B', borderWidth: 2.5, tension: .4, pointRadius: 0, yAxisID: 'y1' }] }, options: { plugins: { legend: { display: true } }, scales: { y1: { position: 'right', min: 70, max: 100, grid: { display: false }, ticks: { callback: v => v + '%' } } } } }; }
   };
 }
 </script>

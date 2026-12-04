@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -41,12 +41,12 @@
           <button class="btn btn-secondary btn-sm self-start" @click="rules.push({mode:'include',attr:'location',vals:['Jeddah'],n:310})"><span class="ic" x-icon="'plus'"></span><span x-text="t('addRule')"></span></button>
           <label class="flex items-center gap-3 mt-2"><input type="checkbox" class="switch" checked><span class="text-[13px]" x-text="t('dynamic')"></span></label>
         </div>
-        <div class="p-5 rounded-2xl text-white text-center" style="background:linear-gradient(135deg,#0B1B3F,#1E3A8A)">
-          <div class="text-[12px] uppercase tracking-wide text-[#E7CF7A] font-semibold" x-text="t('count')"></div>
+        <div class="p-5 rounded-2xl text-white text-center" style="background:#001E2B">
+          <div class="text-[12px] uppercase tracking-wide text-[#00ED64] font-semibold" x-text="t('count')"></div>
           <div class="text-[44px] font-bold leading-none mt-2 num" x-text="num(audience)"></div>
-          <div class="text-[12px] text-[#C9D5EE] mt-1" x-text="t('people')"></div>
+          <div class="text-[12px] text-[#A8B3BC] mt-1" x-text="t('people')"></div>
           <div class="chart-box mt-4" style="height:150px"><canvas x-chart="audDonut()"></canvas></div>
-          <div class="text-[11.5px] text-[#C9D5EE] mt-2" x-text="t('byUnit')"></div>
+          <div class="text-[11.5px] text-[#A8B3BC] mt-2" x-text="t('byUnit')"></div>
         </div>
       </div>
     </div>
@@ -124,7 +124,7 @@ function page() {
     proofs: [{ k: 'scroll', on: true }, { k: 'time2', on: true }, { k: 'attach', on: false }],
     get d() { return doc(qs('id')) || doc('PRC-IT-0014'); },
     get audience() { return this.rules.reduce((s, r) => s + (r.mode === 'exclude' ? -r.n : r.n), 0); },
-    audDonut() { const u = M.orgUnits.slice().sort((a, b) => b.headcount - a.headcount).slice(0, 6); return { type: 'doughnut', data: { labels: u.map(x => L(x)), datasets: [{ data: u.map(x => x.headcount), backgroundColor: ['#E7CF7A', '#7DD3FC', '#5EEAD4', '#C4B5FD', '#FCA5A5', '#94A3B8'], borderColor: 'transparent' }] }, options: { cutout: '62%' } }; },
+    audDonut() { const u = M.orgUnits.slice().sort((a, b) => b.headcount - a.headcount).slice(0, 6); return { type: 'doughnut', data: { labels: u.map(x => L(x)), datasets: [{ data: u.map(x => x.headcount), backgroundColor: ['#00ED64', '#C3E7FE', '#5EEAD4', '#E4C8FA', '#FCA5A5', '#A8B3BC'], borderColor: 'transparent' }] }, options: { cutout: '62%' } }; },
     get summary() { return [{ i: 'calendar-check', l: 'sm.when', v: this.when === 'now' ? t('now') : fmtDate('2026-12-15') }, { i: 'users', l: 'sm.aud', v: num(this.audience) }, { i: 'badge-check', l: 'sm.due', v: fmtDate('2026-12-17') }, { i: 'bell', l: 'sm.ch', v: 'Email · Teams · Push' }]; }
   };
 }

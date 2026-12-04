@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -46,7 +46,7 @@ function page() {
     q: '', showFilters: false,
     get rows() { const q = this.q.toLowerCase(); return M.cases.filter(c => !q || c.key.toLowerCase().includes(q) || L(c, 'cat').toLowerCase().includes(q)); },
     get kpis() { return [{ icon: 'folder-open', tone: 't-red', v: M.cases.filter(c => !c.status.startsWith('closed')).length, l: t('k.open') }, { icon: 'inbox', tone: 't-sky', v: M.cases.filter(c => c.status === 'new').length, l: t('k.new') }, { icon: 'timer', tone: 't-violet', v: '24', l: t('k.age'), trend: '−5', arrow: 'down' }, { icon: 'gavel', tone: 't-gold', v: '38%', l: t('k.sub') }]; },
-    donut() { const s = ['new', 'triage', 'investigating', 'closed_sub', 'closed_unsub'], c = ['#0284C7', '#D97706', '#7C3AED', '#16A34A', '#94A3B8']; return { type: 'doughnut', data: { labels: s.map(x => t('st.' + x)), datasets: [{ data: s.map(x => M.cases.filter(k => k.status === x).length), backgroundColor: c }] }, options: { cutout: '65%', plugins: { legend: { display: true, position: 'right' } } } }; }
+    donut() { const s = ['new', 'triage', 'investigating', 'closed_sub', 'closed_unsub'], c = ['#016BF8', '#E9A100', '#7B3FF2', '#00A35C', '#A8B3BC']; return { type: 'doughnut', data: { labels: s.map(x => t('st.' + x)), datasets: [{ data: s.map(x => M.cases.filter(k => k.status === x).length), backgroundColor: c }] }, options: { cutout: '65%', plugins: { legend: { display: true, position: 'right' } } } }; }
   };
 }
 </script>

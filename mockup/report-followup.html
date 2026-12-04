@@ -6,13 +6,13 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body x-data="page()">
 <div id="content" class="min-h-screen flex flex-col">
   <header class="flex items-center gap-3 px-6 h-16 border-b border-[var(--border)] bg-[var(--surface)]">
-    <a href="index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" x-icon="'shield-check'"></span></a><b x-text="L(M.tenant)"></b><span class="muted">·</span><span class="text-[13px] muted" x-text="t('speak')"></span>
+    <a href="index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:#00ED64"><span class="ic text-[#001E2B]" x-icon="'shield-check'"></span></a><b x-text="L(M.tenant)"></b><span class="muted">·</span><span class="text-[13px] muted" x-text="t('speak')"></span>
     <div class="flex-1"></div><button class="hdr-btn !w-auto px-3 font-bold text-[13px]" @click="$store.app.toggleLang()" x-text="t('hdr.lang')"></button><button class="hdr-btn" @click="$store.app.toggleTheme()"><span class="ic" x-icon="$store.app.theme==='dark'?'sun':'moon'"></span></button>
   </header>
   <main class="flex-1 p-6"><div class="max-w-2xl mx-auto">

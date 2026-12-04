@@ -6,14 +6,14 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
 <div id="content" data-page="profile">
 <div class="page max-w-[1100px]">
   <section class="card overflow-hidden">
-    <div class="h-24" style="background:linear-gradient(135deg,#0B1B3F,#1E3A8A 60%,#C9A227)"></div>
+    <div class="h-24" style="background:#001E2B"></div>
     <div class="px-6 pb-5 -mt-10 flex flex-col sm:flex-row sm:items-end gap-4">
       <span x-html="avatar('me','xl')" class="ring-4 ring-[var(--surface)] rounded-full"></span>
       <div class="flex-1"><div class="text-[22px] font-bold" x-text="L(me(),'name')"></div><div class="muted text-[13.5px]"><span x-text="L(me(),'title')"></span> · <span x-text="unit(me().unit)"></span></div></div>

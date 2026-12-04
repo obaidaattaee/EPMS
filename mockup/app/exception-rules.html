@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exception rules · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="exception-rules">
+<div class="page max-w-[1280px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.exception-rules')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-4">
+    <section class="card min-w-0">
+      <div class="card-h"><span class="tile t-amber"><span class="ic" x-icon="'route'"></span></span><div class="flex-1"><div class="card-title" x-text="t('routing')"></div><div class="card-sub" x-text="t('routingD')"></div></div>
+        <button class="btn btn-secondary btn-sm" @click="openModal('add')"><span class="ic" x-icon="'plus'"></span><span x-text="t('addRule')"></span></button></div>
+      <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(5)"></div></template>
+      <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+      <template x-if="$store.app.st==='empty'"><div x-html="ui.empty('emptyT','emptyD')"></div></template>
+      <template x-if="$store.app.st==='ready'"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>#</th><th x-text="t('w.risk')"></th><th x-text="t('w.type')"></th><th x-text="t('chain')"></th><th class="hidden md:table-cell" x-text="t('wf')"></th><th></th></tr></thead>
+        <tbody><template x-for="(r,i) in rules" :key="r.id"><tr>
+          <td class="muted num" x-text="i+1"></td>
+          <td><span class="chip" :class="riskc(r.risk)" x-text="t('rk.'+r.risk)"></span></td>
+          <td><span class="tag" x-text="r.type==='*'?t('anyType'):r.type"></span></td>
+          <td class="!whitespace-normal"><div class="flex flex-wrap items-center gap-1"><template x-for="(s,j) in r.steps"><span class="inline-flex items-center gap-1"><span class="tag" x-text="t(s)"></span><span class="ic muted flip-rtl" x-show="j<r.steps.length-1" x-icon="'chevron-right'" style="width:12px;height:12px"></span></span></template></div></td>
+          <td class="hidden md:table-cell"><a class="link" href="workflow.html" x-text="r.wf"></a></td>
+          <td><div class="actions"><button class="icon-btn" @click="openModal('add')" :title="t('w.edit')"><span class="ic" x-icon="'pen-line'"></span></button><button class="icon-btn danger" x-show="i<rules.length-1" :title="t('w.delete')"><span class="ic" x-icon="'trash-2'"></span></button></div></td>
+        </tr></template></tbody></table>
+        <div class="px-5 py-3 text-[12.5px] muted border-t border-[var(--border)]" x-text="t('order')"></div></div></template>
+    </section>
+
+    <aside class="card self-start">
+      <div class="card-h"><span class="tile sm t-red"><span class="ic" x-icon="'grid-3x3'"></span></span><div class="flex-1"><div class="card-title" x-text="t('matrix')"></div><div class="card-sub" x-text="t('matrixD')"></div></div></div>
+      <div class="card-b">
+        <div class="risk"><template x-for="li in [5,4,3,2,1]"><div class="contents"><span class="rl" x-text="li"></span><template x-for="im in [1,2,3,4,5]"><span class="rc" :style="'background:'+riskColor(li*im)" x-text="li*im"></span></template></div></template>
+          <span></span><template x-for="im in [1,2,3,4,5]"><span class="rl" x-text="im"></span></template></div>
+        <div class="flex justify-between text-[11.5px] muted mt-1 px-6"><span x-text="t('impact')"></span></div>
+        <div class="legend mt-3"><template x-for="l in [['low','#00A35C','1–4'],['medium','#E9A100','5–9'],['high','#DB3030','10–16'],['critical','#970606','17–25']]"><span><i class="dot-s" :style="'background:'+l[1]"></i><span x-text="t('rk.'+l[0])+' '+l[2]"></span></span></template></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+    <section class="card">
+      <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'timer'"></span></span><div class="flex-1"><div class="card-title" x-text="t('limits')"></div><div class="card-sub" x-text="t('limitsD')"></div></div><span class="tag">BR-09 · EXC-04/05</span></div>
+      <div class="card-b flex flex-col gap-4">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="field"><label class="label" x-text="t('maxDur')"></label><div class="flex items-center gap-2"><input type="number" class="input num" min="1" max="12" x-model.number="maxMonths"><span class="muted text-[13px]" x-text="t('months')"></span></div><span class="err" x-show="maxMonths>12 || maxMonths<1" x-text="t('maxErr')"></span><span class="help" x-show="maxMonths<=12 && maxMonths>=1" x-text="t('maxHelp')"></span></div>
+          <div class="field"><label class="label" x-text="t('remind')"></label><div class="flex items-center gap-2"><input type="number" class="input num" x-model.number="remindDays"><span class="muted text-[13px]" x-text="t('daysBefore')"></span></div></div>
+        </div>
+        <div class="field"><label class="label" x-text="t('renewal')"></label>
+          <div class="grid sm:grid-cols-3 gap-2"><template x-for="o in ['full','risk','none']"><label class="option-card !p-3" :class="renew===o&&'on'"><input type="radio" class="sr-only" :value="o" x-model="renew"><div class="text-[13px] font-semibold" x-text="t('rn.'+o)"></div><div class="text-[11.5px] muted mt-0.5" x-text="t('rn.'+o+'D')"></div></label></template></div></div>
+        <label class="flex items-center gap-3"><input type="checkbox" class="switch" x-model="autoClose" disabled><span class="text-[13px]"><span class="font-semibold" x-text="t('autoClose')"></span> <span class="muted" x-text="'(BR-22)'"></span></span></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'scale'"></span></span><div class="flex-1"><div class="card-title" x-text="t('sod')"></div><div class="card-sub" x-text="t('sodD')"></div></div></div>
+      <div class="card-b flex flex-col divide-y divide-[var(--border)]">
+        <template x-for="s in sod"><label class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+          <input type="checkbox" class="switch mt-0.5" x-model="s.on" :disabled="s.locked">
+          <span class="flex-1"><span class="block text-[13.5px] font-semibold" x-text="t(s.k)"></span><span class="block text-[12px] muted mt-0.5" x-text="t(s.k+'D')"></span></span>
+          <span class="chip chip-outline nodot" x-show="s.locked"><span class="ic" x-icon="'lock'"></span><span x-text="t('locked')"></span></span></label></template>
+      </div>
+    </section>
+  </div>
+
+  <div class="card mt-4"><div class="sticky-bar !static"><span class="text-[12.5px] muted self-center" x-text="t('versioned')"></span><button class="btn btn-primary" :disabled="maxMonths>12||maxMonths<1" @click="toast(t('toast.saved'))" x-text="t('w.saveChanges')"></button></div></div>
+</div>
+
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-amber"><span class="ic" x-icon="'route'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('addRule')"></div><div class="text-[12.5px] muted" x-text="t('addRuleD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div class="field"><label class="label"><span x-text="t('w.risk')"></span><span class="req">*</span></label><select class="input"><template x-for="r in ['low','medium','high','critical']"><option x-text="t('rk.'+r)"></option></template></select></div>
+      <div class="field"><label class="label" x-text="t('w.type')"></label><select class="input"><option x-text="t('anyType')"></option><template x-for="d in M.docTypes"><option x-text="d.code+' — '+(isAr()?d.ar:d.en)"></option></template></select></div>
+    </div>
+    <div class="field"><label class="label"><span x-text="t('wf')"></span><span class="req">*</span></label><select class="input"><option>WF-EXC-1 · Owner → Compliance</option><option>WF-EXC-2 · Owner → Compliance → CISO</option><option>WF-EXC-3 · Owner → Compliance → CISO → CEO</option></select><span class="help" x-text="t('wfHelp')"></span></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('toast.saved'))" x-text="t('w.save')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.exception-rules': ['Exception rules', 'قواعد الاستثناءات'],
+  sub: ['Who approves exceptions, how long they may last and how renewals work (EXC-02, EXC-04, BR-09)', 'من يعتمد الاستثناءات وكم تستمر وكيف تُجدَّد (EXC-02، EXC-04، BR-09)'],
+  routing: ['Approval routing', 'مسار الاعتماد'], routingD: ['First matching rule wins: risk level and document type → workflow', 'أول قاعدة مطابقة تُطبَّق: مستوى الخطر ونوع الوثيقة ← مسار العمل'],
+  addRule: ['Add rule', 'إضافة قاعدة'], addRuleD: ['Route exceptions to a workflow template', 'توجيه الاستثناءات إلى قالب مسار عمل'],
+  chain: ['Approver steps', 'خطوات الاعتماد'], wf: ['Workflow template', 'قالب مسار العمل'], anyType: ['Any type', 'أي نوع'],
+  order: ['Rules are evaluated top to bottom. The last rule (any type) is the fallback and cannot be deleted.', 'تُقيَّم القواعد من الأعلى للأسفل. القاعدة الأخيرة (أي نوع) احتياطية ولا يمكن حذفها.'],
+  wfHelp: ['Steps, SLAs and escalation come from the workflow template', 'الخطوات والمهل والتصعيد مأخوذة من قالب مسار العمل'],
+  'st.owner': ['Document owner', 'مالك الوثيقة'], 'st.comp': ['Compliance', 'الامتثال'], 'st.ciso': ['CISO', 'مدير أمن المعلومات'], 'st.ceo': ['CEO', 'الرئيس التنفيذي'], 'st.dept': ['Dept. head', 'رئيس الإدارة'], 'st.legal': ['Legal', 'الشؤون القانونية'],
+  'rk.low': ['Low', 'منخفض'], 'rk.medium': ['Medium', 'متوسط'], 'rk.high': ['High', 'مرتفع'], 'rk.critical': ['Critical', 'حرج'],
+  matrix: ['Risk matrix', 'مصفوفة المخاطر'], matrixD: ['Likelihood × impact sets the risk level', 'الاحتمالية × الأثر تحدد مستوى الخطر'], impact: ['Impact →', 'الأثر ←'],
+  limits: ['Duration and renewal', 'المدة والتجديد'], limitsD: ['Every exception must expire', 'يجب أن ينتهي كل استثناء'],
+  maxDur: ['Maximum duration', 'أقصى مدة'], months: ['months', 'شهراً'], maxHelp: ['Requests longer than this are rejected at submission', 'تُرفض الطلبات الأطول عند التقديم'], maxErr: ['Must be between 1 and 12 months (BR-09)', 'يجب أن تكون بين 1 و12 شهراً (BR-09)'],
+  remind: ['Expiry reminder', 'تذكير الانتهاء'], daysBefore: ['days before expiry', 'يوماً قبل الانتهاء'],
+  renewal: ['Renewal', 'التجديد'], 'rn.full': ['Full re-approval', 'إعادة اعتماد كاملة'], 'rn.fullD': ['Runs the routing again', 'يعيد تشغيل المسار'],
+  'rn.risk': ['Re-approve if risk changed', 'إعادة الاعتماد عند تغيّر الخطر'], 'rn.riskD': ['Otherwise owner only', 'وإلا المالك فقط'], 'rn.none': ['No renewal', 'بدون تجديد'], 'rn.noneD': ['Submit a new request', 'قدّم طلباً جديداً'],
+  autoClose: ['Close exceptions automatically when their document is retired', 'إغلاق الاستثناءات تلقائياً عند سحب الوثيقة'],
+  sod: ['Separation of duties', 'فصل المهام'], sodD: ['Who may not approve their own exception', 'من لا يحق له اعتماد استثنائه'], locked: ['Required', 'إلزامي'],
+  sod1: ['Requester cannot approve', 'لا يعتمد مقدم الطلب'], sod1D: ['Always enforced (BR-09)', 'مطبّق دائماً (BR-09)'],
+  sod2: ["Requester's direct manager cannot be the only approver", 'لا يكون المدير المباشر لمقدم الطلب المعتمد الوحيد'], sod2D: ['At least one approver outside the reporting line (BR-09)', 'معتمد واحد على الأقل من خارج خط الإدارة (BR-09)'],
+  sod3: ['Document author cannot approve exceptions to their own document', 'لا يعتمد مؤلف الوثيقة استثناءات وثيقته'], sod3D: ['Recommended for high and critical risk', 'موصى به للمخاطر المرتفعة والحرجة'],
+  sod4: ['Compliance must approve critical risk', 'يجب أن يعتمد الامتثال المخاطر الحرجة'], sod4D: ['Adds Compliance to any critical route', 'يضيف الامتثال لأي مسار حرج'],
+  versioned: ['Changes apply to new requests; in-flight requests keep their route.', 'تنطبق التغييرات على الطلبات الجديدة؛ الطلبات الجارية تحتفظ بمسارها.'],
+  emptyT: ['No routing rules', 'لا توجد قواعد توجيه'], emptyD: ['Add a rule so exceptions reach the right approvers', 'أضف قاعدة ليصل الاستثناء إلى المعتمدين الصحيحين']
+});
+function page() {
+  return {
+    maxMonths: 12, remindDays: 30, renew: 'full', autoClose: true,
+    rules: [
+      { id: 1, risk: 'critical', type: '*', steps: ['st.owner', 'st.comp', 'st.ciso', 'st.ceo'], wf: 'WF-EXC-3' },
+      { id: 2, risk: 'high', type: 'POL', steps: ['st.owner', 'st.comp', 'st.ciso'], wf: 'WF-EXC-2' },
+      { id: 3, risk: 'high', type: 'STD', steps: ['st.owner', 'st.ciso'], wf: 'WF-EXC-2' },
+      { id: 4, risk: 'medium', type: '*', steps: ['st.owner', 'st.comp'], wf: 'WF-EXC-1' },
+      { id: 5, risk: 'low', type: '*', steps: ['st.owner', 'st.dept'], wf: 'WF-EXC-1' }],
+    sod: [{ k: 'sod1', on: true, locked: true }, { k: 'sod2', on: true, locked: true }, { k: 'sod3', on: true }, { k: 'sod4', on: false }]
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import users · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="user-import">
+<div class="page max-w-[1200px]">
+  <div class="page-h"><div><div class="page-title" x-text="t('title')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <a class="btn btn-ghost" href="import-center.html"><span class="ic flip-rtl" x-icon="'arrow-left'"></span><span x-text="t('back')"></span></a></div>
+
+  <section class="card">
+    <div class="stepper"><template x-for="(s,i) in steps"><div class="contents"><div class="step" :class="step===i?'on':step>i?'done':''"><span class="n"><span x-show="step<=i" x-text="i+1"></span><span x-show="step>i" class="ic" x-icon="'check'"></span></span><span class="hidden md:inline" x-text="t(s)"></span></div><div class="step-line" :class="step>i&&'done'" x-show="i<steps.length-1"></div></div></template></div>
+
+    <!-- 1. Source -->
+    <div class="card-b !p-6" x-show="step===0">
+      <div class="text-[13px] muted mb-3" x-text="t('srcD')"></div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <template x-for="s in srcs" :key="s.k"><div class="option-card" :class="src===s.k&&'on'" @click="src=s.k" role="radio" :aria-checked="src===s.k" tabindex="0" @keydown.enter="src=s.k">
+          <div class="flex items-center gap-3"><span class="tile" :class="s.t"><span class="ic" x-icon="s.i"></span></span><div class="flex-1 min-w-0"><div class="font-semibold" x-text="t('src.'+s.k)"></div><div class="text-[12px] muted" x-text="t('src.'+s.k+'K')"></div></div><span x-show="s.live" class="chip chip-green" x-text="t('connected')"></span></div>
+          <div class="text-[12.5px] text-2 mt-3" x-text="t('src.'+s.k+'D')"></div></div></template>
+      </div>
+      <div class="callout mt-4 text-[13px]" x-show="src==='scim'"><span x-text="t('scimNote')"></span> <a class="link" href="integrations.html" x-text="t('openInt')"></a></div>
+    </div>
+
+    <!-- 2. Connect / upload -->
+    <div class="card-b !p-6" x-show="step===1">
+      <!-- Excel -->
+      <template x-if="src==='xlsx'"><div>
+        <div class="border-2 border-dashed border-[var(--border-strong)] rounded-xl p-10 text-center">
+          <span class="ic mx-auto c-brand" style="width:32px;height:32px" x-icon="'file-up'"></span><div class="font-semibold mt-2" x-text="t('drop')"></div><div class="text-[12.5px] muted" x-text="t('dropD')"></div>
+          <div class="flex justify-center gap-2 mt-4 flex-wrap"><span class="tag"><span class="ic c-success" x-icon="'file-spreadsheet'"></span><span class="ltr">nour_employees_dec.xlsx · 2,498 rows</span></span><button class="btn btn-ghost btn-sm" @click="exportX()"><span class="ic" x-icon="'file-down'"></span><span x-text="t('tpl')"></span></button></div>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-4 mt-4">
+          <div class="field"><label class="label" x-text="t('sheet')"></label><select class="input"><option>Employees</option><option>Contractors</option></select></div>
+          <div class="field"><label class="label" x-text="t('header')"></label><select class="input"><option x-text="t('row1')"></option><option x-text="t('row2')"></option></select></div>
+          <div class="field"><label class="label" x-text="t('match')"></label><select class="input"><option x-text="t('m.emp')"></option><option x-text="t('m.email')"></option></select></div>
+        </div>
+      </div></template>
+      <!-- LDAP -->
+      <template x-if="src==='ldap'"><div class="grid md:grid-cols-2 gap-4">
+        <div class="field"><label class="label"><span x-text="t('host')"></span><span class="req">*</span></label><input class="input ltr" value="dc01.nour.local" dir="ltr"></div>
+        <div class="grid grid-cols-2 gap-3"><div class="field"><label class="label" x-text="t('port')"></label><input class="input ltr" value="636" dir="ltr"></div>
+          <label class="flex items-center gap-3 mt-6"><input type="checkbox" class="switch" checked><span class="text-[13px] font-medium">LDAPS (TLS)</span></label></div>
+        <div class="field"><label class="label"><span x-text="t('bindDn')"></span><span class="req">*</span></label><input class="input ltr" value="CN=svc-epms,OU=Service,DC=nour,DC=local" dir="ltr"></div>
+        <div class="field"><label class="label"><span x-text="t('pwd')"></span><span class="req">*</span></label><input class="input ltr" type="password" value="••••••••••" dir="ltr"><div class="help" x-text="t('vault')"></div></div>
+        <div class="field"><label class="label"><span x-text="t('baseDn')"></span><span class="req">*</span></label><input class="input ltr" value="OU=Staff,DC=nour,DC=local" dir="ltr"></div>
+        <div class="field"><label class="label" x-text="t('uFilter')"></label><input class="input ltr mono text-[12.5px]" value="(&(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))" dir="ltr"></div>
+        <div class="field md:col-span-2"><label class="label" x-text="t('gFilter')"></label><input class="input ltr mono text-[12.5px]" value="(&(objectClass=group)(cn=EPMS-*))" dir="ltr"><div class="help" x-text="t('gFilterD')"></div></div>
+      </div></template>
+      <!-- Entra -->
+      <template x-if="src==='entra'"><div class="grid md:grid-cols-2 gap-4">
+        <div class="field"><label class="label"><span x-text="t('tenantId')"></span><span class="req">*</span></label><input class="input ltr mono text-[12.5px]" value="3f9c1b2e-7a41-4d0e-9a55-1c2b3d4e5f60" dir="ltr"></div>
+        <div class="field"><label class="label"><span x-text="t('clientId')"></span><span class="req">*</span></label><input class="input ltr mono text-[12.5px]" value="b7e2d0aa-55c1-4f3a-8e21-0d9f6c4b2a11" dir="ltr"></div>
+        <div class="field"><label class="label" x-text="t('cred')"></label><div class="seg" role="radiogroup"><button :class="cred==='cert'&&'on'" @click="cred='cert'" x-text="t('cert')"></button><button :class="cred==='secret'&&'on'" @click="cred='secret'" x-text="t('secret')"></button></div><div class="help" x-text="t('credD')"></div></div>
+        <div class="field"><label class="label" x-text="t('scope')"></label><select class="input" x-model="scope"><option value="groups" x-text="t('sc.groups')"></option><option value="all" x-text="t('sc.all')"></option></select></div>
+        <div class="field md:col-span-2" x-show="scope==='groups'"><label class="label" x-text="t('groups')"></label>
+          <div class="flex flex-wrap gap-2"><template x-for="g in ['EPMS-All-Staff','EPMS-Policy-Admins','EPMS-Compliance','EPMS-Approvers','EPMS-Contractors']"><label class="tag !h-8 !px-3 cursor-pointer"><input type="checkbox" class="check" :checked="g!=='EPMS-Contractors'"><span class="ltr" x-text="g"></span></label></template>
+            <button class="btn btn-ghost btn-sm"><span class="ic" x-icon="'plus'"></span><span x-text="t('addGroup')"></span></button></div></div>
+      </div></template>
+      <!-- Okta / Google -->
+      <template x-if="src==='okta'||src==='gws'"><div class="grid md:grid-cols-2 gap-4">
+        <div class="field"><label class="label"><span x-text="src==='okta'?t('oktaDomain'):t('gwsDomain')"></span><span class="req">*</span></label><input class="input ltr" :value="src==='okta'?'nour.okta.com':'nour.com.sa'" dir="ltr"></div>
+        <div class="field"><label class="label" x-text="t('auth')"></label><button class="btn btn-secondary w-full"><span class="ic" x-icon="'log-in'"></span><span x-text="t('authorize')"></span></button></div>
+      </div></template>
+      <template x-if="src==='scim'"><div class="callout text-[13px]"><span x-text="t('scimNote')"></span> <a class="link" href="integrations.html" x-text="t('openInt')"></a></div></template>
+
+      <!-- test + schedule (connectors) -->
+      <template x-if="src!=='xlsx' && src!=='scim'"><div class="mt-5 flex flex-col gap-4">
+        <div class="flex items-center gap-3 flex-wrap"><button class="btn btn-secondary" @click="test()"><span class="ic" :class="testing&&'pulse'" x-icon="'plug-zap'"></span><span x-text="testing?t('testing'):t('test')"></span></button>
+          <template x-if="tested"><div class="flex items-center gap-2 text-[13px]"><span class="chip chip-green" x-text="t('ok')"></span><span x-text="t('okD')"></span></div></template></div>
+        <div class="card card-b !bg-[var(--surface-2)]"><div class="font-semibold mb-2" x-text="t('sched')"></div>
+          <div class="seg"><button :class="mode==='once'&&'on'" @click="mode='once'" x-text="t('once')"></button><button :class="mode==='sync'&&'on'" @click="mode='sync'" x-text="t('sync')"></button></div>
+          <div class="grid sm:grid-cols-3 gap-4 mt-3" x-show="mode==='sync'">
+            <div class="field"><label class="label" x-text="t('every')"></label><select class="input"><option>1</option><option>4</option><option selected>6</option><option>12</option><option>24</option></select><div class="help" x-text="t('hours')"></div></div>
+            <div class="field sm:col-span-2"><label class="label" x-text="t('leavers')"></label><select class="input"><option x-text="t('lv.deact')"></option><option x-text="t('lv.flag')"></option></select><div class="help" x-text="t('lvD')"></div></div>
+          </div></div>
+      </div></template>
+    </div>
+
+    <!-- 3. Mapping -->
+    <div class="card-b !p-6" x-show="step===2">
+      <div class="flex items-center gap-2 mb-3 flex-wrap"><span class="chip chip-green" x-text="t('auto',{n:map.filter(m=>m.auto).length,t:map.length})"></span><span class="text-[12.5px] muted" x-text="t('mapD')"></span></div>
+      <div class="tbl-wrap border border-[var(--border)] rounded-xl"><table class="tbl">
+        <thead><tr><th x-text="t('epmsF')"></th><th x-text="t('srcF')"></th><th class="hidden md:table-cell" x-text="t('sample')"></th><th></th></tr></thead>
+        <tbody><template x-for="m in map" :key="m.f"><tr>
+          <td><span class="strong" x-text="t('f.'+m.f)"></span><span class="req c-danger" x-show="m.req">*</span></td>
+          <td><select class="input input-sm ltr" style="max-width:240px" dir="ltr"><template x-for="o in srcFields"><option :selected="o===m.s" x-text="o"></option></template></select></td>
+          <td class="hidden md:table-cell"><span class="text-[12.5px]" :class="m.ar?'':'ltr'" :dir="m.ar?'rtl':'ltr'" x-text="m.ex"></span></td>
+          <td><span class="chip nodot" :class="m.auto?'chip-green':'chip-amber'" x-text="m.auto?t('autoM'):t('manualM')"></span></td>
+        </tr></template></tbody></table></div>
+    </div>
+
+    <!-- 4. Roles & groups -->
+    <div class="card-b !p-6" x-show="step===3">
+      <div class="grid lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2">
+          <div class="font-semibold" x-text="t('rules')"></div><div class="text-[12.5px] muted mb-3" x-text="t('rulesD')"></div>
+          <div class="flex flex-col gap-2"><template x-for="(r,i) in rules" :key="i"><div class="flex items-center gap-2 p-3 rounded-lg border border-[var(--border)] flex-wrap">
+            <span class="tag" x-text="t('if')"></span><span class="tag ltr" x-text="r.g"></span><span class="ic muted flip-rtl" x-icon="'arrow-right'"></span>
+            <span class="chip chip-navy nodot" x-text="t('role.'+r.r)"></span><div class="flex-1"></div><span class="text-[12px] muted num" x-text="t('people',{n:num(r.n)})"></span>
+            <button class="icon-btn danger" :title="t('remove')"><span class="ic" x-icon="'trash-2'"></span></button></div></template></div>
+          <button class="btn btn-secondary btn-sm mt-3"><span class="ic" x-icon="'plus'"></span><span x-text="t('addRule')"></span></button>
+        </div>
+        <div class="card card-b !bg-[var(--surface-2)] flex flex-col gap-3">
+          <div class="field"><label class="label" x-text="t('defRole')"></label><select class="input"><option x-text="t('role.employee')"></option><option x-text="t('role.external')"></option></select><div class="help" x-text="t('defRoleD')"></div></div>
+          <label class="flex items-start gap-3"><input type="checkbox" class="switch mt-0.5" checked><span class="text-[13px]" x-text="t('keepManual')"></span></label>
+          <label class="flex items-start gap-3"><input type="checkbox" class="switch mt-0.5"><span class="text-[13px]" x-text="t('invite')"></span></label>
+          <div class="callout text-[12.5px]" x-text="t('sodNote')"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Dry run -->
+    <div class="card-b !p-6" x-show="step===4">
+      <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(5)"></div></template>
+      <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+      <template x-if="$store.app.st!=='loading' && $store.app.st!=='error'"><div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <template x-for="c in counts"><div class="p-4 rounded-xl border border-[var(--border)]"><div class="text-[28px] font-medium num" :class="c.c" x-text="num(c.v)"></div><div class="text-[12.5px] muted" x-text="t(c.k)"></div></div></template>
+        </div>
+        <div class="tbl-wrap mt-4 border border-[var(--border)] rounded-xl"><table class="tbl">
+          <thead><tr><th x-text="t('row')"></th><th x-text="t('w.name')"></th><th class="hidden md:table-cell" x-text="t('f.email')"></th><th class="hidden lg:table-cell" x-text="t('f.unit')"></th><th x-text="t('action')"></th><th x-text="t('issue')"></th></tr></thead>
+          <tbody><template x-for="r in preview" :key="r[0]"><tr>
+            <td class="num" x-text="r[0]"></td><td class="strong" x-text="r[1]"></td><td class="hidden md:table-cell"><span class="ltr text-[12.5px]" x-text="r[2]"></span></td><td class="hidden lg:table-cell" x-text="r[3]"></td>
+            <td><span class="chip" :class="{new:'chip-green',upd:'chip-sky',deact:'chip-grey',skip:'chip-red'}[r[4]]" x-text="t('a.'+r[4])"></span></td>
+            <td><span x-show="r[5]" class="text-[12.5px]" :class="r[4]==='skip'?'c-danger':'c-warning'" x-text="r[5]?t(r[5]):''"></span><span x-show="!r[5]" class="muted">—</span></td>
+          </tr></template></tbody></table></div>
+        <button class="btn btn-ghost btn-sm mt-3" @click="exportX()"><span class="ic" x-icon="'file-down'"></span><span x-text="t('dlReport')"></span></button>
+      </div></template>
+    </div>
+
+    <!-- 6. Confirm / done -->
+    <div class="card-b !p-6" x-show="step===5 && !done">
+      <div class="max-w-xl mx-auto text-center flex flex-col items-center gap-3">
+        <span class="tile lg t-amber"><span class="ic" x-icon="'users-round'"></span></span>
+        <div class="text-[22px] font-medium" x-text="t('confirmT')"></div>
+        <div class="text-[13.5px] text-2" x-text="t('confirmD')"></div>
+        <div class="grid grid-cols-3 gap-3 w-full mt-2"><div class="p-3 rounded-xl bg-[var(--feature)]"><div class="text-[22px] num c-success" x-text="num(86)"></div><div class="text-[12px]" x-text="t('c.new')"></div></div><div class="p-3 rounded-xl bg-[var(--info-soft)]"><div class="text-[22px] num c-info" x-text="num(2391)"></div><div class="text-[12px]" x-text="t('c.upd')"></div></div><div class="p-3 rounded-xl bg-[var(--surface-3)]"><div class="text-[22px] num" x-text="num(14)"></div><div class="text-[12px]" x-text="t('c.deact')"></div></div></div>
+        <label class="flex items-center gap-3 mt-2 text-start"><input type="checkbox" class="check" x-model="ack"><span class="text-[13px]" x-text="t('ack')"></span></label>
+      </div>
+    </div>
+    <div class="card-b !p-10 text-center" x-show="done">
+      <div x-html="ART.done"></div><div class="text-[22px] font-medium mt-2" x-text="t('doneT')"></div><div class="muted mt-1" x-text="mode==='sync'&&src!=='xlsx'?t('doneSync'):t('doneD')"></div>
+      <div class="flex justify-center gap-2 mt-5"><a href="users.html" class="btn btn-primary" x-text="t('nav.users')"></a><a href="import-center.html" class="btn btn-secondary" x-text="t('title2')"></a></div>
+    </div>
+
+    <div class="sticky-bar" x-show="!done">
+      <button class="btn btn-ghost" @click="step>0?step--:go('import-center.html')" x-text="step>0?t('w.back'):t('w.cancel')"></button>
+      <button class="btn btn-primary" :disabled="(step===0&&src==='scim')||(step===5&&!ack)" :class="((step===0&&src==='scim')||(step===5&&!ack))&&'disabled'" @click="next()" x-text="nextLabel()"></button>
+    </div>
+  </section>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.user-import': ['Import users', 'استيراد المستخدمين'], 'nav.import-center': ['Import center', 'مركز الاستيراد'],
+  title: ['Import users', 'استيراد المستخدمين'], title2: ['Import center', 'مركز الاستيراد'], back: ['Import center', 'مركز الاستيراد'],
+  sub: ['From a spreadsheet, your directory (LDAP / Active Directory) or a cloud identity provider', 'من جدول بيانات أو الدليل (LDAP / Active Directory) أو مزود هوية سحابي'],
+  s1: ['Source', 'المصدر'], s2: ['Connect', 'الاتصال'], s3: ['Map fields', 'ربط الحقول'], s4: ['Roles & groups', 'الأدوار والمجموعات'], s5: ['Dry run', 'تشغيل تجريبي'], s6: ['Confirm', 'التأكيد'],
+  srcD: ['Choose where the people come from. Connectors can keep users in sync on a schedule.', 'اختر مصدر المستخدمين. يمكن للموصلات إبقاء المستخدمين متزامنين وفق جدول.'], connected: ['Connected', 'متصل'],
+  'src.xlsx': ['Excel / CSV', 'Excel / CSV'], 'src.xlsxK': ['One-off upload', 'رفع لمرة واحدة'], 'src.xlsxD': ['Use our template or your own HR export. Best for contractors and small tenants.', 'استخدم قالبنا أو ملف التصدير من الموارد البشرية. مناسب للمتعاقدين والمنشآت الصغيرة.'],
+  'src.ldap': ['LDAP / Active Directory', 'LDAP / Active Directory'], 'src.ldapK': ['On-premises directory', 'دليل محلي'], 'src.ldapD': ['Read users and groups over LDAPS. Works for on-prem and air-gapped editions.', 'قراءة المستخدمين والمجموعات عبر LDAPS. يعمل مع النسخ المحلية والمعزولة.'],
+  'src.entra': ['Microsoft Entra ID', 'Microsoft Entra ID'], 'src.entraK': ['Azure AD · Graph API', 'Azure AD · Graph API'], 'src.entraD': ['Sync users, managers and security groups from Microsoft 365.', 'مزامنة المستخدمين والمدراء ومجموعات الأمان من Microsoft 365.'],
+  'src.okta': ['Okta', 'Okta'], 'src.oktaK': ['Okta Universal Directory', 'Okta Universal Directory'], 'src.oktaD': ['Pull users and group membership via the Okta API.', 'جلب المستخدمين وعضوية المجموعات عبر واجهة Okta.'],
+  'src.gws': ['Google Workspace', 'Google Workspace'], 'src.gwsK': ['Directory API', 'Directory API'], 'src.gwsD': ['Import users and groups from your Google domain.', 'استيراد المستخدمين والمجموعات من نطاق Google.'],
+  'src.scim': ['SCIM 2.0 (push)', 'SCIM 2.0 (دفع)'], 'src.scimK': ['Your IdP pushes changes', 'مزود الهوية يرسل التغييرات'], 'src.scimD': ['Real-time provisioning — deprovisioned users lose access within 15 minutes.', 'تزويد فوري — يفقد المستخدمون الموقوفون الوصول خلال 15 دقيقة.'],
+  scimNote: ['SCIM is configured once in Integrations: copy the endpoint and token into your identity provider.', 'يُضبط SCIM مرة واحدة في التكاملات: انسخ الرابط والرمز إلى مزود الهوية.'], openInt: ['Open Integrations', 'فتح التكاملات'],
+  drop: ['Drop an .xlsx or .csv file here', 'اسحب ملف .xlsx أو .csv هنا'], dropD: ['Up to 50,000 rows · first row as headers', 'حتى 50,000 صف · الصف الأول عناوين'], tpl: ['Download template', 'تنزيل القالب'],
+  sheet: ['Sheet', 'الورقة'], header: ['Headers in', 'العناوين في'], row1: ['Row 1', 'الصف 1'], row2: ['Row 2', 'الصف 2'], match: ['Match existing users by', 'مطابقة المستخدمين الحاليين حسب'], 'm.emp': ['Employee number', 'الرقم الوظيفي'], 'm.email': ['Email', 'البريد'],
+  host: ['Server host', 'عنوان الخادم'], port: ['Port', 'المنفذ'], bindDn: ['Bind DN (service account)', 'حساب الربط (Bind DN)'], pwd: ['Password', 'كلمة المرور'], vault: ['Stored in the secrets vault — never shown again', 'تُحفظ في خزنة الأسرار ولا تُعرض مجدداً'],
+  baseDn: ['Base DN', 'المسار الأساسي (Base DN)'], uFilter: ['User filter', 'فلتر المستخدمين'], gFilter: ['Group filter', 'فلتر المجموعات'], gFilterD: ['Only these groups are read and offered for role rules', 'تُقرأ هذه المجموعات فقط وتُستخدم في قواعد الأدوار'],
+  tenantId: ['Directory (tenant) ID', 'معرّف الدليل (Tenant ID)'], clientId: ['Application (client) ID', 'معرّف التطبيق (Client ID)'], cred: ['Credential', 'بيانات الاعتماد'], cert: ['Certificate', 'شهادة'], secret: ['Client secret', 'سر العميل'], credD: ['Certificate recommended. Permissions: User.Read.All, Group.Read.All', 'يُنصح بالشهادة. الصلاحيات: User.Read.All وGroup.Read.All'],
+  scope: ['Who to import', 'من يُستورد'], 'sc.groups': ['Members of selected groups', 'أعضاء مجموعات محددة'], 'sc.all': ['All enabled users', 'جميع المستخدمين المفعّلين'], groups: ['Groups', 'المجموعات'], addGroup: ['Add group', 'إضافة مجموعة'],
+  oktaDomain: ['Okta domain', 'نطاق Okta'], gwsDomain: ['Google domain', 'نطاق Google'], auth: ['Authorization', 'التفويض'], authorize: ['Sign in and grant read access', 'سجّل الدخول وامنح صلاحية القراءة'],
+  test: ['Test connection', 'اختبار الاتصال'], testing: ['Testing…', 'جارٍ الاختبار…'], ok: ['Connected', 'متصل'], okD: ['2,498 users and 5 groups found', 'وُجد 2,498 مستخدماً و5 مجموعات'],
+  sched: ['How should this run?', 'كيف يعمل هذا الاستيراد؟'], once: ['One-off import', 'استيراد لمرة واحدة'], sync: ['Keep in sync', 'مزامنة مستمرة'], every: ['Run every', 'التشغيل كل'], hours: ['hours', 'ساعات'],
+  leavers: ['When a user disappears from the source', 'عند اختفاء مستخدم من المصدر'], 'lv.deact': ['Deactivate the account (recommended)', 'إيقاف الحساب (موصى به)'], 'lv.flag': ['Flag for review only', 'وضع علامة للمراجعة فقط'], lvD: ['Open attestations are cancelled and tasks reassigned (BR-18)', 'تُلغى الإقرارات المفتوحة وتُعاد إسناد المهام (BR-18)'],
+  auto: ['{n} of {t} fields auto-mapped', 'رُبط {n} من {t} حقلاً تلقائياً'], mapD: ['Check the matches — required fields are marked *', 'راجع الربط — الحقول الإلزامية معلّمة بـ *'], epmsF: ['EPMS field', 'حقل النظام'], srcF: ['Source field', 'حقل المصدر'], sample: ['Sample value', 'قيمة مثال'], autoM: ['Auto', 'تلقائي'], manualM: ['Check', 'راجِع'],
+  'f.emp': ['Employee number', 'الرقم الوظيفي'], 'f.nameEn': ['Name (English)', 'الاسم (إنجليزي)'], 'f.nameAr': ['Name (Arabic)', 'الاسم (عربي)'], 'f.email': ['Email', 'البريد'], 'f.unit': ['Org unit', 'الوحدة التنظيمية'], 'f.mgr': ['Manager', 'المدير'], 'f.job': ['Job title', 'المسمى الوظيفي'], 'f.loc': ['Location', 'الموقع'], 'f.type': ['Employment type', 'نوع التوظيف'], 'f.status': ['Status', 'الحالة'], 'f.lang': ['Preferred language', 'اللغة المفضلة'], 'f.groups': ['Groups / roles', 'المجموعات / الأدوار'],
+  rules: ['Role assignment rules', 'قواعد إسناد الأدوار'], rulesD: ['Roles come from source groups. A person in several groups gets every matching role.', 'تأتي الأدوار من مجموعات المصدر. من ينتمي لعدة مجموعات يحصل على كل الأدوار المطابقة.'],
+  'if': ['If member of', 'إذا كان عضواً في'], people: ['{n} people', '{n} شخص'], remove: ['Remove rule', 'حذف القاعدة'], addRule: ['Add rule', 'إضافة قاعدة'],
+  defRole: ['Default role', 'الدور الافتراضي'], defRoleD: ['Given to everyone imported', 'يُمنح لكل من يُستورد'], keepManual: ['Keep roles that an admin added by hand', 'الإبقاء على الأدوار التي أضافها المسؤول يدوياً'], invite: ['Send welcome email to new local accounts', 'إرسال بريد ترحيبي للحسابات المحلية الجديدة'],
+  sodNote: ['Segregation-of-duties rules still apply to every role combination.', 'تبقى قواعد فصل المهام سارية على كل تركيبة أدوار.'],
+  'c.new': ['New users', 'مستخدمون جدد'], 'c.upd': ['Updated', 'محدَّثون'], 'c.deact': ['Deactivated', 'موقوفون'], 'c.err': ['Errors (skipped)', 'أخطاء (تُتخطى)'],
+  row: ['Row', 'الصف'], action: ['Action', 'الإجراء'], issue: ['Issue', 'المشكلة'], 'a.new': ['Create', 'إنشاء'], 'a.upd': ['Update', 'تحديث'], 'a.deact': ['Deactivate', 'إيقاف'], 'a.skip': ['Skip', 'تخطٍّ'],
+  i1: ['Manager "EMP-4471" not found — will be left empty', 'المدير "EMP-4471" غير موجود — سيُترك فارغاً'], i2: ['Duplicate email in file', 'بريد مكرر في الملف'], i3: ['Unknown org unit "IT Ops" — mapped to Information Technology', 'وحدة غير معروفة "IT Ops" — رُبطت بتقنية المعلومات'], i4: ['Missing email', 'البريد مفقود'],
+  dlReport: ['Download full validation report', 'تنزيل تقرير التحقق الكامل'],
+  confirmT: ['Apply changes to 2,491 people?', 'تطبيق التغييرات على 2,491 شخصاً؟'], confirmD: ['This affects more than 500 users, so it needs an explicit confirmation. Everything is recorded in the audit log.', 'يؤثر هذا على أكثر من 500 مستخدم لذا يتطلب تأكيداً صريحاً. يُسجَّل كل شيء في سجل التدقيق.'],
+  ack: ['I reviewed the dry-run report and want to apply it', 'راجعت تقرير التشغيل التجريبي وأرغب في تطبيقه'],
+  validate: ['Run dry run', 'تشغيل تجريبي'], apply: ['Apply import', 'تطبيق الاستيراد'], next: ['Continue', 'متابعة'],
+  doneT: ['Import applied', 'تم تطبيق الاستيراد'], doneD: ['86 users created, 2,391 updated, 14 deactivated. 7 rows skipped — see the report.', 'أُنشئ 86 مستخدماً وحُدِّث 2,391 وأُوقف 14. تم تخطي 7 صفوف — راجع التقرير.'], doneSync: ['Sync is on — next run in 6 hours. Changes appear in the import history.', 'المزامنة مفعّلة — التشغيل القادم بعد 6 ساعات. تظهر التغييرات في سجل الاستيراد.']
+});
+function page() {
+  return { step: 0, src: 'entra', cred: 'cert', scope: 'groups', mode: 'sync', testing: false, tested: false, ack: false, done: false,
+    steps: ['s1', 's2', 's3', 's4', 's5', 's6'],
+    srcs: [{ k: 'xlsx', i: 'file-spreadsheet', t: 't-green' }, { k: 'ldap', i: 'server', t: 't-slate' }, { k: 'entra', i: 'cloud', t: 't-sky', live: true }, { k: 'okta', i: 'key-round', t: 't-navy' }, { k: 'gws', i: 'mail', t: 't-amber' }, { k: 'scim', i: 'refresh-cw', t: 't-violet' }],
+    srcFields: ['employeeId', 'displayName', 'displayName_ar', 'mail', 'department', 'manager.employeeId', 'jobTitle', 'officeLocation', 'employeeType', 'accountEnabled', 'preferredLanguage', 'memberOf', '—'],
+    map: [{ f: 'emp', s: 'employeeId', ex: 'EMP-1042', auto: true, req: true }, { f: 'nameEn', s: 'displayName', ex: 'Sara Al-Qahtani', auto: true, req: true }, { f: 'nameAr', s: 'displayName_ar', ex: 'سارة القحطاني', ar: true, auto: false }, { f: 'email', s: 'mail', ex: 'sara.q@nour.com.sa', auto: true, req: true },
+      { f: 'unit', s: 'department', ex: 'Human Resources', auto: true, req: true }, { f: 'mgr', s: 'manager.employeeId', ex: 'EMP-0311', auto: true }, { f: 'job', s: 'jobTitle', ex: 'HR Specialist', auto: true }, { f: 'loc', s: 'officeLocation', ex: 'Riyadh HQ', auto: true },
+      { f: 'type', s: 'employeeType', ex: 'Employee', auto: true }, { f: 'status', s: 'accountEnabled', ex: 'true', auto: true }, { f: 'lang', s: 'preferredLanguage', ex: 'ar-SA', auto: false }, { f: 'groups', s: 'memberOf', ex: 'EPMS-All-Staff; EPMS-Approvers', auto: true }],
+    rules: [{ g: 'EPMS-Policy-Admins', r: 'policy_admin', n: 6 }, { g: 'EPMS-Compliance', r: 'compliance', n: 9 }, { g: 'EPMS-Approvers', r: 'approver', n: 41 }, { g: 'EPMS-Contractors', r: 'external', n: 64 }],
+    counts: [{ k: 'c.new', v: 86, c: 'c-success' }, { k: 'c.upd', v: 2391, c: 'c-info' }, { k: 'c.deact', v: 14, c: '' }, { k: 'c.err', v: 7, c: 'c-danger' }],
+    preview: [[2, 'Sara Al-Qahtani', 'sara.q@nour.com.sa', 'Human Resources', 'upd', ''], [17, 'Fahad Al-Rashid', 'fahad.r@nour.com.sa', 'Information Technology', 'new', 'i3'], [44, 'Nada Al-Saud', 'nada.s@nour.com.sa', 'Finance', 'new', 'i1'], [118, 'Ali Hassan', 'ali.h@nour.com.sa', 'Operations', 'deact', ''], [203, 'Mariam Khalil', 'mariam.k@nour.com.sa', 'Legal', 'skip', 'i2'], [311, 'Saleh Al-Amri', '', 'Procurement', 'skip', 'i4']],
+    test() { this.testing = true; this.tested = false; setTimeout(() => { this.testing = false; this.tested = true; }, 900); },
+    nextLabel() { return this.step === 3 ? t('validate') : this.step === 5 ? t('apply') : t('next'); },
+    next() { if (this.step === 5) { if (this.ack) { this.done = true; toast(t('doneT')); } return; } this.step++; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

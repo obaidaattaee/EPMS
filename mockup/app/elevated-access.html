@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elevated access · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="elevated-access">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.elevated-access')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <button class="btn btn-primary" @click="openModal('req')"><span class="ic" x-icon="'key-round'"></span><span x-text="t('request')"></span></button></div>
+
+  <div x-html="ui.kpis('kpis')"></div>
+
+  <section class="card mt-4">
+    <div class="tabs">
+      <a href="#" class="tab" :class="sec==='requests'&&'on'" @click.prevent="sec='requests'"><span class="ic" x-icon="'key-round'"></span><span x-text="t('tab.requests')"></span><span class="cnt" x-text="reqs.length"></span></a>
+      <a href="#" class="tab" :class="sec==='anchors'&&'on'" @click.prevent="sec='anchors'"><span class="ic" x-icon="'anchor'"></span><span x-text="t('tab.anchors')"></span></a>
+    </div>
+
+    <!-- Requests -->
+    <div x-show="sec==='requests'">
+      <div class="toolbar">
+        <div class="seg"><template x-for="f in ['all','pending','approved','expired']"><button :class="fS===f&&'on'" @click="fS=f" x-text="t('f.'+f)"></button></template></div>
+        <div class="flex-1"></div>
+        <label class="search-box" style="width:240px"><span class="ic" x-icon="'search'"></span><input x-model="q" :placeholder="t('w.searchList')" aria-label="search"></label>
+      </div>
+      <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(5)"></div></template>
+      <template x-if="$store.app.st==='empty'"><div x-html="ui.empty('emptyT','emptyD')"></div></template>
+      <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+      <template x-if="$store.app.st==='ready'"><div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th x-text="t('c.requester')"></th><th x-text="t('c.role')"></th><th class="hidden lg:table-cell" x-text="t('c.scope')"></th><th class="hidden xl:table-cell" x-text="t('c.why')"></th><th class="hidden md:table-cell" x-text="t('c.duration')"></th><th class="hidden lg:table-cell" x-text="t('c.approver')"></th><th x-text="t('c.expires')"></th><th x-text="t('w.status')"></th><th></th></tr></thead>
+          <tbody><template x-for="r in rows" :key="r.id"><tr>
+            <td><div class="flex items-center gap-2"><span class="avatar sm" :style="'background:'+r.c" x-text="r.ini"></span><div class="min-w-0"><div class="strong truncate" x-text="L(r,'n')"></div><div class="text-[11.5px] muted" x-text="t('org.'+r.org)"></div></div></div></td>
+            <td><span class="chip chip-navy nodot" x-text="t('role.'+r.role)"></span></td>
+            <td class="hidden lg:table-cell" x-text="t('scope.'+r.scope)"></td>
+            <td class="hidden xl:table-cell max-w-[260px] truncate" x-text="L(r,'why')"></td>
+            <td class="hidden md:table-cell num" x-text="t('days',{n:r.d})"></td>
+            <td class="hidden lg:table-cell" x-text="r.appr ? L(r,'appr') : '—'"></td>
+            <td><span x-show="r.s==='approved'" class="text-[12.5px] font-semibold c-warning" x-text="t('inH',{n:r.left})"></span><span x-show="r.s!=='approved'" class="muted">—</span></td>
+            <td><span class="chip" :class="stc(r.s)" x-text="t('st.'+r.s)"></span></td>
+            <td><div class="actions">
+              <template x-if="r.s==='pending'"><div class="flex gap-1"><button class="btn btn-secondary btn-sm" :disabled="r.self" :title="r.self?t('sodHint'):''" @click="r.s='approved';r.appr_en='Omar Al-Zahrani';r.appr_ar='عمر الزهراني';r.left=r.d*24;toast(t('approvedT'))"><span class="ic" x-icon="'check'"></span><span x-text="t('approve')"></span></button><button class="icon-btn danger" :title="t('reject')" @click="r.s='rejected';toast(t('rejectedT'),'info')"><span class="ic" x-icon="'x'"></span></button></div></template>
+              <template x-if="r.s==='approved'"><button class="btn btn-ghost btn-sm c-danger" @click="r.s='revoked';toast(t('revokedT'),'info')"><span class="ic" x-icon="'shield-off'"></span><span x-text="t('revoke')"></span></button></template>
+            </div></td>
+          </tr></template></tbody></table></div>
+        <div class="p-4 text-[12px] muted flex gap-2 border-t border-[var(--border)]"><span class="ic" x-icon="'info'"></span><span x-text="t('note')"></span></div>
+      </div></template>
+    </div>
+
+    <!-- Audit anchors -->
+    <div x-show="sec==='anchors'">
+      <div class="card-b grid gap-4 md:grid-cols-[1fr_auto] items-center border-b border-[var(--border)]">
+        <div class="flex items-start gap-3"><span class="tile t-green"><span class="ic" x-icon="'link-2'"></span></span>
+          <div><div class="card-title" x-text="t('anchT')"></div><div class="card-sub max-w-2xl" x-text="t('anchD')"></div></div></div>
+        <button class="btn btn-secondary" @click="verify()" :disabled="ver.running"><span class="ic" :class="ver.running&&'pulse'" x-icon="'shield-check'"></span><span x-text="ver.running ? t('verifying') : t('verifyNow')"></span></button>
+      </div>
+      <template x-if="ver.done"><div class="mx-5 mt-4 callout flex items-start gap-3 fade-in"><span class="ic c-success mt-0.5" x-icon="'badge-check'"></span><div><div class="font-semibold text-[13.5px]" x-text="t('verOk')"></div><div class="text-[12.5px] muted" x-text="t('verOkD',{n:num(1284033)})"></div></div></div></template>
+      <div class="tbl-wrap mt-2"><table class="tbl">
+        <thead><tr><th x-text="t('c.date')"></th><th x-text="t('c.events')"></th><th x-text="t('c.root')"></th><th class="hidden lg:table-cell" x-text="t('c.lock')"></th><th class="hidden md:table-cell" x-text="t('c.retain')"></th><th x-text="t('c.verified')"></th></tr></thead>
+        <tbody><template x-for="a in anchors" :key="a.d"><tr>
+          <td class="num" x-text="a.d"></td>
+          <td class="num" x-text="num(a.n)"></td>
+          <td><span class="font-mono text-[11.5px] ltr" x-text="hashKey(a.h)"></span></td>
+          <td class="hidden lg:table-cell"><span class="font-mono text-[11.5px] muted ltr" x-text="'s3://epms-ksa-audit/nour/'+a.d+'.anchor'"></span></td>
+          <td class="hidden md:table-cell" x-text="t('until',{y:a.y})"></td>
+          <td><span class="chip chip-green"><span x-text="t('ok')"></span></span></td>
+        </tr></template></tbody></table></div>
+    </div>
+  </section>
+</div>
+
+<template x-if="$store.app.modal==='req'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-navy"><span class="ic" x-icon="'key-round'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('request')"></div><div class="text-[12.5px] muted" x-text="t('reqD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div class="field"><label class="label"><span x-text="t('c.role')"></span><span class="req">*</span></label><select class="input"><option x-text="t('role.auditor')"></option><option x-text="t('role.compliance')"></option></select></div>
+      <div class="field"><label class="label"><span x-text="t('c.duration')"></span><span class="req">*</span></label><select class="input"><template x-for="d in [1,3,7,14,30]"><option x-text="t('days',{n:d})" :selected="d===7"></option></template></select><span class="help" x-text="t('maxD')"></span></div>
+    </div>
+    <div class="field"><label class="label"><span x-text="t('c.scope')"></span><span class="req">*</span></label>
+      <div class="grid sm:grid-cols-3 gap-2"><template x-for="s in ['all','unit','framework']"><label class="option-card" :class="scope===s&&'on'" @click="scope=s"><div class="font-semibold text-[13.5px]" x-text="t('scope.'+s)"></div><div class="text-[12px] muted" x-text="t('scope.'+s+'D')"></div></label></template></div></div>
+    <div class="field"><label class="label"><span x-text="t('c.why')"></span><span class="req">*</span></label><textarea class="input" :placeholder="t('whyPh')"></textarea><span class="help" x-text="t('whyHelp')"></span></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('sentT'))" x-text="t('send')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.elevated-access': ['Elevated access', 'الوصول المرتفع'],
+  sub: ['Time-boxed, approved access for auditors and investigations — expires automatically (IAM-06)', 'وصول مؤقت ومعتمد للمدققين والتحقيقات — ينتهي تلقائياً'],
+  request: ['Request access', 'طلب وصول'], reqD: ['Your request goes to the configured approver. Every action you take is logged.', 'يُرسل طلبك إلى المعتمِد المحدد. تُسجَّل كل إجراءاتك.'],
+  'tab.requests': ['Requests', 'الطلبات'], 'tab.anchors': ['Audit anchors', 'مراسي التدقيق'],
+  'f.all': ['All', 'الكل'], 'f.pending': ['Pending', 'بانتظار القرار'], 'f.approved': ['Active', 'نشط'], 'f.expired': ['Expired', 'منتهي'],
+  'c.requester': ['Requester', 'مقدّم الطلب'], 'c.role': ['Requested role', 'الدور المطلوب'], 'c.scope': ['Scope', 'النطاق'], 'c.why': ['Justification', 'المبرر'], 'c.duration': ['Duration', 'المدة'], 'c.approver': ['Approver', 'المعتمِد'], 'c.expires': ['Expires in', 'ينتهي خلال'],
+  'c.date': ['Date', 'التاريخ'], 'c.events': ['Events', 'الأحداث'], 'c.root': ['Chain hash', 'بصمة السلسلة'], 'c.lock': ['Object Lock copy', 'نسخة القفل'], 'c.retain': ['Retention', 'الاحتفاظ'], 'c.verified': ['Verified', 'التحقق'],
+  'org.ext': ['External auditor · KPMG', 'مدقق خارجي · KPMG'], 'org.int': ['Internal audit', 'التدقيق الداخلي'], 'org.legal': ['Legal', 'الشؤون القانونية'],
+  'scope.all': ['Whole library', 'كامل المكتبة'], 'scope.allD': ['All documents and records', 'كل الوثائق والسجلات'], 'scope.unit': ['One department', 'إدارة واحدة'], 'scope.unitD': ['Documents of a single unit', 'وثائق وحدة واحدة'], 'scope.framework': ['One framework', 'إطار واحد'], 'scope.frameworkD': ['Controls and mapped documents', 'الضوابط والوثائق المرتبطة'],
+  days: ['{n} days', '{n} يوم'], inH: ['{n} h', '{n} س'],
+  approve: ['Approve', 'موافقة'], reject: ['Reject', 'رفض'], revoke: ['Revoke', 'سحب'],
+  approvedT: ['Access granted — expires automatically', 'مُنح الوصول — ينتهي تلقائياً'], rejectedT: ['Request rejected — requester notified', 'رُفض الطلب — تم إشعار مقدّمه'], revokedT: ['Access revoked immediately', 'سُحب الوصول فوراً'],
+  sodHint: ['You cannot approve your own request', 'لا يمكنك اعتماد طلبك'],
+  note: ['Approvers are set in Roles › Elevated access. Requesters cannot approve their own requests. All access is read-only and logged.', 'يُحدَّد المعتمِدون في الأدوار › الوصول المرتفع. لا يعتمد مقدّم الطلب طلبه. الوصول للقراءة فقط ومُسجَّل.'],
+  emptyT: ['No access requests', 'لا توجد طلبات وصول'], emptyD: ['Requests for time-boxed auditor access appear here.', 'تظهر هنا طلبات الوصول المؤقت للمدققين.'],
+  maxD: ['Maximum 30 days', 'الحد الأقصى 30 يوماً'], whyPh: ['e.g. FY2026 ISO 27001 surveillance audit, engagement #A-118', 'مثال: تدقيق المراقبة ISO 27001 لعام 2026'], whyHelp: ['Shown to the approver and stored in the audit log', 'تظهر للمعتمِد وتُحفظ في سجل التدقيق'],
+  send: ['Send request', 'إرسال الطلب'], sentT: ['Request sent to approver', 'أُرسل الطلب إلى المعتمِد'],
+  anchT: ['Daily chain anchors', 'المراسي اليومية للسلسلة'], anchD: ['Each night the last audit hash is written to write-once storage (Object Lock). Any change to past events breaks the chain and is detected here.', 'كل ليلة تُكتب آخر بصمة تدقيق في تخزين غير قابل للتعديل. أي تعديل على الأحداث السابقة يكسر السلسلة ويُكتشف هنا.'],
+  verifyNow: ['Verify chain now', 'تحقق من السلسلة الآن'], verifying: ['Verifying…', 'جارٍ التحقق…'],
+  verOk: ['Chain intact', 'السلسلة سليمة'], verOkD: ['{n} events recomputed — every hash matches its anchor.', 'أُعيد حساب {n} حدث — كل البصمات مطابقة للمراسي.'],
+  until: ['Until {y}', 'حتى {y}'], ok: ['Verified', 'تم التحقق'],
+  'k.pending': ['Pending requests', 'طلبات معلّقة'], 'k.active': ['Active grants', 'صلاحيات نشطة'], 'k.avg': ['Avg. duration', 'متوسط المدة'], 'k.anch': ['Days anchored', 'أيام مثبّتة']
+});
+function page() {
+  return { sec: qs('section') || 'requests', fS: 'all', q: '', scope: 'all', ver: { running: false, done: false },
+    reqs: [
+      { id: 'r1', ini: 'LM', c: '#3D4F9F', n_en: 'Lina Mansour', n_ar: 'لينا منصور', org: 'ext', role: 'auditor', scope: 'all', why_en: 'FY2026 ISO 27001 surveillance audit', why_ar: 'تدقيق المراقبة ISO 27001 لعام 2026', d: 7, s: 'pending' },
+      { id: 'r2', ini: 'KH', c: '#00869B', n_en: 'Khalid Al-Harbi', n_ar: 'خالد الحربي', org: 'int', role: 'auditor', scope: 'framework', why_en: 'NCA ECC self-assessment evidence review', why_ar: 'مراجعة أدلة التقييم الذاتي لضوابط NCA', d: 14, s: 'approved', appr_en: 'Omar Al-Zahrani', appr_ar: 'عمر الزهراني', left: 212 },
+      { id: 'r3', ini: 'RD', c: '#7B3FF2', n_en: 'Reem Al-Dosari', n_ar: 'ريم الدوسري', org: 'legal', role: 'compliance', scope: 'unit', why_en: 'Litigation support — HR policies', why_ar: 'دعم قضية — سياسات الموارد البشرية', d: 3, s: 'pending', self: true },
+      { id: 'r4', ini: 'SA', c: '#00A35C', n_en: 'Sami Al-Otaibi', n_ar: 'سامي العتيبي', org: 'ext', role: 'auditor', scope: 'all', why_en: 'SOC 2 Type II fieldwork', why_ar: 'العمل الميداني لـ SOC 2', d: 30, s: 'expired', appr_en: 'Omar Al-Zahrani', appr_ar: 'عمر الزهراني' }
+    ],
+    anchors: [['2026-12-03', 4182, 'a91f3c0e7b2d4e88c1f0a9b37d62e5c4f18a0d93b7e2c6a1'], ['2026-12-02', 3967, '5c2e8d1a90f4b7c3e6d0a2f9b18c74e5d3a6f0b29c8e1d47'], ['2026-12-01', 4410, 'e07b9a3c5d1f8e2a4c6b0d9f7e3a15c8b2d4f6e9a0c3b7d1'], ['2026-11-30', 1203, '3f8a1c6e0d9b2f7a5c4e8d1b0a6f3c9e7d2b5a8f1c4e0d6b'], ['2026-11-29', 1188, 'b6d0e3a9c2f5b8d1e4a7c0f3b6d9e2a5c8f1b4d7e0a3c6f9']].map(a => ({ d: a[0], n: a[1], h: a[2], y: 2033 })),
+    get rows() { const q = this.q.toLowerCase(); return this.reqs.filter(r => (this.fS === 'all' || r.s === this.fS) && (!q || L(r, 'n').toLowerCase().includes(q))); },
+    get kpis() { return [{ icon: 'hourglass', tone: 't-amber', v: String(this.reqs.filter(r => r.s === 'pending').length), l: t('k.pending') }, { icon: 'key-round', tone: 't-green', v: String(this.reqs.filter(r => r.s === 'approved').length), l: t('k.active') }, { icon: 'calendar-range', tone: 't-sky', v: t('days', { n: 9 }), l: t('k.avg') }, { icon: 'anchor', tone: 't-navy', v: '365', l: t('k.anch'), bar: 100, barTone: 'bg-success' }]; },
+    verify() { this.ver = { running: true, done: false }; setTimeout(() => { this.ver = { running: false, done: true }; toast(t('verOk')); }, 1400); } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

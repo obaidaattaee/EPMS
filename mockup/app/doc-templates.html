@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document templates · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="doc-templates">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.doc-templates')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <div class="flex gap-2"><button class="btn btn-secondary btn-sm" @click="openModal('add')"><span class="ic" x-icon="'plus'"></span><span x-text="t('newT')"></span></button></div></div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] xl:grid-cols-[250px_1fr_360px] gap-4">
+    <!-- template list -->
+    <nav class="secmenu"><template x-for="tp in templates" :key="tp.id"><a href="#" :class="cur===tp.id&&'on'" @click.prevent="cur=tp.id">
+      <span class="tile sm t-navy"><span class="ic" x-icon="tp.icon"></span></span>
+      <span class="min-w-0"><span class="t block truncate" x-text="isAr()?tp.ar:tp.en"></span><span class="d block" x-text="t('secN',{n:tp.sections.length})"></span></span>
+      <span class="n" x-text="tp.type"></span></a></template></nav>
+
+    <!-- editor -->
+    <section class="card min-w-0">
+      <template x-if="$store.app.st==='loading'"><div x-html="ui.skel(6)"></div></template>
+      <template x-if="$store.app.st==='error'"><div x-html="ui.error()"></div></template>
+      <template x-if="$store.app.st==='empty'"><div x-html="ui.empty('emptyT','emptyD')"></div></template>
+      <template x-if="$store.app.st==='ready'"><div>
+        <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="tpl().icon"></span></span>
+          <div class="flex-1 min-w-0"><div class="card-title" x-text="isAr()?tpl().ar:tpl().en"></div><div class="card-sub" x-text="t('usedBy',{n:tpl().docs, type: tpl().type})"></div></div>
+          <span class="chip chip-green" x-text="t('active')"></span></div>
+        <div class="card-b flex flex-col gap-5">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="field"><label class="label"><span x-text="t('nameEn')"></span><span class="req">*</span></label><input class="input" dir="ltr" x-model="tpl().en"></div>
+            <div class="field"><label class="label"><span x-text="t('nameAr')"></span><span class="req">*</span></label><input class="input" dir="rtl" x-model="tpl().ar"></div>
+          </div>
+
+          <div>
+            <div class="flex items-center gap-2 mb-2"><div class="card-title" x-text="t('sections')"></div><span class="card-count" x-text="'· '+tpl().sections.length"></span><span class="flex-1"></span><span class="help" x-text="t('dragHelp')"></span></div>
+            <div class="flex flex-col gap-2">
+              <template x-for="(s,i) in tpl().sections" :key="s.k"><div class="rounded-xl border border-[var(--border)] bg-[var(--surface)]" :class="open===s.k && '!border-[var(--border-strong)]'">
+                <div class="flex items-center gap-3 px-3 py-2.5">
+                  <span class="ic muted cursor-grab" x-icon="'grip-vertical'" :title="t('drag')"></span>
+                  <span class="clause-n w-6" x-text="(i+1)+'.'"></span>
+                  <div class="flex-1 min-w-0"><div class="font-semibold text-[14px] truncate" x-text="isAr()?s.ar:s.en"></div><div class="text-[12px] muted truncate" x-text="isAr()?s.en:s.ar" :dir="isAr()?'ltr':'rtl'"></div></div>
+                  <span class="chip nodot" :class="s.req?'chip-navy':'chip-grey'" x-text="s.req?t('mandatory'):t('optional')"></span>
+                  <div class="actions"><button class="icon-btn" @click="move(i,-1)" :disabled="i===0" :title="t('up')"><span class="ic" x-icon="'arrow-up'"></span></button><button class="icon-btn" @click="move(i,1)" :disabled="i===tpl().sections.length-1" :title="t('down')"><span class="ic" x-icon="'arrow-down'"></span></button>
+                    <button class="icon-btn" @click="open = open===s.k ? null : s.k" :title="t('w.edit')"><span class="ic" x-icon="open===s.k?'chevron-up':'pen-line'"></span></button>
+                    <button class="icon-btn danger" x-show="!s.core" @click="tpl().sections.splice(i,1)" :title="t('w.delete')"><span class="ic" x-icon="'trash-2'"></span></button></div>
+                </div>
+                <div class="px-4 pb-4 pt-1 grid sm:grid-cols-2 gap-3 border-t border-[var(--border)]" x-show="open===s.k">
+                  <div class="field mt-3"><label class="label" x-text="t('titleEn')"></label><input class="input" dir="ltr" x-model="s.en"></div>
+                  <div class="field mt-3"><label class="label" x-text="t('titleAr')"></label><input class="input" dir="rtl" x-model="s.ar"></div>
+                  <div class="field"><label class="label" x-text="t('guideEn')"></label><textarea class="input" dir="ltr" x-model="s.gEn"></textarea><span class="help" x-text="t('guideHelp')"></span></div>
+                  <div class="field"><label class="label" x-text="t('guideAr')"></label><textarea class="input" dir="rtl" x-model="s.gAr"></textarea></div>
+                  <label class="flex items-center gap-3 sm:col-span-2"><input type="checkbox" class="switch" x-model="s.req" :disabled="s.core"><span class="text-[13px]"><span class="font-semibold" x-text="t('reqLbl')"></span> <span class="muted" x-show="s.core" x-text="t('coreNote')"></span></span></label>
+                </div>
+              </div></template>
+            </div>
+            <button class="btn btn-secondary btn-sm mt-3" @click="addSection()"><span class="ic" x-icon="'plus'"></span><span x-text="t('addSec')"></span></button>
+          </div>
+
+          <div class="divider"></div>
+          <div>
+            <div class="flex items-center gap-3 mb-3"><span class="tile sm t-green"><span class="ic" x-icon="'badge-check'"></span></span><div><div class="card-title" x-text="t('stmt')"></div><div class="card-sub" x-text="t('stmtD')"></div></div></div>
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div class="field"><label class="label" x-text="t('stmtEn')"></label><textarea class="input" dir="ltr" x-model="tpl().stEn"></textarea></div>
+              <div class="field"><label class="label" x-text="t('stmtAr')"></label><textarea class="input" dir="rtl" x-model="tpl().stAr"></textarea></div>
+            </div>
+            <span class="help mt-1 block" x-text="t('phHelp')"></span>
+          </div>
+        </div>
+        <div class="sticky-bar"><span class="text-[12.5px] muted self-center" x-text="t('versioned')"></span><button class="btn btn-primary" @click="toast(t('toast.saved'))" x-text="t('save')"></button></div>
+      </div></template>
+    </section>
+
+    <!-- preview -->
+    <aside class="card min-w-0 xl:sticky xl:top-20 self-start">
+      <div class="card-h"><span class="tile sm t-slate"><span class="ic" x-icon="'eye'"></span></span><div class="flex-1"><div class="card-title" x-text="t('w.preview')"></div><div class="card-sub" x-text="t('previewD')"></div></div>
+        <div class="seg"><button :class="pl==='en'&&'on'" @click="pl='en'">EN</button><button :class="pl==='ar'&&'on'" @click="pl='ar'">ع</button></div></div>
+      <div class="card-b doc-body" :dir="pl==='ar'?'rtl':'ltr'" :style="pl==='ar'?'font-family:Almarai':''">
+        <div class="id mb-1" x-text="tpl().type+'-{DEPT}-####'"></div>
+        <div class="text-[18px] font-semibold" x-text="pl==='ar'?'عنوان الوثيقة':'Document title'"></div>
+        <template x-for="(s,i) in tpl().sections" :key="'p'+s.k"><div>
+          <h2><span class="clause-n me-2" x-text="(i+1)+'.'"></span><span x-text="pl==='ar'?s.ar:s.en"></span><span class="c-danger ms-1" x-show="s.req">*</span></h2>
+          <div class="callout text-[12.5px]" x-text="(pl==='ar'?s.gAr:s.gEn) || (pl==='ar'?'—':'—')"></div>
+        </div></template>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<template x-if="$store.app.modal==='add'"><div><div class="backdrop" @click="closeModal()"></div><div class="modal-wrap" @click.self="closeModal()"><div class="modal fade-in">
+  <div class="modal-h"><span class="tile t-navy"><span class="ic" x-icon="'layout-template'"></span></span><div class="flex-1"><div class="modal-t" x-text="t('newT')"></div><div class="text-[12.5px] muted" x-text="t('newTD')"></div></div><button class="icon-btn" @click="closeModal()"><span class="ic" x-icon="'x'"></span></button></div>
+  <div class="modal-b">
+    <div class="field"><label class="label"><span x-text="t('w.type')"></span><span class="req">*</span></label><select class="input"><template x-for="d in M.docTypes"><option x-text="d.code+' — '+(isAr()?d.ar:d.en)"></option></template></select></div>
+    <div class="grid sm:grid-cols-2 gap-4"><div class="field"><label class="label"><span x-text="t('nameEn')"></span><span class="req">*</span></label><input class="input" dir="ltr" placeholder="e.g. Technical standard"></div><div class="field"><label class="label"><span x-text="t('nameAr')"></span><span class="req">*</span></label><input class="input" dir="rtl" placeholder="مثال: معيار تقني"></div></div>
+    <div class="field"><label class="label" x-text="t('startFrom')"></label><select class="input"><option x-text="t('fromDefault')"></option><template x-for="tp in templates"><option x-text="t('copyOf',{n: isAr()?tp.ar:tp.en})"></option></template></select></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-ghost" @click="closeModal()" x-text="t('w.cancel')"></button><button class="btn btn-primary" @click="closeModal();toast(t('created'))" x-text="t('create')"></button></div>
+</div></div></div></template>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.doc-templates': ['Document templates', 'قوالب الوثائق'],
+  sub: ['Mandatory sections, guidance and attestation wording for each document type (AUT-03)', 'الأقسام الإلزامية والإرشادات ونص الإقرار لكل نوع وثيقة (AUT-03)'],
+  newT: ['New template', 'قالب جديد'], newTD: ['Authors start every new document from a template', 'يبدأ المؤلفون كل وثيقة جديدة من قالب'],
+  secN: ['{n} sections', '{n} أقسام'], usedBy: ['Used by {n} documents · type {type}', 'مستخدم في {n} وثيقة · النوع {type}'], active: ['Active', 'مفعّل'],
+  nameEn: ['Template name (English)', 'اسم القالب (إنجليزي)'], nameAr: ['Template name (Arabic)', 'اسم القالب (عربي)'],
+  sections: ['Sections', 'الأقسام'], dragHelp: ['Drag or use the arrows to reorder', 'اسحب أو استخدم الأسهم لإعادة الترتيب'], drag: ['Drag to reorder', 'اسحب لإعادة الترتيب'],
+  up: ['Move up', 'نقل لأعلى'], down: ['Move down', 'نقل لأسفل'], mandatory: ['Mandatory', 'إلزامي'], optional: ['Optional', 'اختياري'],
+  titleEn: ['Section title (English)', 'عنوان القسم (إنجليزي)'], titleAr: ['Section title (Arabic)', 'عنوان القسم (عربي)'],
+  guideEn: ['Guidance for authors (English)', 'إرشادات للمؤلف (إنجليزي)'], guideAr: ['Guidance for authors (Arabic)', 'إرشادات للمؤلف (عربي)'],
+  guideHelp: ['Shown in the editor as a hint; never published', 'تظهر في المحرر كتلميح ولا تُنشر'],
+  reqLbl: ['Section is mandatory', 'القسم إلزامي'], coreNote: ['— required by policy for all documents', '— مطلوب لجميع الوثائق بحسب السياسة'],
+  addSec: ['Add section', 'إضافة قسم'], newSec: ['New section', 'قسم جديد'],
+  stmt: ['Attestation statement', 'نص الإقرار'], stmtD: ['What employees confirm when they acknowledge', 'ما يؤكده الموظف عند الإقرار'],
+  stmtEn: ['Statement (English)', 'النص (إنجليزي)'], stmtAr: ['Statement (Arabic)', 'النص (عربي)'],
+  phHelp: ['Placeholders: {title}, {version}, {id}. The exact text shown is stored with each acknowledgment.', 'العناصر النائبة: {title}، {version}، {id}. يُحفظ النص المعروض حرفياً مع كل إقرار.'],
+  previewD: ['How a new draft starts', 'كيف تبدأ المسودة الجديدة'],
+  save: ['Save template', 'حفظ القالب'], versioned: ['Changes apply to new documents only and are versioned.', 'تنطبق التغييرات على الوثائق الجديدة فقط وتُحفظ بإصدارات.'],
+  startFrom: ['Start from', 'البدء من'], fromDefault: ['Default sections (8)', 'الأقسام الافتراضية (8)'], copyOf: ['Copy of {n}', 'نسخة من {n}'],
+  create: ['Create template', 'إنشاء القالب'], created: ['Template created', 'تم إنشاء القالب'],
+  emptyT: ['No templates yet', 'لا توجد قوالب بعد'], emptyD: ['Create a template so authors start from the right structure', 'أنشئ قالباً ليبدأ المؤلفون بالبنية الصحيحة']
+});
+function page() {
+  const base = () => [
+    { k: 'purpose', en: 'Purpose', ar: 'الغرض', req: true, core: true, gEn: 'Explain in 2–3 sentences why this document exists.', gAr: 'اشرح في جملتين أو ثلاث سبب وجود هذه الوثيقة.' },
+    { k: 'scope', en: 'Scope', ar: 'النطاق', req: true, core: true, gEn: 'Who and what it applies to, including contractors and systems.', gAr: 'على من وعلى ماذا تنطبق، بما في ذلك المتعاقدين والأنظمة.' },
+    { k: 'roles', en: 'Roles and responsibilities', ar: 'الأدوار والمسؤوليات', req: true, gEn: 'List each role and what it is accountable for.', gAr: 'اذكر كل دور وما يُساءل عنه.' },
+    { k: 'statements', en: 'Policy statements', ar: 'بنود السياسة', req: true, core: true, gEn: 'Numbered, testable "must / must not" statements. One requirement per clause.', gAr: 'بنود مرقمة قابلة للتحقق بصيغة "يجب / لا يجوز". متطلب واحد لكل بند.' },
+    { k: 'compliance', en: 'Compliance and monitoring', ar: 'الامتثال والمتابعة', req: true, gEn: 'How compliance is measured and what happens on breach.', gAr: 'كيف يُقاس الامتثال وما يترتب على المخالفة.' },
+    { k: 'exceptions', en: 'Exceptions', ar: 'الاستثناءات', req: true, gEn: 'Refer to the exception process; maximum 12 months.', gAr: 'أشر إلى إجراء الاستثناءات؛ بحد أقصى 12 شهراً.' },
+    { k: 'related', en: 'Related documents', ar: 'الوثائق ذات العلاقة', req: false, gEn: 'Link standards and procedures that implement this policy.', gAr: 'اربط المعايير والإجراءات المنفِّذة لهذه السياسة.' },
+    { k: 'history', en: 'Revision history', ar: 'سجل المراجعات', req: true, core: true, gEn: 'Filled automatically from version history.', gAr: 'يُعبأ تلقائياً من سجل الإصدارات.' }];
+  const st = ['I confirm that I have read and understood {title} (version {version}) and agree to comply with it.', 'أقر بأنني قرأت {title} (الإصدار {version}) وفهمتها وأوافق على الالتزام بها.'];
+  return {
+    cur: 'pol', open: 'roles', pl: isAr() ? 'ar' : 'en', n: 0,
+    templates: [
+      { id: 'pol', type: 'POL', icon: 'shield-check', en: 'Policy — standard', ar: 'سياسة — قياسي', docs: 16, sections: base(), stEn: st[0], stAr: st[1] },
+      { id: 'std', type: 'STD', icon: 'ruler', en: 'Technical standard', ar: 'معيار تقني', docs: 5, sections: base().filter(s => s.k !== 'exceptions'), stEn: st[0], stAr: st[1] },
+      { id: 'prc', type: 'PRC', icon: 'list-ordered', en: 'Procedure', ar: 'إجراء', docs: 7, sections: [base()[0], base()[1], { k: 'steps', en: 'Procedure steps', ar: 'خطوات الإجراء', req: true, core: true, gEn: 'Numbered steps with the responsible role for each.', gAr: 'خطوات مرقمة مع الدور المسؤول عن كل خطوة.' }, base()[6], base()[7]], stEn: st[0], stAr: st[1] },
+      { id: 'gdl', type: 'GDL', icon: 'compass', en: 'Guideline', ar: 'إرشاد', docs: 3, sections: [base()[0], base()[1], { k: 'advice', en: 'Recommended practice', ar: 'الممارسة الموصى بها', req: true, gEn: 'Advice, not mandatory requirements.', gAr: 'توصيات وليست متطلبات إلزامية.' }, base()[7]], stEn: st[0], stAr: st[1] }],
+    tpl() { return this.templates.find(x => x.id === this.cur); },
+    move(i, d) { const a = this.tpl().sections; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; },
+    addSection() { const k = 'new' + (++this.n); this.tpl().sections.push({ k, en: t('newSec'), ar: 'قسم جديد', req: false, gEn: '', gAr: '' }); this.open = k; }
+  };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

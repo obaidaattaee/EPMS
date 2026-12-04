@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body x-data="login()">
@@ -14,17 +14,17 @@
   <!-- Brand panel -->
   <section class="hero !rounded-none !shadow-none hidden lg:flex flex-col justify-between p-12">
     <div class="flex items-center gap-3">
-      <div class="w-11 h-11 rounded-2xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" style="width:24px;height:24px" x-icon="'shield-check'"></span></div>
-      <div><div class="font-bold text-xl">EPMS</div><div class="text-[#C9D5EE] text-sm" x-text="t('tag')"></div></div>
+      <div class="w-11 h-11 rounded-2xl grid place-items-center" style="background:#00ED64"><span class="ic text-[#001E2B]" style="width:24px;height:24px" x-icon="'shield-check'"></span></div>
+      <div><div class="font-bold text-xl">EPMS</div><div class="text-[#A8B3BC] text-sm" x-text="t('tag')"></div></div>
     </div>
     <div class="max-w-xl">
       <h1 class="text-[40px] font-bold leading-[1.15]" x-text="t('h1')"></h1>
-      <p class="text-[#C9D5EE] mt-4 text-[16px] leading-relaxed" x-text="t('p')"></p>
+      <p class="text-[#A8B3BC] mt-4 text-[16px] leading-relaxed" x-text="t('p')"></p>
       <div class="grid grid-cols-2 gap-3 mt-8">
-        <template x-for="f in feats"><div class="hero-stat flex items-start gap-3"><span class="ic mt-0.5 c-gold" style="width:20px;height:20px" x-icon="f.i"></span><div><div class="font-semibold text-[14px]" x-text="t(f.t)"></div><div class="text-[12.5px] text-[#C9D5EE] mt-0.5" x-text="t(f.d)"></div></div></div></template>
+        <template x-for="f in feats"><div class="hero-stat flex items-start gap-3"><span class="ic mt-0.5 c-gold" style="width:20px;height:20px" x-icon="f.i"></span><div><div class="font-semibold text-[14px]" x-text="t(f.t)"></div><div class="text-[12.5px] text-[#A8B3BC] mt-0.5" x-text="t(f.d)"></div></div></div></template>
       </div>
     </div>
-    <div class="flex items-center gap-6 text-[12.5px] text-[#C9D5EE]">
+    <div class="flex items-center gap-6 text-[12.5px] text-[#A8B3BC]">
       <span class="flex items-center gap-2"><span class="ic" x-icon="'map-pin'"></span><span x-text="t('region')"></span></span>
       <span class="flex items-center gap-2"><span class="ic" x-icon="'lock'"></span>TLS 1.3 · AES-256</span>
       <span class="flex items-center gap-2"><span class="ic" x-icon="'languages'"></span>English · العربية</span>
@@ -34,13 +34,13 @@
   <!-- Sign in -->
   <section class="flex flex-col p-6 lg:p-12 overflow-y-auto">
     <div class="flex items-center justify-between">
-      <div class="flex items-center gap-2 lg:invisible"><div class="w-9 h-9 rounded-xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" x-icon="'shield-check'"></span></div><span class="font-bold">EPMS</span></div>
+      <div class="flex items-center gap-2 lg:invisible"><div class="w-9 h-9 rounded-xl grid place-items-center" style="background:#00ED64"><span class="ic text-[#001E2B]" x-icon="'shield-check'"></span></div><span class="font-bold">EPMS</span></div>
       <div class="flex gap-1"><button class="hdr-btn !w-auto px-3 font-bold text-[13px]" @click="$store.app.toggleLang()" x-text="t('hdr.lang')"></button><button class="hdr-btn" @click="$store.app.toggleTheme()"><span class="ic" x-icon="$store.app.theme==='dark'?'sun':'moon'"></span></button></div>
     </div>
 
     <div class="w-full max-w-[460px] mx-auto my-auto py-8">
       <div class="flex items-center gap-3 mb-6">
-        <div class="w-12 h-12 rounded-2xl grid place-items-center text-white font-bold" style="background:#1E3A8A">ن</div>
+        <div class="w-12 h-12 rounded-2xl grid place-items-center text-white font-bold" style="background:#00684A">ن</div>
         <div><div class="text-[13px] muted" x-text="t('welcome')"></div><div class="font-bold text-[17px]" x-text="L(M.tenant)"></div></div>
       </div>
       <template x-if="step==='login'"><div class="fade-in">
@@ -69,7 +69,7 @@
             <span x-html="avatar(p.user)"></span>
             <span class="min-w-0"><span class="block font-semibold text-[13.5px] truncate" x-text="t('role.'+p.role)"></span><span class="block text-[12px] muted truncate" x-text="uname(p.user)"></span></span></button></template>
           <button class="option-card text-start flex items-center gap-3 !p-3 sm:col-span-2" @click="$store.app.setRole('operator')" style="border-style:dashed">
-            <span class="avatar" style="background:#C9A227">OP</span>
+            <span class="avatar" style="background:#00A35C">OP</span>
             <span><span class="block font-semibold text-[13.5px]" x-text="t('role.operator')"></span><span class="block text-[12px] muted" x-text="t('opNote')"></span></span></button>
         </div>
         <div class="flex flex-wrap gap-3 mt-5 text-[12.5px]">

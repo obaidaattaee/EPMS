@@ -6,14 +6,14 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 <style>.ph-tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--muted);flex:1}.ph-tab.on{color:var(--brand-ink);font-weight:700}.ph-tab .ic{width:20px;height:20px}</style>
 </head>
 <body x-data="page()">
 <div id="content">
   <header class="flex items-center gap-3 px-6 h-16 border-b border-[var(--border)] bg-[var(--surface)]">
-    <a href="../index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:linear-gradient(135deg,#C9A227,#E7CF7A)"><span class="ic text-[#0B1B3F]" x-icon="'shield-check'"></span></a>
+    <a href="../index.html" class="w-9 h-9 rounded-xl grid place-items-center" style="background:#00ED64"><span class="ic text-[#001E2B]" x-icon="'shield-check'"></span></a>
     <div class="flex-1"><div class="font-bold" x-text="t('title')"></div><div class="text-[12px] muted" x-text="t('sub')"></div></div>
     <button class="hdr-btn !w-auto px-3 font-bold text-[13px]" @click="$store.app.toggleLang()" x-text="t('hdr.lang')"></button>
     <button class="hdr-btn" @click="$store.app.toggleTheme()"><span class="ic" x-icon="$store.app.theme==='dark'?'sun':'moon'"></span></button>
@@ -22,8 +22,8 @@
 
     <!-- 1 Tasks -->
     <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen"><div class="notch"></div>
-      <div class="hero !rounded-none !p-4 !pt-10"><div class="text-[11px] text-[#C9D5EE]" x-text="fmtDate(M.TODAY,'long')"></div><div class="text-[18px] font-bold" x-text="t('hi')"></div>
-        <div class="flex gap-2 mt-3"><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">5</div><div class="text-[10px] text-[#C9D5EE]" x-text="t('toAck')"></div></div><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">1</div><div class="text-[10px] text-[#C9D5EE]" x-text="t('st.overdue')"></div></div><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">71%</div><div class="text-[10px] text-[#C9D5EE]" x-text="t('done')"></div></div></div></div>
+      <div class="hero !rounded-none !p-4 !pt-10"><div class="text-[11px] text-[#A8B3BC]" x-text="fmtDate(M.TODAY,'long')"></div><div class="text-[18px] font-bold" x-text="t('hi')"></div>
+        <div class="flex gap-2 mt-3"><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">5</div><div class="text-[10px] text-[#A8B3BC]" x-text="t('toAck')"></div></div><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">1</div><div class="text-[10px] text-[#A8B3BC]" x-text="t('st.overdue')"></div></div><div class="hero-stat !p-2 flex-1"><div class="text-[18px] font-bold">71%</div><div class="text-[10px] text-[#A8B3BC]" x-text="t('done')"></div></div></div></div>
       <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
         <template x-for="a in M.myAttest"><div class="card p-3 flex items-center gap-3"><span class="tile sm" :class="days(a.due)<0?'t-red':'t-navy'"><span class="ic" x-icon="'file-check-2'"></span></span><div class="min-w-0 flex-1"><div class="text-[12.5px] font-semibold truncate" x-text="dtitle(a.doc)"></div><div class="text-[11px] font-semibold" :class="dueTone(a.due)" x-text="dueLabel(a.due)"></div></div><span class="ic muted flip-rtl" x-icon="'chevron-right'"></span></div></template>
       </div>
@@ -51,7 +51,7 @@
 
     <!-- 4 Assistant -->
     <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen"><div class="notch"></div>
-      <div class="pt-10 px-4 pb-3 flex items-center gap-2 border-b border-[var(--border)]" style="background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(14,165,233,.08))"><span class="tile sm t-violet"><span class="ic" x-icon="'sparkles'"></span></span><b class="text-[13.5px]" x-text="t('ai.title')"></b></div>
+      <div class="pt-10 px-4 pb-3 flex items-center gap-2 border-b border-[var(--border)]" style="background:var(--surface-2)"><span class="tile sm t-violet"><span class="ic" x-icon="'sparkles'"></span></span><b class="text-[13.5px]" x-text="t('ai.title')"></b></div>
       <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
         <div class="chat-u text-[12.5px]" x-text="L(M.qa[1],'q')"></div>
         <div class="chat-a text-[12.5px]"><span class="ai-label mb-1"><span class="ic" x-icon="'sparkles'"></span><span x-text="t('ai.generated')"></span></span><div x-text="L(M.qa[1],'a')"></div><div class="mt-2"><span class="cite ltr">POL-IT-0012 · §3.6</span></div></div>
@@ -60,10 +60,10 @@
     </div></div><div class="font-semibold text-[13px]" x-text="t('p4')"></div></div>
 
     <!-- 5 Lock screen push -->
-    <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen !bg-[#0B1B3F]" style="background:radial-gradient(400px 300px at 50% 0%,#2B4DA8,#07112A)"><div class="notch"></div>
-      <div class="text-center text-white pt-16"><div class="text-[56px] font-light leading-none">9:41</div><div class="text-[13px] text-[#C9D5EE] mt-1" x-text="fmtDate(M.TODAY,'long')"></div></div>
+    <div class="flex flex-col items-center gap-3"><div class="phone"><div class="screen !bg-[#001E2B]" style="background:radial-gradient(400px 300px at 50% 0%,#003D4F,#001E2B)"><div class="notch"></div>
+      <div class="text-center text-white pt-16"><div class="text-[56px] font-light leading-none">9:41</div><div class="text-[13px] text-[#A8B3BC] mt-1" x-text="fmtDate(M.TODAY,'long')"></div></div>
       <div class="px-3 mt-8 flex flex-col gap-2">
-        <template x-for="n in pushes"><div class="rounded-2xl p-3 bg-white/15 backdrop-blur text-white"><div class="flex items-center gap-2 text-[11px] text-white/80"><span class="w-5 h-5 rounded-md grid place-items-center" style="background:#C9A227"><span class="ic text-[#0B1B3F]" style="width:12px;height:12px" x-icon="'shield-check'"></span></span><b>EPMS</b><span class="ms-auto" x-text="n[2]"></span></div><div class="text-[13px] font-semibold mt-1.5" x-text="t(n[0])"></div><div class="text-[12px] text-white/80" x-text="t(n[1])"></div></div></template>
+        <template x-for="n in pushes"><div class="rounded-2xl p-3 bg-white/15 backdrop-blur text-white"><div class="flex items-center gap-2 text-[11px] text-white/80"><span class="w-5 h-5 rounded-md grid place-items-center" style="background:#00A35C"><span class="ic text-[#001E2B]" style="width:12px;height:12px" x-icon="'shield-check'"></span></span><b>EPMS</b><span class="ms-auto" x-text="n[2]"></span></div><div class="text-[13px] font-semibold mt-1.5" x-text="t(n[0])"></div><div class="text-[12px] text-white/80" x-text="t(n[1])"></div></div></template>
       </div>
       <div class="absolute bottom-4 inset-x-0 text-center text-[11px] text-white/60" x-text="t('noContent')"></div>
     </div></div><div class="font-semibold text-[13px]" x-text="t('p5')"></div></div>

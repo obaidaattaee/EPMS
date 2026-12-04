@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -29,7 +29,7 @@
     <aside class="card h-fit lg:sticky lg:top-20">
       <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'settings-2'"></span></span><div class="card-title" x-text="t('settings')"></div></div>
       <div class="card-b flex flex-col gap-4">
-        <div class="field"><label class="label" x-text="t('pass')"></label><div class="flex items-center gap-3"><input type="range" min="50" max="100" step="5" x-model="pass" class="flex-1 accent-[#1E3A8A]"><b class="w-12 text-end" x-text="pass+'%'"></b></div></div>
+        <div class="field"><label class="label" x-text="t('pass')"></label><div class="flex items-center gap-3"><input type="range" min="50" max="100" step="5" x-model="pass" class="flex-1 accent-[#00684A]"><b class="w-12 text-end" x-text="pass+'%'"></b></div></div>
         <div class="field"><label class="label" x-text="t('retries')"></label><select class="input"><option>1</option><option selected>2</option><option>3</option><option x-text="t('unlimited')"></option></select></div>
         <label class="flex items-center gap-3"><input type="checkbox" class="switch" checked><span class="text-[13px]" x-text="t('random')"></span></label>
         <label class="flex items-center gap-3"><input type="checkbox" class="switch" checked><span class="text-[13px]" x-text="t('bank')"></span></label>

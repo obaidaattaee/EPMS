@@ -17,7 +17,7 @@
     { id: 'CC', en: 'Customer Care', ar: 'خدمة العملاء', head: 'u32', headcount: 544 }
   ];
 
-  const colors = ['#1E3A8A', '#0EA5E9', '#14B8A6', '#C9A227', '#7C3AED', '#E11D48', '#0D9488', '#2563EB', '#D97706', '#16A34A'];
+  const colors = ['#00684A', '#016BF8', '#00869B', '#00A35C', '#7B3FF2', '#F06BB8', '#00869B', '#3D4F9F', '#E9A100', '#00A35C'];
 
   // [id, name_en, name_ar, title_en, title_ar, unit, roles, source, status, lastActiveDaysAgo]
   const U = [
@@ -221,13 +221,13 @@
 
   // Frameworks (sample structure only)
   const frameworks = [
-    { id: 'f1', en: 'Cybersecurity Controls Framework (sample)', ar: 'إطار ضوابط الأمن السيبراني (نموذج)', short: 'CSCF', version: '2.0', authority_en: 'National regulator (sample)', authority_ar: 'جهة تنظيمية وطنية (نموذج)', active: true, color: '#1E3A8A',
+    { id: 'f1', en: 'Cybersecurity Controls Framework (sample)', ar: 'إطار ضوابط الأمن السيبراني (نموذج)', short: 'CSCF', version: '2.0', authority_en: 'National regulator (sample)', authority_ar: 'جهة تنظيمية وطنية (نموذج)', active: true, color: '#00684A',
       domains: [{ en: 'Governance', ar: 'الحوكمة', c: 12, m: 11 }, { en: 'Defense', ar: 'التحصين', c: 20, m: 16 }, { en: 'Resilience', ar: 'الصمود', c: 8, m: 5 }, { en: 'Third-party', ar: 'الأطراف الخارجية', c: 6, m: 3 }, { en: 'Cloud', ar: 'الحوسبة السحابية', c: 8, m: 4 }] },
-    { id: 'f2', en: 'Personal Data Protection (sample)', ar: 'حماية البيانات الشخصية (نموذج)', short: 'PDP', version: '1.0', authority_en: 'Data authority (sample)', authority_ar: 'جهة البيانات (نموذج)', active: true, color: '#0EA5E9',
+    { id: 'f2', en: 'Personal Data Protection (sample)', ar: 'حماية البيانات الشخصية (نموذج)', short: 'PDP', version: '1.0', authority_en: 'Data authority (sample)', authority_ar: 'جهة البيانات (نموذج)', active: true, color: '#016BF8',
       domains: [{ en: 'Principles', ar: 'المبادئ', c: 8, m: 7 }, { en: 'Data subject rights', ar: 'حقوق أصحاب البيانات', c: 6, m: 5 }, { en: 'Security', ar: 'الأمن', c: 5, m: 4 }, { en: 'Transfers', ar: 'النقل', c: 4, m: 1 }, { en: 'Breach handling', ar: 'معالجة الاختراقات', c: 3, m: 3 }] },
-    { id: 'f3', en: 'Internal IT Control Set', ar: 'مجموعة ضوابط التقنية الداخلية', short: 'ITC', version: '3.0', authority_en: 'Nour Holding Co.', authority_ar: 'شركة نور القابضة', active: true, color: '#14B8A6',
+    { id: 'f3', en: 'Internal IT Control Set', ar: 'مجموعة ضوابط التقنية الداخلية', short: 'ITC', version: '3.0', authority_en: 'Nour Holding Co.', authority_ar: 'شركة نور القابضة', active: true, color: '#00869B',
       domains: [{ en: 'Access', ar: 'الصلاحيات', c: 10, m: 10 }, { en: 'Change', ar: 'التغيير', c: 6, m: 6 }, { en: 'Operations', ar: 'العمليات', c: 8, m: 6 }, { en: 'Backup', ar: 'النسخ الاحتياطي', c: 4, m: 3 }, { en: 'Monitoring', ar: 'المراقبة', c: 6, m: 4 }] },
-    { id: 'f4', en: 'Quality Management (sample)', ar: 'إدارة الجودة (نموذج)', short: 'QMS', version: '1.0', authority_en: 'Standards body (sample)', authority_ar: 'جهة معايير (نموذج)', active: false, color: '#C9A227',
+    { id: 'f4', en: 'Quality Management (sample)', ar: 'إدارة الجودة (نموذج)', short: 'QMS', version: '1.0', authority_en: 'Standards body (sample)', authority_ar: 'جهة معايير (نموذج)', active: false, color: '#00A35C',
       domains: [{ en: 'Context', ar: 'السياق', c: 5, m: 0 }, { en: 'Leadership', ar: 'القيادة', c: 6, m: 1 }, { en: 'Operation', ar: 'التشغيل', c: 9, m: 0 }] }
   ];
   frameworks.forEach(f => { f.controls = f.domains.reduce((a, d) => a + d.c, 0); f.mapped = f.domains.reduce((a, d) => a + d.m, 0); f.pct = Math.round(f.mapped / f.controls * 100); });

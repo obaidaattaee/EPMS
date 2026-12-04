@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Domains · EPMS</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="../js/tw.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+</head>
+<body x-data="page()">
+<div id="content" data-page="domains">
+<div class="page">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.domains')"></div><div class="page-sub" x-text="t('sub')"></div></div></div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
+    <div class="flex flex-col gap-4 min-w-0">
+      <!-- Platform subdomain -->
+      <section class="card">
+        <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'globe'"></span></span><div class="flex-1"><div class="card-title" x-text="t('subT')"></div><div class="card-sub" x-text="t('subD')"></div></div><span class="chip chip-green" x-text="t('st.active')"></span></div>
+        <div class="card-b flex flex-wrap items-center gap-3">
+          <span class="font-mono text-[15px] font-semibold ltr">https://nour.epms.app</span>
+          <button class="icon-btn" :title="t('copy')" @click="copy('https://nour.epms.app')"><span class="ic" x-icon="'copy'"></span></button>
+          <span class="text-[12.5px] muted" x-text="t('subNote')"></span>
+        </div>
+      </section>
+
+      <!-- Custom domain wizard -->
+      <section class="card">
+        <div class="card-h"><span class="tile t-green"><span class="ic" x-icon="'link'"></span></span><div class="flex-1"><div class="card-title" x-text="t('cdT')"></div><div class="card-sub" x-text="t('cdD')"></div></div></div>
+        <div class="stepper">
+          <template x-for="(s,i) in ['s1','s2','s3','s4']"><div class="contents">
+            <div class="step" :class="step>i+1?'done':(step===i+1?'on':'')"><span class="n"><span x-show="step<=i+1" x-text="i+1"></span><span x-show="step>i+1" class="ic" x-icon="'check'"></span></span><span x-text="t(s)"></span></div>
+            <div class="step-line" x-show="i<3" :class="step>i+1&&'done'"></div>
+          </div></template>
+        </div>
+        <div class="card-b">
+          <!-- 1. domain -->
+          <div x-show="step===1" class="flex flex-col gap-4 max-w-xl">
+            <div class="field"><label class="label"><span x-text="t('domain')"></span><span class="req">*</span></label><input class="input ltr" x-model="domain" placeholder="policies.nourholding.com"><span class="help" x-text="t('domainHelp')"></span><span class="err" x-show="domain && !valid" x-text="t('domainErr')"></span></div>
+          </div>
+          <!-- 2. DNS -->
+          <div x-show="step===2" class="flex flex-col gap-3">
+            <div class="text-[13.5px] text-2" x-text="t('dnsIntro')"></div>
+            <div class="tbl-wrap border border-[var(--border)] rounded-lg"><table class="tbl">
+              <thead><tr><th x-text="t('type')"></th><th x-text="t('host')"></th><th x-text="t('value')"></th><th></th></tr></thead>
+              <tbody><template x-for="r in dns" :key="r.h"><tr>
+                <td><span class="tag ltr" x-text="r.t"></span></td>
+                <td><span class="font-mono text-[12px] ltr" x-text="r.h"></span></td>
+                <td class="max-w-[340px]"><span class="font-mono text-[12px] ltr truncate block" x-text="r.v"></span></td>
+                <td><button class="icon-btn" :title="t('copy')" @click="copy(r.v)"><span class="ic" x-icon="'copy'"></span></button></td>
+              </tr></template></tbody></table></div>
+            <div class="text-[12px] muted flex gap-2"><span class="ic" x-icon="'clock'"></span><span x-text="t('dnsTtl')"></span></div>
+          </div>
+          <!-- 3. verify -->
+          <div x-show="step===3" class="flex flex-col gap-3">
+            <template x-for="c in checks" :key="c.k"><div class="flex items-center gap-3 p-3 rounded-lg border border-[var(--border)]">
+              <span class="ic" :class="c.s==='ok'?'c-success':(c.s==='wait'?'c-warning pulse':'muted')" x-icon="c.s==='ok'?'circle-check':(c.s==='wait'?'loader':'circle-dashed')"></span>
+              <div class="flex-1"><div class="font-semibold text-[13.5px]" x-text="t('chk.'+c.k)"></div><div class="text-[12px] muted" x-text="t('chk.'+c.k+'D')"></div></div>
+              <span class="chip" :class="c.s==='ok'?'chip-green':(c.s==='wait'?'chip-amber':'chip-grey')" x-text="t('cs.'+c.s)"></span>
+            </div></template>
+          </div>
+          <!-- 4. certificate -->
+          <div x-show="step===4" class="flex flex-col gap-4">
+            <div class="callout flex items-start gap-3"><span class="ic c-success mt-0.5" x-icon="'shield-check'"></span><div><div class="font-semibold text-[13.5px]" x-text="t('liveT',{d:domain||'policies.nourholding.com'})"></div><div class="text-[12.5px] muted" x-text="t('liveD')"></div></div></div>
+            <div class="grid sm:grid-cols-3 gap-3 text-[13px]">
+              <div class="p-3 rounded-lg bg-[var(--surface-2)]"><div class="muted text-[12px]" x-text="t('issuer')"></div><b class="ltr">Let's Encrypt R11</b></div>
+              <div class="p-3 rounded-lg bg-[var(--surface-2)]"><div class="muted text-[12px]" x-text="t('issued')"></div><b x-text="fmtDate('2026-12-04')"></b></div>
+              <div class="p-3 rounded-lg bg-[var(--surface-2)]"><div class="muted text-[12px]" x-text="t('expires')"></div><b x-text="fmtDate('2027-03-04')"></b> <span class="chip chip-green nodot" x-text="t('auto')"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="sticky-bar">
+          <button class="btn btn-ghost" x-show="step>1 && step<4" @click="step--"><span class="ic flip-rtl" x-icon="'arrow-left'"></span><span x-text="t('w.back')"></span></button><span x-show="step===1||step===4"></span>
+          <button class="btn btn-primary" x-show="step===1" :disabled="!valid" @click="step=2" x-text="t('next')"></button>
+          <button class="btn btn-primary" x-show="step===2" @click="step=3;runChecks()" x-text="t('verifyBtn')"></button>
+          <button class="btn btn-primary" x-show="step===3" :disabled="!checks.every(c=>c.s==='ok')" @click="step=4;toast(t('liveToast'))" x-text="t('activate')"></button>
+          <button class="btn btn-secondary" x-show="step===4" @click="step=1;domain='';checks.forEach(c=>c.s='todo')" x-text="t('remove')"></button>
+        </div>
+      </section>
+
+      <!-- Email sender domain -->
+      <section class="card">
+        <div class="card-h"><span class="tile t-sky"><span class="ic" x-icon="'mail-check'"></span></span><div class="flex-1"><div class="card-title" x-text="t('mailT')"></div><div class="card-sub" x-text="t('mailD')"></div></div><span class="chip" :class="stc(mailOk?'active':'pending')" x-text="mailOk?t('verified'):t('st.pending')"></span></div>
+        <div class="card-b flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-[13.5px]"><span x-text="t('from')"></span><span class="font-mono font-semibold ltr">policies@nourholding.com</span></div>
+          <div class="tbl-wrap border border-[var(--border)] rounded-lg"><table class="tbl">
+            <thead><tr><th x-text="t('rec')"></th><th x-text="t('type')"></th><th x-text="t('host')"></th><th x-text="t('value')"></th><th x-text="t('w.status')"></th><th></th></tr></thead>
+            <tbody><template x-for="r in mail" :key="r.k"><tr>
+              <td class="strong" x-text="r.k"></td><td><span class="tag ltr" x-text="r.t"></span></td>
+              <td><span class="font-mono text-[12px] ltr" x-text="r.h"></span></td>
+              <td class="max-w-[300px]"><span class="font-mono text-[12px] ltr truncate block" x-text="r.v"></span></td>
+              <td><span class="chip" :class="r.ok?'chip-green':'chip-amber'" x-text="r.ok?t('cs.ok'):t('cs.wait')"></span></td>
+              <td><button class="icon-btn" :title="t('copy')" @click="copy(r.v)"><span class="ic" x-icon="'copy'"></span></button></td>
+            </tr></template></tbody></table></div>
+          <div class="flex justify-end"><button class="btn btn-secondary btn-sm" @click="mail.forEach(r=>r.ok=true);toast(t('mailToast'))"><span class="ic" x-icon="'refresh-cw'"></span><span x-text="t('recheck')"></span></button></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tenant switcher demo (IAM-09) -->
+    <aside class="flex flex-col gap-4">
+      <section class="card">
+        <div class="card-h"><span class="tile t-violet"><span class="ic" x-icon="'building-2'"></span></span><div class="flex-1"><div class="card-title" x-text="t('orgsT')"></div><div class="card-sub" x-text="t('orgsD')"></div></div></div>
+        <template x-for="o in orgs" :key="o.id"><div class="flex items-center gap-3 px-5 py-3 border-b border-[var(--border-soft)] last:border-0">
+          <span class="tile sm" :style="'background:'+o.c+';color:#fff'"><b class="text-[12px]" x-text="o.ini"></b></span>
+          <div class="flex-1 min-w-0"><div class="font-semibold text-[13.5px] truncate" x-text="L(o,'n')"></div><div class="text-[11.5px] muted ltr" x-text="o.host"></div></div>
+          <span x-show="o.cur" class="chip chip-green nodot" x-text="t('current')"></span>
+          <button x-show="!o.cur" class="btn btn-secondary btn-sm" @click="orgs.forEach(x=>x.cur=false);o.cur=true;toast(t('switched',{o:L(o,'n')}))" x-text="t('switch')"></button>
+        </div></template>
+        <div class="p-4 text-[12px] muted flex gap-2"><span class="ic" x-icon="'info'"></span><span x-text="t('orgsNote')"></span></div>
+      </section>
+    </aside>
+  </div>
+</div>
+</div>
+<script src="../data/mock.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/shell.js"></script>
+<script>
+STR({
+  'nav.domains': ['Domains', 'النطاقات'],
+  sub: ['Your EPMS address, a custom domain with a managed certificate, and the email sender domain (TEN-07)', 'عنوان المنصة ونطاق مخصص بشهادة مُدارة ونطاق مُرسل البريد'],
+  subT: ['Platform address', 'عنوان المنصة'], subD: ['Always available, even with a custom domain', 'متاح دائماً حتى مع النطاق المخصص'], subNote: ['Changing the subdomain needs the vendor', 'تغيير النطاق الفرعي يتطلب المزوّد'], copy: ['Copy', 'نسخ'], copied: ['Copied', 'تم النسخ'],
+  cdT: ['Custom domain', 'نطاق مخصص'], cdD: ['Serve EPMS from your own domain. We issue and renew the TLS certificate automatically.', 'قدّم المنصة من نطاقك الخاص. نُصدر شهادة TLS ونجددها تلقائياً.'],
+  s1: ['Domain', 'النطاق'], s2: ['DNS records', 'سجلات DNS'], s3: ['Verification', 'التحقق'], s4: ['Certificate', 'الشهادة'],
+  domain: ['Domain name', 'اسم النطاق'], domainHelp: ['Use a subdomain you control, e.g. policies.yourcompany.com', 'استخدم نطاقاً فرعياً تملكه'], domainErr: ['Enter a valid domain name', 'أدخل اسم نطاق صحيحاً'],
+  next: ['Continue', 'متابعة'], verifyBtn: ['I added the records — verify', 'أضفت السجلات — تحقق'], activate: ['Activate domain', 'تفعيل النطاق'], remove: ['Remove domain', 'إزالة النطاق'],
+  dnsIntro: ['Add these records at your DNS provider. Both are required.', 'أضف هذه السجلات لدى مزوّد DNS. كلاهما مطلوب.'], dnsTtl: ['DNS changes can take up to 1 hour to propagate.', 'قد يستغرق انتشار تغييرات DNS حتى ساعة.'],
+  type: ['Type', 'النوع'], host: ['Host', 'المضيف'], value: ['Value', 'القيمة'], rec: ['Record', 'السجل'],
+  'chk.own': ['Ownership (TXT)', 'الملكية (TXT)'], 'chk.ownD': ['Proves you control the domain', 'يثبت أنك تملك النطاق'], 'chk.route': ['Routing (CNAME)', 'التوجيه (CNAME)'], 'chk.routeD': ['Points the domain to EPMS', 'يوجّه النطاق إلى المنصة'], 'chk.cert': ['Certificate', 'الشهادة'], 'chk.certD': ['TLS certificate issued for your domain', 'إصدار شهادة TLS لنطاقك'],
+  'cs.ok': ['Verified', 'تم التحقق'], 'cs.wait': ['Checking…', 'جارٍ الفحص…'], 'cs.todo': ['Waiting', 'بالانتظار'],
+  liveT: ['{d} is live', '{d} يعمل الآن'], liveD: ['Users can sign in at this address. Links in emails now use it.', 'يمكن الدخول من هذا العنوان، وتستخدمه روابط البريد.'], liveToast: ['Custom domain activated', 'تم تفعيل النطاق المخصص'],
+  issuer: ['Issuer', 'الجهة المُصدِرة'], issued: ['Issued', 'تاريخ الإصدار'], expires: ['Expires', 'تاريخ الانتهاء'], auto: ['Auto-renew', 'تجديد تلقائي'],
+  mailT: ['Email sender domain', 'نطاق مُرسل البريد'], mailD: ['Send notifications from your own address with SPF and DKIM', 'أرسل الإشعارات من عنوانك مع SPF وDKIM'], from: ['Sender:', 'المُرسل:'], verified: ['Verified', 'تم التحقق'], recheck: ['Re-check records', 'إعادة فحص السجلات'], mailToast: ['SPF and DKIM verified', 'تم التحقق من SPF وDKIM'],
+  orgsT: ['Your organizations', 'جهاتك'], orgsD: ['Switch without signing in again', 'بدّل دون إعادة الدخول'], current: ['Current', 'الحالية'], switch: ['Switch', 'تبديل'], switched: ['Switched to {o}', 'تم التبديل إلى {o}'],
+  orgsNote: ['Each organization applies its own roles and policies to you (IAM-09).', 'تطبّق كل جهة أدوارها وسياساتها عليك.']
+});
+function page() {
+  return { step: 1, domain: '', mailOk: false,
+    get valid() { return /^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(this.domain.trim()); },
+    get dns() { const d = this.domain || 'policies.nourholding.com'; return [{ t: 'CNAME', h: d, v: 'nour.edge.epms.app' }, { t: 'TXT', h: '_epms-verify.' + d, v: 'epms-verification=7f3c9a21-4be0-4d6e-9a1f-02c5e8b7d431' }]; },
+    checks: [{ k: 'own', s: 'todo' }, { k: 'route', s: 'todo' }, { k: 'cert', s: 'todo' }],
+    runChecks() { this.checks.forEach((c, i) => { c.s = 'wait'; setTimeout(() => { c.s = 'ok'; }, 700 * (i + 1)); }); },
+    mail: [{ k: 'SPF', t: 'TXT', h: 'nourholding.com', v: 'v=spf1 include:spf.epms.app ~all', ok: true }, { k: 'DKIM', t: 'CNAME', h: 'epms1._domainkey.nourholding.com', v: 'epms1.dkim.epms.app', ok: false }, { k: 'DMARC', t: 'TXT', h: '_dmarc.nourholding.com', v: 'v=DMARC1; p=quarantine; rua=mailto:dmarc@nourholding.com', ok: false }],
+    orgs: [{ id: 'nour', ini: 'NH', c: '#00684A', n_en: 'Nour Holding Co.', n_ar: 'شركة نور القابضة', host: 'nour.epms.app', cur: true }, { id: 'nl', ini: 'NL', c: '#3D4F9F', n_en: 'Nour Logistics', n_ar: 'نور للخدمات اللوجستية', host: 'nour-logistics.epms.app' }, { id: 'ac', ini: 'AC', c: '#7B3FF2', n_en: 'Al-Amal Clinics (consulting)', n_ar: 'عيادات الأمل (استشارات)', host: 'alamal.epms.app' }],
+    copy(v) { try { navigator.clipboard && navigator.clipboard.writeText(v); } catch (e) {} toast(t('copied')); } };
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>

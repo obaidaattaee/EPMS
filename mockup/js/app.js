@@ -44,7 +44,7 @@
   window.fw = (id) => M.frameworks.find(f => f.id === id) || null;
   window.me = () => {
     const role = Alpine.store('app').role;
-    if (role === 'operator') return { id: 'op', name_en: 'Platform Ops', name_ar: 'فريق التشغيل', title_en: 'Vendor operations', title_ar: 'عمليات المزوّد', initials: 'OP', color: '#C9A227', email: 'ops@epms.example' };
+    if (role === 'operator') return { id: 'op', name_en: 'Platform Ops', name_ar: 'فريق التشغيل', title_en: 'Vendor operations', title_ar: 'عمليات المزوّد', initials: 'OP', color: '#00A35C', email: 'ops@epms.example' };
     const p = M.personas.find(p => p.role === role) || M.personas[0];
     return user(p.user);
   };
@@ -91,11 +91,11 @@
   window.clsc = (c) => ({ public: 'chip-teal', internal: 'chip-navy', confidential: 'chip-amber', restricted: 'chip-red' })[c] || 'chip-grey';
   window.riskLevel = (l, i) => { const s = l * i; return s >= 17 ? 'critical' : s >= 10 ? 'high' : s >= 5 ? 'medium' : 'low'; };
   window.riskc = (lvl) => ({ low: 'chip-green', medium: 'chip-amber', high: 'chip-red', critical: 'chip-dark' })[lvl];
-  window.riskColor = (s) => s >= 17 ? '#7F1D1D' : s >= 10 ? '#DC2626' : s >= 5 ? '#D97706' : '#16A34A';
+  window.riskColor = (s) => s >= 17 ? '#970606' : s >= 10 ? '#DB3030' : s >= 5 ? '#E9A100' : '#00A35C';
   window.pctTone = (p) => p >= 85 ? 'bg-success' : p >= 70 ? 'bg-warning' : 'bg-danger';
-  window.pctColor = (p) => p >= 85 ? '#16A34A' : p >= 70 ? '#D97706' : '#DC2626';
-  window.PAL = ['#1E3A8A', '#0EA5E9', '#14B8A6', '#C9A227', '#7C3AED', '#E11D48', '#94A3B8', '#2563EB'];
-  window.SEM = { success: '#16A34A', warning: '#D97706', danger: '#DC2626', info: '#0284C7', violet: '#7C3AED', slate: '#94A3B8', navy: '#1E3A8A', teal: '#14B8A6', gold: '#C9A227' };
+  window.pctColor = (p) => p >= 85 ? '#00A35C' : p >= 70 ? '#E9A100' : '#DB3030';
+  window.PAL = ['#00684A', '#016BF8', '#00A35C', '#7B3FF2', '#FA6E39', '#F06BB8', '#A8B3BC', '#3D4F9F'];
+  window.SEM = { success: '#00A35C', warning: '#E9A100', danger: '#DB3030', info: '#016BF8', violet: '#7B3FF2', slate: '#A8B3BC', navy: '#00684A', teal: '#00869B', gold: '#00A35C' };
 
   // ---------- markup helpers ----------
   const ICON_ALIASES = { 'upload-cloud': 'cloud-upload', 'file-bar-chart': 'file-chart-column', 'pie-chart': 'chart-pie', 'bar-chart-3': 'chart-column', 'line-chart': 'chart-line', 'grid-3x3': 'grid-3x3' };
@@ -126,7 +126,7 @@
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${track}" stroke-width="${sw}"/>
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" style="transition:stroke-dashoffset 1s ease"/>
       </svg>
-      <div class="ring-c"><div><div style="font-size:${fs}px;font-weight:750;${o.light ? 'color:#fff' : ''}">${o.label != null ? o.label : Math.round(pct) + '%'}</div>${o.sub ? `<div style="font-size:${Math.max(10, Math.round(fs / 2.6))}px;${o.light ? 'color:#C9D5EE' : 'color:var(--muted)'};margin-top:2px">${o.sub}</div>` : ''}</div></div>
+      <div class="ring-c"><div><div style="font-size:${fs}px;font-weight:750;${o.light ? 'color:#fff' : ''}">${o.label != null ? o.label : Math.round(pct) + '%'}</div>${o.sub ? `<div style="font-size:${Math.max(10, Math.round(fs / 2.6))}px;${o.light ? 'color:#A8B3BC' : 'color:var(--muted)'};margin-top:2px">${o.sub}</div>` : ''}</div></div>
     </div>`;
   };
   window.hashKey = (s) => s.slice(0, 6) + '…' + s.slice(-4);
@@ -176,7 +176,7 @@
   // ---------- chart helpers ----------
   window.spark = (data, color) => ({
     type: 'line',
-    data: { labels: data.map((_, i) => i), datasets: [{ data, borderColor: color || '#1E3A8A', borderWidth: 2, tension: .4, pointRadius: 0, fill: true, backgroundColor: (ctx) => grad(ctx, color || '#1E3A8A', .28) }] },
+    data: { labels: data.map((_, i) => i), datasets: [{ data, borderColor: color || '#00684A', borderWidth: 2, tension: .4, pointRadius: 0, fill: true, backgroundColor: (ctx) => grad(ctx, color || '#00684A', .28) }] },
     options: { scales: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, animation: { duration: 700 }, layout: { padding: 2 } }
   });
   window.grad = (ctx, color, alpha) => {
@@ -196,13 +196,13 @@
     afterDraw(chart, args, opts) {
       if (!opts || !opts.text) return;
       const { ctx, chartArea: a } = chart; if (!a) return;
-      const cx = (a.left + a.right) / 2, cy = opts.half ? a.bottom - 8 : (a.top + a.bottom) / 2;
+      const cx = (a.left + a.right) / 2, cy = opts.half ? a.bottom - 16 : (a.top + a.bottom) / 2;
       const dark = document.documentElement.classList.contains('dark');
       ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = opts.color || (dark ? '#E6EBF5' : '#0F172A');
+      ctx.fillStyle = opts.color || (dark ? '#E8EDEB' : '#001E2B');
       ctx.font = `750 ${opts.size || 24}px ${Chart.defaults.font.family}`;
       ctx.fillText(opts.text, cx, opts.half ? cy - 14 : cy - (opts.sub ? 8 : 0));
-      if (opts.sub) { ctx.fillStyle = dark ? '#8C9AB5' : '#64748B'; ctx.font = `500 11.5px ${Chart.defaults.font.family}`; ctx.fillText(opts.sub, cx, opts.half ? cy + 8 : cy + 14); }
+      if (opts.sub) { ctx.fillStyle = dark ? '#A8B3BC' : '#5C6C7A'; ctx.font = `500 11.5px ${Chart.defaults.font.family}`; ctx.fillText(opts.sub, cx, opts.half ? cy + 8 : cy + 14); }
       ctx.restore();
     }
   };
@@ -213,9 +213,9 @@
       if (!opts || opts.value == null) return;
       const y = chart.scales.y; if (!y) return;
       const { ctx, chartArea: a } = chart; const py = y.getPixelForValue(opts.value);
-      ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = opts.color || '#C9A227'; ctx.lineWidth = 1.5;
+      ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = opts.color || '#00A35C'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle = opts.color || '#C9A227'; ctx.font = `600 11px ${Chart.defaults.font.family}`;
+      ctx.setLineDash([]); ctx.fillStyle = opts.color || '#00A35C'; ctx.font = `600 11px ${Chart.defaults.font.family}`;
       const rtl = document.documentElement.dir === 'rtl';
       ctx.textAlign = rtl ? 'left' : 'right'; ctx.fillText(opts.label || '', rtl ? a.left + 4 : a.right - 4, py - 6);
       ctx.restore();
@@ -224,24 +224,25 @@
   window.themed = function (cfg) {
     const dark = document.documentElement.classList.contains('dark');
     const rtl = document.documentElement.dir === 'rtl';
-    const grid = dark ? 'rgba(148,163,184,.10)' : 'rgba(15,23,42,.06)';
-    const tick = dark ? '#8C9AB5' : '#64748B';
-    Chart.defaults.font.family = rtl ? "'IBM Plex Sans Arabic', Inter, sans-serif" : "Inter, 'IBM Plex Sans Arabic', sans-serif";
+    const grid = dark ? 'rgba(148,163,184,.10)' : 'rgba(0,30,43,.06)';
+    const tick = dark ? '#A8B3BC' : '#5C6C7A';
+    Chart.defaults.font.family = rtl ? "Almarai, Figtree, sans-serif" : "Figtree, Almarai, sans-serif";
     Chart.defaults.color = tick;
     Chart.defaults.borderColor = grid;
     const o = cfg.options = cfg.options || {};
     o.responsive = true; o.maintainAspectRatio = false;
     o.plugins = o.plugins || {};
     o.plugins.legend = Object.assign({ display: false, rtl, position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 14, color: tick, font: { size: 11.5 } } }, o.plugins.legend || {});
-    o.plugins.tooltip = Object.assign({ rtl, textDirection: rtl ? 'rtl' : 'ltr', backgroundColor: '#0B1B3F', borderColor: 'rgba(255,255,255,.1)', borderWidth: 1, padding: 10, cornerRadius: 10, titleFont: { weight: '600' }, boxPadding: 4, usePointStyle: true }, o.plugins.tooltip || {});
+    o.plugins.tooltip = Object.assign({ rtl, textDirection: rtl ? 'rtl' : 'ltr', backgroundColor: '#001E2B', borderColor: 'rgba(255,255,255,.1)', borderWidth: 1, padding: 10, cornerRadius: 10, titleFont: { weight: '600' }, boxPadding: 4, usePointStyle: true }, o.plugins.tooltip || {});
     if (cfg.type === 'doughnut' || cfg.type === 'pie' || cfg.type === 'polarArea') {
-      (cfg.data.datasets || []).forEach(ds => { if (ds.borderColor == null) ds.borderColor = dark ? '#0D1830' : '#fff'; if (ds.borderWidth == null) ds.borderWidth = 2; });
+      (cfg.data.datasets || []).forEach(ds => { if (ds.borderColor == null) ds.borderColor = dark ? '#001E2B' : '#fff'; if (ds.borderWidth == null) ds.borderWidth = 2; });
     }
     if (cfg.type === 'polarArea' || cfg.type === 'radar') {
       o.scales = o.scales || {};
       o.scales.r = Object.assign({ grid: { color: grid }, angleLines: { color: grid }, pointLabels: { color: tick, font: { size: 11 } }, ticks: { display: false, backdropColor: 'transparent' }, beginAtZero: true }, o.scales.r || {});
     }
-    if (['line', 'bar', 'bubble', 'scatter'].includes(cfg.type) && o.scales !== false) {
+    if (o.scales === false) o.scales = { x: { display: false }, y: { display: false } }; // sparklines: Chart.js 4 ignores `scales: false`
+    else if (['line', 'bar', 'bubble', 'scatter'].includes(cfg.type)) {
       o.scales = o.scales || {};
       ['x', 'y'].forEach(ax => {
         const s = o.scales[ax] = Object.assign({}, o.scales[ax] || {});

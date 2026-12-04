@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -74,8 +74,8 @@ function page() {
       { icon: 'calendar-clock', tone: 't-amber', v: D.filter(d => days(d.nextReview) >= 0 && days(d.nextReview) <= 30).length, l: t('k.30') },
       { icon: 'calendar-range', tone: 't-sky', v: D.filter(d => days(d.nextReview) >= 0 && days(d.nextReview) <= 90).length, l: t('k.90') },
       { icon: 'flag', tone: 't-red', v: D.filter(d => days(d.nextReview) < 0).length, l: t('k.over'), trend: '+1', good: false },
-      { icon: 'circle-check', tone: 't-green', v: '88%', l: t('k.ontime'), trend: '+6 pts', spark: [70, 72, 75, 74, 78, 80, 82, 84, 85, 86, 88], color: '#16A34A' }]; },
-    lvl(n) { return ['var(--surface-3)', '#B9C8E8', '#5F7DBF', '#1E3A8A'][n]; },
+      { icon: 'circle-check', tone: 't-green', v: '88%', l: t('k.ontime'), trend: '+6 pts', spark: [70, 72, 75, 74, 78, 80, 82, 84, 85, 86, 88], color: '#00A35C' }]; },
+    lvl(n) { return ['var(--surface-3)', '#C1CCD6', '#00A35C', '#00684A'][n]; },
     get cells() {
       const start = new Date(M.TODAY + 'T09:00:00'); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
       const counts = {}; M.documents.forEach(d => { if (d.nextReview) counts[d.nextReview] = (counts[d.nextReview] || 0) + 1; });

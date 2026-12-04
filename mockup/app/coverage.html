@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -76,7 +76,7 @@ function page() {
   return {
     sec: qs('section') || 'heat',
     get secs() { return [{ id: 'heat', icon: 'grid-3x3', tone: 't-teal', n: '' }, { id: 'gaps', icon: 'shield-off', tone: 't-red', n: M.controls.filter(c => c.coverage === 'none').length }, { id: 'cross', icon: 'git-merge', tone: 't-navy', n: 4 }, { id: 'ai', icon: 'sparkles', tone: 't-violet', n: this.sugg.filter(s => s.st === 'new').length }]; },
-    hc(v) { return v < 40 ? hexA('#DC2626', .25 + v / 160) : v < 70 ? hexA('#D97706', .4 + (v - 40) / 100) : hexA('#0D9488', .45 + (v - 70) / 55); },
+    hc(v) { return v < 40 ? hexA('#DB3030', .25 + v / 160) : v < 70 ? hexA('#E9A100', .4 + (v - 40) / 100) : hexA('#00869B', .45 + (v - 70) / 55); },
     cross: [['CSC-2-1', '', 'ITC-A-01', 'b1'], ['CSC-2-3', 'PDP-3-1', '', 'b2'], ['CSC-3-1', 'PDP-3-1', '', 'b3'], ['CSC-2-6', 'PDP-3-1', '', 'b4']],
     sugg: [{ doc: 'POL-IT-0012', cl: '3.5', txt: 'x1', ctrl: 'CSC-1-4', conf: 92, st: 'new' }, { doc: 'POL-IT-0012', cl: '3.6', txt: 'x2', ctrl: 'CSC-3-1', conf: 88, st: 'new' }, { doc: 'STD-IT-0011', cl: '2.1', txt: 'x3', ctrl: 'CSC-3-3', conf: 76, st: 'new' }, { doc: 'STD-IS-0002', cl: '4.1', txt: 'x4', ctrl: 'PDP-3-1', conf: 64, st: 'new' }]
   };

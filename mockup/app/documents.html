@@ -6,7 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
@@ -68,7 +68,7 @@ function page() {
     activeFilters() { return [this.fType, this.fOwner, this.fTr].filter(Boolean).length; },
     get docs() { return role() === 'author' ? M.documents.filter(d => d.owner === me().id || d.unit === 'IT') : M.documents; },
     get owners() { return [...new Set(this.docs.map(d => d.owner))]; },
-    get statusTiles() { const C = { draft: '#94A3B8', in_review: '#D97706', approved: '#0284C7', published: '#16A34A', under_revision: '#7C3AED', retired: '#64748B', archived: '#334155' }; return Object.keys(C).map(k => ({ k, n: this.docs.filter(d => d.status === k).length, c: C[k] })); },
+    get statusTiles() { const C = { draft: '#A8B3BC', in_review: '#E9A100', approved: '#016BF8', published: '#00A35C', under_revision: '#7B3FF2', retired: '#5C6C7A', archived: '#3D4F5B' }; return Object.keys(C).map(k => ({ k, n: this.docs.filter(d => d.status === k).length, c: C[k] })); },
     get filtered() { const q = this.q.toLowerCase(); return this.docs.filter(d => (!q || d.id.toLowerCase().includes(q) || L(d, 'title').toLowerCase().includes(q)) && (!this.fSt || d.status === this.fSt) && (!this.fType || d.type === this.fType) && (!this.fOwner || d.owner === this.fOwner) && (!this.fTr || d.translation === this.fTr)); }
   };
 }

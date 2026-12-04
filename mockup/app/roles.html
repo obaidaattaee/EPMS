@@ -6,28 +6,93 @@
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="../js/tw.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Almarai:wght@300;400;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/app.css">
 </head>
 <body x-data="page()">
 <div id="content" data-page="roles">
 <div class="page">
-  <div class="page-h"><div><div class="page-title" x-text="t('nav.roles')"></div><div class="page-sub" x-text="t('sub')"></div></div><button class="btn btn-primary" @click="toast(t('cloned'))"><span class="ic" x-icon="'copy-plus'"></span><span x-text="t('custom')"></span></button></div>
-  <section class="card">
+  <div class="page-h"><div><div class="page-title" x-text="t('nav.roles')"></div><div class="page-sub" x-text="t('sub')"></div></div>
+    <div class="flex gap-2 flex-wrap"><div class="seg"><button :class="view==='edit'&&'on'" @click="view='edit'" x-text="t('vEdit')"></button><button :class="view==='matrix'&&'on'" @click="view='matrix'" x-text="t('vMatrix')"></button></div>
+      <button class="btn btn-secondary" @click="newRole()"><span class="ic" x-icon="'plus'"></span><span x-text="t('custom')"></span></button></div></div>
+
+  <!-- Role editor -->
+  <div class="grid lg:grid-cols-[300px_1fr] gap-4" x-show="view==='edit'">
+    <section class="card self-start">
+      <div class="toolbar"><label class="search-box !w-full"><span class="ic" x-icon="'search'"></span><input x-model="q" :placeholder="t('findRole')"></label></div>
+      <template x-for="grp in ['sys','custom']"><div>
+        <div class="nav-group !text-[var(--muted)] !px-4" x-text="t('grp.'+grp)"></div>
+        <template x-for="r in roleList.filter(r=>r.kind===grp)" :key="r.id"><button class="w-full text-start flex items-center gap-3 px-4 py-2.5 border-s-[3px]" :class="sel===r.id?'bg-[var(--feature)] border-[var(--green-dark)]':'border-transparent hover:bg-[var(--surface-2)]'" @click="sel=r.id">
+          <span class="tile sm" :class="r.kind==='sys'?'t-slate':'t-green'"><span class="ic" x-icon="r.kind==='sys'?'shield':'shield-plus'"></span></span>
+          <div class="flex-1 min-w-0"><div class="font-semibold text-[13.5px] truncate" x-text="rname(r)"></div><div class="text-[11.5px] muted" x-text="t('nUsers',{n:num(r.users)})+' · '+t('nPerms',{n:count(r)})"></div></div>
+        </button></template>
+      </div></template>
+    </section>
+
+    <div class="flex flex-col gap-4 min-w-0">
+      <section class="card">
+        <div class="card-h flex-wrap">
+          <span class="tile" :class="cur.kind==='sys'?'t-slate':'t-green'"><span class="ic" x-icon="cur.kind==='sys'?'shield':'shield-plus'"></span></span>
+          <div class="flex-1 min-w-0"><div class="card-title"><span x-text="rname(cur)"></span><span class="chip nodot" :class="cur.kind==='sys'?'chip-grey':'chip-green'" x-text="cur.kind==='sys'?t('sysBadge'):t('customBadge')"></span></div>
+            <div class="card-sub" x-text="cur.kind==='sys'?t('sysD'):t('customD')"></div></div>
+          <a class="btn btn-ghost btn-sm" href="users.html"><span class="ic" x-icon="'users'"></span><span x-text="t('nUsers',{n:num(cur.users)})"></span></a>
+          <button class="btn btn-secondary btn-sm" @click="clone()"><span class="ic" x-icon="'copy-plus'"></span><span x-text="t('clone')"></span></button>
+          <button class="btn btn-primary btn-sm" x-show="cur.kind==='custom'" @click="toast(t('saved'))"><span class="ic" x-icon="'check'"></span><span x-text="t('save')"></span></button>
+        </div>
+        <div class="card-b grid sm:grid-cols-2 gap-4" x-show="cur.kind==='custom'">
+          <div class="field"><label class="label"><span x-text="t('nameEn')"></span><span class="req">*</span></label><input class="input" dir="ltr" :value="cur.en"></div>
+          <div class="field"><label class="label"><span x-text="t('nameAr')"></span><span class="req">*</span></label><input class="input" dir="rtl" :value="cur.ar"></div>
+        </div>
+        <div class="toolbar !border-t !border-b-0">
+          <label class="search-box"><span class="ic" x-icon="'search'"></span><input x-model="pq" :placeholder="t('findPerm')"></label>
+          <div class="flex-1"></div>
+          <span class="text-[12.5px] muted" x-text="t('granted',{n:count(cur),t:allPerms.length})"></span>
+        </div>
+        <div class="callout mx-5 mb-4 text-[12.5px]" x-show="cur.kind==='sys'" x-text="t('sysLock')"></div>
+        <div class="flex flex-col">
+          <template x-for="m in catalogue" :key="m.k"><div class="border-t border-[var(--border)]" x-show="m.p.some(p=>match(p))">
+            <button class="w-full flex items-center gap-3 px-5 py-3 text-start" @click="open[m.k]=!open[m.k]">
+              <span class="ic muted" :class="!open[m.k]&&'flip-rtl'" x-icon="open[m.k]?'chevron-down':'chevron-right'"></span>
+              <span class="ic c-brand" x-icon="m.i"></span><span class="font-semibold flex-1" x-text="t('m.'+m.k)"></span>
+              <span class="chip nodot" :class="mCount(m)?'chip-green':'chip-grey'" x-text="mCount(m)+' / '+m.p.length"></span></button>
+            <div x-show="open[m.k]">
+              <template x-for="p in m.p.filter(p=>match(p))" :key="p.k"><div class="flex items-center gap-3 px-5 py-2.5 ps-12 border-t border-[var(--border-soft)] flex-wrap">
+                <input type="checkbox" class="check" :id="'p-'+p.k" :checked="has(p.k)" :disabled="cur.kind==='sys'" @change="toggle(p.k)">
+                <label :for="'p-'+p.k" class="flex-1 min-w-[200px]"><div class="text-[13.5px] font-medium" x-text="t('p.'+p.k)"></div><div class="text-[11.5px] muted mono ltr" x-text="m.k+'.'+p.k"></div></label>
+                <template x-if="p.scoped"><select class="input input-sm" style="width:auto;min-width:150px" :disabled="cur.kind==='sys'||!has(p.k)" :aria-label="t('scopeL')">
+                  <template x-for="s in p.scoped"><option :selected="scopeOf(p.k)===s" x-text="t('sc.'+s)"></option></template></select></template>
+                <template x-if="p.sod"><span class="chip chip-amber nodot" :title="t('sodTip')"><span class="ic" x-icon="'scale'"></span><span x-text="t('sodShort')"></span></span></template>
+              </div></template>
+            </div>
+          </div></template>
+        </div>
+      </section>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <section class="card card-b flex flex-col gap-3">
+          <div class="flex items-center gap-3"><span class="tile t-red"><span class="ic" x-icon="'scale'"></span></span><div><div class="card-title" x-text="t('sod')"></div><div class="card-sub" x-text="t('sodD')"></div></div></div>
+          <label class="flex items-start gap-3"><input type="checkbox" class="switch mt-0.5" x-model="sod1"><span><span class="text-[13.5px] font-medium" x-text="t('sod1')"></span><span class="block text-[12px] muted" x-text="t('sod1D')"></span></span></label>
+          <div class="callout !border-s-[var(--danger)] text-[12.5px]" x-show="!sod1" x-text="t('sodOff')"></div>
+          <label class="flex items-start gap-3"><input type="checkbox" class="switch mt-0.5" x-model="sod2"><span><span class="text-[13.5px] font-medium" x-text="t('sod2')"></span><span class="block text-[12px] muted" x-text="t('sod2D')"></span></span></label>
+          <div class="callout !border-s-[var(--danger)] text-[12.5px]" x-show="!sod2" x-text="t('sodOff')"></div>
+          <div class="flex items-center gap-2 text-[12.5px] muted"><span class="ic" x-icon="'lock'"></span><span x-text="t('sod3')"></span></div>
+        </section>
+        <section class="card card-b flex gap-3"><span class="tile t-violet"><span class="ic" x-icon="'clock-alert'"></span></span><div class="flex-1"><div class="card-title" x-text="t('elev')"></div><div class="card-sub" x-text="t('elevD')"></div>
+          <div class="flex items-center gap-3 mt-3 p-3 rounded-lg bg-[var(--surface-2)]"><span x-html="avatar('u07','sm')"></span><div class="flex-1 text-[13px]"><b x-text="uname('u07')"></b> · <span x-text="t('extAud')"></span><div class="text-[11.5px] muted" x-text="t('until')"></div></div><span class="chip chip-green" x-text="t('st.active')"></span></div></div></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compare matrix (predefined defaults, SRS §10) -->
+  <section class="card" x-show="view==='matrix'" x-cloak>
     <div class="card-h"><span class="tile t-navy"><span class="ic" x-icon="'key-round'"></span></span><div class="flex-1"><div class="card-title" x-text="t('matrix')"></div><div class="card-sub" x-text="t('matrixD')"></div></div><div class="legend"><span><span class="ic c-success" x-icon="'check'"></span>Y</span><span><span class="tag !h-5">Own</span></span><span><span class="tag !h-5">Asg</span></span><span><span class="tag !h-5">Team</span></span></div></div>
     <div class="tbl-wrap"><table class="tbl" style="font-size:12px">
-      <thead><tr><th class="sticky start-0 bg-[var(--surface-2)] z-10" x-text="t('perm')"></th><template x-for="r in cols"><th class="text-center !px-2" style="writing-mode:initial"><span class="block max-w-[80px] whitespace-normal leading-tight" x-text="t('role.'+r)"></span></th></template></tr></thead>
+      <thead><tr><th class="sticky start-0 bg-[var(--surface-2)] z-10" x-text="t('perm')"></th><template x-for="r in cols"><th class="text-center !px-2"><span class="block max-w-[80px] whitespace-normal leading-tight" x-text="t('role.'+r)"></span></th></template></tr></thead>
       <tbody><template x-for="p in perms"><tr>
         <td class="strong sticky start-0 bg-[var(--surface)] z-10 !max-w-[240px] truncate" x-text="t(p[0])"></td>
         <template x-for="(v,i) in p[1]"><td class="text-center !px-2"><template x-if="v==='Y'"><span class="ic c-success" x-icon="'check'"></span></template><template x-if="v==='-'"><span class="muted">–</span></template><template x-if="v!=='Y'&&v!=='-'"><span class="tag !h-5 !text-[10.5px]" x-text="v"></span></template></td></template>
       </tr></template></tbody></table></div>
   </section>
-  <div class="grid md:grid-cols-2 gap-4 mt-4">
-    <section class="card card-b flex gap-3"><span class="tile t-violet"><span class="ic" x-icon="'clock-alert'"></span></span><div class="flex-1"><div class="card-title" x-text="t('elev')"></div><div class="card-sub" x-text="t('elevD')"></div>
-      <div class="flex items-center gap-3 mt-3 p-3 rounded-xl bg-[var(--surface-2)]"><span x-html="avatar('u07','sm')"></span><div class="flex-1 text-[13px]"><b x-text="uname('u07')"></b> · <span x-text="t('extAud')"></span><div class="text-[11.5px] muted" x-text="t('until')"></div></div><span class="chip chip-green" x-text="t('st.active')"></span></div></div></section>
-    <section class="card card-b flex gap-3"><span class="tile t-red"><span class="ic" x-icon="'shield-alert'"></span></span><div><div class="card-title" x-text="t('sod')"></div><div class="card-sub" x-text="t('sodD')"></div>
-      <ul class="text-[12.5px] text-2 mt-3 list-disc ps-5 flex flex-col gap-1"><li x-text="t('sod1')"></li><li x-text="t('sod2')"></li><li x-text="t('sod3')"></li></ul></div></section>
-  </div>
 </div>
 </div>
 <script src="../data/mock.js"></script>
@@ -36,20 +101,90 @@
 <script src="../js/shell.js"></script>
 <script>
 STR({
-  sub: ['Predefined roles from the specification — clone any of them into a custom role', 'الأدوار المحددة مسبقاً — انسخ أياً منها لدور مخصص'], custom: ['New custom role', 'دور مخصص جديد'], cloned: ['Custom role created from Policy Administrator', 'أُنشئ دور مخصص من مدير السياسات'],
-  matrix: ['Permission matrix', 'مصفوفة الصلاحيات'], matrixD: ['Permissions are additive; segregation-of-duties rules always apply', 'الصلاحيات تراكمية؛ قواعد فصل المهام سارية دائماً'], perm: ['Permission', 'الصلاحية'],
+  sub: ['Roles are editable bundles of permissions. Users can hold several roles — permissions add up, segregation of duties always applies.', 'الأدوار حزم صلاحيات قابلة للتعديل. يمكن للمستخدم حمل عدة أدوار — تُجمع الصلاحيات وتبقى قواعد فصل المهام سارية.'],
+  vEdit: ['Roles', 'الأدوار'], vMatrix: ['Compare roles', 'مقارنة الأدوار'], custom: ['New custom role', 'دور مخصص جديد'], findRole: ['Find a role…', 'ابحث عن دور…'], findPerm: ['Find a permission…', 'ابحث عن صلاحية…'],
+  'grp.sys': ['System templates', 'قوالب النظام'], 'grp.custom': ['Custom roles', 'أدوار مخصصة'], sysBadge: ['System template', 'قالب نظام'], customBadge: ['Custom', 'مخصص'],
+  sysD: ['Defaults from the specification. Clone it to change permissions.', 'الإعدادات الافتراضية من المواصفات. انسخه لتعديل الصلاحيات.'], customD: ['Created by your organisation — every change is versioned and audited.', 'أنشأته منشأتك — كل تعديل مُؤرَّخ ومُسجَّل في التدقيق.'],
+  sysLock: ['System templates are read-only so upgrades stay safe. Clone this role to customise it.', 'قوالب النظام للقراءة فقط لضمان التحديثات الآمنة. انسخ الدور لتخصيصه.'],
+  nUsers: ['{n} users', '{n} مستخدم'], nPerms: ['{n} permissions', '{n} صلاحية'], granted: ['{n} of {t} permissions granted', 'مُنح {n} من {t} صلاحية'],
+  clone: ['Clone', 'نسخ'], save: ['Save role', 'حفظ الدور'], saved: ['Role saved — takes effect at next sign-in or within 5 minutes', 'حُفظ الدور — يسري عند الدخول التالي أو خلال 5 دقائق'], cloned: ['Copy created — rename it and adjust permissions', 'أُنشئت نسخة — أعد تسميتها وعدّل الصلاحيات'],
+  nameEn: ['Role name (English)', 'اسم الدور (إنجليزي)'], nameAr: ['Role name (Arabic)', 'اسم الدور (عربي)'], scopeL: ['Scope', 'النطاق'],
+  'sc.all': ['All', 'الكل'], 'sc.own': ['Own items', 'العناصر الخاصة'], 'sc.asg': ['Assigned to them', 'المسندة إليه'], 'sc.team': ['Their team', 'فريقه'], 'sc.aud': ['Targeted to them', 'الموجّهة إليه'],
+  sodShort: ['SoD', 'فصل المهام'], sodTip: ['Segregation-of-duties checks apply to this action', 'تنطبق قواعد فصل المهام على هذا الإجراء'],
+  'm.lib': ['Library', 'المكتبة'], 'm.aut': ['Authoring', 'التأليف'], 'm.ver': ['Versions', 'الإصدارات'], 'm.wf': ['Workflow & approval', 'المسار والاعتماد'], 'm.pub': ['Publishing', 'النشر'], 'm.att': ['Attestation', 'الإقرار'], 'm.cmp': ['Campaigns', 'الحملات'],
+  'm.rev': ['Reviews', 'المراجعات'], 'm.exc': ['Exceptions', 'الاستثناءات'], 'm.fw': ['Frameworks & mapping', 'الأطر والربط'], 'm.vio': ['Cases', 'القضايا'], 'm.rpt': ['Reports & dashboards', 'التقارير واللوحات'], 'm.aud': ['Audit & evidence', 'التدقيق والأدلة'], 'm.adm': ['Administration', 'الإدارة'],
+  'p.view': ['View published documents', 'عرض الوثائق المنشورة'], 'p.viewDraft': ['View drafts', 'عرض المسودات'], 'p.import': ['Bulk import documents', 'استيراد الوثائق بالجملة'], 'p.restricted': ['See Restricted documents when assigned', 'رؤية الوثائق المقيدة عند الإسناد'],
+  'p.create': ['Create / edit drafts', 'إنشاء / تعديل المسودات'], 'p.submit': ['Submit for approval', 'الإرسال للاعتماد'], 'p.aiDraft': ['Use AI authoring', 'استخدام التأليف بالذكاء الاصطناعي'], 'p.translate': ['Edit translations', 'تعديل الترجمات'],
+  'p.compare': ['Compare versions', 'مقارنة الإصدارات'], 'p.restore': ['Restore a version as draft', 'استعادة إصدار كمسودة'], 'p.prior': ['View prior versions', 'عرض الإصدارات السابقة'],
+  'p.approve': ['Review / approve versions', 'مراجعة / اعتماد الإصدارات'], 'p.reassign': ['Reassign or cancel tasks', 'إعادة إسناد أو إلغاء المهام'], 'p.design': ['Design workflows', 'تصميم مسارات العمل'], 'p.fast': ['Use fast-track', 'استخدام المسار العاجل'],
+  'p.publish': ['Publish & schedule', 'النشر والجدولة'], 'p.retire': ['Withdraw & retire', 'السحب والإلغاء'], 'p.audience': ['Build audiences', 'بناء الجمهور'],
+  'p.attest': ['Attest', 'الإقرار'], 'p.attStatus': ['View attestation status', 'عرض حالة الإقرار'], 'p.remind': ['Send reminders', 'إرسال التذكيرات'], 'p.offline': ['Record offline attestation', 'تسجيل إقرار ورقي'],
+  'p.campaign': ['Manage campaigns', 'إدارة الحملات'], 'p.review': ['Record review outcomes', 'تسجيل نتائج المراجعة'], 'p.hold': ['Place legal hold', 'فرض الحجز القانوني'],
+  'p.request': ['Request exception', 'طلب استثناء'], 'p.excApprove': ['Approve exception', 'اعتماد استثناء'], 'p.revoke': ['Revoke exception', 'إلغاء استثناء'],
+  'p.fwManage': ['Manage frameworks', 'إدارة الأطر'], 'p.map': ['Map documents to controls', 'ربط الوثائق بالضوابط'], 'p.report': ['Report a violation', 'الإبلاغ عن مخالفة'], 'p.cases': ['Manage violation cases', 'إدارة قضايا المخالفات'],
+  'p.dash': ['View dashboards', 'عرض اللوحات'], 'p.custom': ['Build custom reports', 'بناء تقارير مخصصة'], 'p.evidence': ['Export evidence packs', 'تصدير حزم الأدلة'], 'p.auditLog': ['View audit log', 'عرض سجل التدقيق'],
+  'p.users': ['Manage users & roles', 'إدارة المستخدمين والأدوار'], 'p.userImport': ['Import users', 'استيراد المستخدمين'], 'p.sso': ['Configure SSO & security', 'ضبط الدخول الموحد والأمان'], 'p.config': ['Configure types, templates, reminders', 'ضبط الأنواع والقوالب والتذكيرات'], 'p.integ': ['Manage integrations & API', 'إدارة التكاملات والواجهات'],
+  matrix: ['Default permissions by role', 'الصلاحيات الافتراضية لكل دور'], matrixD: ['The system templates from the specification. Custom roles can differ.', 'قوالب النظام كما في المواصفات. قد تختلف الأدوار المخصصة.'], perm: ['Permission', 'الصلاحية'],
   p1: ['View published documents', 'عرض الوثائق المنشورة'], p2: ['View drafts', 'عرض المسودات'], p3: ['Create / edit drafts', 'إنشاء / تعديل المسودات'], p4: ['Review / approve', 'المراجعة / الاعتماد'], p5: ['Publish, withdraw, retire', 'النشر والسحب والإلغاء'],
   p6: ['Attest', 'الإقرار'], p7: ['View attestation status', 'عرض حالة الإقرار'], p8: ['Approve exception', 'اعتماد استثناء'], p9: ['Manage frameworks & mapping', 'إدارة الأطر والربط'], p10: ['Manage violation cases', 'إدارة قضايا المخالفات'],
   p11: ['Export evidence packs', 'تصدير حزم الأدلة'], p12: ['View audit log', 'عرض سجل التدقيق'], p13: ['Configure types & workflows', 'ضبط الأنواع والمسارات'], p14: ['Configure users, SSO, integrations', 'ضبط المستخدمين والدخول والتكاملات'],
   elev: ['Time-boxed elevated access', 'صلاحيات مرتفعة محددة المدة'], elevD: ['e.g. external auditor — approval required, expires automatically', 'مثال: مدقق خارجي — تتطلب موافقة وتنتهي تلقائياً'], extAud: ['Auditor (read-only)', 'مدقق (قراءة فقط)'], until: ['Expires 31 Dec 2026', 'تنتهي 31 ديسمبر 2026'],
-  sod: ['Segregation of duties', 'فصل المهام'], sodD: ['Enforced for every role combination', 'مُطبّق على كل تركيبة أدوار'], sod1: ['Authors and editors cannot approve their own version', 'لا يمكن للكتّاب والمحررين اعتماد إصدارهم'], sod2: ['Requesters and their manager cannot approve an exception alone', 'لا يمكن لمقدم الطلب ومديره اعتماد الاستثناء منفردين'], sod3: ['Operator access to tenant data needs tenant approval', 'وصول المشغّل لبيانات المنشأة يتطلب موافقتها']
+  sod: ['Segregation of duties', 'فصل المهام'], sodD: ['Checked on every action, whatever roles a person holds', 'يُتحقق منها في كل إجراء مهما كانت أدوار الشخص'],
+  sod1: ['Block approving a version you authored or edited', 'منع اعتماد إصدار قمت بتأليفه أو تعديله'], sod1D: ['An author who also holds an approver role can approve other people\'s documents, never their own.', 'المؤلف الذي يحمل دور معتمِد يستطيع اعتماد وثائق غيره، وليس وثائقه.'],
+  sod2: ['Block self-approval of exceptions', 'منع الاعتماد الذاتي للاستثناءات'], sod2D: ['Requesters and their direct manager cannot approve alone.', 'لا يستطيع مقدم الطلب ومديره المباشر الاعتماد منفردين.'],
+  sodOff: ['Turned off — this is against the specification (BR-02 / BR-09). The change is recorded in the audit log and shown on the compliance dashboard.', 'مُعطّل — هذا مخالف للمواصفات (BR-02 / BR-09). يُسجَّل التغيير في سجل التدقيق ويظهر في لوحة الامتثال.'],
+  sod3: ['Operator access to tenant data always needs tenant approval', 'وصول المشغّل لبيانات المنشأة يتطلب موافقتها دائماً']
 });
 function page() {
-  return { cols: ['tenant_admin', 'policy_admin', 'compliance', 'author', 'approver', 'manager', 'employee', 'auditor', 'investigator', 'external'],
+  const C = [
+    { k: 'lib', i: 'library-big', p: [{ k: 'view', scoped: ['all', 'aud'] }, { k: 'viewDraft', scoped: ['all', 'own', 'asg'] }, { k: 'restricted' }, { k: 'import' }] },
+    { k: 'aut', i: 'pen-line', p: [{ k: 'create', scoped: ['all', 'own'] }, { k: 'submit', scoped: ['all', 'own'] }, { k: 'translate', scoped: ['all', 'own'] }, { k: 'aiDraft' }] },
+    { k: 'ver', i: 'git-compare', p: [{ k: 'compare' }, { k: 'restore', scoped: ['all', 'own'] }, { k: 'prior' }] },
+    { k: 'wf', i: 'stamp', p: [{ k: 'approve', scoped: ['asg', 'all'], sod: true }, { k: 'reassign' }, { k: 'design' }, { k: 'fast' }] },
+    { k: 'pub', i: 'send', p: [{ k: 'publish' }, { k: 'retire' }, { k: 'audience' }] },
+    { k: 'att', i: 'badge-check', p: [{ k: 'attest', scoped: ['aud'] }, { k: 'attStatus', scoped: ['all', 'own', 'team'] }, { k: 'remind', scoped: ['all', 'team'] }, { k: 'offline' }] },
+    { k: 'cmp', i: 'megaphone', p: [{ k: 'campaign' }] },
+    { k: 'rev', i: 'calendar-clock', p: [{ k: 'review', scoped: ['all', 'own'] }, { k: 'hold' }] },
+    { k: 'exc', i: 'file-warning', p: [{ k: 'request' }, { k: 'excApprove', scoped: ['asg', 'own'], sod: true }, { k: 'revoke' }] },
+    { k: 'fw', i: 'landmark', p: [{ k: 'fwManage' }, { k: 'map', scoped: ['all', 'own'] }] },
+    { k: 'vio', i: 'siren', p: [{ k: 'report' }, { k: 'cases', scoped: ['asg'] }] },
+    { k: 'rpt', i: 'chart-pie', p: [{ k: 'dash', scoped: ['all', 'own', 'team'] }, { k: 'custom' }] },
+    { k: 'aud', i: 'scroll-text', p: [{ k: 'evidence', scoped: ['all', 'own'] }, { k: 'auditLog' }] },
+    { k: 'adm', i: 'settings', p: [{ k: 'users' }, { k: 'userImport' }, { k: 'sso' }, { k: 'config' }, { k: 'integ' }] }
+  ];
+  const base = ['view', 'attest', 'request', 'report'];
+  const R = [
+    { id: 'employee', kind: 'sys', users: 2480, g: { view: 'aud', attest: 'aud', request: 1, report: 1, attStatus: 'own', evidence: 'own', dash: 'own' } },
+    { id: 'manager', kind: 'sys', users: 312, g: { view: 'all', attest: 'aud', request: 1, report: 1, attStatus: 'team', remind: 'team', dash: 'team' } },
+    { id: 'author', kind: 'sys', users: 48, g: { view: 'all', viewDraft: 'own', create: 'own', submit: 'own', translate: 'own', aiDraft: 1, compare: 1, restore: 'own', attest: 'aud', request: 1, report: 1, review: 'own', excApprove: 'own', map: 'own', dash: 'own', attStatus: 'own' } },
+    { id: 'approver', kind: 'sys', users: 41, g: { view: 'all', viewDraft: 'asg', approve: 'asg', compare: 1, attest: 'aud', request: 1, report: 1, excApprove: 'asg' } },
+    { id: 'policy_admin', kind: 'sys', users: 6, g: { view: 'all', viewDraft: 'all', import: 1, create: 'all', submit: 'all', translate: 'all', aiDraft: 1, compare: 1, restore: 'all', prior: 1, reassign: 1, design: 1, fast: 1, publish: 1, retire: 1, audience: 1, attest: 'aud', attStatus: 'all', remind: 'all', offline: 1, campaign: 1, review: 'all', request: 1, report: 1, dash: 'all', custom: 1, evidence: 'all', config: 1 } },
+    { id: 'compliance', kind: 'sys', users: 9, g: { view: 'all', viewDraft: 'all', create: 'all', submit: 'all', compare: 1, prior: 1, approve: 'asg', attest: 'aud', attStatus: 'all', remind: 'all', campaign: 1, hold: 1, request: 1, excApprove: 'asg', revoke: 1, fwManage: 1, map: 'all', report: 1, dash: 'all', custom: 1, evidence: 'all', auditLog: 1 } },
+    { id: 'auditor', kind: 'sys', users: 2, g: { view: 'all', viewDraft: 'all', compare: 1, prior: 1, attStatus: 'all', dash: 'all', evidence: 'all', auditLog: 1 } },
+    { id: 'investigator', kind: 'sys', users: 3, g: { attest: 'aud', cases: 'asg' } },
+    { id: 'tenant_admin', kind: 'sys', users: 2, g: { users: 1, userImport: 1, sso: 1, integ: 1, auditLog: 1 } },
+    { id: 'external', kind: 'sys', users: 64, g: { view: 'aud', attest: 'aud', report: 1, attStatus: 'own' } },
+    { id: 'c1', kind: 'custom', en: 'Author + Approver (Legal)', ar: 'مؤلف ومعتمِد (القانونية)', users: 7, g: { view: 'all', viewDraft: 'own', create: 'own', submit: 'own', translate: 'own', compare: 1, restore: 'own', approve: 'asg', attest: 'aud', request: 1, report: 1, excApprove: 'asg', dash: 'own' } },
+    { id: 'c2', kind: 'custom', en: 'Regional Policy Publisher', ar: 'ناشر السياسات الإقليمي', users: 4, g: { view: 'all', viewDraft: 'all', create: 'all', submit: 'all', compare: 1, publish: 1, retire: 1, audience: 1, attest: 'aud', attStatus: 'team', remind: 'team', campaign: 1, request: 1, report: 1, dash: 'team' } },
+    { id: 'c3', kind: 'custom', en: 'User Onboarding Officer', ar: 'مسؤول تهيئة المستخدمين', users: 2, g: { view: 'aud', attest: 'aud', users: 1, userImport: 1, report: 1 } }
+  ];
+  return { view: 'edit', q: '', pq: '', sel: 'c1', sod1: true, sod2: true, catalogue: C, roles: R, open: Object.fromEntries(C.map(m => [m.k, ['wf', 'aut', 'pub'].includes(m.k)])),
+    get allPerms() { return C.flatMap(m => m.p); },
+    get cur() { return this.roles.find(r => r.id === this.sel) || this.roles[0]; },
+    get roleList() { const q = this.q.toLowerCase(); return this.roles.filter(r => !q || this.rname(r).toLowerCase().includes(q)); },
+    rname(r) { return r.kind === 'sys' ? t('role.' + r.id) : (appStore().lang === 'ar' ? r.ar : r.en); },
+    has(k) { return !!this.cur.g[k]; }, scopeOf(k) { return this.cur.g[k]; },
+    count(r) { return Object.keys(r.g).length; }, mCount(m) { return m.p.filter(p => this.has(p.k)).length; },
+    match(p) { const q = this.pq.toLowerCase(); return !q || t('p.' + p.k).toLowerCase().includes(q) || p.k.toLowerCase().includes(q); },
+    toggle(k) { if (this.cur.kind === 'sys') return; const g = this.cur.g; if (g[k]) delete g[k]; else { const p = this.allPerms.find(x => x.k === k); g[k] = p.scoped ? p.scoped[0] : 1; } this.cur.g = Object.assign({}, g); },
+    clone() { const c = this.cur; const id = 'c' + Date.now(); this.roles.push({ id, kind: 'custom', en: this.rname(c) + ' (copy)', ar: this.rname(c) + ' (نسخة)', users: 0, g: Object.assign({}, c.g) }); this.sel = id; toast(t('cloned')); },
+    newRole() { const id = 'c' + Date.now(); const g = {}; base.forEach(k => g[k] = k === 'view' || k === 'attest' ? 'aud' : 1); this.roles.push({ id, kind: 'custom', en: 'New role', ar: 'دور جديد', users: 0, g }); this.sel = id; this.view = 'edit'; },
+    cols: ['tenant_admin', 'policy_admin', 'compliance', 'author', 'approver', 'manager', 'employee', 'auditor', 'investigator', 'external'],
     perms: [['p1', ['-', 'Y', 'Y', 'Y', 'Y', 'Y', 'Aud', 'Y', '-', 'Asg']], ['p2', ['-', 'Y', 'Y', 'Own', 'Asg', '-', '-', 'Y', '-', '-']], ['p3', ['-', 'Y', 'Y', 'Own', '-', '-', '-', '-', '-', '-']], ['p4', ['-', '-', 'Asg', '-', 'Asg', '-', '-', '-', '-', '-']], ['p5', ['-', 'Y', '-', '-', '-', '-', '-', '-', '-', '-']],
       ['p6', ['-', 'Aud', 'Aud', 'Aud', 'Aud', 'Aud', 'Aud', '-', 'Aud', 'Asg']], ['p7', ['-', 'Y', 'Y', 'Own', '-', 'Team', 'Own', 'Y', '-', 'Own']], ['p8', ['-', '-', 'Asg', 'Own', 'Asg', '-', '-', '-', '-', '-']], ['p9', ['-', '-', 'Y', 'Own', '-', '-', '-', 'View', '-', '-']], ['p10', ['-', '-', '-', '-', '-', '-', '-', '-', 'Asg', '-']],
       ['p11', ['-', 'Y', 'Y', '-', '-', '-', 'Own', 'Y', '-', '-']], ['p12', ['Cfg', '-', 'Y', '-', '-', '-', '-', 'Y', '-', '-']], ['p13', ['-', 'Y', '-', '-', '-', '-', '-', '-', '-', '-']], ['p14', ['Y', '-', '-', '-', '-', '-', '-', '-', '-', '-']]] };
 }
+function appStore() { return Alpine.store("app"); }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
