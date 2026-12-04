@@ -1,0 +1,19 @@
+# gitleaks config: default rules plus an allowlist for local-development-only values.
+# These are throwaway dev credentials used by appsettings.Development.json, .env.example and tests.
+# Real secrets never live in the repo (SDC-17): production values come from the vault via Helm.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Local development and test fixtures"
+paths = [
+  '''backend/src/Epms\.Host/appsettings\.Development\.json''',
+  '''deploy/compose/\.env\.example''',
+  '''backend/tests/.*''',
+  '''deploy/helm/epms/values-dev\.yaml''',
+  '''pnpm-lock\.yaml''',
+]
+regexes = [
+  '''dev-(app|resolver|migrator|postgres-superuser)''',
+  '''epms-dev-secret-key''',
+]

@@ -1,0 +1,25 @@
+# Runs SQL-first migrations before every install/upgrade (doc 12 §6). The API never migrates at start.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate-{{ .Release.Revision }}
+  labels: {{- include "epms.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ include "epms.image" (dict "root" . "name" "epms-backend") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["migrate"]
+          env:
+            - { name: EPMS_ROLE, value: migrate }
+            {{- include "epms.backendEnv" . | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+          {{- include "epms.securityContext" . | nindent 10 }}
+      volumes: [{ name: tmp, emptyDir: {} }]

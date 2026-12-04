@@ -1,0 +1,43 @@
+# Defaults. Environment files (values-shared.yaml, values-dedicated.yaml, values-dev.yaml) override these.
+image:
+  registry: ghcr.io/epms
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+deployment:
+  mode: shared       # shared (many tenants, one install) | dedicated (one tenant) — doc 12 §7
+  baseDomains: [epms.example.com]
+
+api:
+  replicas: 2
+  resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+  autoscaling: { enabled: true, min: 2, max: 10, cpu: 70 }
+worker:
+  replicas: 1
+  resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+web:
+  replicas: 2
+  resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 128Mi } }
+
+ingress:
+  enabled: true
+  className: nginx
+  tls: true
+
+# Connection details for backing services. Secrets are referenced, never inlined (SDC-17).
+external:
+  postgres: { host: postgres, database: epms }
+  valkey: { host: valkey:6379 }
+  s3: { endpoint: http://seaweedfs:8333 }
+  clamav: { host: clamav }
+  opensearch: { url: http://opensearch:9200 }
+  keycloak: { url: http://keycloak:8080 }
+  otlp: { endpoint: http://otel-collector:4317 }
+
+# Name of a Secret (synced from the vault by External Secrets / OpenBao) holding:
+#   EPMS_APP_PASSWORD, EPMS_RESOLVER_PASSWORD, EPMS_MIGRATOR_PASSWORD, S3_ACCESS_KEY, S3_SECRET_KEY,
+#   EPMS_MASTER_KEY, EPMS_URL_SIGNING_KEY
+secrets:
+  existingSecret: epms-secrets
+
+devAuth: false

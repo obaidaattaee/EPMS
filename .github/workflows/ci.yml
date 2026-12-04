@@ -1,0 +1,136 @@
+# EPMS CI: one workflow, every gate from docs/12 §9. Runs on pushes and PRs to build/main.
+name: ci
+on:
+  push: { branches: [build, main] }
+  pull_request: { branches: [build, main] }
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }   # backend/global.json selects Microsoft.Testing.Platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: backend/global.json }
+      - run: dotnet build Epms.sln -c Release -warnaserror
+      - name: Tests (unit, architecture, integration via Testcontainers)
+        run: dotnet test -c Release --no-build --results-directory ../TestResults --report-xunit-trx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: backend-tests, path: TestResults }
+
+  openapi-diff:
+    if: github.event_name == 'pull_request'
+    needs: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.base_ref }}", path: base }
+      - uses: actions/download-artifact@v4
+        with: { name: openapi }
+      - name: Breaking-change check against the base branch spec (docs/api/openapi.json)
+        uses: oasdiff/oasdiff-action/breaking@main
+        with:
+          base: base/docs/api/openapi.json
+          revision: openapi.json
+          fail-on: ERR
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm run test
+      - run: pnpm run i18n:check
+      - name: ESLint plugin self-test (no role checks, no physical direction)
+        run: node --test packages/config/eslint/plugin.test.mjs
+      - run: pnpm run build
+      - name: Licence allowlist (no GPL/AGPL in shipped dependencies)
+        run: npx --yes license-checker-rseidelsohn --production --excludePrivatePackages --failOn "GPL-2.0;GPL-3.0;AGPL-3.0;SSPL-1.0" --summary
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Start the Compose stack
+        run: |
+          cp deploy/compose/.env.example deploy/compose/.env
+          docker compose -f deploy/compose/docker-compose.yml up -d --build --wait postgres valkey seaweedfs clamav migrate api web
+      - run: pnpm --filter @epms/web exec playwright install --with-deps chromium
+      - name: Playwright + axe against Compose
+        env: { EPMS_E2E_URL: "http://nour.localhost:5173" }
+        run: pnpm run e2e
+      - name: Export the OpenAPI spec from the running API
+        run: |
+          curl -sf -H "Host: nour.localhost" http://127.0.0.1:8080/openapi/v1.json -o openapi.json
+      - uses: actions/upload-artifact@v4
+        with: { name: openapi, path: openapi.json }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-report, path: apps/web/playwright-report }
+      - if: always()
+        run: docker compose -f deploy/compose/docker-compose.yml logs api migrate > compose.log 2>&1 || true
+
+  stack:
+    # M00-US-01: every Compose service healthy within 3 minutes, then the web shell answers.
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp deploy/compose/.env.example deploy/compose/.env
+      - run: docker compose -f deploy/compose/docker-compose.yml pull --ignore-buildable --quiet
+      - run: docker compose -f deploy/compose/docker-compose.yml build
+      - name: Up, all services healthy within 180 s
+        run: timeout 180 docker compose -f deploy/compose/docker-compose.yml up -d --wait
+      - run: curl -fs -H "Host:nour.localhost" http://127.0.0.1:5173/tasks > /dev/null
+      - run: curl -fs -H "Host:nour.localhost" http://127.0.0.1:8080/health/ready
+      - if: failure()
+        run: docker compose -f deploy/compose/docker-compose.yml ps -a && docker compose -f deploy/compose/docker-compose.yml logs --tail 50
+
+  security:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks (secrets)
+        uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", GITLEAKS_CONFIG: .gitleaks.toml }
+      - name: Semgrep (SAST)
+        run: pipx run semgrep scan --config p/default --config p/csharp --config p/typescript --error --exclude mockup --exclude launch-video
+      - name: Trivy (dependencies, IaC, Dockerfiles)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { scan-type: fs, scan-ref: ., severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, skip-dirs: "mockup,launch-video" }
+
+  images:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f backend/Dockerfile -t epms-backend:ci .
+      - run: docker build -f apps/web/Dockerfile -t epms-web:ci .
+      - name: Trivy (images)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "epms-backend:ci", severity: "CRITICAL", exit-code: "1", ignore-unfixed: true }
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/helm/epms -f deploy/helm/epms/values-shared.yaml
+      - run: helm template epms deploy/helm/epms -f deploy/helm/epms/values-shared.yaml > /dev/null

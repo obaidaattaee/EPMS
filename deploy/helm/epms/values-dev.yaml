@@ -1,0 +1,7 @@
+# Local kind cluster: one replica each, dev identity headers on, local images.
+image: { registry: "", tag: dev, pullPolicy: Never }
+deployment: { baseDomains: [localhost] }
+api: { replicas: 1, autoscaling: { enabled: false } }
+web: { replicas: 1 }
+ingress: { enabled: false }
+devAuth: true

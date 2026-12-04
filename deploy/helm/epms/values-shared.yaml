@@ -1,0 +1,9 @@
+# Shared SaaS install: many tenants, subdomain per tenant, autoscaling on.
+deployment:
+  mode: shared
+  baseDomains: [epms.example.com]
+api:
+  replicas: 3
+  autoscaling: { enabled: true, min: 3, max: 20, cpu: 65 }
+worker:
+  replicas: 2

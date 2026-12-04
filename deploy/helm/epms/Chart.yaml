@@ -1,0 +1,6 @@
+apiVersion: v2
+name: epms
+description: EPMS platform (API, worker, web, migrations). Backing services are external or sub-charts per environment.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
