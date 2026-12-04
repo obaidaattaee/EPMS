@@ -60,8 +60,8 @@ export function ScreenState({ kind, title, description, action, onRetry, traceId
       <div className="st-t">{title ?? dTitle}</div>
       <div className="st-d">{description ?? dDesc}</div>
       {kind === 'error' && traceId && (
-        <button type="button" className="tag mono gap-2 max-w-full !h-auto py-1 !whitespace-normal break-all text-start" onClick={copy} aria-label={t('state.copyTrace')}>
-          <span>{t('state.traceId')}</span><span className="ltr">{traceId}</span><Copy className="ic" aria-hidden />{copied && <span className="sr-only">{t('toast.copied')}</span>}
+        <button type="button" className="tag mono gap-2 max-w-full !h-auto py-1 !whitespace-normal break-all text-start" onClick={copy} title={t('state.copyTrace')}>
+          <span>{t('state.traceId')}</span><span className="ltr">{traceId}</span><Copy className="ic" aria-hidden /><span className="sr-only">{copied ? t('toast.copied') : t('state.copyTrace')}</span>
         </button>
       )}
       {kind === 'error' && onRetry && <Button size="sm" icon={<RotateCw />} onClick={onRetry}>{t('state.retry')}</Button>}

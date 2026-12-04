@@ -64,7 +64,7 @@
   --focus: #00684A;
   --gold: #00A35C;
   --success: #00A35C; --success-soft: #E3FCEF; --success-ink: #00684A;
-  --warning: #E9A100; --warning-soft: #FFF8E0; --warning-ink: #946F3F;
+  --warning: #E9A100; --warning-soft: #FFF8E0; --warning-ink: #7A5A2E; /* DESIGN.md #946F3F is 4.1:1 — darkened for AA */
   --danger:  #DB3030; --danger-soft:  #FFEAE5; --danger-ink:  #970606;
   --info:    #016BF8; --info-soft:    #E1F7FF; --info-ink:    #083C90;
   --violet:  #7B3FF2; --violet-soft:  #F1EAFE; --violet-ink:  #5A2BB8;

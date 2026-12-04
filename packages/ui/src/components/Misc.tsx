@@ -16,14 +16,17 @@ export function CitationChip({ code, version, clause, href }: { code: string; ve
 }
 
 const heatColor = (v: number) => (v >= 90 ? 'var(--success)' : v >= 70 ? 'var(--green-soft)' : v >= 50 ? 'var(--warning-soft)' : v > 0 ? 'var(--danger-soft)' : 'var(--surface-3)');
-const heatText = (v: number) => (v >= 90 ? '#fff' : 'var(--text)');
+// Light fills (success, green-soft) keep ink text in both themes; themed soft fills follow --text.
+const heatText = (v: number) => (v >= 70 ? '#001E2B' : 'var(--text)');
 
 /** Coverage heatmap: rows × columns of 0–100 values. */
 export function Heatmap({ rows, cols, values, label }: { rows: readonly string[]; cols: readonly string[]; values: readonly (readonly number[])[]; label: string }) {
   return (
     <div className="heat" role="table" aria-label={label} style={{ gridTemplateColumns: `minmax(90px, 1.4fr) repeat(${cols.length}, 1fr)` }}>
-      <span role="columnheader" />
-      {cols.map((c) => <span key={c} role="columnheader" className="hl justify-center">{c}</span>)}
+      <div role="row" className="contents">
+        <span role="columnheader" />
+        {cols.map((c) => <span key={c} role="columnheader" className="hl justify-center">{c}</span>)}
+      </div>
       {rows.map((r, ri) => (
         <div key={r} role="row" className="contents">
           <span role="rowheader" className="hl">{r}</span>
@@ -37,7 +40,9 @@ export function Heatmap({ rows, cols, values, label }: { rows: readonly string[]
   );
 }
 
-const riskColor = (score: number) => (score >= 15 ? '#DB3030' : score >= 8 ? '#E9A100' : score >= 4 ? '#00A35C' : '#00684A');
+const riskColor = (score: number) => (score >= 15 ? '#C42828' : score >= 8 ? '#E9A100' : score >= 4 ? '#00A35C' : '#00684A');
+// White on the deep fills, ink on the bright ones (amber, green-mid) for ≥ 4.5:1.
+const riskText = (score: number) => (score >= 15 || score < 4 ? '#fff' : '#001E2B');
 
 /** 5 × 5 likelihood × impact matrix; cells show the count of items. */
 export function RiskMatrix({ counts, likelihoodLabel, impactLabel }: { counts: readonly (readonly number[])[]; likelihoodLabel: string; impactLabel: string }) {
@@ -49,7 +54,7 @@ export function RiskMatrix({ counts, likelihoodLabel, impactLabel }: { counts: r
             <span className="rl" role="rowheader">{l}</span>
             {[1, 2, 3, 4, 5].map((i) => {
               const n = counts[5 - l]?.[i - 1] ?? 0;
-              return <span key={i} role="cell" className="rc num" style={{ background: riskColor(l * i), opacity: n ? 1 : 0.35 }} title={`${likelihoodLabel} ${l} · ${impactLabel} ${i}: ${n}`}>{n || ''}</span>;
+              return <span key={i} role="cell" className="rc num" style={{ background: riskColor(l * i), color: riskText(l * i), opacity: n ? 1 : 0.35 }} title={`${likelihoodLabel} ${l} · ${impactLabel} ${i}: ${n}`}>{n || ''}</span>;
             })}
           </div>
         ))}

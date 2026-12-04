@@ -38,7 +38,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
           onSubmit={(e) => { e.preventDefault(); if (q.trim()) void navigate({ to: '/search', search: { q: q.trim() } }); }}>
           <Search className="ic" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('hdr.search')} aria-label={t('hdr.searchShort')} />
-          <button type="button" className="kbd" dir="ltr" onClick={onOpenPalette} aria-label={t('cmd.placeholder')}>{'⌘K'}</button>
+          <button type="button" className="kbd" dir="ltr" onClick={onOpenPalette} aria-label={`⌘K ${t('cmd.placeholder')}`}>{'⌘K'}</button>
         </form>
       )}
       {showSearch && <IconButton header label={t('hdr.searchShort')} className="md:hidden" onClick={onOpenPalette}><Search /></IconButton>}
@@ -56,7 +56,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
       <DropdownMenu
         className="w-[300px]"
         trigger={
-          <button type="button" className="flex items-center gap-2 ps-1 pe-2 h-10 rounded-xl hover:bg-[var(--surface-3)] border border-[var(--border)]" data-testid="avatar-menu" aria-label={name}>
+          <button type="button" className="flex items-center gap-2 ps-1 pe-2 h-10 rounded-xl hover:bg-[var(--surface-3)] border border-[var(--border)]" data-testid="avatar-menu">
             {me && <Avatar name={name} seed={me.userId} size="sm" />}
             <span className="hidden xl:block text-start leading-tight">
               <span className="block text-[12.5px] font-semibold">{name}</span>

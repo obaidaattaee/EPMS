@@ -1,6 +1,7 @@
 import { cn } from '../cn';
 
-const PALETTE = ['#00684A', '#016BF8', '#7B3FF2', '#FA6E39', '#3D4F9F', '#00A35C', '#F06BB8', '#3D4F5B'];
+// All ≥ 4.5:1 against white initials (WCAG AA for small bold text).
+const PALETTE = ['#00684A', '#0156C7', '#6A2FD9', '#B4430F', '#3D4F9F', '#00596B', '#A3206E', '#3D4F5B'];
 export const initials = (name: string) =>
   name.replace(/^(Dr\.|د\.)\s*/, '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p.replace(/^Al-/, '')[0] ?? '').join('').toUpperCase();
 const colorFor = (seed: string) => PALETTE[[...seed].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % PALETTE.length];

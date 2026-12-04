@@ -194,7 +194,7 @@ describe('ScreenState', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('abc123');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Copy trace ID' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy trace ID/ })).toBeInTheDocument();
   });
   it('forbidden offers the home pill', () => {
     render(<ScreenState kind="forbidden" homeHref="/tasks" />);

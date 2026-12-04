@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M00 · step C · Dockerfiles, compose extras, then frontend shell (backend kernel committed 2611bea, 77 tests green)
+Current: M00 · step D · operator scaffold, CI, Helm, k6, READMEs, full Compose run, then QA report
 Updated: 2026-12-04
 
 ## Environment
@@ -43,6 +43,8 @@ Updated: 2026-12-04
 - Migrations are SQL-first (embedded `*.sql` per module, tracked in `epms_meta.schema_migrations`) rather than EF migrations: RLS policies, grants and triggers are plain SQL anyway.
 - Uploads go through a signed API proxy URL (`/kernel/files/{id}/content?exp&sig`) instead of a direct S3 presigned PUT, so the bucket never needs to be reachable from browsers.
 - XLSX/CSV import and export use ClosedXML (MIT).
+- Accessibility over exact tokens: amber chip text is #7A5A2E (DESIGN.md #946F3F gives 4.1:1 on #FFF8E0, below AA). Avatar colours and risk-matrix text were picked for ≥ 4.5:1.
+- Front-end libraries beyond doc 12 §5: @tanstack/react-router (routing), @fontsource/* (self-hosted fonts), clsx.
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.
