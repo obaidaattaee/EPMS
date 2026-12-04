@@ -142,6 +142,7 @@ public static class KernelSetup
             services.AddHangfireServer(o => { o.WorkerCount = Math.Max(4, Environment.ProcessorCount); o.SchedulePollingInterval = TimeSpan.FromSeconds(1); });
             services.AddHostedService<OutboxDispatcher>();
             services.AddHostedService<RecurringJobReconciler>();
+            services.AddHostedService<Telemetry.JobQueueGauges>();
         }
 
         foreach (var h in registry.AllHandlerTypes) services.TryAddScoped(h);

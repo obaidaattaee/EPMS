@@ -1,33 +1,199 @@
 {
   "uid": "epms-api",
-  "title": "EPMS · API overview",
+  "title": "EPMS · Platform",
   "schemaVersion": 39,
-  "time": { "from": "now-1h", "to": "now" },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
   "refresh": "30s",
   "panels": [
     {
-      "type": "timeseries", "title": "Requests per second by route",
-      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=\"epms\"}[5m]))", "legendFormat": "{{http_route}}" }]
+      "type": "timeseries",
+      "title": "Requests per second by route",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{service_name=~\"epms-.*\"}[5m]))",
+          "legendFormat": "{{http_route}}"
+        }
+      ]
     },
     {
-      "type": "timeseries", "title": "p95 latency (s)",
-      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"epms\"}[5m])))", "legendFormat": "p95" }]
+      "type": "timeseries",
+      "title": "p95 latency (s)",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=~\"epms-.*\"}[5m])))",
+          "legendFormat": "p95"
+        }
+      ]
     },
     {
-      "type": "timeseries", "title": "5xx responses per second",
-      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"epms\",http_response_status_code=~\"5..\"}[5m]))", "legendFormat": "5xx" }]
+      "type": "timeseries",
+      "title": "5xx responses per second",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_request_duration_seconds_count{service_name=~\"epms-.*\",http_response_status_code=~\"5..\"}[5m]))",
+          "legendFormat": "5xx"
+        }
+      ]
     },
     {
-      "type": "logs", "title": "Errors",
-      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "loki", "uid": "loki" },
-      "targets": [{ "expr": "{service_name=\"epms\"} |~ \"(?i)error|exception\"" }]
+      "type": "logs",
+      "title": "Errors",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "expr": "{service_name=~\"epms-.*\"} |~ \"(?i)error|exception\""
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests per second by tenant",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (tenant_id) (rate(http_server_request_duration_seconds_count{service_name=~\"epms-.*\"}[5m]))",
+          "legendFormat": "{{tenant_id}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Error rate by module (5xx / all)",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (module) (rate(http_server_request_duration_seconds_count{service_name=~\"epms-.*\",http_response_status_code=~\"5..\"}[5m])) / sum by (module) (rate(http_server_request_duration_seconds_count{service_name=~\"epms-.*\"}[5m]))",
+          "legendFormat": "{{module}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Outbox lag p95 by tenant",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, tenant_id) (rate(epms_outbox_lag_seconds_bucket[5m])))",
+          "legendFormat": "{{tenant_id}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Job queue depth and parked jobs",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "epms_jobs_enqueued",
+          "legendFormat": "enqueued"
+        },
+        {
+          "expr": "epms_jobs_failed",
+          "legendFormat": "parked (failed)"
+        }
+      ]
     }
   ]
 }

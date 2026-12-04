@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M00 · step D · operator scaffold, CI, Helm, k6, READMEs, full Compose run, then QA report
+Current: M01 · step A · read prompts/M01-identity-and-access.md and write qa/M01/plan.md
 Updated: 2026-12-04
 
 ## Environment
@@ -11,7 +11,7 @@ Updated: 2026-12-04
 ## Modules
 | Module | Status | Tag | QA report | Open issues |
 |---|---|---|---|---|
-| M00 Kernel & shell | in-progress | M00-done | qa/M00/qa-report.md | – |
+| M00 Kernel & shell | done | M00-done | qa/M00/qa-report.md | L1–L4 env limits, O-1, O-2 (minor) |
 | M01 Identity & access | todo | | | |
 | M02 Organization & configuration | todo | | | |
 | M03 Library & search | todo | | | |
@@ -46,8 +46,13 @@ Updated: 2026-12-04
 - Accessibility over exact tokens: amber chip text is #7A5A2E (DESIGN.md #946F3F gives 4.1:1 on #FFF8E0, below AA). Avatar colours and risk-matrix text were picked for ≥ 4.5:1.
 - Front-end libraries beyond doc 12 §5: @tanstack/react-router (routing), @fontsource/* (self-hosted fonts), clsx.
 
+- Readiness probes run in parallel (2 s timeout) and are cached 5 s; Keycloak is skipped only when Development + DevAuth.
+- One image flag `VITE_DEV_ROUTES` (build arg) turns on dev pages and the dev identity switcher; on in Compose/CI, off in release images.
+- Kernel metrics on the `Epms` meter: `epms.outbox.lag`, `epms.jobs.enqueued`, `epms.jobs.failed`; HTTP metrics tagged `tenant.id` + `module`.
+- Backend tests run from `backend/` (its global.json selects Microsoft.Testing.Platform).
+
 ## Substitutes in use (need real credentials before go-live)
 - None yet.
 
 ## Known risks
-- Low disk space (26 GB free) for the full Compose stack (OpenSearch, Keycloak, ClamAV, Grafana stack).
+- Low disk space (about 9 GB free after M00). Keycloak, Gotenberg, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.

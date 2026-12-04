@@ -158,20 +158,23 @@ internal sealed class OutboxDispatcher(
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         return await uow.ExecuteAsync(async c =>
         {
-            var rows = new List<(Guid Id, string Type, string? TraceParent)>();
+            var rows = new List<(Guid Id, string Type, string? TraceParent, double LagSeconds)>();
             await using (var cmd = new NpgsqlCommand("""
-                SELECT id, type, trace_parent FROM kernel.outbox_message
+                SELECT id, type, trace_parent, extract(epoch FROM now() - occurred_at)::float8 FROM kernel.outbox_message
                 WHERE processed_at IS NULL ORDER BY occurred_at LIMIT 100 FOR UPDATE SKIP LOCKED
                 """, session.Connection, session.Transaction))
             await using (var r = await cmd.ExecuteReaderAsync(c))
-                while (await r.ReadAsync(c)) rows.Add((r.GetGuid(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2)));
+                while (await r.ReadAsync(c)) rows.Add((r.GetGuid(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetDouble(3)));
 
-            foreach (var (id, type, traceParent) in rows)
+            foreach (var (id, type, traceParent, lag) in rows)
             {
                 using var activity = Source.StartActivity($"outbox dispatch {type}", ActivityKind.Producer,
                     traceParent ?? default(string));
                 activity?.SetTag("tenant.id", tenantId.ToString());
                 activity?.SetTag("module", type.Split('.')[0].ToLowerInvariant());
+                Telemetry.KernelMetrics.OutboxLag.Record(Math.Max(0, lag),
+                    new KeyValuePair<string, object?>("tenant.id", tenantId.ToString()),
+                    new KeyValuePair<string, object?>("module", type.Split('.')[0].ToLowerInvariant()));
                 foreach (var handler in registry.HandlersFor(type))
                     jobs.Create(Job.FromExpression<EventHandlerJob>(j => j.RunAsync(tenantId, id, handler.FullName!, CancellationToken.None)),
                         new EnqueuedState());
@@ -204,13 +207,14 @@ public sealed class EventHandlerJob(ITenantScopeFactory scopes, EventRegistry re
         await uow.ExecuteAsync(async c =>
         {
             string type, payload;
-            await using (var load = new NpgsqlCommand("SELECT type, payload::text FROM kernel.outbox_message WHERE id = $1",
+            string? traceParent;
+            await using (var load = new NpgsqlCommand("SELECT type, payload::text, trace_parent FROM kernel.outbox_message WHERE id = $1",
                              session.Connection, session.Transaction))
             {
                 load.Parameters.Add(new NpgsqlParameter { Value = messageId });
                 await using var r = await load.ExecuteReaderAsync(c);
                 if (!await r.ReadAsync(c)) { logger.LogWarning("Outbox message {MessageId} not found", messageId); return; }
-                (type, payload) = (r.GetString(0), r.GetString(1));
+                (type, payload, traceParent) = (r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2));
             }
 
             await using (var dedup = new NpgsqlCommand(
@@ -226,7 +230,9 @@ public sealed class EventHandlerJob(ITenantScopeFactory scopes, EventRegistry re
             var handlerType = registry.Handler(handlerName) ?? throw new InvalidOperationException($"Unknown handler {handlerName}");
             var evt = JsonSerializer.Deserialize(payload, eventType, Outbox.Json)!;
             var handler = sp.GetRequiredService(handlerType);
-            using var activity = OutboxDispatcher.Source.StartActivity($"handle {type}", ActivityKind.Consumer);
+            // Continue the trace of the request that published the event (HTTP → handler → SQL → outbox → worker).
+            using var activity = OutboxDispatcher.Source.StartActivity($"handle {type}", ActivityKind.Consumer,
+                traceParent ?? default(string));
             activity?.SetTag("tenant.id", tenantId.ToString());
             activity?.SetTag("module", handlerType.Namespace?.Split('.').ElementAtOrDefault(2)?.ToLowerInvariant());
             var method = handlerType.GetMethod("HandleAsync", [eventType, typeof(CancellationToken)])!;

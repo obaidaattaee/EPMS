@@ -33,6 +33,7 @@ internal static class HostSetup
         }));
 
         services.AddHttpClient("health", c => c.Timeout = TimeSpan.FromSeconds(3));
+        services.AddSingleton<ReadinessCache>();
         services.AddHealthChecks()
             .AddCheck("live", () => HealthCheckResult.Healthy(), ["live"])
             .AddCheck<PostgresCheck>("postgres", tags: ["ready"])
@@ -47,7 +48,7 @@ internal static class HostSetup
                 .AddNpgsql()
                 .AddOtlpExporter())
             .WithMetrics(m => m
-                .AddMeter("Epms", "Npgsql")
+                .AddMeter(Epms.Kernel.Telemetry.KernelMetrics.MeterName, "Npgsql")
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddOtlpExporter());
@@ -142,28 +143,64 @@ internal sealed class DevOnlyDashboardAuth : IDashboardAuthorizationFilter
     public bool Authorize(DashboardContext context) => true; // mapped in Development only
 }
 
-/// <summary>Readiness: Valkey, OpenSearch, S3 and Keycloak reachability (Postgres has its own check).</summary>
+/// <summary>
+/// Readiness: Valkey, OpenSearch, S3 and Keycloak reachability (Postgres has its own check).
+/// Probes run in parallel with a short timeout, and the result is cached briefly so frequent probes
+/// (load balancers, k8s, load tests) never fan out to every dependency on each call.
+/// </summary>
 internal sealed class ReadyCheck(IConnectionMultiplexer redis, IOpenSearchClient search, IHttpClientFactory http,
-    IOptions<KernelOptions> options, IConfiguration config) : IHealthCheck
+    IOptions<KernelOptions> options, IConfiguration config, ReadinessCache cache, Epms.Kernel.Time.IClock clock,
+    IWebHostEnvironment env) : IHealthCheck
 {
-    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
+    internal static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(2);
+
+    public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default) =>
+        cache.GetAsync(clock.UtcNow, ProbeAllAsync);
+
+    private async Task<HealthCheckResult> ProbeAllAsync()
     {
-        var data = new Dictionary<string, object>();
-        var ok = true;
-
-        async Task Probe(string name, Func<Task<bool>> f)
-        {
-            try { var r = await f(); data[name] = r ? "up" : "down"; ok &= r; }
-            catch (Exception e) { data[name] = "down: " + e.GetType().Name; ok = false; }
-        }
-
+        using var cts = new CancellationTokenSource(ProbeTimeout);
         var client = http.CreateClient("health");
-        await Probe("valkey", async () => (await redis.GetDatabase().PingAsync()) < TimeSpan.FromSeconds(2));
-        await Probe("opensearch", async () => (await search.PingAsync(ct: ct)).IsValid);
-        await Probe("s3", async () => (int)(await client.GetAsync(options.Value.Files.S3Endpoint, ct)).StatusCode < 500);
-        if (config["Epms:KeycloakUrl"] is { Length: > 0 } kc)
-            await Probe("keycloak", async () => (await client.GetAsync(kc.TrimEnd('/') + "/realms/master", ct)).IsSuccessStatusCode);
+        var probes = new List<(string Name, Task<bool> Task)>
+        {
+            ("valkey", Guarded(async t => (await redis.GetDatabase().PingAsync().WaitAsync(t)) < ProbeTimeout, cts.Token)),
+            ("opensearch", Guarded(async t => (await search.PingAsync(ct: t)).IsValid, cts.Token)),
+            ("s3", Guarded(async t => (int)(await client.GetAsync(options.Value.Files.S3Endpoint, t)).StatusCode < 500, cts.Token)),
+        };
+        // With dev identity headers on (Development only) sign-in does not go through Keycloak, so it is not a dependency.
+        if (config["Epms:KeycloakUrl"] is { Length: > 0 } kc && !(env.IsDevelopment() && options.Value.DevAuth))
+            probes.Add(("keycloak", Guarded(async t => (await client.GetAsync(kc.TrimEnd('/') + "/realms/master", t)).IsSuccessStatusCode, cts.Token)));
 
-        return ok ? HealthCheckResult.Healthy("ready", data) : HealthCheckResult.Unhealthy("not ready", data: data);
+        await Task.WhenAll(probes.Select(p => p.Task));
+        var data = probes.ToDictionary(p => p.Name, p => (object)(p.Task.Result ? "up" : "down"));
+        return probes.All(p => p.Task.Result) ? HealthCheckResult.Healthy("ready", data) : HealthCheckResult.Unhealthy("not ready", data: data);
+    }
+
+    private static async Task<bool> Guarded(Func<CancellationToken, Task<bool>> probe, CancellationToken ct)
+    {
+        try { return await probe(ct); }
+        catch (Exception) { return false; }
+    }
+}
+
+/// <summary>Single-flight cache for the readiness result.</summary>
+internal sealed class ReadinessCache
+{
+    internal static readonly TimeSpan Ttl = TimeSpan.FromSeconds(5);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private (DateTimeOffset At, HealthCheckResult Result)? _last;
+
+    public async Task<HealthCheckResult> GetAsync(DateTimeOffset now, Func<Task<HealthCheckResult>> probe)
+    {
+        if (_last is { } l && now - l.At < Ttl) return l.Result;
+        await _gate.WaitAsync();
+        try
+        {
+            if (_last is { } again && now - again.At < Ttl) return again.Result;
+            var result = await probe();
+            _last = (now, result);
+            return result;
+        }
+        finally { _gate.Release(); }
     }
 }

@@ -8,6 +8,7 @@ import { useSession } from './lib/session';
 import { TasksPage } from './pages/TasksPage';
 import { SearchPage } from './pages/SearchPage';
 import { ForbiddenPage, NotFoundPage, Page, PlaceholderPage, RouteErrorPage } from './pages/system';
+import { devTools } from './lib/env';
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
@@ -54,8 +55,8 @@ const DesignKitPage = lazy(() => import('./pages/DesignKitPage').then((m) => ({ 
 const SamplePage = lazy(() => import('./pages/SamplePage').then((m) => ({ default: m.SamplePage })));
 const Loading = () => <Page><Card><ScreenState kind="loading" /></Card></Page>;
 
-// Dev-only routes (excluded from production builds by the DEV check).
-const devRoutes = import.meta.env.DEV || import.meta.env.VITE_DEV_ROUTES === 'true'
+// Dev-only routes: see src/lib/env.ts.
+const devRoutes = devTools
   ? [
       createRoute({ getParentRoute: () => rootRoute, path: '/dev/design-kit', component: () => <Suspense fallback={<Loading />}><DesignKitPage /></Suspense> }),
       createRoute({ getParentRoute: () => rootRoute, path: '/dev/sample', component: () => <Guard rule={perm('self.service')}><Suspense fallback={<Loading />}><SamplePage /></Suspense></Guard> }),

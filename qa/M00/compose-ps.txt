@@ -1,0 +1,12 @@
+$ docker compose ps
+SERVICE      IMAGE                            STATUS
+api          epms-backend:dev                 Up 11 minutes (healthy)
+clamav       clamav/clamav:stable             Up 41 minutes (healthy)
+hocuspocus   epms-hocuspocus                  Up 13 minutes (healthy)
+mailpit      axllent/mailpit:latest           Up 16 minutes (healthy)
+opensearch   opensearchproject/opensearch:2   Up 11 minutes (healthy)
+postgres     postgres:17-alpine               Up About an hour (healthy)
+seaweedfs    chrislusf/seaweedfs:latest       Up 15 minutes (healthy)
+valkey       valkey/valkey:8-alpine           Up About an hour (healthy)
+web          epms-web                         Up 4 minutes (healthy)
+worker       epms-backend:dev                 Up 11 minutes (healthy)

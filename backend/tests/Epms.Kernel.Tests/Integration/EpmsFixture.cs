@@ -31,6 +31,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public MutableClock Clock { get; } = new();
     public InMemoryObjectStore Store { get; } = new();
     public CapturingJobClient Jobs { get; } = new();
+    public CapturingLogSink Logs { get; } = new();
     public IReadOnlyDictionary<string, string?> Settings { get; private set; } = new Dictionary<string, string?>();
 
     public string SuperConnectionString => _pg.GetConnectionString();
@@ -85,6 +86,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<IMalwareScanner, EicarScanner>();
             s.RemoveAll<IBackgroundJobClient>();
             s.AddSingleton<IBackgroundJobClient>(Jobs);
+            s.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
         });
     }
 
@@ -165,4 +167,18 @@ public sealed class CapturingJobClient : IBackgroundJobClient
     public ConcurrentQueue<Job> Pending { get; } = new();
     public string Create(Job job, IState state) { Pending.Enqueue(job); return Guid.NewGuid().ToString(); }
     public bool ChangeState(string jobId, IState state, string expectedState) => true;
+}
+
+/// <summary>Keeps every log event the host writes, rendered as the JSON console formatter would.</summary>
+public sealed class CapturingLogSink : Serilog.Core.ILogEventSink
+{
+    private readonly Serilog.Formatting.Compact.RenderedCompactJsonFormatter _formatter = new();
+    public ConcurrentQueue<(Serilog.Events.LogEvent Event, string Json)> Events { get; } = new();
+
+    public void Emit(Serilog.Events.LogEvent logEvent)
+    {
+        using var w = new StringWriter();
+        _formatter.Format(logEvent, w);
+        Events.Enqueue((logEvent, w.ToString()));
+    }
 }

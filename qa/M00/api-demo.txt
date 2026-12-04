@@ -1,0 +1,40 @@
+## Step 7: audit chain
+$ GET /api/v1/kernel/audit/verify
+{"ok":true,"checked":32,"firstBrokenSeq":null}
+
+$ psql (superuser): UPDATE kernel.audit_event SET action='tampered' WHERE seq=5   -- original: sample.item.created
+ALTER TABLE
+UPDATE 1
+ALTER TABLE
+$ GET /api/v1/kernel/audit/verify
+{"ok":false,"checked":5,"firstBrokenSeq":5}
+$ psql: restore seq 5 action='sample.item.created'
+ALTER TABLE
+UPDATE 1
+ALTER TABLE
+$ GET /api/v1/kernel/audit/verify
+{"ok":true,"checked":32,"firstBrokenSeq":null}
+
+## Step 8: cross-tenant
+$ GET nour.localhost/api/v1/sample/items  (identity from org test-b: X-Dev-Org: test-b)
+{"type":"https://epms.dev/problems/tenant_mismatch","title":"Your account belongs to a different organization.","status":403,"instance":"/api/v1/sample/items","code":"tenant_mismatch","traceId":"b5d015e2c137e0657cf40926136d7768"}  [HTTP 403]
+$ GET test-b.localhost/api/v1/sample/items  (same user, tenant B host)
+"code":"WELCOME-2" "code":"WELCOME-1" 
+
+## Database guards (as epms_app)
+$ SELECT count(*) FROM sample.item  -- no app.tenant_id set
+0
+$ UPDATE kernel.audit_event SET action = action
+ERROR:  permission denied for table audit_event
+$ DELETE FROM kernel.audit_event
+ERROR:  permission denied for table audit_event
+
+## API conventions
+$ headers of GET /api/v1/sample/items?limit=2
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+X-RateLimit-Limit: 600
+X-RateLimit-Remaining: 597
+traceparent: 00-d83455e0be93654b411b3864aa4a5911-0072899429c4708d-03
+$ GET /api/v1/kernel/audit/verify as u01 (no audit.verify permission)
+{"type":"https://epms.dev/problems/forbidden","title":"You don't have permission to do this.","status":403,"instance":"/api/v1/kernel/audit/verify","code":"forbidden","traceId":"e8784bf81b162049fe2c326473ba52a5"}  [HTTP 403]

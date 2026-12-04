@@ -20,6 +20,7 @@ var role = (builder.Configuration["EPMS_ROLE"] ?? "all").ToLowerInvariant() swit
 
 builder.Host.UseSerilog((ctx, sp, cfg) => cfg
     .ReadFrom.Configuration(ctx.Configuration)
+    .ReadFrom.Services(sp) // extra ILogEventSink registrations (tests capture logs this way)
     .Enrich.FromLogContext()
     .Enrich.WithProperty("service", "epms")
     .Enrich.WithProperty("role", role.ToString().ToLowerInvariant())

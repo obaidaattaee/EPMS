@@ -6,6 +6,7 @@ import { devIdentities, perm } from '@epms/permissions';
 import { Avatar, Button, DropdownMenu, IconButton, Popover, cn } from '@epms/ui';
 import { useDisplayName, useSession } from '../lib/session';
 import type { ThemePref } from '../lib/theme';
+import { devTools } from '../lib/env';
 
 export interface HeaderProps {
   title: string;
@@ -23,7 +24,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
   const name = useDisplayName();
   const showSearch = can(perm('doc.view_published'));
   const showAi = flags['ai.assistant'] === true && can(perm('ai.qa'));
-  const isDev = import.meta.env.DEV || import.meta.env.VITE_DEV_AUTH === 'true';
+  const isDev = devTools;
 
   const themeItems = ([['light', Sun, 'hdr.themeLight'], ['dark', Moon, 'hdr.themeDark'], ['system', Monitor, 'hdr.themeSystem']] as const)
     .map(([id, Icon, key]) => ({ id, label: t(key), icon: <Icon />, checked: theme.pref === id, onSelect: () => theme.setPref(id) }));

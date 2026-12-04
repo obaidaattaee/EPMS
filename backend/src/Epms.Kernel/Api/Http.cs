@@ -113,6 +113,12 @@ internal sealed class TenantResolutionMiddleware(RequestDelegate next, IOptions<
 
         tenantContext.Set(tenant);
         Activity.Current?.SetTag("tenant.id", tenant.Id.ToString());
+        // Per-tenant and per-module request metrics (http.server.request.duration).
+        if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMetricsTagsFeature>() is { } metrics)
+        {
+            metrics.Tags.Add(new("tenant.id", tenant.Id.ToString()));
+            metrics.Tags.Add(new("module", ctx.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(2) ?? "-"));
+        }
         await next(ctx);
     }
 }
