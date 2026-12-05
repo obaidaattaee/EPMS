@@ -17,8 +17,8 @@ internal static class BffEndpoints
 
         bff.MapGet("/login-options", async (BffService s, CancellationToken ct) => Results.Ok(await s.OptionsAsync(ct))).WithName("GetLoginOptions");
 
-        bff.MapGet("/login", async (string? returnUrl, string? idp, string? loginHint, HttpContext http, BffService s, CancellationToken ct) =>
-            Results.Redirect(await s.BeginAsync(http, returnUrl, idp, loginHint, ct))).WithName("BffLogin");
+        bff.MapGet("/login", async (string? returnUrl, string? idp, string? loginHint, string? lang, HttpContext http, BffService s, CancellationToken ct) =>
+            Results.Redirect(await s.BeginAsync(http, returnUrl, idp, loginHint, ct, lang))).WithName("BffLogin");
 
         bff.MapGet("/callback", async (string? code, string? state, string? error, HttpContext http, BffService s, IOptions<OidcOptions> o, CancellationToken ct) =>
         {

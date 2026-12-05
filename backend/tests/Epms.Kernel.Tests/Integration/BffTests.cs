@@ -208,4 +208,11 @@ public sealed class BffTests(EpmsFixture f)
             await scope.ServiceProvider.GetRequiredService<Epms.Kernel.Api.ITenantCache>().RemoveAsync("iam:ipallow");
         }
     }
+
+    [Fact]
+    public async Task Keycloak_continues_in_the_language_picked_in_the_app()
+    {
+        var start = await Anon().GetAsync("/bff/login?returnUrl=%2F&lang=ar");
+        Assert.Equal("ar", HttpUtility.ParseQueryString(start.Headers.Location!.Query)["ui_locales"]);
+    }
 }

@@ -18,11 +18,12 @@ const FEATURES = [
 export interface LoginSearch { error?: string; returnUrl?: string; signedOut?: number }
 
 /** Sends the browser to the BFF, which redirects to Keycloak. Only same-origin relative return URLs are kept. */
-export function bffLoginUrl(opts: { returnUrl?: string; idp?: string; loginHint?: string }): string {
+export function bffLoginUrl(opts: { returnUrl?: string; idp?: string; loginHint?: string; lang?: string }): string {
   const p = new URLSearchParams();
   if (opts.returnUrl && opts.returnUrl.startsWith('/') && !opts.returnUrl.startsWith('//')) p.set('returnUrl', opts.returnUrl);
   if (opts.idp) p.set('idp', opts.idp);
   if (opts.loginHint) p.set('loginHint', opts.loginHint);
+  if (opts.lang) p.set('lang', opts.lang);
   const qs = p.toString();
   return `/bff/login${qs ? `?${qs}` : ''}`;
 }
@@ -34,7 +35,7 @@ export function LoginPage() {
   const ar = i18n.language === 'ar';
   const opts = useApiQuery<LoginOptionsDto>(['login-options'], '/bff/login-options', { staleTime: 300_000 });
   const [email, setEmail] = useState('');
-  const go = (o: { idp?: string; loginHint?: string }) => window.location.assign(bffLoginUrl({ ...o, returnUrl: search.returnUrl }));
+  const go = (o: { idp?: string; loginHint?: string }) => window.location.assign(bffLoginUrl({ ...o, returnUrl: search.returnUrl, lang: ar ? 'ar' : 'en' }));
 
   const tenantName = opts.data ? (ar ? opts.data.nameAr : opts.data.nameEn) : '';
   const errorCode = search.error ? (ERRORS.has(search.error) ? search.error : 'generic') : null;

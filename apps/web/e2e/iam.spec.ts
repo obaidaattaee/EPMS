@@ -43,6 +43,18 @@ for (const [lang, theme] of combos) {
   });
 }
 
+for (const lang of ['en', 'ar'] as const) {
+  test(`Keycloak themed password page ${lang} is axe clean and mirrored`, async ({ page }) => {
+    await prime(page, { user: '', lang });
+    await page.goto('/login');
+    await page.getByTestId('login-email').fill('sara.alqahtani@nour.example');
+    await page.getByTestId('login-continue').click();
+    await expect(page.locator('#password')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr'); // same language as the app
+    await axeClean(page);
+  });
+}
+
 test('real Keycloak sign-in: lands back on the page, saved language applies, cookie is HttpOnly, no token in storage, sign-out', async ({ page, context, request }) => {
   const asSara = { 'X-Dev-User': 'u01' };
   expect((await request.patch('/api/v1/me/preferences', { headers: asSara, data: { preferredLanguage: 'ar' } })).ok()).toBe(true);

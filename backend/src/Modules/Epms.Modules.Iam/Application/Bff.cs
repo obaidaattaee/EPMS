@@ -41,7 +41,7 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
         return new LoginOptionsDto(t.Slug, t.NameEn, t.NameAr, t.Region, oidc.Options.Enabled, idps, local);
     }
 
-    public async Task<string> BeginAsync(HttpContext http, string? returnUrl, string? idp, string? loginHint, CancellationToken ct)
+    public async Task<string> BeginAsync(HttpContext http, string? returnUrl, string? idp, string? loginHint, CancellationToken ct, string? uiLang = null)
     {
         if (!oidc.Options.Enabled) throw new EpmsProblemException(503, "sso_not_configured");
         string? hint = null;
@@ -56,7 +56,8 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
         var (verifier, challenge) = OidcClient.Pkce();
         await redis.GetDatabase().StringSetAsync(StateKey(state),
             JsonSerializer.Serialize(new LoginState(tenant.TenantId, SafeReturnUrl(returnUrl), verifier, nonce)), TimeSpan.FromMinutes(10));
-        var lang = RequestLanguage.Of(http);
+        // The language picked in the app wins over the browser's Accept-Language, so Keycloak continues in the same language.
+        var lang = uiLang is "en" or "ar" ? uiLang : RequestLanguage.Of(http);
         return await oidc.AuthorizeUrlAsync(CallbackUri(http), state, nonce, challenge, hint, loginHint, lang, ct);
     }
 

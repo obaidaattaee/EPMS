@@ -12,6 +12,7 @@ describe('sign-in redirects', () => {
   it('only forwards same-origin relative return URLs to the BFF', () => {
     expect(bffLoginUrl({ returnUrl: '/roles', idp: 'okta-test' })).toBe('/bff/login?returnUrl=%2Froles&idp=okta-test');
     expect(bffLoginUrl({ returnUrl: '//evil.example/x' })).toBe('/bff/login');
+    expect(bffLoginUrl({ loginHint: 'a@b.example', lang: 'ar' })).toBe('/bff/login?loginHint=a%40b.example&lang=ar');
     expect(bffLoginUrl({ returnUrl: 'https://evil.example' })).toBe('/bff/login');
     expect(bffLoginUrl({ loginHint: 'a@b.example' })).toBe('/bff/login?loginHint=a%40b.example');
   });

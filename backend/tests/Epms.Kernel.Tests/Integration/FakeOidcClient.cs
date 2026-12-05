@@ -19,7 +19,7 @@ public sealed class FakeOidcClient(IHttpClientFactory http, IOptions<OidcOptions
 
     public override Task<string> AuthorizeUrlAsync(string redirectUri, string state, string nonce, string challenge, string? idpHint,
         string? loginHint, string? uiLocale, CancellationToken ct) =>
-        Task.FromResult($"https://idp.test/auth?state={state}&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_challenge={challenge}&kc_idp_hint={idpHint}");
+        Task.FromResult($"https://idp.test/auth?state={state}&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_challenge={challenge}&kc_idp_hint={idpHint}&ui_locales={uiLocale}");
 
     public override Task<TokenSet> ExchangeAsync(string code, string redirectUri, string verifier, CancellationToken ct) =>
         code == "bad" ? throw new OidcException("idp_error") : Task.FromResult(new TokenSet(code, "access", "refresh-" + code[..Math.Min(8, code.Length)]));
