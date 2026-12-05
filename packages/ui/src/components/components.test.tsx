@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AiLabel, Avatar, AvatarStack, Badge, Button, Callout, Card, CardBody, CardHeader, Checkbox, Chip, CHIP_TONES, CitationChip, Combobox,
-  CommandPalette, DataTable, DiffInline, Drawer, DropdownMenu, Field, Heatmap, IconButton, Input, KpiTile, Modal, OverdueFlag, PillTabs,
+  CommandPalette, DataTable, DiffInline, pageWindow, Drawer, DropdownMenu, Field, Heatmap, IconButton, Input, KpiTile, Modal, OverdueFlag, PillTabs,
   ProgressBar, RadioCards, Ring, RiskMatrix, ScreenState, Select, Sparkline, StackedBar, StatusChip, STATUS_TONES, Stepper, Switch, Tabs,
   Tag, Textarea, Timeline, Tooltip, Tracker, initials, type ColumnDef, type LifecycleStatus,
 } from '../index';
@@ -240,5 +240,15 @@ describe('DataTable', () => {
   it('renders row actions', () => {
     render(<DataTable data={data.slice(0, 2)} columns={columns} labels={labels} caption="Docs" rowActions={(r) => <button>{`edit ${r.id}`}</button>} />);
     expect(screen.getByRole('button', { name: 'edit r1' })).toBeInTheDocument();
+  });
+});
+
+describe('pageWindow', () => {
+  it('keeps first, last and the neighbours of the current page, with gaps', () => {
+    expect(pageWindow(0, 1)).toEqual([0]);
+    expect(pageWindow(0, 3)).toEqual([0, 1, 2]);
+    expect(pageWindow(0, 10)).toEqual([0, 1, -1, 9]);
+    expect(pageWindow(5, 10)).toEqual([0, -1, 4, 5, 6, -1, 9]);
+    expect(pageWindow(9, 10)).toEqual([0, -1, 8, 9]);
   });
 });

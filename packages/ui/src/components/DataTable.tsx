@@ -102,7 +102,9 @@ export function DataTable<T>({ data, columns, labels, caption, getRowId, rowActi
         {!virtual && table.getPageCount() > 1 && (
           <div className="pager">
             <IconButton label={labels.previous} onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}><ChevronLeft className="flip-rtl" /></IconButton>
-            {Array.from({ length: table.getPageCount() }, (_, i) => (
+            {pageWindow(table.getState().pagination.pageIndex, table.getPageCount()).map((i, k) => i < 0 ? (
+              <span key={`gap-${k}`} className="pager-gap" aria-hidden>…</span>
+            ) : (
               <button key={i} type="button" className={cn(table.getState().pagination.pageIndex === i && 'on')} aria-current={table.getState().pagination.pageIndex === i ? 'page' : undefined} onClick={() => table.setPageIndex(i)}>{i + 1}</button>
             ))}
             <IconButton label={labels.next} onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}><ChevronRight className="flip-rtl" /></IconButton>
@@ -114,3 +116,11 @@ export function DataTable<T>({ data, columns, labels, caption, getRowId, rowActi
 }
 
 export type { ColumnDef };
+
+/** Page indexes to show: first, last and the current page ±1; -1 marks a gap. */
+export function pageWindow(current: number, count: number): number[] {
+  const keep = new Set([0, count - 1, current - 1, current, current + 1].filter((i) => i >= 0 && i < count));
+  const out: number[] = [];
+  [...keep].sort((a, b) => a - b).forEach((i, k, arr) => { if (k > 0 && i - arr[k - 1]! > 1) out.push(-1); out.push(i); });
+  return out;
+}

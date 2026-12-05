@@ -2,8 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQueryClient } from '@tanstack/react-query';
 import { api, configureApi, useApiQuery, type ApiError, type MeDto } from '@epms/api-client';
 import { evaluate, type PermissionSet, type Rule } from '@epms/permissions';
-import { i18n, useTranslation } from '@epms/i18n';
+import { applyLang, i18n, useTranslation } from '@epms/i18n';
 import { devTools } from './env';
+import { applyTheme, type ThemePref } from './theme';
+
+const PREFS_APPLIED_KEY = 'epms.prefsApplied';
 
 const USER_KEY = 'epms.devUser';
 const PERMS_KEY = 'epms.devPerms';
@@ -65,6 +68,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!unauthenticated || onLoginPage()) return;
     window.location.assign(loginRedirectUrl(q.error?.code, window.location.pathname + window.location.search));
   }, [unauthenticated, q.error]);
+  // A real sign-in starts in the person's saved language and theme (set on any device). Applied once per sign-in, so the
+  // header toggles still win for the rest of the session. Dev identities keep what the tester chose.
+  const realSession = !!q.data?.userId && !(devTools && devUser);
+  useEffect(() => {
+    const me = q.data;
+    if (!realSession || !me?.preferences || sessionStorage.getItem(PREFS_APPLIED_KEY) === me.userId) return;
+    sessionStorage.setItem(PREFS_APPLIED_KEY, me.userId);
+    applyLang(me.preferences.preferredLanguage);
+    applyTheme(me.preferences.themePref as ThemePref);
+  }, [realSession, q.data]);
   const permissions = useMemo<PermissionSet>(() => q.data?.permissions ?? {}, [q.data]);
   const flags = useMemo(() => q.data?.flags ?? {}, [q.data]);
   const can = useCallback((rule: Rule) => evaluate(permissions, rule), [permissions]);
@@ -83,6 +96,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (r?.logoutUrl) target = r.logoutUrl;
     } catch { /* already signed out */ }
     if (devTools) write(USER_KEY, REAL_SIGN_IN);
+    sessionStorage.removeItem(PREFS_APPLIED_KEY);
     qc.clear();
     window.location.assign(target);
   }, [qc]);
