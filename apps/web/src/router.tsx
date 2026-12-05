@@ -73,7 +73,12 @@ function ModulePage() {
   const Screen = PAGES[page];
   return <Guard rule={rule}>{Screen ? <Suspense fallback={<Loading />}><Screen /></Suspense> : <PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} />}</Guard>;
 }
-const pageRoute = createRoute({ getParentRoute: () => rootRoute, path: '/$page', component: ModulePage });
+const pageRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/$page', component: ModulePage,
+  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string } => ({
+    ...(typeof s.modal === 'string' ? { modal: s.modal } : {}), ...(typeof s.section === 'string' ? { section: s.section } : {}),
+  }),
+});
 
 // Dev pages are code-split: ECharts and the kit never load for normal users.
 const DesignKitPage = lazy(() => import('./pages/DesignKitPage').then((m) => ({ default: m.DesignKitPage })));

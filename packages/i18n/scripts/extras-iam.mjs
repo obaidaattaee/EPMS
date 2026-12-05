@@ -297,6 +297,8 @@ export default {
   'sec.stale': ['Someone else changed these settings. Reload to see the latest.', 'غيّر شخص آخر هذه الإعدادات. أعد التحميل لرؤية الأحدث.'],
 
   // Profile
+  'lang.en': ['English', 'English'],
+  'lang.ar': ['العربية', 'العربية'],
   'prof.ssoMfa': ['Signed in with SSO · MFA', 'دخول موحد · تحقق متعدد العوامل'],
   'prof.sso': ['Signed in with SSO', 'دخول موحد'],
   'prof.localMfa': ['Local account · MFA', 'حساب محلي · تحقق متعدد العوامل'],
@@ -316,6 +318,7 @@ export default {
   'prof.cal.both': ['Gregorian + Hijri', 'ميلادي + هجري'],
   'prof.cal.gregorian': ['Gregorian only', 'ميلادي فقط'],
   'prof.cal.hijri': ['Hijri (Umm al-Qura) only', 'هجري (أم القرى) فقط'],
+  'prof.theme': ['Theme', 'المظهر'],
   'prof.dark': ['Dark mode', 'الوضع الداكن'],
   'prof.sessions': ['Active sessions', 'الجلسات النشطة'],
   'prof.sessionsSub': ['Devices signed in to your account', 'الأجهزة المسجلة في حسابك'],
