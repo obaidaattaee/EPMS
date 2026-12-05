@@ -9,10 +9,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Epms.Modules.Iam.Application;
 
+/// <summary>
+/// Import options for users (wizard step 4): default roles for every row, rules such as "department = FIN → manager",
+/// and what to do with users that already exist ("update" or "skip").
+/// </summary>
+public sealed record UserImportOptions(IReadOnlyList<string>? DefaultRoles, IReadOnlyList<UserImportRule>? Rules, string? Existing);
+
+/// <summary>When <see cref="Field"/> (department, job_title or employment_type) equals <see cref="Value"/>, grant <see cref="Roles"/>.</summary>
+public sealed record UserImportRule(string Field, string Value, IReadOnlyList<string> Roles);
+
 /// <summary>Bulk users importer (M01-US-05, SDC-24). Upserts by email; the kernel handles files, dry run and chunks.</summary>
 public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning, IAuditWriter audit, IPermissionService permissions,
-    ICurrentUser me, IamCache cache, TemplateData templates) : IImporter, IImportAuthorizer
+    ICurrentUser me, IamCache cache, TemplateData templates, ImportContext context) : IImporter, IImportAuthorizer
 {
+    private UserImportOptions Options => context.OptionsAs<UserImportOptions>() ?? new(null, null, null);
+    private bool SkipExisting => string.Equals(Options.Existing, "skip", StringComparison.OrdinalIgnoreCase);
 
     public string Key => "iam.users";
     public string LabelEn => "Users";
@@ -63,8 +74,9 @@ public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning
         {
             var key = NaturalKey(r);
             result[key] = !existing.TryGetValue(key, out var u) ? RowOutcome.Create
+                : SkipExisting ? RowOutcome.Unchanged
                 : u.NameEn == r.Get("name_en") && u.NameAr == r.Get("name_ar") && (r.Get("org_unit_code") ?? u.OrgUnitCode) == u.OrgUnitCode
-                  && u.JobTitleEn == r.Get("job_title_en") && r.Get("roles") is null ? RowOutcome.Unchanged : RowOutcome.Update;
+                  && u.JobTitleEn == r.Get("job_title_en") && RowRoles(r).Count == 0 ? RowOutcome.Unchanged : RowOutcome.Update;
         }
         return result;
     }
@@ -74,6 +86,13 @@ public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning
         var keys = RoleKeys(chunk);
         if (keys.Count > 0) await LoadRolesAsync(keys, ct); // unknown roles; who may grant them was checked at dry run and commit
         int created = 0, updated = 0, unchanged = 0;
+        if (SkipExisting)
+        {
+            var emails = chunk.Select(NaturalKey).ToList();
+            var known = (await db.Users.AsNoTracking().Where(u => emails.Contains(u.Email.ToLower())).Select(u => u.Email.ToLower()).ToListAsync(ct)).ToHashSet();
+            unchanged = chunk.Count(r => known.Contains(NaturalKey(r)));
+            chunk = chunk.Where(r => !known.Contains(NaturalKey(r))).ToList();
+        }
         // Managers first, so a report's manager_email resolves within the same chunk.
         var ordered = chunk.OrderBy(r => chunk.Any(o => o.Get("manager_email")?.Equals(r.Get("email"), StringComparison.OrdinalIgnoreCase) == true) ? 0 : 1);
         foreach (var r in ordered)
@@ -81,7 +100,7 @@ public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning
             var res = await provisioning.UpsertAsync(new ProvisionedUser(r.Get("email")!, r.Get("name_en")!, r.Get("name_ar"), null,
                 r.Get("org_unit_code"), r.Get("org_unit_en"), r.Get("org_unit_ar"), r.Get("manager_email"), r.Get("job_title_en"),
                 r.Get("job_title_ar"), r.Get("employment_type")?.ToLowerInvariant() ?? Domain.EmploymentTypes.Employee, AuthSource.Local,
-                r.Get("roles")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)), ct);
+                RowRoles(r) is { Count: > 0 } roles ? roles : null), ct);
             if (res.Created) created++; else if (res.Changed) updated++; else unchanged++;
             await db.SaveChangesAsync(ct);
         }
@@ -101,8 +120,27 @@ public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning
             throw new EpmsProblemException(403, "role_not_grantable");
     }
 
-    private static List<string> RoleKeys(IEnumerable<ImportRow> rows) =>
-        rows.SelectMany(r => (r.Get("roles") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Distinct().ToList();
+    private List<string> RoleKeys(IEnumerable<ImportRow> rows) => rows.SelectMany(RowRoles).Distinct().ToList();
+
+    /// <summary>The row's own roles, plus the default roles and every matching assignment rule.</summary>
+    internal List<string> RowRoles(ImportRow r)
+    {
+        var o = Options;
+        var keys = new List<string>((r.Get("roles") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        keys.AddRange(o.DefaultRoles ?? []);
+        foreach (var rule in o.Rules ?? [])
+        {
+            string?[] values = rule.Field switch
+            {
+                "department" => [r.Get("org_unit_code"), r.Get("org_unit_en"), r.Get("org_unit_ar")],
+                "job_title" => [r.Get("job_title_en"), r.Get("job_title_ar")],
+                "employment_type" => [r.Get("employment_type") ?? Domain.EmploymentTypes.Employee],
+                _ => [],
+            };
+            if (values.Any(v => v is not null && v.Equals(rule.Value.Trim(), StringComparison.OrdinalIgnoreCase))) keys.AddRange(rule.Roles);
+        }
+        return keys.Where(k => !string.IsNullOrWhiteSpace(k)).Distinct().ToList();
+    }
 
     private async Task<List<Domain.Role>> LoadRolesAsync(IReadOnlyList<string> keys, CancellationToken ct)
     {

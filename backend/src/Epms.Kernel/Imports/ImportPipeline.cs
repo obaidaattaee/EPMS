@@ -16,7 +16,7 @@ public sealed record ImporterInfo(string Key, string LabelEn, string LabelAr, IR
 public sealed record ImportCounts(int Create, int Update, int Unchanged, int Error);
 public sealed record ImportJobDto(Guid Id, string ImporterKey, string Status, Guid? FileId, Dictionary<string, string?>? Mapping,
     ImportCounts? Counts, int CommittedRows, Guid? ErrorFileId, string? StartedBy, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt,
-    IReadOnlyList<string> Columns);
+    IReadOnlyList<string> Columns, JsonElement? Options = null);
 public sealed record ImportRowErrorDto(int RowNo, string? Column, string Code, string Message);
 
 [IntegrationEvent("Kernel.ImportCompleted")]
@@ -29,6 +29,8 @@ public interface IImportPipeline
     (byte[] Content, string FileName, string ContentType) DownloadTemplate(string importerKey, string format);
     Task<ImportJobDto> UploadAsync(string importerKey, Guid fileId, string language, CancellationToken ct);
     Task<ImportJobDto> SetMappingAsync(Guid importId, Dictionary<string, string?> mapping, CancellationToken ct);
+    /// <summary>Stores importer-specific options (assignment rules and the like); a new dry run is needed afterwards.</summary>
+    Task<ImportJobDto> SetOptionsAsync(Guid importId, JsonElement options, CancellationToken ct);
     Task<ImportJobDto> DryRunAsync(Guid importId, CancellationToken ct);
     Task<ImportJobDto> CommitAsync(Guid importId, CancellationToken ct);
     Task<ImportJobDto> CancelAsync(Guid importId, CancellationToken ct);
@@ -40,7 +42,7 @@ public interface IImportPipeline
 
 internal sealed class ImportPipeline(
     IEnumerable<IImporter> importers, IPermissionService permissions, DbSession session, IUnitOfWork uow,
-    ITenantContext tenant, ICurrentUser user, IFileService files, IJobScheduler jobs) : IImportPipeline
+    ITenantContext tenant, ICurrentUser user, IFileService files, IJobScheduler jobs, ImportContext context) : IImportPipeline
 {
     internal const int ChunkSize = 500;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -122,6 +124,17 @@ internal sealed class ImportPipeline(
         var clean = imp.Schema.Fields.ToDictionary(f => f.Key, f => mapping.GetValueOrDefault(f.Key));
         await UpdateAsync(importId, "UPDATE kernel.import_job SET mapping = $2::jsonb, status = 'uploaded', counts = NULL WHERE id = $1",
             ct, JsonSerializer.Serialize(clean, Json));
+        return await GetAsync(importId, ct);
+    }
+
+    public async Task<ImportJobDto> SetOptionsAsync(Guid importId, JsonElement options, CancellationToken ct)
+    {
+        var job = await GetAsync(importId, ct);
+        Importer(job.ImporterKey);
+        if (job.Status is not ("uploaded" or "validated" or "dry_run_done")) throw new ConflictException("import_invalid_state");
+        if (options.ValueKind != JsonValueKind.Object) throw new ValidationFailedException(new Dictionary<string, string[]> { ["options"] = ["object"] });
+        await UpdateAsync(importId, "UPDATE kernel.import_job SET options = $2::jsonb, status = 'uploaded', counts = NULL WHERE id = $1",
+            ct, options.GetRawText());
         return await GetAsync(importId, ct);
     }
 
@@ -292,6 +305,7 @@ internal sealed class ImportPipeline(
     internal async Task<(List<ImportRow> Valid, List<(int RowNo, RowError Error)> Errors)> ValidateAllAsync(
         IImporter imp, ImportJobDto job, CancellationToken ct)
     {
+        context.Options = job.Options;
         var (header, rows) = await ParseAsync(imp, job.FileId!.Value, job.Mapping, ct);
         var mapping = job.Mapping ?? SuggestMapping(imp, header);
         var valid = new List<ImportRow>();
@@ -322,7 +336,7 @@ internal sealed class ImportPipeline(
         var conn = await session.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand($"""
             SELECT id, importer_key, status, file_id, mapping::text, counts::text, committed_rows, error_file_id,
-                   started_by, started_at, finished_at, columns
+                   started_by, started_at, finished_at, columns, options::text
             FROM kernel.import_job {where}
             """, conn, session.Transaction);
         foreach (var a in args) cmd.Parameters.Add(new NpgsqlParameter { Value = a });
@@ -333,7 +347,8 @@ internal sealed class ImportPipeline(
                 r.IsDBNull(4) ? null : JsonSerializer.Deserialize<Dictionary<string, string?>>(r.GetString(4), Json),
                 r.IsDBNull(5) ? null : JsonSerializer.Deserialize<ImportCounts>(r.GetString(5), Json),
                 r.GetInt32(6), r.IsDBNull(7) ? null : r.GetGuid(7), r.IsDBNull(8) ? null : r.GetString(8),
-                r.GetFieldValue<DateTimeOffset>(9), r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10), r.GetFieldValue<string[]>(11)));
+                r.GetFieldValue<DateTimeOffset>(9), r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10), r.GetFieldValue<string[]>(11),
+                r.IsDBNull(12) ? null : JsonDocument.Parse(r.GetString(12)).RootElement.Clone()));
         return list;
     }
 

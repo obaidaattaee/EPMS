@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Net.Mail;
 
 namespace Epms.Kernel.Imports;
@@ -24,6 +25,18 @@ public sealed record RowError(string? Column, string Code, string MessageEn, str
 public enum RowOutcome { Create, Update, Unchanged }
 
 public sealed record ImportApplyResult(int Created, int Updated, int Unchanged);
+
+/// <summary>
+/// Per-job options an importer defines (e.g. assignment rules), set with PUT /imports/{id}/options. Scoped: the pipeline fills it
+/// before any importer hook runs, in the request and in the background commit alike.
+/// </summary>
+public sealed class ImportContext
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    public JsonElement? Options { get; internal set; }
+    public T? OptionsAs<T>() where T : class =>
+        Options is { ValueKind: JsonValueKind.Object } o ? o.Deserialize<T>(Json) : null;
+}
 
 /// <summary>
 /// Optional importer hook for checks that depend on who runs the import (e.g. may this user grant these roles?).

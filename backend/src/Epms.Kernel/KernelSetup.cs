@@ -116,6 +116,7 @@ public static class KernelSetup
 
         // Imports
         services.AddScoped<IImportPipeline, ImportPipeline>();
+        services.AddScoped<ImportContext>();
         services.AddScoped<ImportCommitJob>();
 
         // Events & jobs

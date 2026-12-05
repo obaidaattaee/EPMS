@@ -81,6 +81,8 @@ internal static class KernelEndpoints
             Results.Ok(await p.UploadAsync(body.ImporterKey, body.FileId, RequestLanguage.Of(http), ct))).WithName("StartImport");
         imports.MapPut("/{id:guid}/mapping", async (Guid id, Dictionary<string, string?> mapping, IImportPipeline p, CancellationToken ct) =>
             Results.Ok(await p.SetMappingAsync(id, mapping, ct))).WithName("SetImportMapping");
+        imports.MapPut("/{id:guid}/options", async (Guid id, System.Text.Json.JsonElement options, IImportPipeline p, CancellationToken ct) =>
+            Results.Ok(await p.SetOptionsAsync(id, options, ct))).WithName("SetImportOptions");
         imports.MapPost("/{id:guid}/dry-run", async (Guid id, IImportPipeline p, CancellationToken ct) =>
             Results.Ok(await p.DryRunAsync(id, ct))).WithName("DryRunImport");
         imports.MapPost("/{id:guid}/commit", async (Guid id, IImportPipeline p, CancellationToken ct) =>

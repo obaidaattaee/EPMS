@@ -89,7 +89,7 @@ function IdpSection() {
               </div>
               <div className="grid grid-cols-2 gap-2 mt-3 text-[12px]">
                 <div className="p-2 rounded-lg bg-[var(--surface-2)]"><div className="muted">{t('sec.idp.users')}</div><b>{p.users}</b></div>
-                <div className="p-2 rounded-lg bg-[var(--surface-2)]"><div className="muted">{t('sec.idp.cert')}</div><b>{p.certExpiresAt ? new Date(p.certExpiresAt).toLocaleDateString(i18n.language) : '—'}</b></div>
+                <div className="p-2 rounded-lg bg-[var(--surface-2)]"><div className="muted">{t('sec.idp.cert')}</div><b className={cn(p.certExpiresAt && new Date(p.certExpiresAt).getTime() - Date.now() < 14 * 86_400_000 && 'c-danger')} data-testid="idp-cert">{p.certExpiresAt ? new Date(p.certExpiresAt).toLocaleDateString(i18n.language) : '—'}</b></div>
               </div>
               <div className="flex gap-2 mt-3">
                 <Button size="sm" icon={<PenLine />} onClick={() => setEditing(p)}>{t('sec.idp.edit')}</Button>

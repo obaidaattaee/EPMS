@@ -87,6 +87,9 @@ public sealed class UserHandlers(
     public async Task<IReadOnlyList<UnitDto>> UnitsAsync(CancellationToken ct) =>
         (await db.Users.AsNoTracking().Where(u => u.OrgUnitCode != null)
             .Select(u => new { u.OrgUnitCode, u.OrgUnitEn, u.OrgUnitAr }).Distinct().ToListAsync(ct))
+        // One entry per code: rows imported with only a code must not shadow the named department.
+        .GroupBy(u => u.OrgUnitCode!)
+        .Select(g => g.OrderBy(u => u.OrgUnitEn is null ? 1 : 0).ThenBy(u => u.OrgUnitAr is null ? 1 : 0).First())
         .Select(u => new UnitDto(u.OrgUnitCode!, u.OrgUnitEn ?? u.OrgUnitCode!, u.OrgUnitAr)).OrderBy(u => u.En).ToList();
 
     public async Task<UserDto> GetAsync(Guid id, CancellationToken ct)

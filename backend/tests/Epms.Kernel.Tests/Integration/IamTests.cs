@@ -206,4 +206,41 @@ public sealed class IamTests(EpmsFixture f)
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.Equal("role_not_grantable", await Code(refused));
     }
+
+    [Fact]
+    public async Task User_import_assignment_rules_grant_roles_by_department_and_can_skip_existing_users()
+    {
+        var admin = f.Client(user: "u09");
+        var id = await StartUserImportAsync(admin,
+            "email,name_en,org_unit_code\nimp.rule1@nour.example,Rule One,FIN\nimp.rule2@nour.example,Rule Two,HR\nsara.alqahtani@nour.example,Changed Name,FIN\n");
+        var set = await admin.PutAsJsonAsync($"/api/v1/kernel/imports/{id}/options", new
+        {
+            defaultRoles = new[] { "employee" },
+            rules = new[] { new { field = "department", value = "fin", roles = new[] { "manager" } } },
+            existing = "skip",
+        });
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Assert.Equal("skip", (await set.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("options").GetProperty("existing").GetString());
+
+        var dry = await (await admin.PostAsync($"/api/v1/kernel/imports/{id}/dry-run", null)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, dry.GetProperty("counts").GetProperty("create").GetInt32());
+        Assert.Equal(1, dry.GetProperty("counts").GetProperty("unchanged").GetInt32());
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/v1/kernel/imports/{id}/commit", null)).StatusCode);
+        await f.DrainJobsAsync();
+
+        static string[] Keys(JsonElement u) => u.GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("key").GetString()!).ToArray();
+        Assert.Contains("manager", Keys(await UserByHandle(admin, "imp.rule1@nour.example")));
+        var two = Keys(await UserByHandle(admin, "imp.rule2@nour.example"));
+        Assert.Contains("employee", two);
+        Assert.DoesNotContain("manager", two);
+        Assert.Equal("Sara Al-Qahtani", (await UserByHandle(admin, "sara.alqahtani@nour.example")).GetProperty("nameEn").GetString());
+        // Rows that carried only the department code don't add a second, unnamed "FIN" department.
+        var fin = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/org-units")).EnumerateArray().Where(u => u.GetProperty("code").GetString() == "FIN").ToList();
+        Assert.Equal("Finance", Assert.Single(fin).GetProperty("en").GetString());
+
+        // Unknown roles in the rules are refused before anything is written.
+        var id2 = await StartUserImportAsync(admin, "email,name_en,org_unit_code\nimp.rule3@nour.example,Rule Three,FIN\n");
+        await admin.PutAsJsonAsync($"/api/v1/kernel/imports/{id2}/options", new { defaultRoles = new[] { "no_such_role" } });
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/v1/kernel/imports/{id2}/dry-run", null)).StatusCode);
+    }
 }

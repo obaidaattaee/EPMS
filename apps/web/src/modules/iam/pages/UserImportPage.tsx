@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, Cloud, Download, FileSpreadsheet, FileUp, KeyRound, Network, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Cloud, Download, FileSpreadsheet, FileUp, KeyRound, Network, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, headersFor, request, useApiQuery } from '@epms/api-client';
-import { Button, Callout, Card, ProgressBar, ScreenState, Select, Stepper, cn } from '@epms/ui';
+import { Button, Callout, Card, Field, IconButton, Input, ProgressBar, ScreenState, Select, Stepper, cn } from '@epms/ui';
 import { Page } from '../../../pages/system';
 import { useApiErrorToast, useBilingual } from '../lib';
+import type { RoleDto, UnitDto } from '../types';
 
 const IMPORTER = 'iam.users';
 const SOURCES = [
@@ -22,6 +23,12 @@ interface ImporterInfo { key: string; labelEn: string; labelAr: string; fields: 
 interface ImportCounts { create: number; update: number; unchanged: number; error: number }
 interface ImportJob { id: string; status: string; mapping: Record<string, string | null> | null; counts: ImportCounts | null; committedRows: number; columns: string[] }
 interface RowError { rowNo: number; column: string | null; code: string; message: string }
+type RuleField = 'department' | 'job_title' | 'employment_type';
+interface Rule { field: RuleField; value: string; roles: string[] }
+interface ImportOptions { defaultRoles: string[]; rules: Rule[]; existing: 'update' | 'skip' }
+// Employment types of the user record (Domain.EmploymentTypes), not role keys.
+// eslint-disable-next-line epms/no-role-checks
+const EMPLOYMENT = ['employee', 'contractor', 'external'] as const;
 interface FileInfo { status: 'pending' | 'quarantined' | 'clean' | 'rejected'; rejectReason: string | null; name: string }
 
 async function download(path: string, fallbackName: string) {
@@ -54,6 +61,7 @@ export function UserImportPage() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<'done' | 'failed' | null>(null);
+  const [opts, setOpts] = useState<ImportOptions>({ defaultRoles: [], rules: [], existing: 'update' });
   const info = useApiQuery<ImporterInfo[]>(['kernel', 'importers'], '/kernel/importers', { staleTime: 600_000 });
   const fields = info.data?.find((i) => i.key === IMPORTER)?.fields ?? [];
 
@@ -86,6 +94,7 @@ export function UserImportPage() {
     setBusy(true);
     try {
       await api.put(`/kernel/imports/${job.id}/mapping`, mapping);
+      await api.put(`/kernel/imports/${job.id}/options`, { ...opts, rules: opts.rules.filter((r) => r.value.trim() && r.roles.length) });
       const j = await api.post<ImportJob>(`/kernel/imports/${job.id}/dry-run`);
       setJob(j);
       setErrors(j.counts?.error ? await api.get<RowError[]>(`/kernel/imports/${job.id}/errors`) : []);
@@ -188,12 +197,7 @@ export function UserImportPage() {
             </div>
           )}
 
-          {step === 3 && (
-            <ul className="flex flex-col gap-3 text-[13.5px]">
-              <li className="flex items-start gap-2"><CheckCircle2 className="c-success w-4 h-4 mt-0.5 shrink-0" aria-hidden />{t('uimp.rules.existing')}</li>
-              <li className="flex items-start gap-2"><CheckCircle2 className="c-success w-4 h-4 mt-0.5 shrink-0" aria-hidden />{t('uimp.rules.defaultHint')}</li>
-            </ul>
-          )}
+          {step === 3 && <RulesStep opts={opts} onChange={setOpts} />}
 
           {step === 4 && job?.counts && (
             <div className="flex flex-col gap-4">
@@ -248,5 +252,79 @@ export function UserImportPage() {
         )}
       </Card>
     </Page>
+  );
+}
+
+function RulesStep({ opts, onChange }: { opts: ImportOptions; onChange: (o: ImportOptions) => void }) {
+  const { t } = useTranslation();
+  const L = useBilingual();
+  const roles = useApiQuery<RoleDto[]>(['iam', 'roles'], '/iam/roles', { retry: false });
+  const units = useApiQuery<UnitDto[]>(['iam', 'org-units'], '/iam/org-units', { staleTime: 300_000 });
+  const roleOptions = (roles.data ?? []).map((r) => ({ value: r.key, label: L(r.nameEn, r.nameAr) }));
+  const setRule = (i: number, patch: Partial<Rule>) => onChange({ ...opts, rules: opts.rules.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const firstRole = roleOptions[0]?.value;
+
+  if (roles.isPending) return <ScreenState kind="loading" />;
+  if (roles.error) return (
+    <div className="flex flex-col gap-3">
+      <Callout icon={<ShieldAlert />}>{t('uimp.rules.noRoles')}</Callout>
+      <ExistingField opts={opts} onChange={onChange} />
+    </div>
+  );
+
+  return (
+    <div className="grid lg:grid-cols-3 gap-4" data-testid="uimp-rules">
+      <div className="lg:col-span-2">
+        <h3 className="font-semibold">{t('uimp.rules.title')}</h3>
+        <p className="text-[12.5px] muted mb-3">{t('uimp.rules.titleD')}</p>
+        {opts.rules.length === 0 && <p className="text-[13px] muted p-3 rounded-lg border border-dashed border-[var(--border)]">{t('uimp.rules.none')}</p>}
+        <ul className="flex flex-col gap-2">
+          {opts.rules.map((r, i) => (
+            <li key={i} className="flex items-center gap-2 p-3 rounded-lg border border-[var(--border)] flex-wrap" data-testid="uimp-rule">
+              <span className="tag">{t('uimp.rules.if')}</span>
+              <Select aria-label={t('uimp.rules.field')} className="input-sm w-auto" value={r.field}
+                onChange={(e) => setRule(i, { field: e.target.value as RuleField, value: '' })}
+                options={(['department', 'job_title', 'employment_type'] as const).map((f) => ({ value: f, label: t(`uimp.rules.f.${f}`) }))} />
+              <span className="text-[12.5px] muted">{t('uimp.rules.is')}</span>
+              {r.field === 'department' ? (
+                <Select aria-label={t('uimp.rules.value')} className="input-sm w-auto" value={r.value} onChange={(e) => setRule(i, { value: e.target.value })}
+                  options={[{ value: '', label: '—' }, ...(units.data ?? []).map((u) => ({ value: u.code, label: L(u.en, u.ar) }))]} />
+              ) : r.field === 'employment_type' ? (
+                <Select aria-label={t('uimp.rules.value')} className="input-sm w-auto" value={r.value} onChange={(e) => setRule(i, { value: e.target.value })}
+                  options={[{ value: '', label: '—' }, ...EMPLOYMENT.map((v) => ({ value: v, label: t(`uimp.rules.et.${v}`) }))]} />
+              ) : (
+                <Input aria-label={t('uimp.rules.value')} inputSize="sm" className="w-48" value={r.value} onChange={(e) => setRule(i, { value: e.target.value })} />
+              )}
+              <ArrowRight className="ic muted flip-rtl" aria-hidden />
+              <span className="sr-only">{t('uimp.rules.grant')}</span>
+              <Select aria-label={t('uimp.rules.role')} className="input-sm w-auto" value={r.roles[0] ?? ''} onChange={(e) => setRule(i, { roles: [e.target.value] })} options={roleOptions} />
+              <div className="flex-1" />
+              <IconButton label={t('uimp.rules.remove')} tone="danger" onClick={() => onChange({ ...opts, rules: opts.rules.filter((_, j) => j !== i) })}><Trash2 /></IconButton>
+            </li>
+          ))}
+        </ul>
+        <Button size="sm" variant="secondary" className="mt-3" icon={<Plus />} disabled={!firstRole} data-testid="uimp-add-rule"
+          onClick={() => onChange({ ...opts, rules: [...opts.rules, { field: 'department', value: '', roles: firstRole ? [firstRole] : [] }] })}>{t('uimp.rules.add')}</Button>
+      </div>
+      <div className="card card-b !bg-[var(--surface-2)] flex flex-col gap-4">
+        <Field label={t('uimp.rules.defaultRole')} help={t('uimp.rules.defaultRoleD')}>{(id, describedBy) => (
+          <Select id={id} aria-describedby={describedBy} value={opts.defaultRoles[0] ?? ''} onChange={(e) => onChange({ ...opts, defaultRoles: e.target.value ? [e.target.value] : [] })}
+            options={[{ value: '', label: t('uimp.rules.defaultNone') }, ...roleOptions]} />
+        )}</Field>
+        <ExistingField opts={opts} onChange={onChange} />
+        <p className="help flex items-start gap-2"><CheckCircle2 className="c-success w-4 h-4 mt-0.5 shrink-0" aria-hidden />{t('uimp.rules.defaultHint')}</p>
+        <p className="help flex items-start gap-2"><ShieldAlert className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{t('uimp.rules.sod')}</p>
+      </div>
+    </div>
+  );
+}
+
+function ExistingField({ opts, onChange }: { opts: ImportOptions; onChange: (o: ImportOptions) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Field label={t('uimp.rules.existingLabel')} help={t('uimp.rules.existingD')}>{(id, describedBy) => (
+      <Select id={id} aria-describedby={describedBy} value={opts.existing} onChange={(e) => onChange({ ...opts, existing: e.target.value as ImportOptions['existing'] })}
+        data-testid="uimp-existing" options={[{ value: 'update', label: t('uimp.rules.ex.update') }, { value: 'skip', label: t('uimp.rules.ex.skip') }]} />
+    )}</Field>
   );
 }
