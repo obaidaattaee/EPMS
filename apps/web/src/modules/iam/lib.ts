@@ -44,4 +44,5 @@ export function useApiErrorToast() {
   }, [t]);
 }
 
-export const SCOPE_ORDER = ['all', 'team', 'asg', 'own', 'own_docs', 'aud', 'view', 'cases', 'config_events'] as const;
+/** Broadest first. */
+export const SCOPE_ORDER = ['all', 'team', 'cases', 'config_events', 'view', 'asg', 'aud', 'own_docs', 'own'] as const;
