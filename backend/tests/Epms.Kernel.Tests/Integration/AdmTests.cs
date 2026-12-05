@@ -159,6 +159,17 @@ public sealed class AdmTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task A_metadata_field_label_is_unique_regardless_of_case()
+    {
+        var c = TestB(PolicyAdmin);
+        var first = await c.PostAsJsonAsync("/api/v1/adm/metadata-fields", new { key = "dup_label_a", labelEn = "Duplicate label probe", labelAr = "تجربة", type = "text" });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var second = await c.PostAsJsonAsync("/api/v1/adm/metadata-fields", new { key = "dup_label_b", labelEn = "duplicate LABEL probe ", labelAr = "تجربة ٢", type = "text" });
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Contains("name_taken", await second.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Org_tree_rejects_cycles_and_guards_units_in_use()
     {
         var c = TestB(Admin);
@@ -294,6 +305,28 @@ public sealed class AdmTests(EpmsFixture f)
         Assert.Contains("adm.groups", adminKeys);
         var start = await TestB(PolicyAdmin).PostAsJsonAsync("/api/v1/kernel/imports", new { importerKey = "adm.org_units", fileId = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.Forbidden, start.StatusCode);
+    }
+
+    [Fact]
+    public async Task Import_history_lists_jobs_of_every_permitted_importer_and_hides_the_rest()
+    {
+        var rows = new List<string?[]> { new[] { "Name (English) *", "Name (Arabic) *" }, new[] { "History title", "مسمى السجل" } };
+        var (titlesJob, _) = await DryRunAsync(TestB(Admin), "adm.job_titles", Workbook(rows));
+        var cats = new List<string?[]> { new[] { "Kind (category or tag) *", "Key or tag *" }, new[] { "tag", "history-tag" } };
+        var (taxonomyJob, _) = await DryRunAsync(TestB(PolicyAdmin), "adm.taxonomy", Workbook(cats));
+
+        var admin = await TestB(Admin).GetAsync("/api/v1/kernel/imports");
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+        var adminIds = (await Json(admin)).EnumerateArray().Select(j => j.GetProperty("id").GetString()).ToList();
+        Assert.Contains(titlesJob, adminIds);
+
+        var policy = (await Json(await TestB(PolicyAdmin).GetAsync("/api/v1/kernel/imports"))).EnumerateArray().ToList();
+        Assert.Contains(taxonomyJob, policy.Select(j => j.GetProperty("id").GetString()));
+        Assert.DoesNotContain(titlesJob, policy.Select(j => j.GetProperty("id").GetString()));
+        Assert.All(policy, j => Assert.NotEqual("adm.job_titles", j.GetProperty("importerKey").GetString()));
+
+        var one = await TestB(Admin).GetFromJsonAsync<JsonElement>("/api/v1/kernel/imports?importer=adm.job_titles");
+        Assert.All(one.EnumerateArray(), j => Assert.Equal("adm.job_titles", j.GetProperty("importerKey").GetString()));
     }
 
     [Fact]

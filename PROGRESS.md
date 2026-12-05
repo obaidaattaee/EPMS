@@ -1,6 +1,6 @@
 # EPMS build progress
-Current: M02 · step C · frontend screens (org, doc-types, metadata, reminders, branding, config-history, import center). Backend + tests done (192 green).
-Updated: 2026-12-05
+Current: M03 · step A · start Library & search (read prompts/M03-library-and-search.md). M02 done and tagged M02-done.
+Updated: 2026-12-06
 
 ## Environment
 - Prerequisites: ✅ except free disk (26 GB on C:, 60 GB recommended) — see qa/env-check.txt
@@ -13,7 +13,7 @@ Updated: 2026-12-05
 |---|---|---|---|---|
 | M00 Kernel & shell | done | M00-done | qa/M00/qa-report.md | L1–L4 env limits, O-1, O-2 (minor) |
 | M01 Identity & access | done | M01-done | qa/M01/qa-report.md | D1 (Publish/Approvals demo → M08/M09), D2 realm-wide password policy, D3 invite e-mail → M07 |
-| M02 Organization & configuration | todo | | | |
+| M02 Organization & configuration | done | M02-done | qa/M02/qa-report.md | O1 working-day table owner sign-off, O2 E2E shares the demo tenant (minor) |
 | M03 Library & search | todo | | | |
 | M04 Authoring & templates | todo | | | |
 | M05 Version control | todo | | | |
@@ -68,6 +68,15 @@ Updated: 2026-12-05
 - D-M01-4: one realm for all tenants, so password length/history and lockout are realm-wide (last saved policy wins). Revisit at M19.
 - IdP group claims reach the BFF via an `idp_groups` user attribute + token mapper; realm user profile uses `unmanagedAttributePolicy: ADMIN_EDIT`.
 - `/bff/login?lang=` → Keycloak `ui_locales`; saved language/theme apply once per real sign-in.
+
+- D-M02-1: the demo config history starts at v12/v13 (seeded, named actors), so the demo edit creates v14 and its rollback v15. Every seeded object gets a v1 "Initial configuration" so its first edit can be compared and rolled back.
+- D-M02-2: metadata fields fl1–fl5 (incl. "Regulatory reference" and "Risk rating") are seeded from metadata.html, so demo step 4 opens them instead of creating them. Metadata labels are unique (case-insensitive).
+- D-M02-3: seeded job titles follow the prompt (Accountant, Engineer, …) and don't have to match the free-text titles on seeded users.
+- D-M02-4: approval SLA and other reminder defaults are the reminders.html values; the calendar card opens on next year in December (holidays are planned ahead).
+- D-M02-5: Config history and Import center stay in the Organization menu for `config.org` (+ `users.import` for import), exactly as the mockup; Policy Admins import through Authoring › Import (M04) and the API importers they hold.
+- D-M02-6: rollback restores v(N−1) as a new version; a rollback's summary names the original change only once.
+- D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
+- Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.

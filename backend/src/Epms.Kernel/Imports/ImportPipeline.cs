@@ -203,7 +203,8 @@ internal sealed class ImportPipeline(
         var allowed = importers.Where(i => permissions.Has(i.Permission)).Select(i => i.Key).ToArray();
         if (importerKey is not null) { Importer(importerKey); allowed = [importerKey]; }
         if (allowed.Length == 0) return [];
-        return await QueryJobsAsync("WHERE importer_key = ANY($1) ORDER BY started_at DESC LIMIT 100", ct, allowed);
+        // One array parameter, not one parameter per key (a string[] would bind to params object[] itself).
+        return await QueryJobsAsync("WHERE importer_key = ANY($1) ORDER BY started_at DESC LIMIT 100", ct, (object)allowed);
     }
 
     public async Task<IReadOnlyList<ImportRowErrorDto>> ErrorsAsync(Guid importId, string language, CancellationToken ct)

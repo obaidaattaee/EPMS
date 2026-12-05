@@ -11,14 +11,17 @@ import { SearchPage } from './pages/SearchPage';
 import { ForbiddenPage, NotFoundPage, Page, PlaceholderPage, RouteErrorPage } from './pages/system';
 import { devTools } from './lib/env';
 import { iamPages } from './modules/iam/routes';
+import { admPages } from './modules/adm/routes';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages };
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
   profile: { rule: perm('self.service'), titleKey: 'nav.profile' },
   notifications: { rule: perm('self.service'), titleKey: 'nav.notifications' },
+  // Shown under "Import center" in the sidebar, but it needs the people-import permission itself.
+  'user-import': { rule: perm('users.import'), titleKey: 'uimp.title' },
 };
 
 const Loading = () => <Page><Card><ScreenState kind="loading" /></Card></Page>;
@@ -69,7 +72,7 @@ function ModulePage() {
   const item = itemForPage(page);
   const extra = EXTRA_PAGES[page];
   if (!item && !extra) return <NotFoundPage />;
-  const rule = item?.permission ?? extra!.rule;
+  const rule = extra?.rule ?? item!.permission;
   const Screen = PAGES[page];
   return <Guard rule={rule}>{Screen ? <Suspense fallback={<Loading />}><Screen /></Suspense> : <PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} />}</Guard>;
 }

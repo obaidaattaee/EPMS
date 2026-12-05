@@ -95,6 +95,26 @@ public sealed class ArchitectureTests
         Assert.Empty(offenders);
     }
 
+    /// <summary>SDC-08 (mirrors `.semgrep/sdc-08-day-offsets.yml`): no day offset written as a number in scheduler code.</summary>
+    [Fact]
+    public void No_numeric_day_offsets_in_scheduler_code()
+    {
+        var root = FindRepoRoot();
+        var scheduler = new Regex(@"[\\/](Jobs|Scheduling)[\\/]|(Job|Scheduler[^\\/]*|Reminder[^\\/]*|Escalat[^\\/]*)\.cs$", RegexOptions.Compiled);
+        var literal = new Regex(@"(\.AddDays|\.AddWorkingDays|TimeSpan\.FromDays)\(\s*-?([2-9]|\d{2,})(\.\d+)?\s*\)", RegexOptions.Compiled);
+        var offenders = Directory.EnumerateFiles(Path.Combine(root, "backend", "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && scheduler.IsMatch(p))
+            .SelectMany(p => File.ReadLines(p).Select((line, i) => (p, i, line)))
+            .Where(x => literal.IsMatch(x.line))
+            .Select(x => $"{Path.GetRelativePath(root, x.p)}:{x.i + 1}: {x.line.Trim()}")
+            .ToList();
+        Assert.Empty(offenders);
+        Assert.Matches(literal, "due.AddDays(14)"); // the pattern itself still catches the case it exists for
+        Assert.DoesNotMatch(literal, "d.AddDays(1)");
+        Assert.Matches(scheduler, Path.Combine("src", "Modules", "X", "Jobs", "A.cs"));
+        Assert.Matches(scheduler, Path.Combine("src", "Modules", "X", "ReminderPlanner.cs"));
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

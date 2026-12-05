@@ -122,7 +122,7 @@ public sealed class ConfigHistory(AdmDbContext db, ICurrentUser me, IClock clock
         {
             await restorer.RestoreAsync(v.Area, v.ObjectKey, target.Snapshot, c);
             var row = await RecordAsync(v.Area, v.ObjectKey, target.Snapshot,
-                $"Rolled back to v{target.VersionNo}: {target.SummaryEn}", $"استرجاع الإصدار {target.VersionNo}: {target.SummaryAr}", c, rollbackOf: v.Id);
+                $"Rolled back to v{target.VersionNo}: {RootSummary(target.SummaryEn)}", $"استرجاع الإصدار {target.VersionNo}: {RootSummary(target.SummaryAr)}", c, rollbackOf: v.Id);
             audit.Record("adm.config.rolled_back", "adm.config_version", row.Id.ToString(),
                 new { v.Area, v.ObjectKey, from = v.VersionNo }, new { v.Area, v.ObjectKey, restored = target.VersionNo, created = row.VersionNo });
             return row;
@@ -162,4 +162,8 @@ public sealed class ConfigHistory(AdmDbContext db, ICurrentUser me, IClock clock
     /// <summary>Snapshots another module's configuration change (security from M01, workflow from M08, AI from M22). Not restorable here.</summary>
     internal Task RecordExternalAsync(string area, string objectKey, object snapshot, string summaryEn, string summaryAr, CancellationToken ct) =>
         uow.ExecuteAsync(c => RecordAsync(area, objectKey, snapshot, summaryEn, summaryAr, c, restorable: false), ct);
+
+    /// <summary>A rollback of a rollback names the original change once, not "Rolled back to v5: Rolled back to v3: …".</summary>
+    internal static string RootSummary(string summary) =>
+        System.Text.RegularExpressions.Regex.Replace(summary, @"^(?:(?:Rolled back to v\d+|استرجاع الإصدار \d+): )+", "");
 }

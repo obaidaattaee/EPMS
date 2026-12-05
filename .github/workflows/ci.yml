@@ -111,7 +111,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", GITLEAKS_CONFIG: .gitleaks.toml }
       - name: Semgrep (SAST)
-        run: pipx run semgrep scan --config p/default --config p/csharp --config p/typescript --error --exclude mockup --exclude launch-video
+        run: pipx run semgrep scan --config p/default --config p/csharp --config p/typescript --config .semgrep --error --exclude mockup --exclude launch-video
       - name: Trivy (dependencies, IaC, Dockerfiles)
         uses: aquasecurity/trivy-action@0.28.0
         with: { scan-type: fs, scan-ref: ., severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, skip-dirs: "mockup,launch-video" }

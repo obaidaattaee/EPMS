@@ -1,8 +1,10 @@
 // Strings added for the React shell (not in the mockup). [English, Arabic]
 import iam from './extras-iam.mjs';
+import adm from './extras-adm.mjs';
 
 export default {
   ...iam,
+  ...adm,
   'app.skip': ['Skip to main content', 'انتقل إلى المحتوى الرئيسي'],
   'hdr.themeLight': ['Light', 'فاتح'],
   'hdr.themeDark': ['Dark', 'داكن'],

@@ -1,0 +1,47 @@
+# M02 demo step 8: audit evidence (2026-12-05T18:04:47Z)
+
+## kernel.audit_event: M02 actions in tenant nour (counts by action)
+            action            | count 
+------------------------------+-------
+ adm.branding.changed         |     1
+ adm.calendar.changed         |     1
+ adm.config.rolled_back       |     9
+ adm.config.seeded            |     1
+ adm.demo.seeded              |     1
+ adm.document_type.created    |     1
+ adm.location.created         |     1
+ adm.metadata_field.created   |     2
+ adm.metadata_field.deleted   |     2
+ adm.metadata_field.restored  |     1
+ adm.metadata_field.updated   |     1
+ adm.org_unit.created         |     9
+ adm.org_unit.deleted         |     6
+ adm.org_unit.imported        |     1
+ adm.org_unit.updated         |     6
+ adm.reminder_policy.changed  |     8
+ adm.reminder_policy.restored |     8
+ kernel.import.committed      |     4
+(18 rows)
+
+## Latest 15 M02 events
+ seq |              at               |               actor_id               |            action            |     object_type     |          object          
+-----+-------------------------------+--------------------------------------+------------------------------+---------------------+--------------------------
+ 284 | 2026-12-05 18:04:22.702367+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | adm.config.rolled_back       | adm.config_version  | 01a24760-e72e-781f-ae59-
+ 283 | 2026-12-05 18:04:22.700968+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | adm.reminder_policy.restored | adm.reminder_policy | attestation
+ 281 | 2026-12-05 18:03:21.26159+00  | system:ImportCommitJob               | adm.org_unit.imported        | adm.org_unit        | bulk
+ 280 | 2026-12-05 18:03:21.257857+00 | system:ImportCommitJob               | adm.org_unit.created         | adm.org_unit        | 01a2475f-f729-7d5d-bc86-
+ 279 | 2026-12-05 18:03:21.252388+00 | system:ImportCommitJob               | adm.org_unit.created         | adm.org_unit        | 01a2475f-f724-719d-ac32-
+ 276 | 2026-12-05 18:03:11.020418+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | adm.config.rolled_back       | adm.config_version  | 01a2475f-cf27-76ee-b3ac-
+ 275 | 2026-12-05 18:03:11.014544+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | adm.metadata_field.restored  | adm.metadata_field  | probe_field
+ 274 | 2026-12-05 18:03:07.604007+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.metadata_field.deleted   | adm.metadata_field  | probe_field
+ 273 | 2026-12-05 18:02:58.125797+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.metadata_field.created   | adm.metadata_field  | probe_field
+ 272 | 2026-12-05 18:02:31.139264+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.metadata_field.deleted   | adm.metadata_field  | regulatory_ref
+ 271 | 2026-12-05 18:02:08.83683+00  | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.calendar.changed         | adm.calendar        | calendar
+ 270 | 2026-12-05 18:02:08.211285+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.reminder_policy.changed  | adm.reminder_policy | attestation
+ 269 | 2026-12-05 18:01:33.138431+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.metadata_field.created   | adm.metadata_field  | regulatory_ref
+ 268 | 2026-12-05 18:00:48.403072+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.document_type.created    | adm.document_type   | SOP
+ 267 | 2026-12-05 18:00:48.387875+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | adm.metadata_field.updated   | adm.metadata_field  | applies_from
+(15 rows)
+
+## GET /api/v1/kernel/audit/verify (as auditor u07)
+{"ok":true,"checked":284,"firstBrokenSeq":null}

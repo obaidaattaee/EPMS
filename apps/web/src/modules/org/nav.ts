@@ -8,7 +8,7 @@ export const orgNav: NavGroup = {
     { id: 'onboarding', icon: Rocket, labelKey: 'nav.onboarding', permission: org },
     { id: 'org', icon: Building2, labelKey: 'nav.org', permission: org },
     { id: 'users', icon: Users, labelKey: 'nav.users', permission: perm('users.manage') },
-    { id: 'import-center', icon: Upload, labelKey: 'nav.import-center', permission: perm('users.import'), also: ['user-import'] },
+    { id: 'import-center', icon: Upload, labelKey: 'nav.import-center', permission: anyOf(perm('users.import'), org), also: ['user-import'] },
     { id: 'roles', icon: KeyRound, labelKey: 'nav.roles', permission: perm('roles.manage') },
     { id: 'security', icon: ShieldCheck, labelKey: 'nav.security', permission: perm('security.manage') },
     { id: 'domains', icon: Globe, labelKey: 'nav.domains', permission: org },

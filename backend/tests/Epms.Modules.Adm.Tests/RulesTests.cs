@@ -270,3 +270,14 @@ public sealed class OrgTreeAndLogoTests
         Assert.False(LogoSniffer.Matches(png, "image/jpeg"));
     }
 }
+
+public sealed class RollbackSummaryTests
+{
+    [Theory]
+    [InlineData("Reminder rules updated (attestation)", "Reminder rules updated (attestation)")]
+    [InlineData("Rolled back to v13: Reminder rules updated (attestation)", "Reminder rules updated (attestation)")]
+    [InlineData("Rolled back to v25: Rolled back to v23: Branding updated", "Branding updated")]
+    [InlineData("استرجاع الإصدار 15: استرجاع الإصدار 13: تحديث قواعد التذكير", "تحديث قواعد التذكير")]
+    public void A_rollback_of_a_rollback_names_the_original_change_once(string summary, string expected) =>
+        Assert.Equal(expected, ConfigHistory.RootSummary(summary));
+}

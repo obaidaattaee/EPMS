@@ -264,6 +264,10 @@ public sealed partial class DocSetupHandlers(
                 if (row.Type != req.Type && (await UsageAsync(c)).DocumentsByMetadataField.GetValueOrDefault(row.Key) > 0)
                     throw new EpmsProblemException(409, "type_change_in_use");
             }
+            // Two fields with the same label would be indistinguishable on the document form.
+            var label = req.LabelEn.Trim().ToLower();
+            var self = row.Id;
+            if (await db.MetadataFields.AnyAsync(f => f.LabelEn.ToLower() == label && f.Id != self, c)) throw new EpmsProblemException(409, "name_taken");
             var before = created ? null : FieldSnap(row);
             row.LabelEn = req.LabelEn.Trim(); row.LabelAr = req.LabelAr.Trim(); row.HelpEn = Check.Trim(req.HelpEn); row.HelpAr = Check.Trim(req.HelpAr);
             row.Type = req.Type; row.Options = JsonSerializer.Serialize(options, ConfigHistory.Json); row.Required = req.Required;

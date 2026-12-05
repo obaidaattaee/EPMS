@@ -1,0 +1,25 @@
+# SDC-08: every default duration comes from IReminderPolicy or ITenantCalendar, never a number in scheduler code.
+# Stepping one day at a time (±1, 0) is calendar arithmetic and allowed. The architecture test
+# `No_numeric_day_offsets_in_scheduler_code` enforces the same rule locally without Semgrep.
+rules:
+  - id: epms-sdc08-numeric-day-offset
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      Day offset written as a number in scheduler code (SDC-08). Read it from IReminderPolicy or ITenantCalendar instead.
+    paths:
+      include:
+        - "backend/src/**/Jobs/**"
+        - "backend/src/**/Scheduling/**"
+        - "backend/src/**/*Job.cs"
+        - "backend/src/**/*Scheduler*.cs"
+        - "backend/src/**/*Reminder*.cs"
+        - "backend/src/**/*Escalat*.cs"
+    patterns:
+      - pattern-either:
+          - pattern: $X.AddDays($N)
+          - pattern: $X.AddWorkingDays($N)
+          - pattern: TimeSpan.FromDays($N)
+      - metavariable-regex:
+          metavariable: $N
+          regex: ^-?([2-9]|\d{2,})(\.\d+)?$
