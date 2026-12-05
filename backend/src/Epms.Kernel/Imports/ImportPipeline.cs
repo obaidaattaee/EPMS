@@ -15,7 +15,8 @@ namespace Epms.Kernel.Imports;
 public sealed record ImporterInfo(string Key, string LabelEn, string LabelAr, IReadOnlyList<ImportField> Fields);
 public sealed record ImportCounts(int Create, int Update, int Unchanged, int Error);
 public sealed record ImportJobDto(Guid Id, string ImporterKey, string Status, Guid? FileId, Dictionary<string, string?>? Mapping,
-    ImportCounts? Counts, int CommittedRows, Guid? ErrorFileId, string? StartedBy, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt);
+    ImportCounts? Counts, int CommittedRows, Guid? ErrorFileId, string? StartedBy, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt,
+    IReadOnlyList<string> Columns);
 public sealed record ImportRowErrorDto(int RowNo, string? Column, string Code, string Message);
 
 [IntegrationEvent("Kernel.ImportCompleted")]
@@ -84,8 +85,8 @@ internal sealed class ImportPipeline(
         await uow.ExecuteAsync(async c =>
         {
             await using var cmd = new NpgsqlCommand("""
-                INSERT INTO kernel.import_job (id, tenant_id, importer_key, source, file_id, mapping, status, language, started_by)
-                VALUES ($1,$2,$3,'file',$4,$5::jsonb,'uploaded',$6,$7)
+                INSERT INTO kernel.import_job (id, tenant_id, importer_key, source, file_id, mapping, status, language, started_by, columns)
+                VALUES ($1,$2,$3,'file',$4,$5::jsonb,'uploaded',$6,$7,$8)
                 """, session.Connection, session.Transaction);
             cmd.Parameters.Add(new NpgsqlParameter { Value = id });
             cmd.Parameters.Add(new NpgsqlParameter { Value = tenant.TenantId });
@@ -94,6 +95,7 @@ internal sealed class ImportPipeline(
             cmd.Parameters.Add(new NpgsqlParameter { Value = JsonSerializer.Serialize(mapping, Json), NpgsqlDbType = NpgsqlDbType.Text });
             cmd.Parameters.Add(new NpgsqlParameter { Value = language == "ar" ? "ar" : "en" });
             cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)user.UserId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
+            cmd.Parameters.Add(new NpgsqlParameter { Value = header.Where(h => !string.IsNullOrWhiteSpace(h)).ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text });
             await cmd.ExecuteNonQueryAsync(c);
         }, ct);
         return await GetAsync(id, ct);
@@ -130,6 +132,7 @@ internal sealed class ImportPipeline(
         if (job.Status is not ("uploaded" or "validated" or "dry_run_done")) throw new ConflictException("import_invalid_state");
 
         var (valid, errors) = await ValidateAllAsync(imp, job, ct);
+        if (imp is IImportAuthorizer authorizer) await authorizer.AuthorizeAsync(valid, ct);
         var outcomes = await imp.ClassifyAsync(valid, ct);
         var counts = new ImportCounts(
             outcomes.Values.Count(o => o == RowOutcome.Create), outcomes.Values.Count(o => o == RowOutcome.Update),
@@ -155,6 +158,7 @@ internal sealed class ImportPipeline(
         Importer(job.ImporterKey);
         if (job.Status == "committing" || job.Status == "done") return job; // idempotent
         if (job.Status != "dry_run_done") throw new ConflictException("import_invalid_state");
+        if (Importer(job.ImporterKey) is IImportAuthorizer authorizer) await authorizer.AuthorizeAsync((await ValidateAllAsync(Importer(job.ImporterKey), job, ct)).Valid, ct);
         await UpdateAsync(importId, "UPDATE kernel.import_job SET status = 'committing' WHERE id = $1 AND status = 'dry_run_done'", ct);
         jobs.EnqueueForTenant<ImportCommitJob>(tenant.TenantId, $"import-commit:{importId}", new ImportCommitJob.Args(importId));
         return await GetAsync(importId, ct);
@@ -318,7 +322,7 @@ internal sealed class ImportPipeline(
         var conn = await session.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand($"""
             SELECT id, importer_key, status, file_id, mapping::text, counts::text, committed_rows, error_file_id,
-                   started_by, started_at, finished_at
+                   started_by, started_at, finished_at, columns
             FROM kernel.import_job {where}
             """, conn, session.Transaction);
         foreach (var a in args) cmd.Parameters.Add(new NpgsqlParameter { Value = a });
@@ -329,7 +333,7 @@ internal sealed class ImportPipeline(
                 r.IsDBNull(4) ? null : JsonSerializer.Deserialize<Dictionary<string, string?>>(r.GetString(4), Json),
                 r.IsDBNull(5) ? null : JsonSerializer.Deserialize<ImportCounts>(r.GetString(5), Json),
                 r.GetInt32(6), r.IsDBNull(7) ? null : r.GetGuid(7), r.IsDBNull(8) ? null : r.GetString(8),
-                r.GetFieldValue<DateTimeOffset>(9), r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10)));
+                r.GetFieldValue<DateTimeOffset>(9), r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10), r.GetFieldValue<string[]>(11)));
         return list;
     }
 

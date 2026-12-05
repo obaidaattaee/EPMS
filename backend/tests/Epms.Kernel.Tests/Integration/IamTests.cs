@@ -171,4 +171,39 @@ public sealed class IamTests(EpmsFixture f)
         var res = await f.Client(user: "u09").GetAsync("/api/v1/kernel/importers/iam.users/template");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
     }
+
+    private async Task<string> StartUserImportAsync(HttpClient c, string csv)
+    {
+        var fileId = await FilePipelineTests.UploadAsync(f, c, "users.csv", System.Text.Encoding.UTF8.GetBytes(csv), "text/csv");
+        var job = await (await c.PostAsJsonAsync("/api/v1/kernel/imports", new { importerKey = "iam.users", fileId }))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains(job.GetProperty("columns").EnumerateArray(), x => x.GetString() == "email");
+        return job.GetProperty("id").GetString()!;
+    }
+
+    [Fact]
+    public async Task User_import_commits_in_the_background_with_roles_checked_against_the_importer()
+    {
+        var admin = f.Client(user: "u09");
+        var id = await StartUserImportAsync(admin,
+            "email,name_en,org_unit_code,roles\nimp.bg1@nour.example,Imported One,FIN,approver\nimp.bg2@nour.example,Imported Two,HR,\nbad,Bad,FIN,\n");
+        var dry = await (await admin.PostAsync($"/api/v1/kernel/imports/{id}/dry-run", null)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, dry.GetProperty("counts").GetProperty("create").GetInt32());
+        Assert.Equal(1, dry.GetProperty("counts").GetProperty("error").GetInt32());
+
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/v1/kernel/imports/{id}/commit", null)).StatusCode);
+        await f.DrainJobsAsync(); // runs as the worker would: no user in the scope
+        var done = await admin.GetFromJsonAsync<JsonElement>($"/api/v1/kernel/imports/{id}");
+        Assert.Equal("done", done.GetProperty("status").GetString());
+        var u = await UserByHandle(admin, "imp.bg1@nour.example");
+        Assert.Contains(u.GetProperty("roles").EnumerateArray(), r => r.GetProperty("key").GetString() == "approver");
+
+        // Someone who may import users but can't grant a role they don't cover is stopped at the dry run.
+        var limited = f.Client(user: "u01");
+        limited.DefaultRequestHeaders.Add("X-Dev-Permissions", "users.import");
+        var id2 = await StartUserImportAsync(limited, "email,name_en,org_unit_code,roles\nimp.bg3@nour.example,Imported Three,FIN,tenant_admin\n");
+        var refused = await limited.PostAsync($"/api/v1/kernel/imports/{id2}/dry-run", null);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("role_not_grantable", await Code(refused));
+    }
 }

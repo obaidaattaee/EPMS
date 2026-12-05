@@ -9,13 +9,13 @@ import { Sidebar } from './Sidebar';
 import { ModalHost } from './modals';
 import { itemForPage, visibleNav } from './nav';
 
-const SYSTEM_TITLES: Record<string, string> = { '403': 'state.noaccess.t', search: 'nav.search', profile: 'nav.profile', notifications: 'nav.notifications' };
+const SYSTEM_TITLES: Record<string, string> = { 'user-import': 'uimp.title', '403': 'state.noaccess.t', search: 'nav.search', profile: 'nav.profile', notifications: 'nav.notifications' };
 
 export function usePageTitleKey(): string {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [, first = '', second = ''] = path.split('/');
   if (first === 'dev') return second === 'sample' ? 'sample.title' : 'dk.title';
-  return itemForPage(first)?.labelKey ?? SYSTEM_TITLES[first] ?? 'state.notfound.t';
+  return (first === 'user-import' ? undefined : itemForPage(first)?.labelKey) ?? SYSTEM_TITLES[first] ?? 'state.notfound.t';
 }
 
 /** Pages without the app chrome (sign-in): direction, toasts and the title only. */

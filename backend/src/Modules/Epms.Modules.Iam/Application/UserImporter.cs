@@ -11,7 +11,7 @@ namespace Epms.Modules.Iam.Application;
 
 /// <summary>Bulk users importer (M01-US-05, SDC-24). Upserts by email; the kernel handles files, dry run and chunks.</summary>
 public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning, IAuditWriter audit, IPermissionService permissions,
-    ICurrentUser me, IamCache cache, TemplateData templates) : IImporter
+    ICurrentUser me, IamCache cache, TemplateData templates) : IImporter, IImportAuthorizer
 {
 
     public string Key => "iam.users";
@@ -71,8 +71,8 @@ public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning
 
     public async Task<ImportApplyResult> ApplyAsync(IReadOnlyList<ImportRow> chunk, CancellationToken ct)
     {
-        var keys = chunk.SelectMany(r => (r.Get("roles") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Distinct().ToList();
-        if (keys.Count > 0) await GuardRolesAsync(keys, ct);
+        var keys = RoleKeys(chunk);
+        if (keys.Count > 0) await LoadRolesAsync(keys, ct); // unknown roles; who may grant them was checked at dry run and commit
         int created = 0, updated = 0, unchanged = 0;
         // Managers first, so a report's manager_email resolves within the same chunk.
         var ordered = chunk.OrderBy(r => chunk.Any(o => o.Get("manager_email")?.Equals(r.Get("email"), StringComparison.OrdinalIgnoreCase) == true) ? 0 : 1);
@@ -90,13 +90,25 @@ public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning
         return new ImportApplyResult(created, updated, unchanged);
     }
 
-    private async Task GuardRolesAsync(IReadOnlyList<string> keys, CancellationToken ct)
+    /// <summary>Runs in the importing user's request (dry run, commit): they may only grant roles they could assign by hand.</summary>
+    public async Task AuthorizeAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct)
+    {
+        var keys = RoleKeys(rows);
+        if (keys.Count == 0) return;
+        var roles = await LoadRolesAsync(keys, ct);
+        if (permissions.Has(IamPermissions.RolesManage)) return;
+        if (roles.Any(r => !PermissionMath.Covers(me.Permissions, r.Permissions.ToDictionary(p => p.PermissionKey, p => p.Scope))))
+            throw new EpmsProblemException(403, "role_not_grantable");
+    }
+
+    private static List<string> RoleKeys(IEnumerable<ImportRow> rows) =>
+        rows.SelectMany(r => (r.Get("roles") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Distinct().ToList();
+
+    private async Task<List<Domain.Role>> LoadRolesAsync(IReadOnlyList<string> keys, CancellationToken ct)
     {
         var roles = await db.Roles.AsNoTracking().Include(r => r.Permissions).Where(r => keys.Contains(r.Key)).ToListAsync(ct);
         var unknown = keys.Except(roles.Select(r => r.Key)).ToList();
         if (unknown.Count > 0) throw new ValidationFailedException(new Dictionary<string, string[]> { ["roles"] = [.. unknown] });
-        if (permissions.Has(IamPermissions.RolesManage)) return;
-        if (roles.Any(r => !PermissionMath.Covers(me.Permissions, r.Permissions.ToDictionary(p => p.PermissionKey, p => p.Scope))))
-            throw new EpmsProblemException(403, "role_not_grantable");
+        return roles;
     }
 }

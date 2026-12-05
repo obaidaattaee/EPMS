@@ -26,6 +26,15 @@ public enum RowOutcome { Create, Update, Unchanged }
 public sealed record ImportApplyResult(int Created, int Updated, int Unchanged);
 
 /// <summary>
+/// Optional importer hook for checks that depend on who runs the import (e.g. may this user grant these roles?).
+/// Called in the user's request at dry run and again at commit; the background commit job runs as the system and skips it.
+/// </summary>
+public interface IImportAuthorizer
+{
+    Task AuthorizeAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct);
+}
+
+/// <summary>
 /// Extension point every data-owning module implements (SDC-24). The kernel handles files, mapping,
 /// type checks, dry run, chunking, resume, error files and history.
 /// </summary>

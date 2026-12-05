@@ -166,6 +166,7 @@ public sealed class ImportPipelineTests(EpmsFixture f)
             .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
         var id = job.GetProperty("id").GetString();
         Assert.Equal("code", job.GetProperty("mapping").GetProperty("code").GetString()!.ToLowerInvariant().Replace(" *", ""));
+        Assert.Contains(job.GetProperty("columns").EnumerateArray(), col => col.GetString()!.ToLowerInvariant().StartsWith("code"));
 
         var dry = await (await c.PostAsync($"/api/v1/kernel/imports/{id}/dry-run", null)).Content.ReadFromJsonAsync<JsonElement>();
         var counts = dry.GetProperty("counts");
