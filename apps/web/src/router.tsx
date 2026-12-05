@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react';
-import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useParams } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router';
 import { perm, type Rule } from '@epms/permissions';
 import { Card, ScreenState } from '@epms/ui';
-import { AppShell } from './shell/AppShell';
+import { AppShell, BareShell } from './shell/AppShell';
+import { LoginPage, type LoginSearch } from './modules/iam/pages/LoginPage';
 import { itemForPage } from './shell/nav';
 import { useSession } from './lib/session';
 import { TasksPage } from './pages/TasksPage';
@@ -24,9 +25,15 @@ function Guard({ rule, children }: { rule: Rule; children: React.ReactNode }) {
   return can(rule) ? <>{children}</> : <ForbiddenPage />;
 }
 
+/** The sign-in page has no sidebar or header. */
+function RootLayout() {
+  const bare = useRouterState({ select: (st) => st.location.pathname.startsWith('/login') });
+  return bare ? <BareShell><Outlet /></BareShell> : <AppShell><Outlet /></AppShell>;
+}
+
 const rootRoute = createRootRoute({
   validateSearch: (s: Record<string, unknown>): { modal?: string } => (typeof s.modal === 'string' ? { modal: s.modal } : {}),
-  component: () => <AppShell><Outlet /></AppShell>,
+  component: RootLayout,
   notFoundComponent: NotFoundPage,
   errorComponent: RouteErrorPage,
 });
@@ -37,6 +44,17 @@ const searchRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/search',
   validateSearch: (s: Record<string, unknown>): { q?: string; modal?: string } => ({ ...(typeof s.q === 'string' ? { q: s.q } : {}), ...(typeof s.modal === 'string' ? { modal: s.modal } : {}) }),
   component: () => <Guard rule={perm('doc.view_published')}><SearchPage /></Guard>,
+});
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/login',
+  validateSearch: (s: Record<string, unknown>): LoginSearch => {
+    const out: LoginSearch = {};
+    if (typeof s.error === 'string') out.error = s.error;
+    if (typeof s.returnUrl === 'string') out.returnUrl = s.returnUrl;
+    if (s.signedOut !== undefined) out.signedOut = 1;
+    return out;
+  },
+  component: LoginPage,
 });
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
@@ -63,7 +81,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, tasksRoute, searchRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

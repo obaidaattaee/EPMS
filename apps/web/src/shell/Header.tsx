@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Bell, Check, LogOut, Menu, Monitor, Moon, Search, Sparkles, Sun, User } from 'lucide-react';
+import { Bell, Check, KeyRound, LogOut, Menu, Monitor, Moon, Search, Sparkles, Sun, User } from 'lucide-react';
 import { applyLang, useTranslation } from '@epms/i18n';
 import { devIdentities, perm } from '@epms/permissions';
 import { Avatar, Button, DropdownMenu, IconButton, Popover, cn } from '@epms/ui';
-import { useDisplayName, useRoleNames, useSession } from '../lib/session';
+import { REAL_SIGN_IN, useDisplayName, useRoleNames, useSession } from '../lib/session';
 import type { ThemePref } from '../lib/theme';
 import { devTools } from '../lib/env';
 
@@ -18,7 +18,7 @@ export interface HeaderProps {
 export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { me, can, flags, devUser, setDevUser } = useSession();
+  const { me, can, flags, devUser, setDevUser, signOut } = useSession();
   const [q, setQ] = useState('');
   const ar = i18n.language === 'ar';
   const name = useDisplayName();
@@ -69,7 +69,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
         sections={[
           ...(isDev ? [{
             label: t('hdr.devIdentity'),
-            items: devIdentities.map((d) => ({
+            items: [...devIdentities.map((d) => ({
               id: d.id,
               checked: d.id === devUser,
               icon: d.id === devUser ? <Check /> : <span />,
@@ -80,11 +80,17 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
                 </span>
               ),
               onSelect: () => setDevUser(d.id),
-            })),
+            })), {
+              id: 'real-sign-in',
+              checked: devUser === REAL_SIGN_IN,
+              icon: devUser === REAL_SIGN_IN ? <Check /> : <KeyRound />,
+              label: <span data-identity="real">{t('hdr.devRealSignIn')}</span>,
+              onSelect: () => setDevUser(REAL_SIGN_IN),
+            }],
           }] : []),
           { items: [
             { id: 'profile', label: t('hdr.profile'), icon: <User />, onSelect: () => void navigate({ to: '/$page', params: { page: 'profile' } }) },
-            { id: 'signout', label: t('hdr.signout'), icon: <LogOut className="flip-rtl" />, danger: true, onSelect: () => setDevUser('u01') },
+            { id: 'signout', label: t('hdr.signout'), icon: <LogOut className="flip-rtl" />, danger: true, onSelect: () => void signOut() },
           ] },
         ]}
       />

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { configureApi, useApiQuery, type ApiError, type MeDto } from '@epms/api-client';
+import { api, configureApi, useApiQuery, type ApiError, type MeDto } from '@epms/api-client';
 import { evaluate, type PermissionSet, type Rule } from '@epms/permissions';
 import { i18n, useTranslation } from '@epms/i18n';
 import { devTools } from './env';
@@ -10,8 +10,22 @@ const PERMS_KEY = 'epms.devPerms';
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* storage blocked */ } };
 
-/** Dev builds sign in with a seed persona (X-Dev-User). M01 replaces this with OIDC. */
+/** Dev builds start as a seed persona (X-Dev-User). An empty selection means the real Keycloak sign-in (cookie session). */
 export const DEFAULT_DEV_USER = 'u01';
+export const REAL_SIGN_IN = '';
+
+/** Codes from a 401 on /me that the sign-in page explains. */
+const SESSION_END_CODES = new Set(['session_expired', 'signed_out_elsewhere', 'account_inactive']);
+const onLoginPage = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/login');
+
+/** Where a signed-out visitor goes: the sign-in page, keeping the page they asked for. */
+export function loginRedirectUrl(code: string | undefined, here: string): string {
+  const p = new URLSearchParams();
+  if (code && SESSION_END_CODES.has(code)) p.set('error', code);
+  if (here && here !== '/' && !here.startsWith('/login')) p.set('returnUrl', here);
+  const qs = p.toString();
+  return `/login${qs ? `?${qs}` : ''}`;
+}
 
 export interface Session {
   me: MeDto | undefined;
@@ -23,6 +37,7 @@ export interface Session {
   devUser: string;
   devExtraPermissions: string[];
   setDevUser: (id: string, extraPermissions?: string[]) => void;
+  signOut: () => Promise<void>;
   refetch: () => void;
 }
 
@@ -30,19 +45,26 @@ const Ctx = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const [devUser, setUser] = useState(() => read(USER_KEY) ?? DEFAULT_DEV_USER);
+  const [devUser, setUser] = useState(() => (devTools ? read(USER_KEY) ?? DEFAULT_DEV_USER : REAL_SIGN_IN));
   const [devExtra, setExtra] = useState<string[]>(() => (read(PERMS_KEY) ?? '').split(',').filter(Boolean));
 
   // Configure synchronously so the first /me request already carries the identity.
   const meRef = useRef<MeDto | undefined>(undefined);
   configureApi({
     language: () => i18n.language || 'en',
-    devIdentity: () => (devTools ? { user: devUser, extraPermissions: devExtra } : null),
+    devIdentity: () => (devTools && devUser ? { user: devUser, extraPermissions: devExtra } : null),
     csrfToken: () => meRef.current?.csrfToken ?? null,
   });
 
-  const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1 });
+  const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1, enabled: !onLoginPage() });
   meRef.current = q.data;
+
+  // No session (or it ended): go to the sign-in page. Dev identities never hit this; a 401 for them is a real error.
+  const unauthenticated = q.error?.status === 401 && !(devTools && devUser);
+  useEffect(() => {
+    if (!unauthenticated || onLoginPage()) return;
+    window.location.assign(loginRedirectUrl(q.error?.code, window.location.pathname + window.location.search));
+  }, [unauthenticated, q.error]);
   const permissions = useMemo<PermissionSet>(() => q.data?.permissions ?? {}, [q.data]);
   const flags = useMemo(() => q.data?.flags ?? {}, [q.data]);
   const can = useCallback((rule: Rule) => evaluate(permissions, rule), [permissions]);
@@ -54,12 +76,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setExtra(extra);
   }, []);
 
+  const signOut = useCallback(async () => {
+    let target = '/login?signedOut=1';
+    try {
+      const r = await api.post<{ logoutUrl: string }>('/bff/logout');
+      if (r?.logoutUrl) target = r.logoutUrl;
+    } catch { /* already signed out */ }
+    if (devTools) write(USER_KEY, REAL_SIGN_IN);
+    qc.clear();
+    window.location.assign(target);
+  }, [qc]);
+
   // Identity change: everything cached belongs to the previous user.
   useEffect(() => { void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'me' }); }, [devUser, devExtra, qc]);
 
   const value: Session = {
-    me: q.data, loading: q.isPending, error: q.error, permissions, flags, can,
-    devUser, devExtraPermissions: devExtra, setDevUser, refetch: () => void q.refetch(),
+    me: q.data, loading: q.isPending || unauthenticated, error: unauthenticated ? null : q.error, permissions, flags, can,
+    devUser, devExtraPermissions: devExtra, setDevUser, signOut, refetch: () => void q.refetch(),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -18,6 +18,19 @@ export function usePageTitleKey(): string {
   return itemForPage(first)?.labelKey ?? SYSTEM_TITLES[first] ?? 'state.notfound.t';
 }
 
+/** Pages without the app chrome (sign-in): direction, toasts and the title only. */
+export function BareShell({ children }: { children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const dir = i18n.language === 'ar' ? 'rtl' : 'ltr';
+  if (typeof document !== 'undefined') document.title = `${t('login.title')} · ${t('app.name')}`;
+  return (
+    <DirectionProvider dir={dir}>
+      {children}
+      <Toaster dir={dir} />
+    </DirectionProvider>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();

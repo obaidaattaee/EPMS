@@ -72,7 +72,7 @@ export function headersFor(opts: RequestOptions = {}): Record<string, string> {
 }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResponse<T>> {
-  const url = /^(https?:)?\/\/|^\/api\//.test(path) ? path : `${config.baseUrl}${path}`;
+  const url = /^(https?:)?\/\/|^\/(api|bff)\//.test(path) ? path : `${config.baseUrl}${path}`;
   const res = await fetch(url, {
     method: opts.method ?? 'GET',
     headers: headersFor(opts),
@@ -103,7 +103,9 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal }).then((r) => r.data),
   post: <T>(path: string, body?: unknown, idempotencyKey?: string) => request<T>(path, { method: 'POST', body, idempotencyKey }).then((r) => r.data),
-  put: <T>(path: string, body: unknown, ifMatch: string) => request<T>(path, { method: 'PUT', body, ifMatch }),
+  put: <T>(path: string, body: unknown, ifMatch?: string) => request<T>(path, { method: 'PUT', body, ifMatch }),
+  patch: <T>(path: string, body: unknown, ifMatch?: string) => request<T>(path, { method: 'PATCH', body, ifMatch }).then((r) => r.data),
+  delete: <T = void>(path: string) => request<T>(path, { method: 'DELETE' }).then((r) => r.data),
 };
 
-export interface Page<T> { items: T[]; nextCursor: string | null }
+export interface Page<T> { items: T[]; nextCursor: string | null; total?: number }
