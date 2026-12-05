@@ -1,6 +1,6 @@
 # EPMS build progress
-Current: M01 · step D · frontend screens: login, users + import wizard, roles matrix, security, profile (qa/M01/plan.md). Steps A–C done.
-Updated: 2026-12-04
+Current: M02 · step A · read prompts/M02-organization-and-configuration.md and plan. M01 done (tag M01-done).
+Updated: 2026-12-05
 
 ## Environment
 - Prerequisites: ✅ except free disk (26 GB on C:, 60 GB recommended) — see qa/env-check.txt
@@ -12,7 +12,7 @@ Updated: 2026-12-04
 | Module | Status | Tag | QA report | Open issues |
 |---|---|---|---|---|
 | M00 Kernel & shell | done | M00-done | qa/M00/qa-report.md | L1–L4 env limits, O-1, O-2 (minor) |
-| M01 Identity & access | in-progress | M01-done | qa/M01/qa-report.md | – |
+| M01 Identity & access | done | M01-done | qa/M01/qa-report.md | D1 (Publish/Approvals demo → M08/M09), D2 realm-wide password policy, D3 invite e-mail → M07 |
 | M02 Organization & configuration | todo | | | |
 | M03 Library & search | todo | | | |
 | M04 Authoring & templates | todo | | | |
@@ -61,6 +61,13 @@ Updated: 2026-12-04
 - Keycloak runs with `KC_HOSTNAME=http://localhost:8081` + dynamic back channel, so the issuer is the same for browser and API.
 - Saving an IP allow-list that excludes the caller's own IP is refused (`422 ip_lockout`).
 - Helm refuses to render with `devAuth: true`, and CI greps every values file.
+- Imports: an `IImportAuthorizer` per importer; per-job options (`PUT /kernel/imports/{id}/options`, scoped `ImportContext`) carry importer settings such as user-import assignment rules (department / job title / employment type → roles, default roles, existing users update|skip).
+- Roles granted by import or invite get the narrowest default scope.
+- Keycloak admin sync (`epms-admin` service account) runs inside the saving transaction: a Keycloak refusal returns 502 `identity_provider_unavailable` and rolls the change back.
+- TOTP enrolment is never a realm default; turning on MFA for local accounts puts CONFIGURE_TOTP only on the tenant's local users without OTP (SSO users keep their IdP's MFA).
+- D-M01-4: one realm for all tenants, so password length/history and lockout are realm-wide (last saved policy wins). Revisit at M19.
+- IdP group claims reach the BFF via an `idp_groups` user attribute + token mapper; realm user profile uses `unmanagedAttributePolicy: ADMIN_EDIT`.
+- `/bff/login?lang=` → Keycloak `ui_locales`; saved language/theme apply once per real sign-in.
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.

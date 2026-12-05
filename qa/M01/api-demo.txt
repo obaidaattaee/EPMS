@@ -1,0 +1,39 @@
+# M01 demo step 9 — audit evidence (2026-12-05T07:11:18Z)
+
+## kernel.audit_event: M01 actions in tenant nour (counts by action)
+           action            | count 
+-----------------------------+-------
+ auth.login                  |     7
+ auth.logout                 |     6
+ iam.role.created            |     5
+ iam.role.seeded             |    10
+ iam.role.updated            |     2
+ iam.security_policy.changed |     8
+ iam.sod_policy.changed      |     2
+ iam.user.imported           |     3
+ iam.user.invited            |     6
+ iam.user.preferences        |    10
+ iam.user.provisioned        |     7
+ iam.user.seeded             |     1
+ iam.user.updated            |    15
+(13 rows)
+
+## Latest 12 M01 events
+ seq |              at               |               actor_id               |           action            |     object_type     |    object    
+-----+-------------------------------+--------------------------------------+-----------------------------+---------------------+--------------
+ 144 | 2026-12-05 07:10:46.947792+00 | system:ImportCommitJob               | iam.user.imported           | iam.user            | bulk
+ 143 | 2026-12-05 07:10:46.943173+00 | system:ImportCommitJob               | iam.user.provisioned        | iam.user            | 01a2450a-849
+ 142 | 2026-12-05 07:10:46.936883+00 | system:ImportCommitJob               | iam.user.provisioned        | iam.user            | 01a2450a-849
+ 141 | 2026-12-05 07:10:46.926803+00 | system:ImportCommitJob               | iam.user.provisioned        | iam.user            | 01a2450a-848
+ 133 | 2026-12-05 07:07:24.532503+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | iam.user.preferences        | iam.user            | 01a2419a-f2b
+ 132 | 2026-12-05 07:07:24.302337+00 | 01a2419a-f2b9-741f-bd7c-d2389ded0349 | iam.user.preferences        | iam.user            | 01a2419a-f2b
+ 131 | 2026-12-05 07:07:23.333137+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | iam.security_policy.changed | iam.security_policy | security
+ 130 | 2026-12-05 07:07:23.232226+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | iam.security_policy.changed | iam.security_policy | security
+ 129 | 2026-12-05 07:07:22.18733+00  | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | iam.role.created            | iam.role            | 01a24507-64c
+ 128 | 2026-12-05 07:07:20.770984+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | iam.user.updated            | iam.user            | 01a24507-5b9
+ 127 | 2026-12-05 07:07:20.615327+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | iam.user.updated            | iam.user            | 01a24507-5b9
+ 126 | 2026-12-05 07:07:20.439329+00 | 01a2419a-f2b9-7d46-94bb-d123b204bd85 | iam.user.updated            | iam.user            | 01a24507-5b9
+(12 rows)
+
+## GET /api/v1/kernel/audit/verify (as auditor u07)
+{"ok":true,"checked":145,"firstBrokenSeq":null}
