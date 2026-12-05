@@ -25,6 +25,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 - { name: Epms__KeycloakUrl, value: {{ .Values.external.keycloak.url | quote }} }
 - { name: Epms__Oidc__Authority, value: {{ .Values.external.oidc.authority | quote }} }
 - { name: Epms__Oidc__ClientId, value: {{ .Values.external.oidc.clientId | quote }} }
+- { name: Epms__KeycloakAdmin__Url, value: {{ .Values.external.keycloak.url | quote }} }
 - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.external.otlp.endpoint | quote }} }
 - { name: ConnectionStrings__Valkey, value: {{ .Values.external.valkey.host | quote }} }
 {{- $pg := .Values.external.postgres }}
@@ -45,6 +46,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   valueFrom: { secretKeyRef: { name: {{ $s }}, key: EPMS_URL_SIGNING_KEY } }
 - name: Epms__Oidc__ClientSecret
   valueFrom: { secretKeyRef: { name: {{ $s }}, key: KEYCLOAK_BFF_SECRET } }
+- name: Epms__KeycloakAdmin__ClientSecret
+  valueFrom: { secretKeyRef: { name: {{ $s }}, key: KEYCLOAK_ADMIN_CLIENT_SECRET } }
 {{- end -}}
 
 {{- define "epms.securityContext" -}}

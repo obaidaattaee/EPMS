@@ -116,6 +116,19 @@
         "web-origins",
         "basic"
       ]
+    },
+    {
+      "clientId": "epms-admin",
+      "name": "EPMS API (identity sync)",
+      "description": "Service account the API uses to push security policy and identity providers. Dev secret only; production reads it from the vault.",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "secret": "dev-admin-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false
     }
   ],
   "identityProviders": [
@@ -557,6 +570,18 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "service-account-epms-admin",
+      "enabled": true,
+      "serviceAccountClientId": "epms-admin",
+      "clientRoles": {
+        "realm-management": [
+          "view-realm",
+          "manage-realm",
+          "manage-identity-providers"
+        ]
+      }
     }
   ]
 }

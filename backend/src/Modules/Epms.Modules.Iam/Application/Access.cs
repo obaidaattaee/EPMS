@@ -121,6 +121,7 @@ internal static class IamErrors
         ErrorCatalog.Register("last_admin", "This change would leave the organization without an administrator.", "سيترك هذا التغيير الجهة بلا مسؤول نظام.");
         ErrorCatalog.Register("role_in_use", "This role is still assigned to users. Remove it from them first.", "هذا الدور ما زال مُسندًا لمستخدمين. أزله منهم أولًا.");
         ErrorCatalog.Register("scope_not_allowed", "This scope isn't allowed for the permission.", "هذا النطاق غير مسموح لهذه الصلاحية.");
+        ErrorCatalog.Register("identity_provider_unavailable", "The identity service didn't accept the change. Nothing was saved; try again.", "لم تقبل خدمة الهوية التغيير. لم يُحفظ شيء؛ حاول مرة أخرى.");
         ErrorCatalog.Register("managed_by_idp", "This field is managed by your identity provider.", "هذا الحقل يُدار من مزود الهوية.");
         ErrorCatalog.Register("role_not_grantable", "You can't grant a role with more permissions than your own.", "لا يمكنك منح دور بصلاحيات تفوق صلاحياتك.");
         ErrorCatalog.Register("email_taken", "A user with this email already exists.", "يوجد مستخدم بهذا البريد الإلكتروني.");

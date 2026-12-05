@@ -292,4 +292,50 @@ public sealed class M01AcceptanceTests(EpmsFixture f)
             Assert.Equal(expected[r.GetProperty("templateKey").GetString()!].OrderBy(g => g.Key), grants.OrderBy(g => g.Key));
         }
     }
+
+    [Fact]
+    public async Task Policy_and_idp_changes_reach_keycloak_and_roll_back_when_keycloak_refuses()
+    {
+        var admin = f.Client("test-b", "u09");
+        async Task<HttpResponseMessage> SaveAsync(int timeout)
+        {
+            var get = await admin.GetAsync("/api/v1/iam/security-policy");
+            var p = await get.Content.ReadFromJsonAsync<JsonElement>();
+            var req = new HttpRequestMessage(HttpMethod.Put, "/api/v1/iam/security-policy")
+            {
+                Content = JsonContent.Create(new
+                {
+                    pwMinLength = p.GetProperty("pwMinLength").GetInt32(), lockoutAttempts = p.GetProperty("lockoutAttempts").GetInt32(),
+                    mfaRequiredLocal = true, mfaRequiredExternal = p.GetProperty("mfaRequiredExternal").GetBoolean(),
+                    blockReusedPasswords = p.GetProperty("blockReusedPasswords").GetBoolean(), notifyNewDevice = p.GetProperty("notifyNewDevice").GetBoolean(),
+                    sessionTimeoutMin = timeout, maxConcurrentSessions = p.GetProperty("maxConcurrentSessions").GetInt32(), ipAllowlist = "",
+                }),
+            };
+            req.Headers.TryAddWithoutValidation("If-Match", get.Headers.ETag!.Tag);
+            return await admin.SendAsync(req);
+        }
+
+        var original = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/security-policy")).GetProperty("sessionTimeoutMin").GetInt32();
+        var other = original == 60 ? 120 : 60;
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(other)).StatusCode);
+        Assert.Contains(f.IdentityAdmin.Calls, c => c.StartsWith("policy:", StringComparison.Ordinal) && c.EndsWith("mfa=True", StringComparison.Ordinal));
+
+        f.IdentityAdmin.Refuse = true;
+        try
+        {
+            var refused = await SaveAsync(original);
+            Assert.Equal(HttpStatusCode.BadGateway, refused.StatusCode);
+            Assert.Equal("identity_provider_unavailable", (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+            Assert.Equal(other, (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/security-policy")).GetProperty("sessionTimeoutMin").GetInt32());
+            var idps = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/idps")).GetArrayLength();
+            var idp = await admin.PostAsJsonAsync("/api/v1/iam/idps", new
+            {
+                kind = "oidc", displayName = "Refused IdP", discoveryUrl = "https://refused.test/.well-known/openid-configuration", clientId = "epms",
+            });
+            Assert.Equal(HttpStatusCode.BadGateway, idp.StatusCode);
+            Assert.Equal(idps, (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/idps")).GetArrayLength());
+        }
+        finally { f.IdentityAdmin.Refuse = false; }
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(original)).StatusCode);
+    }
 }

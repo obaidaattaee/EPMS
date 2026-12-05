@@ -32,6 +32,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public InMemoryObjectStore Store { get; } = new();
     public CapturingJobClient Jobs { get; } = new();
     public CapturingLogSink Logs { get; } = new();
+    public RecordingIdentityAdmin IdentityAdmin { get; } = new();
     public IReadOnlyDictionary<string, string?> Settings { get; private set; } = new Dictionary<string, string?>();
 
     public string SuperConnectionString => _pg.GetConnectionString();
@@ -93,6 +94,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<Serilog.Core.ILogEventSink>(Logs);
             s.RemoveAll<Epms.Modules.Iam.Infrastructure.OidcClient>();
             s.AddSingleton<Epms.Modules.Iam.Infrastructure.OidcClient, FakeOidcClient>();
+            s.RemoveAll<Epms.Modules.Iam.Application.IIdentityAdmin>();
+            s.AddSingleton<Epms.Modules.Iam.Application.IIdentityAdmin>(IdentityAdmin);
         });
     }
 
@@ -187,4 +190,24 @@ public sealed class CapturingLogSink : Serilog.Core.ILogEventSink
         _formatter.Format(logEvent, w);
         Events.Enqueue((logEvent, w.ToString()));
     }
+}
+
+/// <summary>Stands in for Keycloak's admin API: records what would be pushed, and can be told to refuse.</summary>
+public sealed class RecordingIdentityAdmin : Epms.Modules.Iam.Application.IIdentityAdmin
+{
+    public ConcurrentQueue<string> Calls { get; } = new();
+    public bool Refuse { get; set; }
+
+    private Task Record(string call)
+    {
+        if (Refuse) throw new Epms.Kernel.Api.EpmsProblemException(502, "identity_provider_unavailable");
+        Calls.Enqueue(call);
+        return Task.CompletedTask;
+    }
+
+    public Task ApplySecurityPolicyAsync(Epms.Modules.Iam.Domain.SecurityPolicy policy, CancellationToken ct) =>
+        Record($"policy:v{policy.Version}:mfa={policy.MfaRequiredLocal}");
+    public Task UpsertIdentityProviderAsync(Epms.Modules.Iam.Domain.IdpConnection idp, Epms.Modules.Iam.Application.SaveIdpRequest request, CancellationToken ct) =>
+        Record($"idp:{idp.KeycloakAlias}");
+    public Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct) => Record($"idp-enabled:{alias}:{enabled}");
 }

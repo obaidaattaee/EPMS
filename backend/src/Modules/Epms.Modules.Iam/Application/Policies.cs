@@ -101,13 +101,11 @@ public sealed class PolicyHandlers(
             if (fields.Count == 0) return;
             audit.Record("iam.security_policy.changed", "iam.security_policy", "security", before with { CallerIp = null }, after with { CallerIp = null });
             outbox.Publish(new SecurityPolicyChanged("security", fields));
+            // Inside the transaction: if Keycloak refuses, nothing is saved and the two never disagree.
+            await idpAdmin.ApplySecurityPolicyAsync(p, c);
             saved = p;
         }, ct);
-        if (saved is not null)
-        {
-            await tenantCache.RemoveAsync(IamRequestGuard.AllowListKey, ct);
-            await idpAdmin.ApplySecurityPolicyAsync(saved, ct);
-        }
+        if (saved is not null) await tenantCache.RemoveAsync(IamRequestGuard.AllowListKey, ct);
         return await GetSecurityAsync(caller, ct);
     }
 
@@ -147,8 +145,8 @@ public sealed class PolicyHandlers(
             audit.Record(id is null ? "iam.idp.created" : "iam.idp.updated", "iam.idp", row.Id.ToString(), before,
                 new { row.Kind, row.DisplayName, row.KeycloakAlias, row.Status, row.GroupRoleMappings });
             outbox.Publish(new SecurityPolicyChanged("idp", [row.KeycloakAlias]));
+            await idpAdmin.UpsertIdentityProviderAsync(row, req, c);
         }, ct);
-        await idpAdmin.UpsertIdentityProviderAsync(row, req, ct);
         return ToDto(row, 0);
     }
 
@@ -164,8 +162,8 @@ public sealed class PolicyHandlers(
             row.Version++;
             audit.Record("iam.idp.disabled", "iam.idp", row.Id.ToString(), new { Status = "active" }, new { row.Status });
             outbox.Publish(new SecurityPolicyChanged("idp", [row.KeycloakAlias]));
+            await idpAdmin.SetIdentityProviderEnabledAsync(row.KeycloakAlias, false, c);
         }, ct);
-        await idpAdmin.SetIdentityProviderEnabledAsync(row.KeycloakAlias, false, ct);
         var live = await db.Sessions.Where(s => s.IdpAlias == row.KeycloakAlias && s.RevokedAt == null).Select(s => s.Id).ToListAsync(ct);
         if (live.Count > 0) await sessions.RevokeAsync(live, "idp_disabled", ct);
         return ToDto(row, 0);

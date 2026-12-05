@@ -1,0 +1,149 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Epms.Kernel.Api;
+using Epms.Kernel.Tenancy;
+using Epms.Modules.Iam.Application;
+using Epms.Modules.Iam.Domain;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Epms.Modules.Iam.Infrastructure;
+
+/// <summary>Keycloak admin API access through a client-credentials service account (realm-management roles only).</summary>
+public sealed class KeycloakAdminOptions
+{
+    public const string Section = "Epms:KeycloakAdmin";
+    /// <summary>Base URL the API reaches Keycloak on (back channel), e.g. http://keycloak:8080.</summary>
+    public string? Url { get; set; }
+    public string Realm { get; set; } = "epms";
+    public string ClientId { get; set; } = "epms-admin";
+    public string? ClientSecret { get; set; }
+    public bool Enabled => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(ClientSecret);
+}
+
+/// <summary>
+/// Pushes the tenant's identity configuration to Keycloak (doc 12 §4: Keycloak stays the source of truth for sign-in).
+/// Security policy → realm password policy, brute-force lockout and the TOTP enrolment action. Identity providers →
+/// realm IdP instances, each with a hard-coded <c>organization</c> mapper so brokered users carry the tenant claim.
+/// One realm serves every tenant, so password and lockout settings are realm-wide (decision D-M01-4).
+/// </summary>
+public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<KeycloakAdminOptions> options, ITenantContext tenant,
+    ILogger<KeycloakIdentityAdmin> log) : IIdentityAdmin
+{
+    internal const string HttpClientName = "keycloak-admin";
+    private KeycloakAdminOptions O => options.Value;
+    private string Admin => $"{O.Url!.TrimEnd('/')}/admin/realms/{O.Realm}";
+
+    public async Task ApplySecurityPolicyAsync(SecurityPolicy p, CancellationToken ct)
+    {
+        using var c = await ClientAsync(ct);
+        var realm = new JsonObject
+        {
+            ["passwordPolicy"] = $"length({p.PwMinLength}) and passwordHistory({p.PwHistory}) and notUsername and notEmail",
+            ["bruteForceProtected"] = true,
+            ["permanentLockout"] = false,
+            ["failureFactor"] = p.LockoutAttempts,
+            ["waitIncrementSeconds"] = p.LockoutMinutes * 60,
+            ["maxFailureWaitSeconds"] = p.LockoutMinutes * 60,
+        };
+        await SendAsync(c, HttpMethod.Put, Admin, realm, ct);
+
+        // Local accounts must enrol TOTP when the policy says so (Keycloak asks on next sign-in).
+        var totp = await c.GetFromJsonAsync<JsonObject>($"{Admin}/authentication/required-actions/CONFIGURE_TOTP", ct)
+            ?? throw new InvalidOperationException("CONFIGURE_TOTP is missing in the realm");
+        totp["enabled"] = true;
+        totp["defaultAction"] = p.MfaRequiredLocal;
+        await SendAsync(c, HttpMethod.Put, $"{Admin}/authentication/required-actions/CONFIGURE_TOTP", totp, ct);
+        log.LogInformation("Security policy v{Version} pushed to Keycloak", p.Version);
+    }
+
+    public async Task UpsertIdentityProviderAsync(IdpConnection idp, SaveIdpRequest req, CancellationToken ct)
+    {
+        using var c = await ClientAsync(ct);
+        var instance = $"{Admin}/identity-provider/instances/{Uri.EscapeDataString(idp.KeycloakAlias)}";
+        var existing = await c.GetAsync(instance, ct);
+        var current = existing.IsSuccessStatusCode ? await existing.Content.ReadFromJsonAsync<JsonObject>(ct) : null;
+
+        var config = current?["config"]?.AsObject() ?? [];
+        var source = idp.Kind == "saml" ? req.MetadataUrl : req.DiscoveryUrl;
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            // Keycloak reads the discovery document / SAML metadata itself and returns the endpoint settings.
+            var imported = await SendAsync(c, HttpMethod.Post, $"{Admin}/identity-provider/import-config",
+                new JsonObject { ["providerId"] = idp.Kind, ["fromUrl"] = source }, ct);
+            foreach (var (k, v) in imported?.AsObject() ?? []) config[k] = v?.DeepClone();
+        }
+        if (idp.Kind == "oidc")
+        {
+            if (!string.IsNullOrWhiteSpace(req.ClientId)) config["clientId"] = req.ClientId;
+            if (!string.IsNullOrWhiteSpace(req.ClientSecret)) config["clientSecret"] = req.ClientSecret;
+            config["clientAuthMethod"] ??= "client_secret_post";
+            config["pkceEnabled"] = "true";
+            config["pkceMethod"] = "S256";
+            config["defaultScope"] ??= "openid profile email";
+        }
+        config["syncMode"] = "FORCE";
+
+        var body = new JsonObject
+        {
+            ["alias"] = idp.KeycloakAlias,
+            ["displayName"] = idp.DisplayName,
+            ["providerId"] = idp.Kind,
+            ["enabled"] = idp.Status != "disabled",
+            ["trustEmail"] = true,
+            ["storeToken"] = false,
+            ["firstBrokerLoginFlowAlias"] = "first broker login",
+            ["config"] = config.DeepClone(),
+        };
+        if (current is null) await SendAsync(c, HttpMethod.Post, $"{Admin}/identity-provider/instances", body, ct);
+        else await SendAsync(c, HttpMethod.Put, instance, body, ct);
+
+        // Brokered users get the tenant's organization claim (checked against the subdomain at every sign-in).
+        var mappers = await c.GetFromJsonAsync<JsonArray>($"{instance}/mappers", ct) ?? [];
+        if (!mappers.Any(m => m?["name"]?.GetValue<string>() == "organization"))
+            await SendAsync(c, HttpMethod.Post, $"{instance}/mappers", new JsonObject
+            {
+                ["name"] = "organization",
+                ["identityProviderAlias"] = idp.KeycloakAlias,
+                ["identityProviderMapper"] = "hardcoded-attribute-idp-mapper",
+                ["config"] = new JsonObject { ["attribute"] = "organization", ["attribute.value"] = tenant.Tenant!.Slug, ["syncMode"] = "INHERIT" },
+            }, ct);
+        log.LogInformation("Identity provider {Alias} pushed to Keycloak", idp.KeycloakAlias);
+    }
+
+    public async Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct)
+    {
+        using var c = await ClientAsync(ct);
+        var instance = $"{Admin}/identity-provider/instances/{Uri.EscapeDataString(alias)}";
+        var current = await c.GetFromJsonAsync<JsonObject>(instance, ct) ?? throw new NotFoundException();
+        current["enabled"] = enabled;
+        await SendAsync(c, HttpMethod.Put, instance, current, ct);
+    }
+
+    private async Task<HttpClient> ClientAsync(CancellationToken ct)
+    {
+        var c = http.CreateClient(HttpClientName);
+        using var res = await c.PostAsync($"{O.Url!.TrimEnd('/')}/realms/{O.Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["grant_type"] = "client_credentials", ["client_id"] = O.ClientId, ["client_secret"] = O.ClientSecret! }), ct);
+        if (!res.IsSuccessStatusCode) throw Unavailable($"token {(int)res.StatusCode}");
+        var token = (await res.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("access_token").GetString();
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return c;
+    }
+
+    private static async Task<JsonNode?> SendAsync(HttpClient c, HttpMethod method, string url, JsonNode body, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
+        using var res = await c.SendAsync(req, ct);
+        if (res.StatusCode == HttpStatusCode.BadRequest && url.EndsWith("/import-config", StringComparison.Ordinal))
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["metadataUrl"] = ["unreachable"] });
+        if (!res.IsSuccessStatusCode) throw Unavailable($"{method} {new Uri(url).AbsolutePath} {(int)res.StatusCode}");
+        var text = await res.Content.ReadAsStringAsync(ct);
+        return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
+    }
+
+    private static EpmsProblemException Unavailable(string detail) => new(502, "identity_provider_unavailable", detail: detail);
+}

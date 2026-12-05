@@ -31,7 +31,12 @@ public sealed class IamModule : IModule
         services.AddScoped<IUserProvisioning, UserProvisioning>();
         services.AddScoped<ISeparationOfDuties, SeparationOfDuties>();
         services.AddScoped<IScopeEvaluator, ScopeEvaluator>();
-        services.TryAddScoped<IIdentityAdmin, NoopIdentityAdmin>();
+        // Real Keycloak sync when the admin service account is configured; the no-op otherwise (tests, dev headers only).
+        var keycloakAdmin = configuration.GetSection(KeycloakAdminOptions.Section);
+        services.Configure<KeycloakAdminOptions>(keycloakAdmin);
+        services.AddHttpClient(KeycloakIdentityAdmin.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
+        if (keycloakAdmin.Get<KeycloakAdminOptions>()?.Enabled == true) services.TryAddScoped<IIdentityAdmin, KeycloakIdentityAdmin>();
+        else services.TryAddScoped<IIdentityAdmin, NoopIdentityAdmin>();
         services.AddScoped<SessionService>();
         services.AddScoped<UserHandlers>();
         services.AddScoped<RoleHandlers>();

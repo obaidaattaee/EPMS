@@ -35,9 +35,11 @@ for (const [lang, theme] of combos) {
       await expect(page.getByTestId(probe)).toBeVisible();
       await axeClean(page);
     }
-    await page.goto('/roles?section=compare');
+    await page.goto('/roles');
     await ready(page);
-    if (await page.getByTestId('role-matrix').count()) await axeClean(page);
+    await page.getByText(lang === 'ar' ? 'مقارنة الأدوار' : 'Compare roles', { exact: true }).click();
+    await expect(page.getByTestId('role-matrix')).toBeVisible();
+    await axeClean(page);
   });
 }
 
