@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Epms.Modules.Adm</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Epms.Kernel\Epms.Kernel.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Iam\Epms.Modules.Iam.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\*.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Epms.Modules.Adm.Tests" />
+    <InternalsVisibleTo Include="Epms.Kernel.Tests" />
+  </ItemGroup>
+
+</Project>

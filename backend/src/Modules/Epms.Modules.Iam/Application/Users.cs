@@ -37,7 +37,7 @@ internal sealed record UserCursor(string Name, Guid Id);
 /// <summary>User administration (M01 §6, §7.2).</summary>
 public sealed class UserHandlers(
     IamDbContext db, IUnitOfWork uow, IAuditWriter audit, IOutbox outbox, IPermissionService permissions, ICurrentUser me,
-    IClock clock, IamCache cache, TemplateData templates, SessionService sessions)
+    IClock clock, IamCache cache, TemplateData templates, SessionService sessions, IEnumerable<IOrgUnitSource> orgUnits)
 {
     internal static readonly string[] AdminKeys = [IamPermissions.ConfigOrg, IamPermissions.UsersManage];
 
@@ -84,7 +84,15 @@ public sealed class UserHandlers(
             rows.Leavers, rows.Invited, rows.Suspended, rows.Total);
     }
 
-    public async Task<IReadOnlyList<UnitDto>> UnitsAsync(CancellationToken ct) =>
+    public async Task<IReadOnlyList<UnitDto>> UnitsAsync(CancellationToken ct)
+    {
+        // M02 owns org units; the units found on user rows are the fallback when it isn't loaded.
+        if (orgUnits.FirstOrDefault() is { } source)
+            return (await source.ListActiveAsync(ct)).Select(u => new UnitDto(u.Code, u.NameEn, u.NameAr)).OrderBy(u => u.En).ToList();
+        return await UnitsFromUsersAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<UnitDto>> UnitsFromUsersAsync(CancellationToken ct) =>
         (await db.Users.AsNoTracking().Where(u => u.OrgUnitCode != null)
             .Select(u => new { u.OrgUnitCode, u.OrgUnitEn, u.OrgUnitAr }).Distinct().ToListAsync(ct))
         // One entry per code: rows imported with only a code must not shadow the named department.

@@ -35,6 +35,46 @@ public interface IUserDirectory
     /// <summary>Active users whose effective permissions include the key (never "by role name").</summary>
     Task<IReadOnlyList<UserSummary>> ListByPermissionAsync(string permission, CancellationToken ct);
     Task<IReadOnlyList<UserSummary>> ListByOrgUnitAsync(string orgUnitCode, CancellationToken ct);
+    /// <summary>Active people per org unit code, location and job title (headcounts are computed, never stored).</summary>
+    Task<OrgPeopleCounts> CountsAsync(CancellationToken ct);
+    /// <summary>Active users matching every non-empty part of the filter (dynamic groups, audiences).</summary>
+    Task<IReadOnlyList<Guid>> MatchAsync(UserFilter filter, CancellationToken ct);
+}
+
+/// <summary>Employment types on user rows, as other modules filter by them (dynamic groups, audiences).</summary>
+public enum UserEmployment { Employee, Contractor, External }
+
+public static class UserEmploymentTypes
+{
+    public static string Of(UserEmployment kind) => kind.ToString().ToLowerInvariant();
+    public static readonly IReadOnlyList<string> All = Enum.GetValues<UserEmployment>().Select(Of).ToList();
+}
+
+public sealed record OrgPeopleCounts(int Active, IReadOnlyDictionary<string, int> ByOrgUnitCode, IReadOnlyDictionary<Guid, int> ByLocation,
+    IReadOnlyDictionary<string, int> ByJobTitleEn);
+
+public sealed record UserFilter(IReadOnlyList<string>? OrgUnitCodes = null, IReadOnlyList<Guid>? LocationIds = null,
+    IReadOnlyList<string>? JobTitlesEn = null, IReadOnlyList<string>? EmploymentTypes = null);
+
+/// <summary>An org unit as IAM needs it (department pickers, the name cached on user rows).</summary>
+public sealed record OrgUnitRef(Guid Id, string Code, string NameEn, string? NameAr);
+
+/// <summary>
+/// The tenant's org units. Implemented by M02 (which owns them); IAM falls back to the units found on user rows when no
+/// implementation is registered. Declared here, not in M02, so the dependency points one way (M02 → M01).
+/// </summary>
+public interface IOrgUnitSource
+{
+    Task<IReadOnlyList<OrgUnitRef>> ListActiveAsync(CancellationToken ct);
+}
+
+/// <summary>Keeps org data cached on user rows in step with M02. Called by M02 inside its own transaction.</summary>
+public interface IUserOrgCache
+{
+    /// <summary>Refreshes the unit id and names on every user of the unit code.</summary>
+    Task RefreshUnitAsync(OrgUnitRef unit, CancellationToken ct);
+    /// <summary>Seed helper: gives users without a location one of these, spread by weight (deterministic per user).</summary>
+    Task AssignLocationsWhereMissingAsync(IReadOnlyList<(Guid LocationId, int Weight)> locations, CancellationToken ct);
 }
 
 public sealed record ProvisionedUser(string Email, string NameEn, string? NameAr, string? EmployeeNo, string? OrgUnitCode,

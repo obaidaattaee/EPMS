@@ -12,6 +12,28 @@ using Npgsql;
 
 namespace Epms.Modules.Iam.Application;
 
+/// <summary>Org data cached on user rows, kept current by M02 (IUserOrgCache).</summary>
+internal sealed class UserOrgCache(IamDbContext db, IUnitOfWork uow) : IUserOrgCache
+{
+    public Task RefreshUnitAsync(OrgUnitRef unit, CancellationToken ct) => uow.ExecuteAsync(async c =>
+    {
+        var users = await db.Users.Where(u => u.OrgUnitCode == unit.Code).ToListAsync(c);
+        foreach (var u in users.Where(u => u.OrgUnitId != unit.Id || u.OrgUnitEn != unit.NameEn || u.OrgUnitAr != unit.NameAr))
+            u.SetOrgUnit(unit.Id, unit.Code, unit.NameEn, unit.NameAr);
+    }, ct);
+
+    public Task AssignLocationsWhereMissingAsync(IReadOnlyList<(Guid LocationId, int Weight)> locations, CancellationToken ct) => uow.ExecuteAsync(async c =>
+    {
+        var total = locations.Sum(l => l.Weight);
+        if (total <= 0) return;
+        foreach (var u in await db.Users.Where(u => u.LocationId == null).OrderBy(u => u.Id).ToListAsync(c))
+        {
+            var pick = (int)(BitConverter.ToUInt32(System.Security.Cryptography.SHA256.HashData(u.Id.ToByteArray()), 0) % (uint)total);
+            foreach (var (id, w) in locations) { if (pick < w) { u.SetLocation(id); break; } pick -= w; }
+        }
+    }, ct);
+}
+
 /// <summary>Read access to people for every module (docs/14 IUserDirectory).</summary>
 internal sealed class UserDirectory(IamDbContext db) : IUserDirectory
 {
@@ -69,6 +91,30 @@ internal sealed class UserDirectory(IamDbContext db) : IUserDirectory
     public async Task<IReadOnlyList<UserSummary>> ListByOrgUnitAsync(string orgUnitCode, CancellationToken ct) =>
         (await db.Users.AsNoTracking().Where(u => u.OrgUnitCode == orgUnitCode && u.Status == UserStatus.Active)
             .OrderBy(u => u.NameEn).ToListAsync(ct)).Select(ToSummary).ToList();
+
+    public async Task<OrgPeopleCounts> CountsAsync(CancellationToken ct)
+    {
+        var active = db.Users.AsNoTracking().Where(u => u.Status == UserStatus.Active);
+        var units = await active.Where(u => u.OrgUnitCode != null).GroupBy(u => u.OrgUnitCode!).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
+        var locations = await active.Where(u => u.LocationId != null).GroupBy(u => u.LocationId!.Value).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
+        var titles = await active.Where(u => u.JobTitleEn != null).GroupBy(u => u.JobTitleEn!).Select(g => new { g.Key, N = g.Count() }).ToListAsync(ct);
+        return new OrgPeopleCounts(await active.CountAsync(ct), units.ToDictionary(x => x.Key, x => x.N), locations.ToDictionary(x => x.Key, x => x.N),
+            titles.ToDictionary(x => x.Key, x => x.N, StringComparer.OrdinalIgnoreCase));
+    }
+
+    public async Task<IReadOnlyList<Guid>> MatchAsync(UserFilter f, CancellationToken ct)
+    {
+        var q = db.Users.AsNoTracking().Where(u => u.Status == UserStatus.Active);
+        if (f.OrgUnitCodes is { Count: > 0 } units) q = q.Where(u => u.OrgUnitCode != null && units.Contains(u.OrgUnitCode));
+        if (f.LocationIds is { Count: > 0 } locs) q = q.Where(u => u.LocationId != null && locs.Contains(u.LocationId.Value));
+        if (f.JobTitlesEn is { Count: > 0 } titles)
+        {
+            var lower = titles.Select(t => t.ToLower()).ToList();
+            q = q.Where(u => u.JobTitleEn != null && lower.Contains(u.JobTitleEn.ToLower()));
+        }
+        if (f.EmploymentTypes is { Count: > 0 } kinds) q = q.Where(u => kinds.Contains(u.EmploymentType));
+        return await q.Select(u => u.Id).ToListAsync(ct);
+    }
 
     internal static UserSummary ToSummary(User u) => new(u.Id, u.NameEn, u.NameAr, u.Email, u.OrgUnitCode, u.OrgUnitEn, u.OrgUnitAr,
         u.JobTitleEn, u.JobTitleAr, u.ManagerId, u.Status, u.IsExternal, Initials(u.NameEn), Palette[Math.Abs(u.Id.GetHashCode()) % Palette.Length]);

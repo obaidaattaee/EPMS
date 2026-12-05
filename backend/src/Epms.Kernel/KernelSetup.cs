@@ -49,6 +49,7 @@ public static class KernelSetup
         services.AddSingleton(_ => new AppDataSource(BuildDataSource(config.GetConnectionString("App"))));
         services.AddSingleton(_ => new ResolverDataSource(BuildDataSource(config.GetConnectionString("Resolver"))));
         services.AddScoped<DbSession>();
+        services.AddScoped<TenantConnections>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         // Tenancy & security

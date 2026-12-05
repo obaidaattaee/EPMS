@@ -13,7 +13,7 @@ using NpgsqlTypes;
 namespace Epms.Kernel.Imports;
 
 public sealed record ImporterInfo(string Key, string LabelEn, string LabelAr, IReadOnlyList<ImportField> Fields);
-public sealed record ImportCounts(int Create, int Update, int Unchanged, int Error);
+public sealed record ImportCounts(int Create, int Update, int Unchanged, int Error, IReadOnlyDictionary<string, string>? Facts = null);
 public sealed record ImportJobDto(Guid Id, string ImporterKey, string Status, Guid? FileId, Dictionary<string, string?>? Mapping,
     ImportCounts? Counts, int CommittedRows, Guid? ErrorFileId, string? StartedBy, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt,
     IReadOnlyList<string> Columns, JsonElement? Options = null);
@@ -149,7 +149,8 @@ internal sealed class ImportPipeline(
         var outcomes = await imp.ClassifyAsync(valid, ct);
         var counts = new ImportCounts(
             outcomes.Values.Count(o => o == RowOutcome.Create), outcomes.Values.Count(o => o == RowOutcome.Update),
-            outcomes.Values.Count(o => o == RowOutcome.Unchanged), errors.Select(e => e.RowNo).Distinct().Count());
+            outcomes.Values.Count(o => o == RowOutcome.Unchanged), errors.Select(e => e.RowNo).Distinct().Count(),
+            (imp as IImportBatchRules)?.Summarize(valid));
 
         await uow.ExecuteAsync(async c =>
         {
@@ -327,6 +328,13 @@ internal sealed class ImportPipeline(
                 rowErrors.Add(new RowError(null, "duplicate_in_file", "This row repeats an earlier row in the file.", "هذا الصف مكرر في الملف."));
             if (rowErrors.Count == 0) valid.Add(row);
             else errors.AddRange(rowErrors.Select(e => (rowNo, e)));
+        }
+        if (imp is IImportBatchRules rules)
+        {
+            var batch = await rules.ValidateBatchAsync(valid, ct);
+            var bad = batch.Select(b => b.RowNo).ToHashSet();
+            errors.AddRange(batch);
+            valid = rules.Order(valid.Where(r => !bad.Contains(r.RowNo)).ToList()).ToList();
         }
         return (valid, errors);
     }

@@ -86,6 +86,7 @@ public sealed class User : ITenantOwned
     };
 
     public void SetOrgUnit(Guid? id, string? code, string? en, string? ar) => (OrgUnitId, OrgUnitCode, OrgUnitEn, OrgUnitAr) = (id, code, en, ar);
+    public void SetLocation(Guid? id) => LocationId = id;
     public void SetJobTitle(string? en, string? ar) => (JobTitleEn, JobTitleAr) = (Blank(en), Blank(ar));
     public void SetManager(Guid? managerId) => ManagerId = managerId == Id ? null : managerId;
     public void SetEmployeeNo(byte[]? cipher, Guid? keyId) => (EmployeeNoEnc, EmployeeNoKey) = (cipher, keyId);

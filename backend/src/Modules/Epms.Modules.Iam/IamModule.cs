@@ -28,6 +28,7 @@ public sealed class IamModule : IModule
         services.AddScoped<IamCache>();
         services.Replace(ServiceDescriptor.Scoped<IPrincipalResolver, IamPrincipalResolver>());
         services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<IUserOrgCache, UserOrgCache>();
         services.AddScoped<IUserProvisioning, UserProvisioning>();
         services.AddScoped<ISeparationOfDuties, SeparationOfDuties>();
         services.AddScoped<IScopeEvaluator, ScopeEvaluator>();

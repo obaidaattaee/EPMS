@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M02 · step A · read prompts/M02-organization-and-configuration.md and plan. M01 done (tag M01-done).
+Current: M02 · step C · frontend screens (org, doc-types, metadata, reminders, branding, config-history, import center). Backend + tests done (192 green).
 Updated: 2026-12-05
 
 ## Environment

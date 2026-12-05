@@ -48,6 +48,20 @@ public interface IImportAuthorizer
 }
 
 /// <summary>
+/// Optional importer hook for rules that need the whole file: references between rows (a parent code defined further down),
+/// cycles, and the order rows are applied in (parents first). The order must be deterministic: a resumed commit relies on it.
+/// </summary>
+public interface IImportBatchRules
+{
+    /// <summary>Errors for rows that are valid on their own but not together with the rest of the file. Must not write.</summary>
+    Task<IReadOnlyList<(int RowNo, RowError Error)>> ValidateBatchAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct);
+    /// <summary>The order rows are applied in.</summary>
+    IReadOnlyList<ImportRow> Order(IReadOnlyList<ImportRow> rows) => rows;
+    /// <summary>Extra facts shown in the dry-run report (e.g. the resulting tree depth), keyed by a stable name.</summary>
+    IReadOnlyDictionary<string, string>? Summarize(IReadOnlyList<ImportRow> rows) => null;
+}
+
+/// <summary>
 /// Extension point every data-owning module implements (SDC-24). The kernel handles files, mapping,
 /// type checks, dry run, chunking, resume, error files and history.
 /// </summary>

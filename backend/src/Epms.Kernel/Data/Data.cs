@@ -13,6 +13,21 @@ public interface ITenantOwned
     Guid TenantId { get; set; }
 }
 
+/// <summary>
+/// Opens a separate connection bound to the current tenant, outside the request's unit of work. For writes that must
+/// commit on their own even if the caller's transaction rolls back (e.g. never-reused document numbers, BR-15).
+/// </summary>
+public sealed class TenantConnections(AppDataSource source, ITenantContext tenant)
+{
+    public async Task<NpgsqlConnection> OpenAsync(CancellationToken ct = default)
+    {
+        var conn = source.DataSource.CreateConnection();
+        await conn.OpenAsync(ct);
+        await DbSession.ApplyTenantAsync(conn, tenant, ct);
+        return conn;
+    }
+}
+
 /// <summary>App-role data source (no BYPASSRLS, no DDL).</summary>
 public sealed class AppDataSource(NpgsqlDataSource dataSource)
 {
