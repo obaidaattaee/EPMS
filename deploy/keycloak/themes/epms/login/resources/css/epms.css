@@ -51,3 +51,14 @@ html[lang="ar"], html[dir="rtl"] {
 .pf-v5-c-form-control:focus-within { outline: 2px solid var(--epms-green-dark); outline-offset: 1px; }
 /* OTP inputs stay LTR in Arabic (M01 §7.1 step 2). */
 #otp, input[autocomplete="one-time-code"] { direction: ltr; text-align: center; letter-spacing: 0.4em; font-variant-numeric: tabular-nums; }
+
+/* Six single-digit OTP boxes (login-otp.ftl). Always LTR, even in Arabic. */
+.epms-otp { display: flex; gap: 10px; justify-content: center; margin-block: 8px 4px; }
+.epms-otp-box {
+  inline-size: 48px; block-size: 56px; text-align: center; font-size: 22px; font-weight: 700;
+  border: 1px solid var(--epms-border); border-radius: 12px; color: var(--epms-ink); background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.epms-otp-box:focus { outline: 2px solid var(--epms-green-dark); outline-offset: 1px; border-color: var(--epms-green-dark); }
+.epms-otp-box[aria-invalid="true"] { border-color: #DB3030; }
+.epms-otp-help { color: var(--epms-muted); font-size: 13px; margin-block: 2px 6px; }

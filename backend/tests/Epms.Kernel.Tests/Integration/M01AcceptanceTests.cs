@@ -318,7 +318,7 @@ public sealed class M01AcceptanceTests(EpmsFixture f)
         var original = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/security-policy")).GetProperty("sessionTimeoutMin").GetInt32();
         var other = original == 60 ? 120 : 60;
         Assert.Equal(HttpStatusCode.OK, (await SaveAsync(other)).StatusCode);
-        Assert.Contains(f.IdentityAdmin.Calls, c => c.StartsWith("policy:", StringComparison.Ordinal) && c.EndsWith("mfa=True", StringComparison.Ordinal));
+        Assert.Contains(f.IdentityAdmin.Calls, c => c.StartsWith("policy:", StringComparison.Ordinal) && c.Contains(":mfa=True:", StringComparison.Ordinal));
 
         f.IdentityAdmin.Refuse = true;
         try

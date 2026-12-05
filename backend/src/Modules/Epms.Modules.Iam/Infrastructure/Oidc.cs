@@ -119,7 +119,9 @@ public class OidcClient(IHttpClientFactory http, IOptions<OidcOptions> options)
         var t = (JsonWebToken)result.SecurityToken;
         if (!t.TryGetPayloadValue<string>("nonce", out var n) || n != nonce) throw new OidcException("idp_error", "nonce");
         return new OidcIdentity(t.Subject, Claim(t, "email"), Claim(t, "name"), Claim(t, "given_name"), Claim(t, "family_name"),
-            List(t, "organization"), Claim(t, "identity_provider"), List(t, "groups"), Claim(t, "locale"));
+            List(t, "organization"), Claim(t, "identity_provider"),
+            // Keycloak groups, plus the groups the company IdP sent (kept on the brokered user as idp_groups).
+            [.. List(t, "groups").Union(List(t, "idp_groups"), StringComparer.OrdinalIgnoreCase)], Claim(t, "locale"));
     }
 
     public virtual async Task RevokeAsync(string? refreshToken, CancellationToken ct)

@@ -29,7 +29,14 @@ public sealed class KeycloakIdentityAdminTests
             {
                 _ when path.EndsWith("/openid-connect/token", StringComparison.Ordinal) => """{"access_token":"t"}""",
                 _ when path.EndsWith("/required-actions/CONFIGURE_TOTP", StringComparison.Ordinal) && req.Method == HttpMethod.Get =>
-                    """{"alias":"CONFIGURE_TOTP","enabled":true,"defaultAction":false}""",
+                    """{"alias":"CONFIGURE_TOTP","enabled":true,"defaultAction":true}""",
+                _ when path.EndsWith("/users", StringComparison.Ordinal) && req.RequestUri.Query.Contains("local%40x.example") =>
+                    """[{"id":"u1","requiredActions":[]}]""",
+                _ when path.EndsWith("/users", StringComparison.Ordinal) && req.RequestUri.Query.Contains("otp%40x.example") =>
+                    """[{"id":"u2","requiredActions":[]}]""",
+                _ when path.EndsWith("/users", StringComparison.Ordinal) => "[]",
+                _ when path.EndsWith("/users/u1/credentials", StringComparison.Ordinal) => """[{"type":"password"}]""",
+                _ when path.EndsWith("/users/u2/credentials", StringComparison.Ordinal) => """[{"type":"password"},{"type":"otp"}]""",
                 _ when path.EndsWith("/identity-provider/import-config", StringComparison.Ordinal) =>
                     """{"authorizationUrl":"https://idp.example/auth","tokenUrl":"https://idp.example/token","issuer":"https://idp.example"}""",
                 _ when path.EndsWith("/mappers", StringComparison.Ordinal) && req.Method == HttpMethod.Get => "[]",
@@ -63,17 +70,22 @@ public sealed class KeycloakIdentityAdminTests
     }
 
     [Fact]
-    public async Task Security_policy_sets_password_policy_lockout_and_totp_enrolment()
+    public async Task Security_policy_sets_password_policy_and_lockout_and_asks_only_local_users_without_otp_to_enrol()
     {
         var (admin, kc) = Create();
-        await admin.ApplySecurityPolicyAsync(new SecurityPolicy { PwMinLength = 14, PwHistory = 10, LockoutAttempts = 7, LockoutMinutes = 20, MfaRequiredLocal = true }, default);
+        await admin.ApplySecurityPolicyAsync(new SecurityPolicy { PwMinLength = 14, PwHistory = 10, LockoutAttempts = 7, LockoutMinutes = 20, MfaRequiredLocal = true },
+            ["local@x.example", "otp@x.example", "not.in.keycloak@x.example"], default);
 
         var realm = kc.Requests.Single(r => r.Method == "PUT" && r.Path == "/admin/realms/epms").Body!;
         Assert.Equal("length(14) and passwordHistory(10) and notUsername and notEmail", realm["passwordPolicy"]!.GetValue<string>());
         Assert.Equal(7, realm["failureFactor"]!.GetValue<int>());
         Assert.Equal(1200, realm["maxFailureWaitSeconds"]!.GetValue<int>());
+        // Never a realm default (it would hit brokered SSO users too).
         var totp = kc.Requests.Single(r => r.Method == "PUT" && r.Path.EndsWith("/CONFIGURE_TOTP", StringComparison.Ordinal)).Body!;
-        Assert.True(totp["defaultAction"]!.GetValue<bool>());
+        Assert.False(totp["defaultAction"]!.GetValue<bool>());
+        var enrolled = kc.Requests.Where(r => r.Method == "PUT" && r.Path.Contains("/users/")).ToList();
+        Assert.Equal("/admin/realms/epms/users/u1", Assert.Single(enrolled).Path);
+        Assert.Equal("CONFIGURE_TOTP", enrolled[0].Body!["requiredActions"]![0]!.GetValue<string>());
     }
 
     [Fact]
@@ -88,8 +100,9 @@ public sealed class KeycloakIdentityAdminTests
         Assert.Equal("oidc-1", created["alias"]!.GetValue<string>());
         Assert.Equal("https://idp.example/token", created["config"]!["tokenUrl"]!.GetValue<string>());
         Assert.Equal("secret", created["config"]!["clientSecret"]!.GetValue<string>());
-        var mapper = kc.Requests.Single(r => r.Method == "POST" && r.Path.EndsWith("/oidc-1/mappers", StringComparison.Ordinal)).Body!;
-        Assert.Equal("nour", mapper["config"]!["attribute.value"]!.GetValue<string>());
+        var mappers = kc.Requests.Where(r => r.Method == "POST" && r.Path.EndsWith("/oidc-1/mappers", StringComparison.Ordinal)).Select(r => r.Body!).ToList();
+        Assert.Equal("nour", mappers.Single(m => m["name"]!.GetValue<string>() == "organization")["config"]!["attribute.value"]!.GetValue<string>());
+        Assert.Equal("idp_groups", mappers.Single(m => m["name"]!.GetValue<string>() == "groups")["config"]!["user.attribute"]!.GetValue<string>());
     }
 
     [Fact]

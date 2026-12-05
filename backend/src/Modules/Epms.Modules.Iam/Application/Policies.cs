@@ -101,8 +101,12 @@ public sealed class PolicyHandlers(
             if (fields.Count == 0) return;
             audit.Record("iam.security_policy.changed", "iam.security_policy", "security", before with { CallerIp = null }, after with { CallerIp = null });
             outbox.Publish(new SecurityPolicyChanged("security", fields));
+            // Turning on MFA for local accounts asks this tenant's local users to enrol TOTP (SSO users keep their IdP's MFA).
+            var enrol = fields.Contains("mfaRequiredLocal") && p.MfaRequiredLocal
+                ? await db.Users.Where(u => u.AuthSource == AuthSource.Local && u.Status != UserStatus.Deactivated).Select(u => u.Email).ToListAsync(c)
+                : [];
             // Inside the transaction: if Keycloak refuses, nothing is saved and the two never disagree.
-            await idpAdmin.ApplySecurityPolicyAsync(p, c);
+            await idpAdmin.ApplySecurityPolicyAsync(p, enrol, c);
             saved = p;
         }, ct);
         if (saved is not null) await tenantCache.RemoveAsync(IamRequestGuard.AllowListKey, ct);
@@ -204,14 +208,15 @@ public sealed class PolicyHandlers(
 /// </summary>
 public interface IIdentityAdmin
 {
-    Task ApplySecurityPolicyAsync(SecurityPolicy policy, CancellationToken ct);
+    /// <summary>Realm password and lockout settings; <paramref name="enrolTotp"/> are local users who must set up TOTP at next sign-in.</summary>
+    Task ApplySecurityPolicyAsync(SecurityPolicy policy, IReadOnlyList<string> enrolTotp, CancellationToken ct);
     Task UpsertIdentityProviderAsync(IdpConnection idp, SaveIdpRequest request, CancellationToken ct);
     Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct);
 }
 
 internal sealed class NoopIdentityAdmin : IIdentityAdmin
 {
-    public Task ApplySecurityPolicyAsync(SecurityPolicy policy, CancellationToken ct) => Task.CompletedTask;
+    public Task ApplySecurityPolicyAsync(SecurityPolicy policy, IReadOnlyList<string> enrolTotp, CancellationToken ct) => Task.CompletedTask;
     public Task UpsertIdentityProviderAsync(IdpConnection idp, SaveIdpRequest request, CancellationToken ct) => Task.CompletedTask;
     public Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct) => Task.CompletedTask;
 }

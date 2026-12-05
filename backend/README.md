@@ -49,3 +49,56 @@ Copy `Epms.Modules.Sample` and rename. A module is done when every item holds:
 10. **Events** are registered in `RegisterEvents`. Handlers are idempotent (the outbox may deliver more than once).
 11. **Seed**: `SeedAsync` is idempotent and runs per tenant.
 12. **Tests**: domain unit tests, validator tests, an integration test proving tenant isolation (tenant B cannot read A), and a 403 test for a missing permission.
+
+## Identity and access contracts (M01)
+
+Other modules use these from `Epms.Modules.Iam.Contracts`. They never check role names: only permission keys (SDC-23).
+
+### `IScopeEvaluator`: who may see a record
+
+One set of rules (own, assigned, team, audience, classification) in three forms: an in-memory check, a SQL fragment and an OpenSearch filter, so lists, detail pages and search agree.
+
+```csharp
+// Detail page: may the current user open this document?
+var ok = await scopes.CanSeeAsync("doc.view_drafts", new ResourceScope(OwnerId: doc.OwnerId, AssigneeIds: doc.Reviewers,
+    AudienceUserIds: doc.Audience, Classification: doc.Classification), ct);
+if (!ok) throw new NotFoundException(); // don't reveal that it exists
+
+// List: append the same rule to the query.
+var f = await scopes.BuildSqlFilterAsync("doc.view_drafts", new ScopeColumns(Owner: "d.owner_id", Assignees: "d.reviewer_ids"), ct);
+var sql = $"SELECT … FROM doc.document d WHERE d.status = 'draft' AND ({f.Sql})"; // f.Parameters go with it
+
+// Search: the same rule as an OpenSearch bool filter.
+var filter = await scopes.BuildSearchFilterAsync("doc.view_published", new ScopeColumns(), ct);
+```
+
+Restricted records are visible only through explicit audience assignment; holding a role is not enough (BR-11).
+
+### `ISeparationOfDuties`: may this person approve?
+
+```csharp
+var check = await sod.CheckCanApproveAsync(approverId, version.EditorIds, ct);
+if (!check.Allowed) { /* refuse; the workflow module (M08) registers its own error code and shows check.Reason */ }
+
+var exc = await sod.CheckCanApproveExceptionAsync(approverId, request.RequesterId, otherApproverInChain: chain.Count > 1, ct);
+```
+
+Every decision is audited, including when a tenant has turned the policy off (it is then allowed but flagged in approval reports).
+
+### `IUserDirectory`: people, managers and teams
+
+```csharp
+var owner = await users.GetAsync(doc.OwnerId, ct);                       // display name EN/AR, unit, avatar colour
+var manager = await users.GetManagerAsync(requesterId, ct);              // for exception routing
+var team = await users.ReportsOfAsync(managerId, ct);                    // direct and indirect reports (team scope)
+var approvers = await users.ListByPermissionAsync("wf.review_approve", ct); // never "users with role X"
+```
+
+`FindAsync` backs people pickers; external users get 403 from `/iam/users/lookup` so they can't list the organization.
+
+### Other M01 contracts
+
+- `IUserProvisioning.UpsertAsync`: JIT sign-in, SCIM, HR sync and the `iam.users` importer all create or update people through it.
+- `IPermissionCatalogue`: permission keys, groups, EN/AR labels and the scopes each permission allows.
+- `IIdentityAdmin`: pushes the security policy and identity providers to Keycloak, inside the saving transaction (`KeycloakIdentityAdmin`; no-op when `Epms:KeycloakAdmin` isn't configured).
+- Import options: an importer can read per-job options (e.g. assignment rules) from the scoped `ImportContext`; the wizard sets them with `PUT /api/v1/kernel/imports/{id}/options`.

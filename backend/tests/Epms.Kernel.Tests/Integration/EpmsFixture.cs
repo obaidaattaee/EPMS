@@ -205,8 +205,8 @@ public sealed class RecordingIdentityAdmin : Epms.Modules.Iam.Application.IIdent
         return Task.CompletedTask;
     }
 
-    public Task ApplySecurityPolicyAsync(Epms.Modules.Iam.Domain.SecurityPolicy policy, CancellationToken ct) =>
-        Record($"policy:v{policy.Version}:mfa={policy.MfaRequiredLocal}");
+    public Task ApplySecurityPolicyAsync(Epms.Modules.Iam.Domain.SecurityPolicy policy, IReadOnlyList<string> enrolTotp, CancellationToken ct) =>
+        Record($"policy:v{policy.Version}:mfa={policy.MfaRequiredLocal}:enrol={enrolTotp.Count}");
     public Task UpsertIdentityProviderAsync(Epms.Modules.Iam.Domain.IdpConnection idp, Epms.Modules.Iam.Application.SaveIdpRequest request, CancellationToken ct) =>
         Record($"idp:{idp.KeycloakAlias}");
     public Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct) => Record($"idp-enabled:{alias}:{enabled}");

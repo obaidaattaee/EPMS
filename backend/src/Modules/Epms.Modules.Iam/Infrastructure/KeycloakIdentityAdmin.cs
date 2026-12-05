@@ -37,7 +37,7 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
     private KeycloakAdminOptions O => options.Value;
     private string Admin => $"{O.Url!.TrimEnd('/')}/admin/realms/{O.Realm}";
 
-    public async Task ApplySecurityPolicyAsync(SecurityPolicy p, CancellationToken ct)
+    public async Task ApplySecurityPolicyAsync(SecurityPolicy p, IReadOnlyList<string> enrolTotp, CancellationToken ct)
     {
         using var c = await ClientAsync(ct);
         var realm = new JsonObject
@@ -51,13 +51,31 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
         };
         await SendAsync(c, HttpMethod.Put, Admin, realm, ct);
 
-        // Local accounts must enrol TOTP when the policy says so (Keycloak asks on next sign-in).
+        // TOTP enrolment is never a realm default: that would also hit brokered SSO users, whose own IdP owns MFA.
         var totp = await c.GetFromJsonAsync<JsonObject>($"{Admin}/authentication/required-actions/CONFIGURE_TOTP", ct)
             ?? throw new InvalidOperationException("CONFIGURE_TOTP is missing in the realm");
-        totp["enabled"] = true;
-        totp["defaultAction"] = p.MfaRequiredLocal;
-        await SendAsync(c, HttpMethod.Put, $"{Admin}/authentication/required-actions/CONFIGURE_TOTP", totp, ct);
-        log.LogInformation("Security policy v{Version} pushed to Keycloak", p.Version);
+        if (totp["enabled"]?.GetValue<bool>() != true || totp["defaultAction"]?.GetValue<bool>() != false)
+        {
+            totp["enabled"] = true;
+            totp["defaultAction"] = false;
+            await SendAsync(c, HttpMethod.Put, $"{Admin}/authentication/required-actions/CONFIGURE_TOTP", totp, ct);
+        }
+        foreach (var email in enrolTotp) await RequireTotpAsync(c, email, ct);
+        log.LogInformation("Security policy v{Version} pushed to Keycloak ({Count} local users asked to enrol TOTP)", p.Version, enrolTotp.Count);
+    }
+
+    /// <summary>Adds CONFIGURE_TOTP to a local account that has no OTP yet; people not in Keycloak yet are skipped.</summary>
+    private async Task RequireTotpAsync(HttpClient c, string email, CancellationToken ct)
+    {
+        var found = await c.GetFromJsonAsync<JsonArray>($"{Admin}/users?email={Uri.EscapeDataString(email)}&exact=true", ct) ?? [];
+        if (found.FirstOrDefault() is not JsonObject user) return;
+        var id = user["id"]!.GetValue<string>();
+        var creds = await c.GetFromJsonAsync<JsonArray>($"{Admin}/users/{id}/credentials", ct) ?? [];
+        if (creds.Any(x => x?["type"]?.GetValue<string>() == "otp")) return;
+        var actions = user["requiredActions"]?.AsArray().Select(a => a!.GetValue<string>()).ToList() ?? [];
+        if (actions.Contains("CONFIGURE_TOTP")) return;
+        actions.Add("CONFIGURE_TOTP");
+        await SendAsync(c, HttpMethod.Put, $"{Admin}/users/{id}", new JsonObject { ["requiredActions"] = new JsonArray([.. actions.Select(a => (JsonNode)a)]) }, ct);
     }
 
     public async Task UpsertIdentityProviderAsync(IdpConnection idp, SaveIdpRequest req, CancellationToken ct)
@@ -110,6 +128,17 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
                 ["identityProviderAlias"] = idp.KeycloakAlias,
                 ["identityProviderMapper"] = "hardcoded-attribute-idp-mapper",
                 ["config"] = new JsonObject { ["attribute"] = "organization", ["attribute.value"] = tenant.Tenant!.Slug, ["syncMode"] = "INHERIT" },
+            }, ct);
+        // The IdP's group claim is kept on the user (idp_groups) and reaches the BFF, which maps groups to roles.
+        if (!mappers.Any(m => m?["name"]?.GetValue<string>() == "groups"))
+            await SendAsync(c, HttpMethod.Post, $"{instance}/mappers", new JsonObject
+            {
+                ["name"] = "groups",
+                ["identityProviderAlias"] = idp.KeycloakAlias,
+                ["identityProviderMapper"] = idp.Kind == "saml" ? "saml-user-attribute-idp-mapper" : "oidc-user-attribute-idp-mapper",
+                ["config"] = idp.Kind == "saml"
+                    ? new JsonObject { ["attribute.name"] = "groups", ["user.attribute"] = "idp_groups", ["syncMode"] = "FORCE" }
+                    : new JsonObject { ["claim"] = "groups", ["user.attribute"] = "idp_groups", ["syncMode"] = "FORCE" },
             }, ct);
         log.LogInformation("Identity provider {Alias} pushed to Keycloak", idp.KeycloakAlias);
     }
