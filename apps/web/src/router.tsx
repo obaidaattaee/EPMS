@@ -10,12 +10,18 @@ import { TasksPage } from './pages/TasksPage';
 import { SearchPage } from './pages/SearchPage';
 import { ForbiddenPage, NotFoundPage, Page, PlaceholderPage, RouteErrorPage } from './pages/system';
 import { devTools } from './lib/env';
+import { iamPages } from './modules/iam/routes';
+
+/** Module screens by page id; pages without one show the placeholder until their module lands. */
+const PAGES: Record<string, React.ComponentType> = { ...iamPages };
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
   profile: { rule: perm('self.service'), titleKey: 'nav.profile' },
   notifications: { rule: perm('self.service'), titleKey: 'nav.notifications' },
 };
+
+const Loading = () => <Page><Card><ScreenState kind="loading" /></Card></Page>;
 
 /** Shows the forbidden state (not a redirect) when the permission is missing. The API enforces it independently. */
 function Guard({ rule, children }: { rule: Rule; children: React.ReactNode }) {
@@ -64,14 +70,14 @@ function ModulePage() {
   const extra = EXTRA_PAGES[page];
   if (!item && !extra) return <NotFoundPage />;
   const rule = item?.permission ?? extra!.rule;
-  return <Guard rule={rule}><PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} /></Guard>;
+  const Screen = PAGES[page];
+  return <Guard rule={rule}>{Screen ? <Suspense fallback={<Loading />}><Screen /></Suspense> : <PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} />}</Guard>;
 }
 const pageRoute = createRoute({ getParentRoute: () => rootRoute, path: '/$page', component: ModulePage });
 
 // Dev pages are code-split: ECharts and the kit never load for normal users.
 const DesignKitPage = lazy(() => import('./pages/DesignKitPage').then((m) => ({ default: m.DesignKitPage })));
 const SamplePage = lazy(() => import('./pages/SamplePage').then((m) => ({ default: m.SamplePage })));
-const Loading = () => <Page><Card><ScreenState kind="loading" /></Card></Page>;
 
 // Dev-only routes: see src/lib/env.ts.
 const devRoutes = devTools

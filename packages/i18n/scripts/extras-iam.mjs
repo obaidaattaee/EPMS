@@ -42,6 +42,8 @@ export default {
   'hdr.devRealSignIn': ['Real sign-in (Keycloak)', 'تسجيل دخول فعلي (Keycloak)'],
 
   // Shared IAM
+  'form.required': ['This field is required', 'هذا الحقل مطلوب'],
+  'form.email': ['Enter a valid email address', 'أدخل بريدًا إلكترونيًا صالحًا'],
   'iam.status.active': ['Active', 'نشط'],
   'iam.status.invited': ['Invited', 'مدعو'],
   'iam.status.suspended': ['Suspended', 'موقوف'],
@@ -51,6 +53,7 @@ export default {
   'iam.source.hr': ['HR sync', 'مزامنة الموارد البشرية'],
   'iam.source.local': ['Local', 'محلي'],
   'iam.today': ['Today', 'اليوم'],
+  'iam.yesterday': ['Yesterday', 'أمس'],
   'iam.daysAgo': ['{{n}} days ago', 'قبل {{n}} يوم'],
   'iam.never': ['Never', 'أبدًا'],
   'iam.managedByIdp': ['Managed by your identity provider', 'يُدار من مزود الهوية'],
@@ -114,6 +117,7 @@ export default {
   'users.perms.title': ['Effective permissions', 'الصلاحيات الفعلية'],
   'users.perms.sub': ["The union of this user's roles. The broadest scope wins.", 'اتحاد أدوار هذا المستخدم. يُعتمد النطاق الأوسع.'],
   'users.perms.from': ['From', 'من'],
+  'users.perms.scope': ['Scope', 'النطاق'],
   'users.perms.none': ['No permissions', 'لا توجد صلاحيات'],
 
   // Import users
