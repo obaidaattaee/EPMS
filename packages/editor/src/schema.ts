@@ -1,3 +1,4 @@
+import { splitBlockAs } from '@tiptap/pm/commands';
 import { Extension, Mark, Node, mergeAttributes, type AnyExtension } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import Superscript from '@tiptap/extension-superscript';
@@ -46,6 +47,17 @@ export const Clause = Node.create({
   },
   parseHTML: () => [{ tag: 'p[data-clause]' }],
   renderHTML: ({ HTMLAttributes }) => ['p', mergeAttributes(HTMLAttributes, { 'data-clause': '', class: 'epms-clause' }), 0],
+  addKeyboardShortcuts() {
+    return {
+      // Enter in a clause starts the next clause (also at its end, where ProseMirror would fall back to a paragraph). The first
+      // part keeps the stable key; the new clause gets a fresh one from the stable-key plugin and never inherits the AI flag.
+      Enter: () => this.editor.commands.command(({ state, dispatch }) => {
+        const { $from } = state.selection;
+        if ($from.parent.type !== this.type) return false;
+        return splitBlockAs(() => ({ type: this.type, attrs: { stableKey: null, dir: $from.parent.attrs.dir ?? 'auto', aiSuggested: false, aiInteractionId: null } }))(state, dispatch);
+      }),
+    };
+  },
 });
 
 export const Callout = Node.create({

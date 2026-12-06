@@ -70,6 +70,24 @@ describe('content schema', () => {
     expect(rows[1]!.number).toBe('2.2');
   });
 
+  it('Enter at the end of a clause starts the next numbered clause, without the AI flag', () => {
+    const e = make();
+    let end = -1;
+    e.state.doc.descendants((n, p) => {
+      if (n.attrs.stableKey === 'c3') end = p + n.nodeSize - 1;
+    });
+    e.commands.setTextSelection(end);
+    e.commands.keyboardShortcut('Enter');
+    const out = e.getJSON() as JsonNode;
+    const rows = project(out).filter((r) => r.section === 'statements' && !r.heading);
+    expect(rows.map((r) => r.number)).toEqual(['2.1', '2.2', '2.3']);
+    expect(rows[1]!.key).toBe('c3');
+    expect(rows[2]!.key).not.toBe('c3');
+    const added = out.content![1]!.content![3]!;
+    expect(added.type).toBe('clause');
+    expect(added.attrs?.aiSuggested).toBe(false);
+  });
+
   it('repairs duplicate and missing keys in pasted content', () => {
     const e = make();
     e.commands.insertContentAt(e.state.doc.content.size - 2, { type: 'clause', attrs: { stableKey: 'c1' }, content: [{ type: 'text', text: 'Copy' }] });

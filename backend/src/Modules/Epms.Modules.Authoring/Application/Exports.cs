@@ -37,6 +37,9 @@ public sealed record ExportModel(string Lang, string Format, string Watermark, s
 internal sealed class ExportService(AutDbContext db, IUnitOfWork uow, AutAccess access, IVersionQueries versions, IJobScheduler jobs,
     ITenantContext tenant, IBranding branding, IAuditWriter audit, IFileService files, IClock clock) : IExportService
 {
+    /// <summary>Bumped whenever the export layout changes, so files cached with the old layout are rebuilt.</summary>
+    private const int LayoutVersion = 2;
+
     public async Task<ExportStatus> RequestAsync(ExportRequest r, CancellationToken ct)
     {
         if (r.Language is not ("en" or "ar")) throw new ValidationFailedException(new Dictionary<string, string[]> { ["lang"] = ["unknown"] });
@@ -63,7 +66,7 @@ internal sealed class ExportService(AutDbContext db, IUnitOfWork uow, AutAccess 
             contentTag = $"published:{d.CurrentVersionLabel}:{d.Version}";
         }
         var brand = await branding.GetAsync(ct);
-        var cacheKey = $"{d.Id}|{contentTag}|{r.Language}|{r.Format}|{watermark}|b{brand.Version}|{d.Status}";
+        var cacheKey = $"{d.Id}|{contentTag}|{r.Language}|{r.Format}|{watermark}|b{brand.Version}|{d.Status}|l{LayoutVersion}";
         var cached = await db.Exports.AsNoTracking().Where(e => e.CacheKey == cacheKey && e.Status == "done").OrderByDescending(e => e.CreatedAt).FirstOrDefaultAsync(ct);
         var job = new ExportJob
         {
@@ -247,7 +250,7 @@ public static class ExportHtml
         var logo = m.Logo is { } l ? $"<img class=\"logo\" src=\"data:{m.LogoType};base64,{Convert.ToBase64String(l)}\" alt=\"\">" : "";
         var css = $$"""
             {{fonts}}
-            @page { size: A4; margin: 0; }
+            @page { size: A4; } /* margins come from the renderer, leaving room for the running header and footer */
             html, body { margin: 0; padding: 0; }
             body { font-family: 'Figtree', 'Almarai', sans-serif; font-size: 11pt; line-height: 1.75; color: #0f172a; }
             body[dir=rtl] { font-family: 'Almarai', 'Figtree', sans-serif; }
@@ -267,7 +270,7 @@ public static class ExportHtml
             th { background: #f1f5f9; }
             img { max-width: 100%; }
             .footnotes { font-size: 9pt; color: #475569; border-top: 1px solid #e2e8f0; padding-top: 6pt; margin-top: 18pt; }
-            .wm { position: fixed; top: 45%; left: 0; right: 0; text-align: center; transform: rotate(-35deg); font-size: 96pt; font-weight: 700;
+            .wm { position: fixed; top: 45%; inset-inline: 0; text-align: center; transform: rotate(-35deg); font-size: 96pt; font-weight: 700;
                   color: rgba(185, 28, 28, 0.10); letter-spacing: 6pt; z-index: -1; white-space: nowrap; }
             .wm.cc { color: rgba(15, 118, 110, 0.08); font-size: 64pt; }
             """;

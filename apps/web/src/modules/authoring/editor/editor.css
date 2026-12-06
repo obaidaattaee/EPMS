@@ -26,8 +26,8 @@
 .epms-doc .epms-footnote::after { counter-increment: epms-fn; content: '[' counter(epms-fn) ']'; }
 /* The stable key, on hover: it never changes when a clause moves, only its number does. */
 .epms-doc .epms-clause[data-key]:hover::after {
-  content: '#' attr(data-key); position: absolute; inset-inline-end: 6px; inset-block-start: 4px; padding: 0 6px; border-radius: 6px;
-  font: 600 11px/18px 'Source Code Pro', Consolas, monospace; color: var(--muted); background: var(--surface); border: 1px solid var(--border);
+  content: '#' attr(data-key); position: absolute; inset-inline-end: 6px; inset-block-start: -9px; padding: 0 5px; border-radius: 5px; z-index: 1;
+  font: 600 10px/16px 'Source Code Pro', Consolas, monospace; color: var(--muted); background: var(--surface); border: 1px solid var(--border);
   direction: ltr; pointer-events: none; user-select: none;
 }
 .epms-doc blockquote { border-inline-start: 3px solid var(--border-strong, var(--border)); padding-inline-start: 12px; color: var(--text-2); margin-block: 8px; }

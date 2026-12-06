@@ -201,7 +201,7 @@ if (step(7)) {
 // 8. POL-IT-0012 (published v3.1, under revision): the action opens the v4.0 draft with the same keys and the AI suggestion bar.
 if (step(8)) {
   const { ctx, page, go, shot } = await session({ user: 'u03' });
-  await go('/documents/POL-IT-0012', 'document-page');
+  await go('/documents/POL-IT-0012', 'doc-header');
   await shot('19-published-document-under-revision');
   await page.getByTestId('open-editor').or(page.getByTestId('new-version')).first().click();
   await page.getByTestId('editor-content').waitFor({ timeout: 20000 });
