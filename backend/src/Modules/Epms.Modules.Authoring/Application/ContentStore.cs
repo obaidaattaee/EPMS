@@ -51,6 +51,12 @@ internal sealed class ContentStore(AutDbContext db, IUnitOfWork uow, IVersionQue
                 // A translation keeps the stable keys of its master (alignment, M06).
                 content = ContentModel.WithoutComments(JsonNode.Parse(from.ContentJson)!.AsObject());
                 break;
+            case VariantStart.Skeleton:
+                var master = await db.Variants.AsNoTracking().FirstOrDefaultAsync(x => x.VersionId == versionId && x.IsMaster, ct)
+                    ?? throw new NotFoundException("no_variant");
+                if (master.Language == lang) throw new EpmsProblemException(422, "master_language");
+                content = ContentModel.Skeleton(JsonNode.Parse(master.ContentJson)!.AsObject(), lang);
+                break;
             case VariantStart.Template when await templates.GetActiveAsync(d.TypeCode, ct) is { } tpl:
                 content = TemplateDocuments.Build(tpl, lang, StableKeys.New);
                 templateId = tpl.Id;

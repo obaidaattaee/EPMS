@@ -24,6 +24,7 @@ public sealed class VersionsModule : IModule
         RegisterErrors();
         services.AddDbContext<VerDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
         services.AddScoped<VerAccess>();
+        services.AddScoped<IVersionAccess, VersionAccessService>();
         services.AddScoped<VersionService>();
         services.AddScoped<IVersionQueries>(sp => sp.GetRequiredService<VersionService>());
         services.AddScoped<IVersionCommands>(sp => sp.GetRequiredService<VersionService>());

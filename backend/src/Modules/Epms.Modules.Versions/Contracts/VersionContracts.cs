@@ -67,6 +67,17 @@ public sealed record PublishResult(Guid PublishedVersionId, Guid? SupersededVers
 /// Version state machine (SRS §6.3), called in-process by M08 (submit, return, approve), M09 (publish, withdraw, retire) and M13 (archive)
 /// inside their own transaction. Invalid moves → 409 invalid_version_transition.
 /// </summary>
+/// <summary>Version visibility and edit rights for other modules (M06 translations): the same VER-06 rules as the version endpoints.</summary>
+public interface IVersionAccess
+{
+    /// <summary>The caller may see this version (404 rule).</summary>
+    Task<bool> CanSeeAsync(Guid versionId, CancellationToken ct);
+    /// <summary>The caller may edit this version's content: an author or co-author of the draft, or doc.edit on the document (all / owner).</summary>
+    Task<bool> CanEditAsync(Guid versionId, CancellationToken ct);
+    /// <summary>The caller reviews this document's versions without editing them (doc.view_drafts, approvers, auditors).</summary>
+    Task<bool> CanReviewAsync(Guid versionId, CancellationToken ct);
+}
+
 public interface IVersionLifecycle
 {
     /// <summary>Freezes the editors, checks change info, reserves the number and computes the content hash.</summary>

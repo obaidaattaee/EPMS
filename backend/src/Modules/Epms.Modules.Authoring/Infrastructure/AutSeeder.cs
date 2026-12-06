@@ -207,7 +207,7 @@ internal static class AutSeeder
         {
             foreach (var lang in new[] { "en", "ar" })
             {
-                var content = AupContent(lang, marks);
+                var content = AupContent(lang, marks, lang == "ar" ? AupV4Arabic() : null);
                 var variant = new ContentVariant
                 {
                     Id = Guid.CreateVersion7(), DocumentId = aup.Id, VersionId = v4.Id, Language = lang, IsMaster = lang == aup.MasterLanguage,
@@ -301,7 +301,7 @@ internal static class AutSeeder
                     {
                         ["stableKey"] = cl.Key, ["dir"] = "auto", ["aiSuggested"] = cl.Ai, ["aiInteractionId"] = cl.Ai ? "seed-ai-0001" : null,
                     },
-                    ["content"] = new JsonArray(text),
+                    ["content"] = (lang == "ar" ? cl.Ar : cl.En).Length == 0 ? new JsonArray() : new JsonArray(text),
                 });
             }
             sections.Add(new JsonObject
@@ -359,7 +359,7 @@ internal static class AutSeeder
                 var prior = await versions.CreateDraftAsync(d.Id, d.OwnerId, null, null, ct);
                 await uow.ExecuteAsync(async c =>
                 {
-                    foreach (var lang in d.Languages.Count > 0 ? d.Languages : [d.MasterLanguage])
+                    foreach (var lang in SeedLanguages(d))
                     {
                         var content = PublishedDocuments.ToJson(old, lang);
                         if (content["content"] is JsonArray blocks && blocks.Count > 2) blocks.RemoveAt(blocks.Count - 1);
@@ -373,10 +373,14 @@ internal static class AutSeeder
             var draft = await versions.CreateDraftAsync(d.Id, d.OwnerId, null, null, ct);
             await uow.ExecuteAsync(async c =>
             {
-                foreach (var lang in d.Languages.Count > 0 ? d.Languages : [d.MasterLanguage])
+                // Template-built languages share the master's stable keys (the translation aligns clause by clause, M06).
+                var keys = new List<string>();
+                foreach (var lang in SeedLanguages(d).OrderBy(l => l == d.MasterLanguage ? 0 : 1))
                 {
+                    var i = 0;
+                    Func<string> key = lang == d.MasterLanguage ? () => { var k = StableKeys.New(); keys.Add(k); return k; } : () => i < keys.Count ? keys[i++] : StableKeys.New();
                     var content = old is { Clauses.Count: > 0 } ? PublishedDocuments.ToJson(old, lang)
-                        : tpl is null ? TemplateDocuments.Blank(lang, StableKeys.New) : TemplateDocuments.Build(tpl, lang, StableKeys.New);
+                        : tpl is null ? TemplateDocuments.Blank(lang, key) : TemplateDocuments.Build(tpl, lang, key);
                     await AddVariantAsync(db, d.Id, draft.Id, lang, lang == d.MasterLanguage, content, d.OwnerId, at.AddDays(-7), c);
                 }
             }, ct);
@@ -396,6 +400,23 @@ internal static class AutSeeder
         var minor = parts.Length > 1 ? int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : 0;
         return minor > 0 ? $"{major}.{minor - 1}" : $"{Math.Max(1, major - 1)}.0";
     }
+
+    /// <summary>
+    /// Languages a seeded library version gets: the master, plus the translations unless the document's translation is "missing"
+    /// (M06 §11: those list Arabic as required but have no Arabic variant yet).
+    /// </summary>
+    private static IEnumerable<string> SeedLanguages(DocumentInfo d) =>
+        d.Languages.Count == 0 ? [d.MasterLanguage] : d.Languages.Where(l => l == d.MasterLanguage || d.TranslationStatus != "missing");
+
+    /// <summary>
+    /// POL-IT-0012 v4.0 Arabic as the translator left it (M06 §11): 3.2 still has the v3.1 wording and 3.5 isn't translated yet, so the
+    /// translation grid has a modified clause to update and a new clause to fill in.
+    /// </summary>
+    private static (string SecKey, string SecStable, string En, string Ar, bool Mandatory, (string Key, string En, string Ar, bool Ai)[] Clauses)[] AupV4Arabic() =>
+        [.. Aup.Select(s => s with
+        {
+            Clauses = [.. s.Clauses.Select(c => c.Key switch { "c3-2" => (c.Key, c.En, C32OldAr, c.Ai), "c3-5" => (c.Key, c.En, "", false), _ => c })],
+        })];
 
     private static int VersionLabelMajor(string label) => int.TryParse(label.TrimStart('v').Split('.')[0], out var m) ? m : 0;
 

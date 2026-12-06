@@ -162,7 +162,7 @@ internal static class LibSeeder
                     SummaryEn = $"Defines the rules and responsibilities for {Topic(r.En).ToLowerInvariant()} across Nour Holding Co.",
                     SummaryAr = $"تحدد القواعد والمسؤوليات الخاصة بـ{TopicAr(r.Ar)} في شركة نور القابضة.",
                     CategoryId = cats.GetValueOrDefault(r.Cat), OwnerId = people.GetValueOrDefault(r.Owner, people["u03"]), DepartmentCode = r.Unit,
-                    Classification = r.Cls, MasterLanguage = "en", Languages = r.Tr == "missing" ? ["en"] : ["en", "ar"], Status = r.Status,
+                    Classification = r.Cls, MasterLanguage = "en", Languages = ["en", "ar"], Status = r.Status,
                     ReviewFrequencyMonths = t?.ReviewMonths ?? 12, EffectiveDate = Date(r.Eff), NextReviewDate = Date(r.Next), AttestationRequired = r.Attest,
                     CurrentVersionLabel = r.Ver, TranslationStatus = r.Tr, Custom = custom.ToJsonString(), FrameworkIds = [.. r.Fw],
                     Tags = Tags(r.Cat), EverApproved = approved, CreatedBy = people.GetValueOrDefault(r.Owner),

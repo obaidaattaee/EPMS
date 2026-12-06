@@ -17,6 +17,7 @@ using Epms.Modules.Iam.Contracts;
 using Epms.Modules.Lib.Contracts;
 using Epms.Modules.Versions.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Epms.Modules.Authoring.Application;
@@ -24,7 +25,7 @@ namespace Epms.Modules.Authoring.Application;
 /// <summary>The editor: read a draft, save it (collaboration store hook or PUT fallback), collab tokens, AI decisions, co-authors.</summary>
 internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess access, IDocumentCatalogue docs, IVersionQueries versions,
     IVersionCommands versionCommands, IUserDirectory users, IAuditWriter audit, IOutbox outbox, IClock clock, IFeatureFlags flags, IFileService files,
-    ITenantContext tenant, IOptions<AutOptions> options, SettingsService settings)
+    ITenantContext tenant, IOptions<AutOptions> options, SettingsService settings, IServiceProvider services) : IClauseEditor
 {
     private readonly AutOptions _o = options.Value;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
@@ -76,7 +77,7 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
                 variant.SavedAt, P(variant.SavedBy), variant.Etag, variant.CollabEpoch),
             await ClausesAsync(variant.Id, ct), canEdit, access.CanManage(d), reason,
             new Dictionary<string, bool> { [AutFlags.Suggestions] = await flags.IsEnabledAsync(AutFlags.Suggestions, ct) },
-            _o.CollabUrl, CollabDocumentName(variant.Id), Checks(d, content), cfg.MaxAttachmentMb, cfg.AllowDocxConvert);
+            _o.CollabUrl, CollabDocumentName(variant.Id), [.. Checks(d, content), .. await ExtraChecksAsync(v.Id, ct)], cfg.MaxAttachmentMb, cfg.AllowDocxConvert);
     }
 
     internal async Task<IReadOnlyList<ClauseInfo>> ClausesAsync(Guid variantId, CancellationToken ct) =>
@@ -95,7 +96,47 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
         var v = await versions.GetAsync(versionId, ct) ?? throw new NotFoundException();
         var d = await access.ViewableAsync(v.DocumentId, v, ct);
         var variant = await db.Variants.AsNoTracking().FirstOrDefaultAsync(x => x.VersionId == v.Id && x.IsMaster, ct) ?? throw new NotFoundException("no_variant");
-        return Checks(d, JsonNode.Parse(variant.ContentJson)!.AsObject());
+        return [.. Checks(d, JsonNode.Parse(variant.ContentJson)!.AsObject()), .. await ExtraChecksAsync(v.Id, ct)];
+    }
+
+    /// <summary>Checks other modules contribute (M06 translation). Resolved lazily: those modules depend on Authoring.</summary>
+    private async Task<IReadOnlyList<SubmitCheck>> ExtraChecksAsync(Guid versionId, CancellationToken ct)
+    {
+        var list = new List<SubmitCheck>();
+        foreach (var p in services.GetServices<ISubmitCheckProvider>()) list.AddRange(await p.GetChecksAsync(versionId, ct));
+        return list;
+    }
+
+    // ── Clause-level edits (M06 translation grid) ──────────────────────────────────────────────────────────────
+
+    public Task<VariantInfo> UpsertClauseAsync(Guid versionId, string lang, string stableKey, JsonArray content, Guid editor, CancellationToken ct) =>
+        EditClauseAsync(versionId, lang, editor, (json, master) =>
+        {
+            if (!ContentModel.UpsertInline(json, master, stableKey, content, lang)) throw new NotFoundException("clause_not_found");
+        }, ct);
+
+    public Task<VariantInfo> RemoveClauseAsync(Guid versionId, string lang, string stableKey, Guid editor, CancellationToken ct) =>
+        EditClauseAsync(versionId, lang, editor, (json, _) =>
+        {
+            if (!ContentModel.RemoveKey(json, stableKey)) throw new NotFoundException("clause_not_found");
+        }, ct);
+
+    private async Task<VariantInfo> EditClauseAsync(Guid versionId, string lang, Guid editor, Action<JsonObject, JsonObject> change, CancellationToken ct)
+    {
+        var v = await versions.GetAsync(versionId, ct) ?? throw new NotFoundException("version_not_found");
+        if (!v.IsDraft) throw new EpmsProblemException(409, "version_locked");
+        var d = await docs.GetAsync(v.DocumentId, ct) ?? throw new NotFoundException("document_not_found");
+        return await uow.ExecuteAsync(async c =>
+        {
+            var variant = await db.Variants.FirstOrDefaultAsync(x => x.VersionId == v.Id && x.Language == lang, c) ?? throw new NotFoundException("no_variant");
+            var master = await db.Variants.AsNoTracking().FirstAsync(x => x.VersionId == v.Id && x.IsMaster, c);
+            var json = JsonNode.Parse(variant.ContentJson)!.AsObject();
+            change(json, JsonNode.Parse(master.ContentJson)!.AsObject());
+            variant.YdocState = null; // the JSON is now the source of truth; an open collaborative editor reloads (new epoch)
+            variant.CollabEpoch++;
+            await ApplySaveAsync(d, v, variant, json, Projection.Hash(json), [editor], c);
+            return ContentStore.Info(variant);
+        }, ct);
     }
 
     // ── Save ────────────────────────────────────────────────────────────────────────────────────────────────────

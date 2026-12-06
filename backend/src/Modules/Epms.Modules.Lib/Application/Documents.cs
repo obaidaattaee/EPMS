@@ -365,6 +365,8 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
 
     public Task<bool> ExistsAsync(Guid id, CancellationToken ct) => db.Documents.AnyAsync(d => d.Id == id, ct);
 
+    public async Task<IReadOnlyList<Guid>> ListIdsAsync(CancellationToken ct) => await db.Documents.AsNoTracking().OrderBy(d => d.Code).Select(d => d.Id).ToListAsync(ct);
+
     public async Task<DocumentInfo?> GetForUserAsync(Guid id, CancellationToken ct) => (await VisibleAsync([id], ct)).FirstOrDefault() is { } d ? Info(d) : null;
 
     public async Task<IReadOnlyList<DocumentInfo>> ListChildrenAsync(Guid id, CancellationToken ct) =>
@@ -633,5 +635,19 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
             d.Version++; d.UpdatedAt = clock.UtcNow;
         }, ct);
         await indexer.ReindexAsync(documentId, ct);
+    }
+
+    public async Task SetTranslationStatusAsync(Guid documentId, string status, CancellationToken ct)
+    {
+        if (status is not ("missing" or "in_progress" or "outdated" or "current")) throw new ValidationFailedException(new Dictionary<string, string[]> { ["status"] = ["invalid"] });
+        var changed = await uow.ExecuteAsync(async c =>
+        {
+            var d = await db.Documents.FirstOrDefaultAsync(x => x.Id == documentId, c) ?? throw new NotFoundException("document_not_found");
+            if (d.TranslationStatus == status) return false;
+            d.TranslationStatus = status;
+            d.Version++; d.UpdatedAt = clock.UtcNow;
+            return true;
+        }, ct);
+        if (changed) await indexer.ReindexAsync(documentId, ct);
     }
 }

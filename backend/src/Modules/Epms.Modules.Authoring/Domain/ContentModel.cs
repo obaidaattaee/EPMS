@@ -140,6 +140,137 @@ public static class ContentModel
         return copy;
     }
 
+    /// <summary>
+    /// A translation skeleton (M06 LOC-01): the master's sections and clauses with the same stable keys and no text. Other blocks
+    /// (tables, callouts, images) are left out; translators add what they need. Clauses take the direction of the new language.
+    /// </summary>
+    public static JsonObject Skeleton(JsonObject master, string lang)
+    {
+        var dir = lang == "ar" ? "rtl" : "ltr";
+        var sections = new JsonArray();
+        foreach (var section in Sections(master))
+        {
+            var children = new JsonArray();
+            foreach (var c in Children(section))
+            {
+                var type = TypeOf(c);
+                if (type == Heading) children.Add(new JsonObject { ["type"] = Heading, ["attrs"] = c["attrs"]?.DeepClone() ?? new JsonObject { ["level"] = 1 } });
+                else if (type == Clause)
+                {
+                    var attrs = (JsonObject?)c["attrs"]?.DeepClone() ?? [];
+                    attrs["dir"] = dir;
+                    attrs["aiSuggested"] = false;
+                    children.Add(new JsonObject { ["type"] = Clause, ["attrs"] = attrs });
+                }
+            }
+            sections.Add(new JsonObject { ["type"] = Section, ["attrs"] = section["attrs"]?.DeepClone(), ["content"] = children });
+        }
+        return new JsonObject { ["type"] = Doc, ["content"] = sections };
+    }
+
+    /// <summary>The node that holds a key's text: the clause, or the heading of the section with that stable key.</summary>
+    public static JsonObject? TextNodeOf(JsonObject doc, string stableKey)
+    {
+        foreach (var section in Sections(doc))
+        {
+            if (Attr(section, "stableKey") == stableKey) return Children(section).FirstOrDefault(c => TypeOf(c) == Heading);
+            foreach (var clause in Children(section).Where(c => TypeOf(c) == Clause))
+                if (Attr(clause, "stableKey") == stableKey) return clause;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Puts inline content into the node for <paramref name="stableKey"/>. A key the document doesn't have yet is inserted where the
+    /// reference document (the master) has it: after the previous key of the same section, or as the section's first clause.
+    /// A missing section is appended with its heading. Returns false when the reference has no such key either.
+    /// </summary>
+    public static bool UpsertInline(JsonObject doc, JsonObject reference, string stableKey, JsonArray content, string lang)
+    {
+        if (TextNodeOf(doc, stableKey) is { } existing) { SetContent(existing, content); return true; }
+        var dir = lang == "ar" ? "rtl" : "ltr";
+        foreach (var refSection in Sections(reference))
+        {
+            var sectionStable = Attr(refSection, "stableKey");
+            var target = Sections(doc).FirstOrDefault(s => Attr(s, "stableKey") == sectionStable);
+            if (sectionStable == stableKey)
+            {
+                if (target is not null) return false;
+                var heading = new JsonObject { ["type"] = Heading, ["attrs"] = new JsonObject { ["level"] = 1 } };
+                SetContent(heading, content);
+                InsertSection(doc, reference, refSection, new JsonObject { ["type"] = Section, ["attrs"] = refSection["attrs"]?.DeepClone(), ["content"] = new JsonArray(heading) });
+                return true;
+            }
+            var refClauses = Children(refSection).Where(c => TypeOf(c) == Clause).ToList();
+            var at = refClauses.FindIndex(c => Attr(c, "stableKey") == stableKey);
+            if (at < 0) continue;
+            if (target is null)
+            {
+                target = new JsonObject
+                {
+                    ["type"] = Section, ["attrs"] = refSection["attrs"]?.DeepClone(),
+                    ["content"] = new JsonArray(new JsonObject { ["type"] = Heading, ["attrs"] = new JsonObject { ["level"] = 1 } }),
+                };
+                InsertSection(doc, reference, refSection, target);
+            }
+            var attrs = (JsonObject?)refClauses[at]["attrs"]?.DeepClone() ?? [];
+            attrs["dir"] = dir;
+            attrs["aiSuggested"] = false;
+            var node = new JsonObject { ["type"] = Clause, ["attrs"] = attrs };
+            SetContent(node, content);
+            var list = (JsonArray)(target["content"] ??= new JsonArray());
+            // After the nearest earlier master clause the translation already has; else right after the heading.
+            var index = -1;
+            for (var i = at - 1; i >= 0 && index < 0; i--)
+            {
+                var prevKey = Attr(refClauses[i], "stableKey");
+                for (var j = 0; j < list.Count; j++)
+                    if (list[j] is JsonObject o && TypeOf(o) == Clause && Attr(o, "stableKey") == prevKey) { index = j + 1; break; }
+            }
+            if (index < 0) index = list.Count > 0 && list[0] is JsonObject h && TypeOf(h) == Heading ? 1 : 0;
+            list.Insert(index, node);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Removes the clause (or whole section) with this stable key. Returns false when there is none.</summary>
+    public static bool RemoveKey(JsonObject doc, string stableKey)
+    {
+        if (doc["content"] is not JsonArray sections) return false;
+        foreach (var section in sections.OfType<JsonObject>().ToList())
+        {
+            if (Attr(section, "stableKey") == stableKey) { sections.Remove(section); return true; }
+            if (section["content"] is JsonArray children)
+                foreach (var c in children.OfType<JsonObject>().ToList())
+                    if (TypeOf(c) == Clause && Attr(c, "stableKey") == stableKey) { children.Remove(c); return true; }
+        }
+        return false;
+    }
+
+    private static void SetContent(JsonObject node, JsonArray content)
+    {
+        if (content.Count == 0) node.Remove("content");
+        else node["content"] = content.DeepClone();
+    }
+
+    private static void InsertSection(JsonObject doc, JsonObject reference, JsonObject refSection, JsonObject section)
+    {
+        var list = (JsonArray)(doc["content"] ??= new JsonArray());
+        var refList = Sections(reference).ToList();
+        var at = refList.IndexOf(refSection);
+        var index = list.Count;
+        for (var i = at - 1; i >= 0; i--)
+        {
+            var prevKey = Attr(refList[i], "stableKey");
+            var j = list.Select((n, k) => (n, k)).FirstOrDefault(x => x.n is JsonObject o && TypeOf(o) == Section && Attr(o, "stableKey") == prevKey);
+            if (j.n is not null) { index = j.k + 1; break; }
+            if (i == 0) index = 0;
+        }
+        if (at == 0) index = 0;
+        list.Insert(index, section);
+    }
+
     /// <summary>Removes comment marks (comments never appear in exports or published content).</summary>
     public static JsonObject WithoutComments(JsonObject doc)
     {

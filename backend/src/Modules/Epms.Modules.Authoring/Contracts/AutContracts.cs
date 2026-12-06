@@ -23,7 +23,8 @@ public interface IContentStore
     Task<JsonObject?> GetCanonicalJsonAsync(Guid versionId, string lang, CancellationToken ct);
 }
 
-public enum VariantStart { Empty, Template, Clone }
+/// <summary>Skeleton: the master's sections and clauses with the same stable keys and no text (M06 translation start).</summary>
+public enum VariantStart { Empty, Template, Clone, Skeleton }
 
 /// <summary>Content editing for other modules (docs/14).</summary>
 public interface IContentCommands
@@ -31,6 +32,23 @@ public interface IContentCommands
     Task<VariantInfo> CreateVariantAsync(Guid versionId, string lang, VariantStart start, Guid? cloneOfVersionId, CancellationToken ct);
     /// <summary>Copies every variant (same stable keys) and the attachments (by reference) into a new version.</summary>
     Task CopyForNewVersionAsync(Guid fromVersionId, Guid toVersionId, CancellationToken ct);
+}
+
+/// <summary>
+/// Clause-level edits of a variant for the translation grid (M06). One clause is replaced inside the latest saved JSON, so two people
+/// editing different clauses never overwrite each other. Callers check edit rights; the version must be a draft (409 version_locked).
+/// </summary>
+public interface IClauseEditor
+{
+    /// <summary>Sets the inline content of a clause (or a section heading). A key the variant lacks is inserted where the master has it.</summary>
+    Task<VariantInfo> UpsertClauseAsync(Guid versionId, string lang, string stableKey, JsonArray content, Guid editor, CancellationToken ct);
+    Task<VariantInfo> RemoveClauseAsync(Guid versionId, string lang, string stableKey, Guid editor, CancellationToken ct);
+}
+
+/// <summary>Extra pre-submit checks from other modules (M06 translation). Added after Authoring's own checks.</summary>
+public interface ISubmitCheckProvider
+{
+    Task<IReadOnlyList<SubmitCheck>> GetChecksAsync(Guid versionId, CancellationToken ct);
 }
 
 public sealed record AttachmentInfo(Guid Id, Guid VersionId, Guid FileId, string Name, string? TitleEn, string? TitleAr, string Kind, long Size,

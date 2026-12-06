@@ -63,3 +63,27 @@ internal sealed class VerAccess(ICurrentUser me, IPermissionService permissions,
         return await CanSeeAsync(d, v, ct) ? d : throw new NotFoundException("version_not_found");
     }
 }
+
+internal sealed class VersionAccessService(VerAccess access, IVersionQueries versions, IDocumentCatalogue docs) : IVersionAccess
+{
+    public async Task<bool> CanSeeAsync(Guid versionId, CancellationToken ct)
+    {
+        var v = await versions.GetAsync(versionId, ct);
+        if (v is null || await docs.GetAsync(v.DocumentId, ct) is not { } d) return false;
+        return await access.CanSeeAsync(d, v, ct);
+    }
+
+    public async Task<bool> CanEditAsync(Guid versionId, CancellationToken ct)
+    {
+        var v = await versions.GetAsync(versionId, ct);
+        if (v is null || await docs.GetAsync(v.DocumentId, ct) is not { } d) return false;
+        return d.Status is not (DocumentStatuses.Retired or DocumentStatuses.Archived) && (v.CanBeEditedBy(access.Me) || access.CanEdit(d));
+    }
+
+    public async Task<bool> CanReviewAsync(Guid versionId, CancellationToken ct)
+    {
+        var v = await versions.GetAsync(versionId, ct);
+        if (v is null || await docs.GetAsync(v.DocumentId, ct) is not { } d) return false;
+        return access.SeesHistory(d) && await access.CanSeeAsync(d, v, ct);
+    }
+}

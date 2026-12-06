@@ -34,6 +34,7 @@ public sealed class AuthoringModule : IModule
         services.AddScoped<ITemplateCatalog>(sp => sp.GetRequiredService<TemplateService>());
         services.AddScoped<ILinkedTemplateSource>(sp => sp.GetRequiredService<TemplateService>());
         services.AddScoped<ContentService>();
+        services.AddScoped<IClauseEditor>(sp => sp.GetRequiredService<ContentService>());
         services.AddScoped<DraftService>();
         services.AddScoped<SourceService>();
         services.AddScoped<CommentService>();
@@ -77,6 +78,7 @@ internal static class AutErrors
         R("not_convertible", "Only a scanned Word (.docx) source can be converted.", "يمكن تحويل مصدر Word (.docx) المفحوص فقط.");
         R("no_source", "This draft has no uploaded source.", "لا يوجد ملف مصدر مرفوع لهذه المسودة.");
         R("no_variant", "This language version doesn't exist yet.", "نسخة هذه اللغة غير موجودة بعد.");
+        R("master_language", "This is the master language of the document, so it can't be a translation.", "هذه هي اللغة الأساسية للوثيقة، فلا يمكن أن تكون ترجمة.");
         R("no_draft", "This document has no draft.", "لا توجد مسودة لهذه الوثيقة.");
         R("variant_exists", "This language version already exists.", "نسخة هذه اللغة موجودة مسبقًا.");
         R("file_too_large", "The file is larger than the allowed size.", "حجم الملف أكبر من المسموح.");

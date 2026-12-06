@@ -69,6 +69,8 @@ internal static class IamSeeder
                     s.DeactivatedDaysAgo is { } dd ? now.AddDays(-dd) : null);
                 // Deterministic MFA coverage: local accounts always enrolled; about nine in ten of the rest.
                 u.MarkMfa(s.Source == AuthSource.Local || s.Status == UserStatus.Active && Hash(s.Handle) % 10 != 0);
+                // M06 §11: Sara reads in Arabic, for the reader-language demo (everyone else keeps English).
+                if (tenant.Slug == "nour" && s.Handle == "u01") u.SetPreferences("ar", null, null, now);
                 foreach (var rk in s.Roles.Distinct())
                     if (roles.TryGetValue(rk, out var rid))
                         u.Roles.Add(new UserRole { UserId = u.Id, RoleId = rid, GrantedAt = now, GrantedBy = "system:seed", Source = "seed" });

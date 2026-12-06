@@ -258,6 +258,9 @@ public interface IJobScheduler
     /// <summary>Enqueues a job for one tenant. A completed key never runs again.</summary>
     string EnqueueForTenant<TJob>(Guid tenantId, string idempotencyKey, object? args = null) where TJob : ITenantJob;
 
+    /// <summary>Like <see cref="EnqueueForTenant{TJob}"/>, but runs after a delay (trailing debounce: put the time window in the key).</summary>
+    string ScheduleForTenant<TJob>(Guid tenantId, string idempotencyKey, TimeSpan delay, object? args = null) where TJob : ITenantJob;
+
     /// <summary>Registers a recurring job that runs once per active tenant, on the cron in that tenant's time zone.</summary>
     void RecurringPerTenant<TJob>(string jobId, string cron) where TJob : ITenantJob;
 }
@@ -275,6 +278,14 @@ internal sealed class JobScheduler(IBackgroundJobClient client, RecurringJobRegi
         var typeName = typeof(TJob).AssemblyQualifiedName!;
         return client.Create(Job.FromExpression<TenantJobRunner>(r => r.RunAsync(typeName, tenantId, idempotencyKey, json, CancellationToken.None)),
             new EnqueuedState());
+    }
+
+    public string ScheduleForTenant<TJob>(Guid tenantId, string idempotencyKey, TimeSpan delay, object? args = null) where TJob : ITenantJob
+    {
+        var json = args is null ? null : JsonSerializer.Serialize(args, Outbox.Json);
+        var typeName = typeof(TJob).AssemblyQualifiedName!;
+        return client.Create(Job.FromExpression<TenantJobRunner>(r => r.RunAsync(typeName, tenantId, idempotencyKey, json, CancellationToken.None)),
+            new ScheduledState(delay));
     }
 
     public void RecurringPerTenant<TJob>(string jobId, string cron) where TJob : ITenantJob

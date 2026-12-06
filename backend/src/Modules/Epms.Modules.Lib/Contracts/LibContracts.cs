@@ -105,6 +105,8 @@ public interface IDocumentCatalogue
     Task<DocumentInfo?> GetByCodeAsync(string code, CancellationToken ct);
     Task<IReadOnlyList<DocumentInfo>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
     Task<bool> ExistsAsync(Guid id, CancellationToken ct);
+    /// <summary>Every document id of the tenant, by code (seeders and per-tenant jobs; no visibility filter).</summary>
+    Task<IReadOnlyList<Guid>> ListIdsAsync(CancellationToken ct);
     /// <summary>The document if the current user may see it; null otherwise (never reveals that it exists).</summary>
     Task<DocumentInfo?> GetForUserAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<DocumentInfo>> ListChildrenAsync(Guid id, CancellationToken ct);
@@ -137,6 +139,8 @@ public interface IDocumentLifecycle
     Task RequestStatusAsync(Guid documentId, string to, string? reason, string actor, CancellationToken ct);
     /// <summary>The version label and published version (from M05's Ver.* events).</summary>
     Task SetVersionAsync(Guid documentId, string? versionLabel, Guid? publishedVersionId, CancellationToken ct);
+    /// <summary>The Documents list translation column (M06): missing / in_progress / outdated / current.</summary>
+    Task SetTranslationStatusAsync(Guid documentId, string status, CancellationToken ct);
 }
 
 /// <summary>"Can user X see document Y" (classification, BR-11), and the same rule as a filter.</summary>
