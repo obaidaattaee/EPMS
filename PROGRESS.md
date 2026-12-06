@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M04 · step B · editor package + collab server (backend done and pushed: versions skeleton, authoring module, export via Gotenberg/OpenXML, seed; backend 463/463).
+Current: M04 · step C · web screens (wizard, editor with co-authoring, comments, attachments, exports, templates). Done: backend (463/463), @epms/editor schema + plugins (38 tests), apps/collab Hocuspocus server (5 tests, verified live against the API).
 Updated: 2026-12-06
 
 ## Environment
@@ -95,6 +95,8 @@ Updated: 2026-12-06
 - D-M04-9: Translation and Submit controls stay hidden until M06/M08; the Mapping tab is a placeholder until M15. Suggestion mode (`aut.suggestions`, D-2) stays off.
 - D-M04-10: Export fonts (Almarai, Figtree, Source Code Pro, OFL) are embedded in the Authoring assembly and inlined as data URIs, so exports render identically offline. Exports are cached per (content ETag, language, format, watermark, branding version, status).
 - D-M04-11: Template section key "compliance" is stored as `compliance_monitoring` (role keys may not appear as string literals in backend code, SDC-23).
+- D-M04-12: The collaboration server moves from deploy/compose/hocuspocus to apps/collab (Hocuspocus 4.9, TypeScript via tsx) so it shares the content schema with the web editor through @epms/editor. Documents are named `{tenant}:{variantId}`; it calls the API internal hook with the tenant Host header and X-Internal-Key.
+- D-M04-13: Section and clause numbers are editor decorations, never stored; stable keys are repaired by a plugin (the node that already owned a key keeps it).
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
 

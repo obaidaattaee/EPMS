@@ -1,7 +1,0 @@
-{
-  "name": "epms-hocuspocus",
-  "private": true,
-  "type": "module",
-  "scripts": { "start": "node server.mjs" },
-  "dependencies": { "@hocuspocus/server": "^2.15.2" }
-}

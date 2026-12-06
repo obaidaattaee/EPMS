@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false },
       '/bff': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false },
+      '/collab': { target: process.env.EPMS_COLLAB ?? 'ws://127.0.0.1:1234', ws: true },
     },
   },
   build: { sourcemap: true, chunkSizeWarningLimit: 1500 },

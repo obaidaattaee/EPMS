@@ -27,6 +27,9 @@ x-backend-env: &backend-env
   Epms__Search__Url: http://opensearch:9200
   Epms__Crypto__MasterKey: ${EPMS_MASTER_KEY}
   Epms__Crypto__UrlSigningKey: ${EPMS_URL_SIGNING_KEY}
+  Epms__Aut__CollabSecret: ${EPMS_COLLAB_SECRET}
+  Epms__Aut__InternalKey: ${EPMS_INTERNAL_KEY}
+  Epms__Aut__GotenbergUrl: http://gotenberg:3000
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
 
 services:
@@ -131,8 +134,13 @@ services:
       interval: 10s
       retries: 20
 
-  hocuspocus:
-    build: ./hocuspocus
+  collab:
+    build: { context: ../.., dockerfile: apps/collab/Dockerfile }
+    environment:
+      EPMS_COLLAB_SECRET: ${EPMS_COLLAB_SECRET}
+      EPMS_INTERNAL_KEY: ${EPMS_INTERNAL_KEY}
+      EPMS_API_URL: http://api:8080
+      EPMS_TENANT_HOST: "{slug}.localhost"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:1234/health || exit 1"]
       interval: 10s
@@ -197,6 +205,7 @@ services:
     ports: ["5173:80"]
     depends_on:
       api: { condition: service_healthy }
+      collab: { condition: service_healthy }
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
       interval: 5s

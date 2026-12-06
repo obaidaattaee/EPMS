@@ -1,5 +1,5 @@
 /** First-strong-character direction (AUT-01), the twin of TextDirection.Detect in Epms.Modules.Authoring. */
-const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/u;
+const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
 const LETTER = /\p{L}/u;
 
 export function detectDir(text: string | null | undefined): 'ltr' | 'rtl' {

@@ -1,0 +1,1 @@
+{ "extends": "@epms/config/tsconfig.base.json", "compilerOptions": { "types": ["vitest/globals", "node"] }, "include": ["src", "vitest.config.ts"] }
