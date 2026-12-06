@@ -10,6 +10,7 @@ using Epms.Modules.Authoring.Contracts;
 using Epms.Modules.Authoring.Endpoints;
 using Epms.Modules.Authoring.Infrastructure;
 using Epms.Modules.Lib.Contracts;
+using Epms.Modules.Versions.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,7 @@ public sealed class AuthoringModule : IModule
         services.AddScoped<IContentStore>(sp => sp.GetRequiredService<ContentStore>());
         services.AddScoped<IContentCommands>(sp => sp.GetRequiredService<ContentStore>());
         services.AddScoped<IDraftContentProvider, DraftContentProvider>();
+        services.AddScoped<IVersionContentSource, VersionContentSource>();
 
         services.AddSingleton<ITextExtractor, TextExtractor>();
         services.AddHttpClient<IDocumentRenderer, GotenbergRenderer>(c => c.Timeout = TimeSpan.FromSeconds(90));

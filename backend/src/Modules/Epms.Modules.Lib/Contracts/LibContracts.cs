@@ -178,6 +178,15 @@ public interface IPublishedContentProvider
 }
 
 /// <summary>
+/// Content that came with a document from outside the editor (bulk import, migration, seed): clause text and extracted attachment
+/// text kept by Lib. M05 uses it when a published version has no editor content of its own.
+/// </summary>
+public interface ILegacyContentProvider
+{
+    Task<PublishedContent?> GetAsync(Guid documentId, CancellationToken ct);
+}
+
+/// <summary>
 /// Content of a never-published draft for search (M04 registers it): the draft clauses and the text extracted from an uploaded source.
 /// Search applies the same visibility rule, so only people who may see the draft find it. Documents under revision stay indexed by
 /// their published content only.

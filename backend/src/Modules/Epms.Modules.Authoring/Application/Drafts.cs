@@ -18,7 +18,7 @@ namespace Epms.Modules.Authoring.Application;
 internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess access, IDocumentCatalogue docs, IDocumentCommands commands,
     IDocumentLifecycle lifecycle, IDocumentIndexer indexer, IVersionQueries versions, IVersionCommands versionCommands, TemplateService templates,
     IPublishedContentProvider published, IAuditWriter audit, IOutbox outbox, IClock clock, IFileService files, SourceService sources,
-    IPermissionService permissions)
+    IPermissionService permissions, ContentStore store)
 {
     private static ValidationFailedException Invalid(string field, string code) => new(new Dictionary<string, string[]> { [field] = [code] });
 
@@ -106,15 +106,22 @@ internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess a
             return new DraftCreatedResult(d.Id, d.Code, existing.Id);
         }
         if (d.Status is not (DocumentStatuses.Published or DocumentStatuses.UnderRevision)) throw new EpmsProblemException(409, "invalid_transition");
-        var content = await CurrentContentAsync(d, d.MasterLanguage, ct);
-        var attachments = await AttachmentsOfDocumentAsync(d.Id, ct);
+        // The new draft starts from the version in force: every language variant and attachment, same stable keys (VER-05).
+        var inForce = await versions.GetPublishedAsync(d.Id, ct);
+        var copyVersion = inForce is not null && await db.Variants.AnyAsync(v => v.VersionId == inForce.Id, ct);
+        var content = copyVersion ? null : await CurrentContentAsync(d, d.MasterLanguage, ct);
+        var attachments = copyVersion ? [] : await AttachmentsOfDocumentAsync(d.Id, ct);
         var version = await versionCommands.CreateDraftAsync(d.Id, access.Me, d.CurrentVersionLabel, null, ct);
         await uow.ExecuteAsync(async c =>
         {
-            var v = NewVariant(d.Id, version.Id, d.MasterLanguage, content);
-            db.Variants.Add(v);
-            await Projection.ApplyAsync(db, v, content, c);
-            CopyAttachments(attachments, version.Id);
+            if (copyVersion) await store.CopyForNewVersionAsync(inForce!.Id, version.Id, c);
+            else
+            {
+                var v = NewVariant(d.Id, version.Id, d.MasterLanguage, content!);
+                db.Variants.Add(v);
+                await Projection.ApplyAsync(db, v, content!, c);
+                CopyAttachments(attachments, version.Id);
+            }
             if (d.Status == DocumentStatuses.Published)
                 await lifecycle.RequestStatusAsync(d.Id, DocumentStatuses.UnderRevision, "new_version", "aut", c);
             audit.Record("aut.draft.created", "lib.document", d.Code, after: new { version = version.ProvisionalLabel, basedOn = d.CurrentVersionLabel });

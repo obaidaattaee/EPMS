@@ -81,7 +81,7 @@ internal sealed class ExportService(AutDbContext db, IUnitOfWork uow, AutAccess 
         {
             db.Exports.Add(job);
             audit.Record("aut.export.requested", "lib.document", d.Code,
-                after: new { version = v?.ProvisionalLabel ?? d.CurrentVersionLabel, lang = r.Language, format = r.Format, watermark, cached = job.Status == "done" });
+                after: new { version = v?.DisplayLabel ?? d.CurrentVersionLabel, lang = r.Language, format = r.Format, watermark, cached = job.Status == "done" });
             return Task.CompletedTask;
         }, ct);
         if (job.Status != "done") jobs.EnqueueForTenant<ExportJobRunner>(tenant.TenantId, $"export:{job.Id}", new ExportJobRunner.Args(job.Id));
@@ -111,7 +111,7 @@ internal sealed class ExportService(AutDbContext db, IUnitOfWork uow, AutAccess 
             var variant = await db.Variants.AsNoTracking().Where(x => x.VersionId == vid).OrderByDescending(x => x.Language == lang)
                 .ThenByDescending(x => x.IsMaster).FirstAsync(ct);
             content = JsonNode.Parse(variant.ContentJson)!.AsObject();
-            label = v.ProvisionalLabel;
+            label = v.DisplayLabel;
         }
         else
         {

@@ -28,7 +28,11 @@ public static class FileStatus
 public sealed record BeginUploadRequest(string OwnerModule, string? OwnerRef, string Name, string ContentType, long Size);
 public sealed record BeginUploadResult(Guid FileId, string UploadUrl, DateTimeOffset ExpiresAt);
 public sealed record FileInfoDto(Guid Id, string Name, string ContentType, long Size, string Status, string OwnerModule,
-    string? OwnerRef, string? RejectReason, DateTimeOffset CreatedAt, string? DownloadUrl, DateTimeOffset? DownloadExpiresAt);
+    string? OwnerRef, string? RejectReason, DateTimeOffset CreatedAt, string? DownloadUrl, DateTimeOffset? DownloadExpiresAt)
+{
+    /// <summary>SHA-256 of the plaintext, hex (set once scanned; version hashes include attachment hashes, WF-06).</summary>
+    public string? Sha256 { get; init; }
+}
 
 /// <summary>Upload → quarantine → ClamAV → available. Signed short-lived URLs. Per-tenant DEK (NFR-SEC-03, SDC-12).</summary>
 public interface IFileService
@@ -357,14 +361,15 @@ internal sealed class FileService(
     {
         var conn = await session.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand("""
-            SELECT id, name, content_type, size, status, owner_module, owner_ref, reject_reason, created_at
+            SELECT id, name, content_type, size, status, owner_module, owner_ref, reject_reason, created_at, sha256
             FROM kernel.file_object WHERE id = $1
             """, conn, session.Transaction);
         cmd.Parameters.Add(new NpgsqlParameter { Value = fileId });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         return new FileInfoDto(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetInt64(3), r.GetString(4), r.GetString(5),
-            r.IsDBNull(6) ? null : r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7), r.GetFieldValue<DateTimeOffset>(8), null, null);
+            r.IsDBNull(6) ? null : r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7), r.GetFieldValue<DateTimeOffset>(8), null, null)
+        { Sha256 = r.IsDBNull(9) ? null : Convert.ToHexStringLower(r.GetFieldValue<byte[]>(9)) };
     }
 }
 

@@ -30,7 +30,7 @@ public sealed class LibModule : IModule
         services.AddScoped<LibIndexer>();
         services.AddScoped<IDocumentIndexer>(sp => sp.GetRequiredService<LibIndexer>());
         // M05 registers the real published content; until then the seed tables serve it (dev flag).
-        services.TryAddScoped<IPublishedContentProvider, SeedContentProvider>();
+        services.AddScoped<ILegacyContentProvider, LegacyContentProvider>();
 
         services.AddScoped<ViewerService>();
         services.AddScoped<DocumentVisibility>();

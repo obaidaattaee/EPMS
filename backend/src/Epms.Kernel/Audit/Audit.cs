@@ -287,3 +287,9 @@ internal sealed class AuditChainVerifier(DbSession session, ITenantContext tenan
     private static bool Same(byte[]? a, byte[]? b) =>
         a is not null && b is not null && CryptographicOperations.FixedTimeEquals(a, b);
 }
+
+/// <summary>Canonical JSON (object keys sorted, numbers normalised, no insignificant whitespace) for content hashes (WF-06, SDC-04).</summary>
+public static class CanonicalJson
+{
+    public static string Write(JsonNode? node) => AuditHasher.Canonicalize(node)!;
+}

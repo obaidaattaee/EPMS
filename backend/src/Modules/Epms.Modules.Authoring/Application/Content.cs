@@ -70,7 +70,7 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
         return new EditorView(
             new EditorDocument(d.Id, d.Code, d.TypeCode, d.TitleEn, d.TitleAr, d.Status, d.Classification, d.MasterLanguage, P(d.OwnerId), d.DepartmentCode,
                 d.CategoryId, d.ReviewFrequencyMonths, d.EffectiveDate, d.FrameworkIds, d.Custom, d.CurrentVersionLabel, d.Version),
-            new EditorVersion(v.Id, v.ProvisionalLabel, v.Status, v.BasedOnLabel, P(v.AuthorId), v.CoAuthorIds.Select(x => P(x)).OfType<PersonRef>().ToList(),
+            new EditorVersion(v.Id, v.DisplayLabel, v.Status, v.BasedOnLabel, P(v.AuthorId), v.CoAuthorIds.Select(x => P(x)).OfType<PersonRef>().ToList(),
                 v.Editors, v.LastSavedAt),
             new EditorVariant(variant.Id, variant.Language, variant.IsMaster, content, variant.SourceMode, source, variant.WordCount, variant.ClauseCount,
                 variant.SavedAt, P(variant.SavedBy), variant.Etag, variant.CollabEpoch),

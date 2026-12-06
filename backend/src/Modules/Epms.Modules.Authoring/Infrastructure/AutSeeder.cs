@@ -61,6 +61,57 @@ internal static class AutSeeder
         ("compliance_exceptions", "c5", "Compliance and exceptions", "الالتزام والاستثناءات", false, [("c5-1", "Violations may lead to disciplinary action. Exceptions must be requested through EPMS and approved before use; they are time-bound and may not exceed 12 months.", "قد تؤدي المخالفات إلى إجراءات تأديبية. يجب طلب الاستثناءات عبر النظام واعتمادها قبل الاستخدام، وتكون محددة المدة ولا تتجاوز 12 شهراً.", false)]),
     ];
 
+    private const string C32Old = "Users must protect their credentials, must not share passwords, and must use multi-factor authentication wherever it is available.";
+    private const string C32OldAr = "يجب على المستخدمين حماية بيانات الدخول الخاصة بهم، وعدم مشاركة كلمات المرور، واستخدام المصادقة متعددة العوامل حيثما كانت متاحة.";
+
+    /// <summary>
+    /// POL-IT-0012's clauses as they read in an earlier version (M05 §11): 3.1 is the published text (mock <c>en</c>/<c>ar</c>), 3.0 had a
+    /// shorter personal-use clause, 2.0 predates the classification wording, and 1.0 had neither remote work nor device rules.
+    /// </summary>
+    private static (string SecKey, string SecStable, string En, string Ar, bool Mandatory, (string Key, string En, string Ar, bool Ai)[] Clauses)[] AupAt(string version)
+    {
+        var overrides = new Dictionary<string, (string En, string Ar)?>
+        {
+            ["c3-5"] = null,
+            ["c3-2"] = (C32Old, C32OldAr),
+            ["c3-6"] = ("Lost or stolen devices must be reported to the IT Service Desk within 2 hours.", "يجب الإبلاغ عن الأجهزة المفقودة أو المسروقة لمكتب خدمة التقنية خلال ساعتين."),
+        };
+        if (version is "3.0" or "2.0" or "1.0")
+            overrides["c3-1"] = ("Company systems are provided for business purposes. Limited personal use is permitted.", "توفر أنظمة الشركة لأغراض العمل. يُسمح بالاستخدام الشخصي المحدود.");
+        if (version is "2.0")
+            overrides["c3-3"] = ("Company information must not be stored on personal devices or personal cloud accounts.", "يُمنع تخزين معلومات الشركة على الأجهزة الشخصية أو حسابات التخزين السحابي الشخصية.");
+        if (version is "2.0" or "1.0")
+            overrides["c3-6"] = ("Lost or stolen devices must be reported to the IT Service Desk within 24 hours.", "يجب الإبلاغ عن الأجهزة المفقودة أو المسروقة لمكتب خدمة التقنية خلال 24 ساعة.");
+        if (version is "1.0")
+        {
+            overrides["c2-1"] = ("This policy applies to all employees, contractors and vendors granted access to company systems.", "تنطبق هذه السياسة على جميع الموظفين والمتعاقدين والموردين الذين يُمنحون صلاحية الوصول إلى أنظمة الشركة.");
+            overrides["c3-3"] = null;
+            overrides["c3-6"] = null;
+        }
+        return [.. Aup.Select(s => s with
+        {
+            Clauses = [.. s.Clauses.Where(c => !overrides.TryGetValue(c.Key, out var o) || o is not null)
+                .Select(c => overrides.TryGetValue(c.Key, out var o) && o is { } t ? (c.Key, t.En, t.Ar, false) : c)],
+        })];
+    }
+
+    /// <summary>The POL-IT-0012 history from mock.js <c>versions</c>.</summary>
+    private static readonly (string V, string Cls, string Date, string Author, string Status, string En, string Ar)[] AupHistory =
+    [
+        ("1.0", "major", "2023-04-01", "u03", "archived", "Initial version.", "الإصدار الأول."),
+        ("2.0", "major", "2024-09-15", "u03", "superseded", "Added remote-work and personal device rules.", "إضافة قواعد العمل عن بعد والأجهزة الشخصية."),
+        ("3.0", "major", "2025-10-01", "u19", "superseded", "Aligned with the new data classification standard.", "المواءمة مع معيار تصنيف البيانات الجديد."),
+        ("3.1", "minor", "2026-10-01", "u03", "published", "Clarified limited personal use; editorial fixes.", "توضيح الاستخدام الشخصي المحدود وتصحيحات تحريرية."),
+    ];
+
+    /// <summary>Every seeded library document other than POL-IT-0012 gets one version in its current state (M05 §11).</summary>
+    private static readonly string[] LibraryCodes =
+    [
+        "POL-HR-0003", "POL-IS-0001", "STD-IS-0004", "PRC-IS-0007", "POL-PR-0002", "POL-FN-0005", "POL-LG-0004", "POL-HR-0008", "STD-IT-0010",
+        "PRC-FN-0011", "GDL-IS-0003", "POL-HS-0001", "POL-LG-0006", "STD-PR-0002", "PRC-IT-0014", "POL-FN-0009", "PRC-HR-0012", "FRM-FN-0002",
+        "STD-IT-0011", "POL-OP-0003", "PRC-PR-0004", "POL-HR-0010", "GDL-HR-0002", "POL-IT-0004", "STD-IS-0002", "POL-LG-0001", "POL-RK-0001",
+    ];
+
     private static readonly Dictionary<string, string> Emails = new()
     {
         ["u03"] = "noura.alharbi@nour.example", ["u06"] = "omar.alzahrani@nour.example", ["u19"] = "saad.alqarni@nour.example",
@@ -106,6 +157,30 @@ internal static class AutSeeder
         var templates = sp.GetRequiredService<TemplateService>();
         var noura = people["u03"];
 
+        var seeding = sp.GetRequiredService<IVersionSeeding>();
+        var lifecycle = sp.GetRequiredService<IDocumentLifecycle>();
+
+        // POL-IT-0012 history (M05 §11): each version is written while it is a draft, then walked to its status (the guards still apply).
+        var history = new List<(string Status, Guid Id)>();
+        foreach (var h in AupHistory)
+        {
+            var author = people.GetValueOrDefault(h.Author, noura);
+            var at = new DateTimeOffset(DateOnly.Parse(h.Date, System.Globalization.CultureInfo.InvariantCulture).ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero);
+            var draft = await versions.CreateDraftAsync(aup.Id, author, null, null, ct);
+            await uow.ExecuteAsync(async c =>
+            {
+                foreach (var lang in new[] { "en", "ar" })
+                    await AddVariantAsync(db, aup.Id, draft.Id, lang, lang == aup.MasterLanguage, AupContent(lang, new Dictionary<string, Guid>(), AupAt(h.V)), author, at.AddDays(-7), c);
+            }, ct);
+            var frozen = await seeding.FreezeAsync(draft.Id, new SeedVersionSpec(h.V, h.Cls, "published", at, h.En, h.Ar), ct);
+            history.Add((h.Status, frozen.Id));
+        }
+        foreach (var (status, id) in history.Where(x => x.Status == "archived"))
+            await seeding.MoveAsync(id, "archived", now.AddDays(-30), ct);
+        var published = history.Last(x => x.Status == "published").Id;
+        await lifecycle.SetVersionAsync(aup.Id, "3.1", published, ct);
+
+        // POL-IT-0012 v4.0 (master English + Arabic), Saad as co-author; written as a draft, then submitted for review below.
         // POL-IT-0012 v4.0 draft (master English + Arabic), Saad as co-author.
         var v4 = await versions.CreateDraftAsync(aup.Id, noura, aup.CurrentVersionLabel, null, ct);
         if (people.TryGetValue("u19", out var saad)) await versions.SetCoAuthorsAsync(v4.Id, [saad], ct);
@@ -162,6 +237,18 @@ internal static class AutSeeder
                 // A first purpose sentence so the draft isn't empty in the demo.
                 var first = ContentModel.Children(ContentModel.Sections(content).First()).First(n => ContentModel.TypeOf(n) == ContentModel.Clause);
                 first["content"] = new JsonArray(Text($"This document sets out how Nour Holding Co. manages {d.Title("en").ToLowerInvariant()}."));
+                if (code == "PRC-OP-0008")
+                {
+                    // An AI-drafted clause waiting for the author's decision (BR-20), so the accept/reject flow has a draft to act on.
+                    var section = ContentModel.Sections(content).First();
+                    var clauses = section["content"]!.AsArray();
+                    clauses.Insert(clauses.IndexOf(first) + 1, new JsonObject
+                    {
+                        ["type"] = "clause",
+                        ["attrs"] = new JsonObject { ["stableKey"] = "ai-1", ["dir"] = "auto", ["aiSuggested"] = true, ["aiInteractionId"] = "seed-ai-0002" },
+                        ["content"] = new JsonArray(Text("Each step lists the role responsible for it and the record it produces.")),
+                    });
+                }
                 var variant = new ContentVariant
                 {
                     Id = Guid.CreateVersion7(), DocumentId = d.Id, VersionId = versionId, Language = d.MasterLanguage, IsMaster = true, TemplateId = tpl?.Id,
@@ -173,6 +260,17 @@ internal static class AutSeeder
             audit.Record("aut.demo.seeded", "lib.document", tenant.Slug, after: new { drafts = drafts.Count + 1 });
         }, ct);
 
+        // Noura and Saad both saved v4.0 (M04 co-editing): they're its editors for M08's segregation-of-duties check.
+        await versions.RecordEditorsAsync(v4.Id, people.TryGetValue("u19", out var saadEditor) ? [noura, saadEditor] : [noura], now.AddDays(-2), ct);
+        await seeding.FreezeAsync(v4.Id, new SeedVersionSpec("4.0", "major", "in_review", new DateTimeOffset(2026, 11, 28, 9, 0, 0, TimeSpan.Zero),
+            "New clause on generative AI tools; MFA on all systems; device loss reporting reduced to 1 hour.",
+            "بند جديد لأدوات الذكاء الاصطناعي التوليدي، والمصادقة متعددة العوامل لكل الأنظمة، وتقليص مهلة الإبلاغ عن فقدان الأجهزة إلى ساعة.",
+            "New clause on generative AI tools; MFA on all systems; device loss reporting reduced to 1 hour.",
+            "بند جديد لأدوات الذكاء الاصطناعي التوليدي، والمصادقة متعددة العوامل لكل الأنظمة، وتقليص مهلة الإبلاغ عن فقدان الأجهزة إلى ساعة.",
+            noura, "seed-ai-whatchanged-0001"), ct);
+
+        await SeedLibraryVersionsAsync(sp, db, uow, docs, versions, seeding, lifecycle, templates, now, ct);
+
         var indexer = sp.GetRequiredService<IDocumentIndexer>();
         try { foreach (var (code, _) in drafts) if (await docs.GetByCodeAsync(code, ct) is { } d) await indexer.ReindexAsync(d.Id, ct); }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -181,10 +279,11 @@ internal static class AutSeeder
         }
     }
 
-    private static JsonObject AupContent(string lang, IReadOnlyDictionary<string, Guid> threads)
+    private static JsonObject AupContent(string lang, IReadOnlyDictionary<string, Guid> threads,
+        (string SecKey, string SecStable, string En, string Ar, bool Mandatory, (string Key, string En, string Ar, bool Ai)[] Clauses)[]? data = null)
     {
         var sections = new JsonArray();
-        foreach (var s in Aup)
+        foreach (var s in data ?? Aup)
         {
             var content = new JsonArray(new JsonObject
             {
@@ -214,6 +313,62 @@ internal static class AutSeeder
         }
         return new JsonObject { ["type"] = "doc", ["content"] = sections };
     }
+
+    private static async Task AddVariantAsync(AutDbContext db, Guid documentId, Guid versionId, string lang, bool master, JsonObject content, Guid savedBy,
+        DateTimeOffset savedAt, CancellationToken ct)
+    {
+        var variant = new ContentVariant
+        {
+            Id = Guid.CreateVersion7(), DocumentId = documentId, VersionId = versionId, Language = lang, IsMaster = master,
+            ContentJson = content.ToJsonString(), ContentHash = Projection.Hash(content), SavedAt = savedAt, SavedBy = savedBy,
+        };
+        db.Variants.Add(variant);
+        await Projection.ApplyAsync(db, variant, content, ct);
+    }
+
+    /// <summary>
+    /// One version per other library document, in the document's current state: published (and under-revision) documents get their
+    /// published version from the imported clause text, retired and archived ones a retired/archived version, documents in review or
+    /// approved a version in that state built from their type's template.
+    /// </summary>
+    private static async Task SeedLibraryVersionsAsync(IServiceProvider sp, AutDbContext db, IUnitOfWork uow, IDocumentCatalogue docs, IVersionCommands versions,
+        IVersionSeeding seeding, IDocumentLifecycle lifecycle, TemplateService templates, DateTimeOffset now, CancellationToken ct)
+    {
+        var legacy = sp.GetRequiredService<ILegacyContentProvider>();
+        foreach (var code in LibraryCodes)
+        {
+            var d = await docs.GetByCodeAsync(code, ct);
+            if (d?.CurrentVersionLabel is not { } label || VersionLabelMajor(label) < 1) continue;
+            var target = d.Status switch
+            {
+                DocumentStatuses.Published or DocumentStatuses.UnderRevision => "published",
+                DocumentStatuses.Retired => "retired",
+                DocumentStatuses.Archived => "archived",
+                DocumentStatuses.InReview => "in_review",
+                DocumentStatuses.Approved => "approved",
+                _ => null,
+            };
+            if (target is null) continue;
+            var at = d.EffectiveDate is { } e ? new DateTimeOffset(e.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero) : now.AddDays(-30);
+            var draft = await versions.CreateDraftAsync(d.Id, d.OwnerId, null, null, ct);
+            var old = await legacy.GetAsync(d.Id, ct);
+            var tpl = await templates.GetActiveAsync(d.TypeCode, ct);
+            await uow.ExecuteAsync(async c =>
+            {
+                foreach (var lang in d.Languages.Count > 0 ? d.Languages : [d.MasterLanguage])
+                {
+                    var content = old is { Clauses.Count: > 0 } ? PublishedDocuments.ToJson(old, lang)
+                        : tpl is null ? TemplateDocuments.Blank(lang, StableKeys.New) : TemplateDocuments.Build(tpl, lang, StableKeys.New);
+                    await AddVariantAsync(db, d.Id, draft.Id, lang, lang == d.MasterLanguage, content, d.OwnerId, at.AddDays(-7), c);
+                }
+            }, ct);
+            var cls = label.EndsWith(".0", StringComparison.Ordinal) ? "major" : "minor";
+            var frozen = await seeding.FreezeAsync(draft.Id, new SeedVersionSpec(label, cls, target, at, ViaRetired: target == "archived"), ct);
+            if (target is "published" or "retired" or "archived") await lifecycle.SetVersionAsync(d.Id, label, frozen.Id, ct);
+        }
+    }
+
+    private static int VersionLabelMajor(string label) => int.TryParse(label.TrimStart('v').Split('.')[0], out var m) ? m : 0;
 
     private static JsonObject Text(string t) => new() { ["type"] = "text", ["text"] = t };
 }

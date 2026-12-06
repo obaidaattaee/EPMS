@@ -7,11 +7,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Epms.Modules.Lib.Application;
 
-/// <summary>
-/// Seed implementation of M05's <see cref="IPublishedContentProvider"/> (dev flag): the clause text and extracted attachment text the
-/// seeder stored, for published and retired documents. M05 replaces it with the real published version.
-/// </summary>
-internal sealed class SeedContentProvider(LibDbContext db) : IPublishedContentProvider
+/// <summary>Imported, migrated and seeded content (clause text and extracted attachment text) that Lib stores with the document.</summary>
+internal sealed class LegacyContentProvider(LibDbContext db) : ILegacyContentProvider
 {
     public async Task<PublishedContent?> GetAsync(Guid documentId, CancellationToken ct)
     {

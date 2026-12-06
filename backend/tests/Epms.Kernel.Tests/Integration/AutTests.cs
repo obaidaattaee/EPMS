@@ -45,11 +45,13 @@ public sealed class AutTests(EpmsFixture f)
         Assert.Equal(HttpStatusCode.NoContent, (await f.Client(user: user).DeleteAsync($"/api/v1/lib/documents/{documentId}")).StatusCode);
 
     [Fact]
-    public async Task The_seeded_draft_is_editable_by_its_author_and_co_author_and_invisible_to_readers()
+    public async Task The_seeded_v4_in_review_is_read_only_for_its_authors_and_invisible_to_readers()
     {
+        // M05 seed: v4.0 was submitted (in review), so the editor opens it read-only for everyone.
         var noura = await Json(await f.Client(user: Author).GetAsync($"{Aut}/editor/POL-IT-0012"));
-        Assert.Equal("v4.0 draft", noura.GetProperty("version").GetProperty("label").GetString());
-        Assert.True(noura.GetProperty("canEdit").GetBoolean());
+        Assert.Equal("v4.0", noura.GetProperty("version").GetProperty("label").GetString());
+        Assert.False(noura.GetProperty("canEdit").GetBoolean());
+        Assert.Equal("in_review", noura.GetProperty("readOnlyReason").GetString());
         var clauses = noura.GetProperty("clauses").EnumerateArray().ToDictionary(c => c.GetProperty("stableKey").GetString()!, c => c);
         Assert.Equal("3.5", clauses["c3-5"].GetProperty("number").GetString());
         Assert.True(clauses["c3-5"].GetProperty("aiSuggested").GetBoolean());
@@ -57,7 +59,7 @@ public sealed class AutTests(EpmsFixture f)
         Assert.Contains(noura.GetProperty("submitChecks").EnumerateArray(), c => c.GetProperty("key").GetString() == "ai_resolved" && !c.GetProperty("ok").GetBoolean());
 
         var saad = await Json(await f.Client(user: CoAuthor).GetAsync($"{Aut}/editor/POL-IT-0012"));
-        Assert.True(saad.GetProperty("canEdit").GetBoolean()); // co-author (D-M04-2)
+        Assert.False(saad.GetProperty("canEdit").GetBoolean()); // the co-author reads it too (D-M04-2), but it's locked in review
 
         // An employee can read the published v3.1 but never the revision in progress.
         Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).GetAsync($"{Aut}/editor/POL-IT-0012")).StatusCode);
@@ -65,8 +67,8 @@ public sealed class AutTests(EpmsFixture f)
         Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).GetAsync($"{Aut}/variants/{variantId}/threads")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).PostAsync($"{Aut}/variants/{variantId}/collab-token", null)).StatusCode);
 
-        // Compliance can view drafts (doc.view_drafts all) and edit (doc.edit all).
-        Assert.True((await Json(await f.Client(user: Compliance).GetAsync($"{Aut}/editor/POL-IT-0012"))).GetProperty("canEdit").GetBoolean());
+        // Compliance can view drafts (doc.view_drafts all); even doc.edit "all" can't change a version in review.
+        Assert.False((await Json(await f.Client(user: Compliance).GetAsync($"{Aut}/editor/POL-IT-0012"))).GetProperty("canEdit").GetBoolean());
 
         var threads = await Json(await f.Client(user: Author).GetAsync($"{Aut}/variants/{variantId}/threads"));
         Assert.Equal(2, threads.GetArrayLength());
@@ -173,23 +175,23 @@ public sealed class AutTests(EpmsFixture f)
     [Fact]
     public async Task Ai_suggestion_decisions_are_attributed_in_the_audit_and_need_edit_rights()
     {
-        // POL-IT-0012's seeded v4.0 draft holds clause c3-5 flagged aiSuggested (BR-20).
-        var c = f.Client(user: Author);
-        var view = await c.GetFromJsonAsync<JsonElement>($"{Aut}/editor/POL-IT-0012");
+        // PRC-OP-0008's seeded draft holds clause ai-1 flagged aiSuggested (BR-20); Compliance edits every document (doc.edit all).
+        var c = f.Client(user: Compliance);
+        var view = await c.GetFromJsonAsync<JsonElement>($"{Aut}/editor/PRC-OP-0008");
         var versionId = view.GetProperty("version").GetProperty("id").GetGuid();
         Assert.Contains(view.GetProperty("submitChecks").EnumerateArray(), x => x.GetProperty("key").GetString() == "ai_resolved" && !x.GetProperty("ok").GetBoolean());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "accepted" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "ai-1", decision = "accepted" })).StatusCode);
         Assert.Equal(1, await f.ScalarAsync(
-            "SELECT count(*) FROM kernel.audit_event WHERE action = 'aut.ai_suggestion.accepted' AND object_id = 'POL-IT-0012' " +
-            "AND after->>'clause' = 'c3-5' AND after->>'by' IS NOT NULL AND after->>'at' IS NOT NULL", f.Nour.Id, f.AppConnectionString));
+            "SELECT count(*) FROM kernel.audit_event WHERE action = 'aut.ai_suggestion.accepted' AND object_id = 'PRC-OP-0008' " +
+            "AND after->>'clause' = 'ai-1' AND after->>'by' IS NOT NULL AND after->>'at' IS NOT NULL", f.Nour.Id, f.AppConnectionString));
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "maybe" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "ai-1", decision = "maybe" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "zzzzzzzzzz", decision = "rejected" })).StatusCode);
         // Someone who may read the draft but not edit it is refused; someone who can't see it doesn't learn it exists.
-        Assert.Equal(HttpStatusCode.Forbidden, (await f.Client(user: Auditor).PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "rejected" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "rejected" })).StatusCode);
-        Assert.Equal(0, await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'aut.ai_suggestion.rejected' AND object_id = 'POL-IT-0012'", f.Nour.Id, f.AppConnectionString));
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Client(user: Auditor).PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "ai-1", decision = "rejected" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "ai-1", decision = "rejected" })).StatusCode);
+        Assert.Equal(0, await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'aut.ai_suggestion.rejected' AND object_id = 'PRC-OP-0008'", f.Nour.Id, f.AppConnectionString));
     }
 
     [Fact]

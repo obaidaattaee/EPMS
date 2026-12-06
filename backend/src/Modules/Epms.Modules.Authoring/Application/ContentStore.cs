@@ -75,30 +75,7 @@ internal sealed class ContentStore(AutDbContext db, IUnitOfWork uow, IVersionQue
     public async Task CopyForNewVersionAsync(Guid fromVersionId, Guid toVersionId, CancellationToken ct)
     {
         var to = await versions.GetAsync(toVersionId, ct) ?? throw new NotFoundException();
-        var variants = await db.Variants.AsNoTracking().Where(x => x.VersionId == fromVersionId).ToListAsync(ct);
-        var attachments = await db.Attachments.AsNoTracking().Where(a => a.VersionId == fromVersionId).ToListAsync(ct);
-        await uow.ExecuteAsync(async c =>
-        {
-            foreach (var from in variants)
-            {
-                if (await db.Variants.AnyAsync(x => x.VersionId == toVersionId && x.Language == from.Language, c)) continue;
-                var content = ContentModel.WithoutComments(JsonNode.Parse(from.ContentJson)!.AsObject());
-                var v = new ContentVariant
-                {
-                    Id = Guid.CreateVersion7(), DocumentId = to.DocumentId, VersionId = toVersionId, Language = from.Language, IsMaster = from.IsMaster,
-                    TemplateId = from.TemplateId, SourceFileId = from.SourceFileId, SourceMode = from.SourceMode, SourceText = from.SourceText,
-                    SourcePreviewFileId = from.SourcePreviewFileId, ContentJson = content.ToJsonString(), ContentHash = Projection.Hash(content), SavedAt = clock.UtcNow,
-                };
-                db.Variants.Add(v);
-                await Projection.ApplyAsync(db, v, content, c);
-            }
-            foreach (var a in attachments)
-                db.Attachments.Add(new Attachment
-                {
-                    Id = Guid.CreateVersion7(), VersionId = toVersionId, FileId = a.FileId, TitleEn = a.TitleEn, TitleAr = a.TitleAr, Kind = a.Kind,
-                    Sort = a.Sort, AddedBy = a.AddedBy, AddedAt = clock.UtcNow,
-                });
-        }, ct);
+        await ContentCopy.CopyAsync(db, uow, clock, fromVersionId, toVersionId, to.DocumentId, ct);
     }
 
     internal static VariantInfo Info(ContentVariant v) => new(v.Id, v.DocumentId, v.VersionId, v.Language, v.IsMaster, v.SourceMode, v.SourceFileId,
@@ -129,4 +106,37 @@ internal sealed class DraftContentProvider(AutDbContext db, IVersionQueries vers
             .Select(v => new PublishedAttachment(v.SourceFileId!.Value, $"source.{v.Language}", v.SourceText!)).ToList();
         return new PublishedContent(documentId, draft.ProvisionalLabel, clauses, attachments);
     }
+}
+
+/// <summary>Copies every language variant and attachment of one version into another (new version, restore), keeping stable keys.</summary>
+internal static class ContentCopy
+{
+    public static async Task CopyAsync(AutDbContext db, IUnitOfWork uow, IClock clock, Guid fromVersionId, Guid toVersionId, Guid documentId, CancellationToken ct)
+    {
+        var variants = await db.Variants.AsNoTracking().Where(x => x.VersionId == fromVersionId).ToListAsync(ct);
+        var attachments = await db.Attachments.AsNoTracking().Where(a => a.VersionId == fromVersionId).ToListAsync(ct);
+        await uow.ExecuteAsync(async c =>
+        {
+            foreach (var from in variants)
+            {
+                if (await db.Variants.AnyAsync(x => x.VersionId == toVersionId && x.Language == from.Language, c)) continue;
+                var content = ContentModel.WithoutComments(JsonNode.Parse(from.ContentJson)!.AsObject());
+                var v = new ContentVariant
+                {
+                    Id = Guid.CreateVersion7(), DocumentId = documentId, VersionId = toVersionId, Language = from.Language, IsMaster = from.IsMaster,
+                    TemplateId = from.TemplateId, SourceFileId = from.SourceFileId, SourceMode = from.SourceMode, SourceText = from.SourceText,
+                    SourcePreviewFileId = from.SourcePreviewFileId, ContentJson = content.ToJsonString(), ContentHash = Projection.Hash(content), SavedAt = clock.UtcNow,
+                };
+                db.Variants.Add(v);
+                await Projection.ApplyAsync(db, v, content, c);
+            }
+            foreach (var a in attachments)
+                db.Attachments.Add(new Attachment
+                {
+                    Id = Guid.CreateVersion7(), VersionId = toVersionId, FileId = a.FileId, TitleEn = a.TitleEn, TitleAr = a.TitleAr, Kind = a.Kind,
+                    Sort = a.Sort, AddedBy = a.AddedBy, AddedAt = clock.UtcNow,
+                });
+        }, ct);
+    }
+
 }
