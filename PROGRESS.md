@@ -122,5 +122,16 @@ Updated: 2026-12-07
 ## Substitutes in use (need real credentials before go-live)
 - None yet.
 
+## M07 plan (working notes; delete when M07 is done)
+- Module `Epms.Modules.Notifications` (schema `ntf`, README path fixed by the prompt). References Iam, Adm, Lib contracts. Kernel `INotifier` stays; `NotificationRequest` gains optional `ObjectType`, `ObjectId`, `DedupKey` (positional, defaulted). M04's `aut.mention` call becomes catalogue key `mention.created`.
+- A1 contracts: `NotificationEventCatalog` (code registry: key, category, default channels, mandatory, placeholders, sensitivity), `IDeepLinkBuilder`, `INotificationChannel` (+ contract test kit), `INotificationTitleSource` per object type (document → Lib `IDocumentVisibility` + title), events `Ntf.Delivered|Bounced|Failed`. Iam: `IUserDirectory` needs preferred language → add `GetRecipientsAsync` (or extend `UserSummary`).
+- A2 migration `0001_ntf.sql`: event_type (platform, no RLS, upserted from the catalogue at startup), template (versions), preference, notification (unique tenant,user,dedup), delivery, digest_batch, sender_domain. RLS on tenant tables.
+- A3 pure domain + unit tests: language resolution, mandatory rule, placeholder validation/escaping, title redaction, digest time (08:00 tenant time, next working day), deep links.
+- A4 services: `NtfNotifier` publishes `Ntf.NotificationRaised` (internal) in the caller's transaction (own UoW if none); fan-out handler (idempotent by dedup key) → in-app rows + deliveries per preference; email send job with retries; digest job (hourly per tenant, sends at 08:00 working days); MailKit SMTP adapter (Mailpit `localhost:1025`, already in Compose and running) + one API provider adapter (Postmark-style HTTP) chosen by config; SMS channel interface disabled; webhook `POST /hooks/ntf/{provider}` HMAC; sender domain with SPF/DKIM verification adapter.
+- A5 endpoints §6 + Development-only `POST /api/v1/ntf/dev/raise`. Errors: mandatory_category, channel_disabled, unknown_placeholder, both_languages_required.
+- A6 seed: Sara's inbox = mock.js notifications (6 items, 3 unread), Sara's preferences, default EN/AR templates (email + in-app) for every catalogue key (§11), some deliveries incl. a bounce for the log.
+- B screens: header bell dropdown (shell/Header.tsx, poll 60 s), `/notifications` (Inbox | Preferences), `/setup/templates` (+ Delivery log tab), `/org/integrations` Email card (sender domain).
+- C: E2E `ntf.spec.ts`, sentinel no-content test over every event × channel, INotificationChannel kit, fan-out load check, `qa/M07/capture.mjs`, QA report, README catalogue, tag `M07-done`.
+
 ## Known risks
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.
