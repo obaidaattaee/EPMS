@@ -16,10 +16,11 @@ import type { SearchParams } from './modules/lib/types';
 import { autPages, EditorPage, NewDocumentPage } from './modules/authoring/routes';
 import { VersionsPage } from './modules/versions/routes';
 import { TranslatePage } from './modules/loc/routes';
+import { ntfPages } from './modules/ntf/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages };
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
@@ -117,8 +118,9 @@ function ModulePage() {
 }
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/$page', component: ModulePage,
-  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string } => ({
     ...(typeof s.modal === 'string' ? { modal: s.modal } : {}), ...(typeof s.section === 'string' ? { section: s.section } : {}),
+    ...(typeof s.tab === 'string' ? { tab: s.tab } : {}),
   }),
 });
 

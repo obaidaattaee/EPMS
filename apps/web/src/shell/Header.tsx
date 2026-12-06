@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Bell, Check, KeyRound, LogOut, Menu, Monitor, Moon, Search, Sparkles, Sun, User } from 'lucide-react';
+import { Check, KeyRound, LogOut, Menu, Monitor, Moon, Search, Sparkles, Sun, User } from 'lucide-react';
 import { applyLang, useTranslation } from '@epms/i18n';
 import { devIdentities, perm } from '@epms/permissions';
-import { Avatar, Button, DropdownMenu, IconButton, Popover, cn } from '@epms/ui';
+import { Avatar, Button, DropdownMenu, IconButton, cn } from '@epms/ui';
 import { REAL_SIGN_IN, useDisplayName, useRoleNames, useSession } from '../lib/session';
 import type { ThemePref } from '../lib/theme';
 import { devTools } from '../lib/env';
+import { NotificationBell } from '../modules/ntf/components';
 
 export interface HeaderProps {
   title: string;
@@ -45,12 +46,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
       )}
       {showSearch && <IconButton header label={t('hdr.searchShort')} className="md:hidden" onClick={onOpenPalette}><Search /></IconButton>}
       {showAi && <Button size="sm" className="ai-glow c-violet hidden sm:inline-flex" icon={<Sparkles />}>{t('hdr.assistant')}</Button>}
-      <Popover trigger={<IconButton header label={t('hdr.notifications')}><Bell /></IconButton>}>
-        <div className="w-[300px] max-w-[85vw]">
-          <div className="font-semibold mb-2">{t('hdr.notifications')}</div>
-          <div className="text-[13px] muted py-4 text-center">{t('hdr.noNotifications')}</div>
-        </div>
-      </Popover>
+      {me && <NotificationBell />}
       <button type="button" className="hdr-btn !w-auto px-2.5 text-[13px] font-bold" lang={ar ? 'en' : 'ar'} onClick={() => applyLang(ar ? 'en' : 'ar')} data-testid="lang-toggle">
         {t('hdr.lang')}
       </button>

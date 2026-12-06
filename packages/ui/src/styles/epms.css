@@ -298,6 +298,8 @@ html[dir="rtl"] select.input { background-position: left 10px center; }
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; table-layout: auto; }
 .tbl th { text-align: start; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; background: var(--surface-2); padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; }
 html[lang="ar"] .tbl th { text-transform: none; letter-spacing: 0; font-size: 12px; }
+/* Row headers (th scope="row") read like cells, not like column headers. */
+.tbl tbody th { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 400; color: var(--text-2); background: transparent; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); position: static; white-space: normal; }
 .tbl td { padding: 12px 14px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; vertical-align: middle; color: var(--text-2); }
 .tbl tbody tr { transition: background .12s; }
 .tbl tbody tr:hover { background: var(--surface-2); }

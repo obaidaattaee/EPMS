@@ -90,11 +90,14 @@ export function Tooltip({ content, children }: { content: ReactNode; children: R
   );
 }
 
-export function Popover({ trigger, children }: { trigger: ReactNode; children: ReactNode }) {
+/** Popover (Radix), anchored inline-end. Pass `open` and `onOpenChange` to control it (e.g. close after navigating). */
+export function Popover({ trigger, children, open, onOpenChange, className, label }: {
+  trigger: ReactNode; children: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; className?: string; label?: string;
+}) {
   return (
-    <RPopover.Root>
+    <RPopover.Root open={open} onOpenChange={onOpenChange}>
       <RPopover.Trigger asChild>{trigger}</RPopover.Trigger>
-      <RPopover.Portal><RPopover.Content className="popover" sideOffset={6} align="end">{children}</RPopover.Content></RPopover.Portal>
+      <RPopover.Portal><RPopover.Content className={cn('popover', className)} sideOffset={6} align="end" aria-label={label}>{children}</RPopover.Content></RPopover.Portal>
     </RPopover.Root>
   );
 }
