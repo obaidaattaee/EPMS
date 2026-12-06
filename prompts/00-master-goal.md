@@ -162,7 +162,7 @@ Act as a **senior manual QA engineer** who is trying to break the module. Use th
    - Don't disable the security checks in CI.
 
 ## 6. Git workflow
-- Work on branch **`build`**. Create it at the start from the branch you were given, which holds this plan (`planning` unless it has been merged to `main`). Use conventional commits (`feat(m03): …`, `fix(m08): …`, `test(m10): …`).
+- Work directly on **`main`**; never create other branches. Commit and push to `origin main` after each finished step, after `git fetch origin` confirms the push is a fast-forward (no conflict). Use conventional commits (`feat(m03): …`, `fix(m08): …`, `test(m10): …`).
 - Commit at least once per completed step B–F. At each module gate: commit, tag `<module>-done`, then update `PROGRESS.md` in the same commit.
 - At the end: a summary commit with `qa/FINAL-REPORT.md`. Don't merge to `main` or push unless the user asks.
 

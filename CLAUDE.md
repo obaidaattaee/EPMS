@@ -14,6 +14,6 @@ This repository is built autonomously from **`prompts/00-master-goal.md`**. Thes
    - no physical left/right CSS
    - never skip or weaken tests
    - never commit secrets
-   - work on branch `build`, and don't push unless asked
+   - work directly on `main` (no other branches); commit and push each finished step. Before every push run `git fetch origin` and confirm `origin/main` is an ancestor of local `main` (no conflict); if not, pull --rebase and resolve first
 6. **Windows machine:** use PowerShell 7 (`pwsh`). Prerequisites are checked by `scripts/windows/check-prereqs.ps1`. Line endings are LF (see `.gitattributes`).
 7. Keep `PROGRESS.md` current after every step.
