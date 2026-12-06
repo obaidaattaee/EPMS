@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M06 · step A (backend) — follow "M06 plan" below; nothing for M06 committed yet.
+Current: M06 · step B (screens) — backend committed in fff85de (601/601 green). Next: translate page, reader toggle/banners, editor chip, then step C (E2E, demo, QA, tag).
 Updated: 2026-12-07
 
 ## Environment
@@ -132,6 +132,14 @@ Updated: 2026-12-07
   - Reader toggle and fallback banners on the document page using `/loc/documents/{id}/reader-language`.
   - Documents column chips; editor header chip "AR: n out of date" and a Translation action.
 - C: E2E `loc.spec.ts`, axe, demo capture `qa/M06/capture.mjs`, QA report, tag `M06-done`.
+
+### M06 decisions (move to the decisions list at close)
+- D-M06-1: POL-IT-0012 v4.0 is in review (D-M05-4), so its seeded flags (3.2, 3.4 modified; 3.5 new) show read-only with the lock banner; the interactive grid demo runs on a draft (new version of POL-HR-0008, whose published Arabic lags on two clauses, or a fresh test-b draft in tests).
+- D-M06-2: The grid edits a translation clause by clause over REST (`PUT /loc/translations/{id}/clauses/{key}` → Authoring `IClauseEditor`, which edits the latest JSON and bumps the collab epoch). Different clauses never overwrite each other; the full editor on the translation variant still uses collab.
+- D-M06-3: Master sync runs on `Aut.ContentSaved`/`Aut.ClauseStructureChanged` through a delayed job keyed by version and 10-second window, and also on every read (idempotent by hash), because collab saves publish `ContentSaved` at most once a minute.
+- D-M06-4: An empty master clause needs no translation (current); it flags as modified once the master writes it. Skeleton rows are untranslated without "added"; only clauses the master adds later are "New clause".
+- D-M06-5: The Documents column shows the worst status across required languages of the working version (draft or in review, else published; retired/archived use the last version). POL-IT-0012 therefore shows "Outdated" (v4.0), not the mock's "Current".
+- D-M06-6: Documents with a "missing" translation list Arabic as required but get no Arabic variant in the seed. STD-IT-0011 is in review, so notice A is shown to reviewers (Sara can't open it).
 
 ## Known risks
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.
