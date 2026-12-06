@@ -350,9 +350,27 @@ internal static class AutSeeder
             };
             if (target is null) continue;
             var at = d.EffectiveDate is { } e ? new DateTimeOffset(e.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero) : now.AddDays(-30);
-            var draft = await versions.CreateDraftAsync(d.Id, d.OwnerId, null, null, ct);
             var old = await legacy.GetAsync(d.Id, ct);
             var tpl = await templates.GetActiveAsync(d.TypeCode, ct);
+            if (code == PriorVersionDemoCode && old is { Clauses.Count: > 2 })
+            {
+                // A second document with history, so restore can be shown without an open revision (M05 demo step 5):
+                // the prior minor version lacks the last clause the current one added.
+                var prior = await versions.CreateDraftAsync(d.Id, d.OwnerId, null, null, ct);
+                await uow.ExecuteAsync(async c =>
+                {
+                    foreach (var lang in d.Languages.Count > 0 ? d.Languages : [d.MasterLanguage])
+                    {
+                        var content = PublishedDocuments.ToJson(old, lang);
+                        if (content["content"] is JsonArray blocks && blocks.Count > 2) blocks.RemoveAt(blocks.Count - 1);
+                        await AddVariantAsync(db, d.Id, prior.Id, lang, lang == d.MasterLanguage, content, d.OwnerId, at.AddDays(-97), c);
+                    }
+                }, ct);
+                var priorLabel = PriorLabel(label);
+                await seeding.FreezeAsync(prior.Id, new SeedVersionSpec(priorLabel, priorLabel.EndsWith(".0", StringComparison.Ordinal) ? "major" : "minor", "published", at.AddDays(-90),
+                    "Clarified encryption key ownership.", "توضيح مسؤولية مفاتيح التشفير."), ct);
+            }
+            var draft = await versions.CreateDraftAsync(d.Id, d.OwnerId, null, null, ct);
             await uow.ExecuteAsync(async c =>
             {
                 foreach (var lang in d.Languages.Count > 0 ? d.Languages : [d.MasterLanguage])
@@ -366,6 +384,17 @@ internal static class AutSeeder
             var frozen = await seeding.FreezeAsync(draft.Id, new SeedVersionSpec(label, cls, target, at, ViaRetired: target == "archived"), ct);
             if (target is "published" or "retired" or "archived") await lifecycle.SetVersionAsync(d.Id, label, frozen.Id, ct);
         }
+    }
+
+    /// <summary>Library document seeded with a prior version too (M05 restore demo).</summary>
+    private const string PriorVersionDemoCode = "STD-IS-0004";
+
+    private static string PriorLabel(string label)
+    {
+        var parts = label.TrimStart('v').Split('.');
+        var major = int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture);
+        var minor = parts.Length > 1 ? int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : 0;
+        return minor > 0 ? $"{major}.{minor - 1}" : $"{Math.Max(1, major - 1)}.0";
     }
 
     private static int VersionLabelMajor(string label) => int.TryParse(label.TrimStart('v').Split('.')[0], out var m) ? m : 0;

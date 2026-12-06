@@ -1,0 +1,7 @@
+M05 perf, 2026-12-06T16:20:09.847Z (dev stack, Windows, single API instance)
+timeline POL-IT-0012 (5 versions)            p50   18.4 ms   p95   22.7 ms
+compare v3.1→v4.0 EN (in review: not cached) p50   21.8 ms   p95   27.5 ms
+compare v3.1→v4.0 AR (in review: not cached) p50   21.1 ms   p95   26.5 ms
+compare v1.0→v3.1 EN (frozen pair: cached)   p50   17.3 ms   p95   21.8 ms
+published content POL-IT-0012                p50   19.5 ms   p95   24.0 ms
+Targets: 300-clause diff < 800 ms p95; 50-version timeline < 300 ms.

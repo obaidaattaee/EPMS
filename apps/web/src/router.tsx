@@ -14,6 +14,7 @@ import { admPages } from './modules/adm/routes';
 import { DocumentPage, libPages, LibSearchPage } from './modules/lib/routes';
 import type { SearchParams } from './modules/lib/types';
 import { autPages, EditorPage, NewDocumentPage } from './modules/authoring/routes';
+import { VersionsPage } from './modules/versions/routes';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
 const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages };
@@ -77,6 +78,11 @@ const editorRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/documents/$code/edit',
   component: () => <Guard rule={anyOf(perm('doc.edit'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><EditorPage /></Suspense></Guard>,
 });
+// Version history and compare (M05 §7.1). The API applies VER-06 and answers 404 for what the reader can't see.
+const versionsRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/$code/versions',
+  component: () => <Guard rule={anyOf(perm('doc.view_published'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><VersionsPage /></Suspense></Guard>,
+});
 // The spec's path for bulk import; the sidebar item lives at /import.
 const documentImportRoute = createRoute({ getParentRoute: () => rootRoute, path: '/documents/import', component: () => <Navigate to="/$page" params={{ page: 'import' }} replace /> });
 const loginRoute = createRoute({
@@ -120,7 +126,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

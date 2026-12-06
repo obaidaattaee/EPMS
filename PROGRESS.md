@@ -1,6 +1,6 @@
 # EPMS build progress
-Current: M05 · step A (backend) started — follow "M05 plan" below; nothing for M05 committed yet.
-Updated: 2026-12-06
+Current: M06 · start (read prompts/M06-*.md, plan step A backend)
+Updated: 2026-12-07
 
 ## Environment
 - Prerequisites: ✅ except free disk (26 GB on C:, 60 GB recommended) — see qa/env-check.txt
@@ -16,7 +16,7 @@ Updated: 2026-12-06
 | M02 Organization & configuration | done | M02-done | qa/M02/qa-report.md | O1 working-day table owner sign-off, O2 E2E shares the demo tenant (minor) |
 | M03 Library & search | done | M03-done | qa/M03/qa-report.md | O1 OCR/Office extraction deferred (disk), O2 k6 uses clause texts not attachment pages, O4 E2E shares the demo tenant (minor) |
 | M04 Authoring & templates | done | M04-done | qa/M04/qa-report.md | O1 mention bell → M07, O2 clause drag → Move up/down, O3 suggestions (D-2), O5 OCR (disk), O6 screen-reader smoke, O7 Linux visual baselines from first CI run, O9 collab single replica |
-| M05 Version control | in progress | | | |
+| M05 Version control | done | M05-done | qa/M05/qa-report.md | O1 publish from the UI → M08/M09, O2 AI "What changed" → M22, O4 E2E shares the demo tenant (minor) |
 | M06 Bilingual content | todo | | | |
 | M07 Notifications | todo | | | |
 | M08 Workflow & approval | todo | | | |
@@ -101,20 +101,15 @@ Updated: 2026-12-06
 - D-M04-15: "Applicable to me" keeps attestation documents while Under revision (the published version stays in force); people lookup matches names anywhere and e-mails only from the start.
 - D-M04-16: The collab server exports OpenTelemetry over OTLP/HTTP (port 4318) only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; Helm runs one replica (documents live in process memory) until sticky routing or the Redis extension is added.
 - D-M04-17: Visual goldens are per platform. Windows baselines are committed; CI writes missing Linux baselines (`updateSnapshots: missing`, artifact `visual-baselines-linux`) to be reviewed and committed, and enforces existing ones.
+- D-M05-1: Content before M05 (seed JSON) is served by Lib's `ILegacyContentProvider`. Versions answers published content from the version in force and falls back to it, so M03 screens kept working while every library document got a real version record.
+- D-M05-2: Lifecycle integration tests run in the "test-b" tenant (category `ver-lab`, unit `VLAB` inserted by the test) because the M03 tests count the 30 "nour" documents.
+- D-M05-3: Compare results are cached only when both versions are frozen (approved and later); a pair with an in-review version is always computed live.
+- D-M05-4: The seed walks every version through the real transitions (`IVersionSeeding`), so the database guard applies to seeded history. POL-IT-0012 v4.0 is seeded **in review** (it was a draft in M04), so the M04 "New version" E2E now uses GDL-IS-0003. STD-IS-0004 also gets a prior version (v2.2), so restore can be shown on a document without an open revision.
+- D-M05-5: M05 emits no `Pub.*` events; publishing, retiring and archiving transitions are called by M08/M09 through `IVersionLifecycle`. Demo step 6 (publish v4.0) waits for M08/M09 and is covered by the integration test.
+- D-M05-6: The editor fires a window event `epms:draft-saved` (`DRAFT_SAVED_EVENT` in authoring/slots.ts) after each save; the change markers re-compare about 3 s later, once the collab server's store debounce has run.
 - D-M04-18: Images need an English and an Arabic description before they are inserted; exports use the description in their language and fall back to the other.
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
-
-## M05 plan (working notes; delete when M05 is done)
-- Dependency direction: Authoring → Versions (already). Versions defines a port `IVersionContentSource` in Versions.Contracts (clauses per version+language, canonical snapshot for hashing = variants JSON + attachment file hashes + source mode/text, copy content for restore); Authoring implements it. No Versions → Authoring reference.
-- A1 `ver` migration 0002: all 7 statuses; columns major/minor/label, change_class, change_summary_en/ar, what_changed_en/ar(+ai_interaction_id, confirmed_by), restored_from_version_id, content_hash bytea + hash_algo, approval_record_id, submitted_at/approved_at/published_at/effective_date/superseded_at/retired_at/archived_at, submit_count; unique (tenant, document, major, minor) where status<>'draft'; partial unique (tenant, document) where published; BEFORE UPDATE trigger (past in_review: only status along allowed transitions, *_at, effective_date while approved, row version) + BEFORE DELETE (non-draft) raising 'immutable_version'.
-- A2 `aut` migration 0003: BEFORE INSERT/UPDATE/DELETE triggers on aut.content_variant, aut.clause, aut.attachment when the version status <> 'draft' (comments stay writable). Seeder writes content while the version is draft, then moves status.
-- A3 contracts: IVersionQueries (+GetPublished, ListForDocument(user), GetEditors), IVersionCommands (+SetChangeInfo, RestoreAsDraft), IVersionLifecycle (Submit/ReturnToDraft/Approve(expectedHash)/MarkPublished→supersede/Withdraw/MarkRetired/Archive), IVersionDiff (Compare, Summary), IClauseReader, real IPublishedContentProvider (remove Lib SeedContentProvider; Lib keeps seed clauses only as a seed source contract for the Authoring/Versions seeder).
-- A4 domain: numbering (first must be major → 1.0; major (x+1).0; minor x.(y+1); 0.{submits+1} draft label), transition table → 409 invalid_version_transition, SHA-256 canonical hash, clause diff (align by stable key; added/removed/modified/moved/unchanged; token diff (Myers/LCS) with NFC, whitespace collapse, tatweel removed, diacritics kept; merge equal runs < 2 tokens), cache per (a,b,lang) for immutable pairs.
-- A5 API /api/v1/ver: GET documents/{id}/versions, GET versions/{id}, GET compare?a&b&lang (422 different docs, 404 invisible), PUT versions/{id}/change-info, POST versions/{id}/restore, GET documents/{id}/published-content. Visibility VER-06 (prior versions: doc.view_drafts / versions right / type prior_versions_visible; forbidden → 404).
-- A6 seed: POL-IT-0012 v1.0 archived, 2.0 & 3.0 superseded, 3.1 published, 4.0 in_review (AI what-changed confirmed by u03); every other published/retired doc gets one version with aut content built from lib seed clauses. M04 follow-ups: POL-IT-0012 v4.0 is no longer an editable draft → move M04 tests/demo that edit it (New version E2E, AI decision test, seeded-draft test, capture step 8) to other documents.
-- A7 nightly hash verification job per tenant (alert + audit on drift). A8 tests: unit + integration (raw SQL as epms_app, concurrent publish, restore, visibility, compare errors, 300-clause diff perf).
-- Step B screens: /documents/{code}/versions (timeline + VersionCompare redline/side-by-side, EN/ع, changes only, restore), document page Versions tab slot, editor "changed" markers (7.4), change-info editing in the editor Details panel.
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.

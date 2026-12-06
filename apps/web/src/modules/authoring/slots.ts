@@ -10,6 +10,9 @@ import type { EditorView } from './types';
  * - `action`: a button in the editor header next to Preview / Export (M06 Translation, M08 Submit).
  * `permission` and `flag` hide the panel; the API still checks access to its own data.
  */
+/** Window event the editor fires when its content was saved (detail: { at: Date }); panels refresh derived data on it. */
+export const DRAFT_SAVED_EVENT = 'epms:draft-saved';
+
 export interface EditorPanelProps { view: EditorView; editor: Editor | null }
 export interface EditorPanel {
   id: string;

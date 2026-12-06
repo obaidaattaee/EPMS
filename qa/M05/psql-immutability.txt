@@ -1,0 +1,9 @@
+$ psql -U postgres (SET ROLE epms_app; app.tenant_id = nour) -c "UPDATE ver.document_version SET change_summary_en = 'tampered' WHERE label = '3.1' AND document_id = (SELECT id FROM lib.document WHERE code = 'POL-IT-0012');"
+SET
+              set_config              
+--------------------------------------
+ 01a24c26-21db-704e-b64a-26a7fc7b687f
+(1 row)
+
+ERROR:  immutable_version: version 01a24c26-4207-7645-a2a2-d9b2c1b96ccc is published, its content and record can't change
+CONTEXT:  PL/pgSQL function ver.guard_version() line 29 at RAISE

@@ -306,6 +306,40 @@ public sealed class VerTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task A_history_of_fifty_versions_lists_within_300_ms()
+    {
+        var (docId, first, code) = await NewDocumentAsync("Long History Policy");
+        var me = await B(Author).GetFromJsonAsync<JsonElement>("/api/v1/me");
+        var author = me.GetProperty("userId").GetGuid();
+        await InScopeAsync<object?>(async sp =>
+        {
+            var commands = sp.GetRequiredService<IVersionCommands>();
+            var seeding = sp.GetRequiredService<IVersionSeeding>();
+            var at = new DateTimeOffset(2022, 1, 1, 9, 0, 0, TimeSpan.Zero);
+            var id = first;
+            for (var i = 1; i <= 50; i++)
+            {
+                if (i > 1) id = (await commands.CreateDraftAsync(docId, author, $"{i - 1}.0", null, default)).Id;
+                await seeding.FreezeAsync(id, new SeedVersionSpec($"{i}.0", "major", "published", at.AddDays(i * 7), $"Issue {i}."), default);
+            }
+            return null;
+        });
+
+        var client = B(Author);
+        var url = $"{Ver}/documents/{docId}/versions";
+        Assert.Equal(50, (await Json(await client.GetAsync(url))).GetProperty("items").GetArrayLength()); // warm-up
+        var times = new List<double>();
+        for (var i = 0; i < 10; i++)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            (await client.GetAsync(url)).EnsureSuccessStatusCode();
+            times.Add(sw.Elapsed.TotalMilliseconds);
+        }
+        times.Sort();
+        Assert.True(times[8] < 300, $"p90 {times[8]:F0} ms for {code}");
+    }
+
+    [Fact]
     public async Task Restore_needs_no_open_revision()
     {
         var all = await VersionsAsync("POL-IT-0012", Author);

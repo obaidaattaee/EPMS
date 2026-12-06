@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { IndexeddbPersistence } from 'y-indexeddb';
+import { DRAFT_SAVED_EVENT } from '../slots';
 import * as Y from 'yjs';
 import { api } from '@epms/api-client';
 import { collabSocketUrl } from '../lib';
@@ -35,6 +36,8 @@ export function useCollab(view: EditorView | undefined, user: CollabUser, enable
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<SaveState>('connecting');
   const [savedAt, setSavedAt] = useState<Date | null>(view?.variant.savedAt ? new Date(view.variant.savedAt) : null);
+  // Slot panels (e.g. M05 change markers) refresh on this window event; the server stores the draft within its debounce after it fires.
+  useEffect(() => { if (savedAt) window.dispatchEvent(new CustomEvent(DRAFT_SAVED_EVENT, { detail: { at: savedAt } })); }, [savedAt]);
   const [peers, setPeers] = useState<Peer[]>([]);
   const wasOffline = useRef(false);
   const saveWaiters = useRef<(() => void)[]>([]);

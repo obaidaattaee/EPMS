@@ -324,13 +324,22 @@ test('read-only: someone who may read drafts but not edit them sees the banner a
   } finally { await removeDraft(request, 'u05', d); }
 });
 
-test('New version on a published document opens its existing draft (POL-IT-0012 v4.0)', async ({ page }) => {
-  await prime(page, { user: 'u03' });
-  await page.goto('/documents/POL-IT-0012');
+test('New version on a published document opens a draft of the next version (GDL-IS-0003)', async ({ page }) => {
+  await prime(page, { user: 'u05' });
+  await page.goto('/documents/GDL-IS-0003');
   await ready(page);
+  // The first run creates the draft; later runs open it.
   const action = page.getByTestId('open-editor').or(page.getByTestId('new-version'));
   await action.first().click();
-  await expect(page).toHaveURL(/\/documents\/POL-IT-0012\/edit$/);
-  await expect(page.getByTestId('version-chip')).toContainText('v4.0 draft', { timeout: 20_000 });
-  await expect(page.locator('.epms-doc .epms-ai-bar')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/documents\/GDL-IS-0003\/edit$/);
+  await expect(page.getByTestId('version-chip')).toContainText('draft', { timeout: 20_000 });
+  await expect(page.getByTestId('editor-content')).toHaveAttribute('contenteditable', 'true');
+});
+
+test('a document under review opens read-only for its author (POL-IT-0012 v4.0)', async ({ page }) => {
+  await prime(page, { user: 'u03' });
+  await page.goto('/documents/POL-IT-0012/edit');
+  await ready(page);
+  await expect(page.getByTestId('version-chip')).toContainText('v4.0', { timeout: 20_000 });
+  await expect(page.getByTestId('editor-content')).toHaveAttribute('contenteditable', 'false');
 });

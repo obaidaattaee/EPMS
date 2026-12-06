@@ -117,7 +117,7 @@ internal sealed class VersionService(VerDbContext db, IUnitOfWork uow, IOutbox o
             v.ChangeSummaryEn = Trim(info.SummaryEn); v.ChangeSummaryAr = Trim(info.SummaryAr);
             var whatChanged = (Trim(info.WhatChangedEn), Trim(info.WhatChangedAr));
             // Editing the note by hand after an AI draft keeps the AI origin; the author confirms the final text (VER-07).
-            if (whatChanged != (v.WhatChangedEn, v.WhatChangedAr) || info.WhatChangedAiInteractionId != v.WhatChangedAiInteractionId)
+            if (whatChanged != (v.WhatChangedEn, v.WhatChangedAr) || (!string.IsNullOrWhiteSpace(info.WhatChangedAiInteractionId) && info.WhatChangedAiInteractionId != v.WhatChangedAiInteractionId))
                 v.WhatChangedConfirmedBy = null;
             (v.WhatChangedEn, v.WhatChangedAr) = whatChanged;
             v.WhatChangedAiInteractionId = string.IsNullOrWhiteSpace(info.WhatChangedAiInteractionId) ? v.WhatChangedAiInteractionId : info.WhatChangedAiInteractionId;
