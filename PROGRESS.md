@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M06 · start (read prompts/M06-*.md, plan step A backend)
+Current: M06 · step A (backend) — follow "M06 plan" below; nothing for M06 committed yet.
 Updated: 2026-12-07
 
 ## Environment
@@ -113,6 +113,25 @@ Updated: 2026-12-07
 
 ## Substitutes in use (need real credentials before go-live)
 - None yet.
+
+## M06 plan (working notes; delete when M06 is done)
+- New module `Epms.Modules.Loc` (schema `loc`, runs after Authoring): tables `translation` and `clause_sync` (prompt §5). It references Lib, Adm, Versions and Authoring contracts. Authoring doesn't reference Loc, so Loc consumes `Aut.ContentSaved` / `Aut.ClauseStructureChanged` from the outbox.
+- A1 migration `0001_loc.sql`: RLS, unique (version, language), clause_sync PK (translation, key). Mutations need an open (draft) version: check `ver.version_is_open` in the service; 409 `version_locked`.
+- A2 pure domain: `ClauseHash` (NFC, tatweel, whitespace collapse; reuse the Versions normaliser if public), `TranslationStatusCalc` truth table, `PublishGate` evaluation, `ReaderLanguageResolver` matrix. All unit-tested in a new `Epms.Modules.Loc.Tests`.
+- A3 services:
+  - `TranslationService`: start (copy the master skeleton with the same keys and empty text through an Authoring port, `IContentCommands.CreateVariant` or a new `ITranslationVariantFactory` in Aut contracts); grid; mark-updated (422 `no_change_since_flag`), confirm, remove/keep; mark-current (409 `flags_outstanding`); `ApplyAiSuggestion`.
+  - `MasterSync`: on a master save, debounce about 10 s per variant (a delayed job keyed by variant) and flag by hash idempotently. One `Loc.ClausesFlagged` per batch; status changes emit `Loc.TranslationStatusChanged` once and push the worst status to Lib `translation_status`.
+  - Copy translations and states on `Ver.VersionCreated` (based-on) or inside the Authoring new-version copy.
+  - `ILocalizationGate`, `IReaderLanguage`, `ITranslationStatus`; register the submit check in the M04 submit-checks registry.
+- A4 endpoints `/api/v1/loc` (§6), error catalog EN/AR, audit `loc.translation.started`, `loc.clause.updated`, `loc.clause.confirmed`, `loc.clause.removed`, `loc.translation.marked_current`.
+- A5 seed: POL-IT-0012 AR translations current for ≤ v3.1; v4.0 flags c3-2/c3-4 modified and c3-5 added. Statuses per mock.js (`outdated` PRC-IS-0007, POL-HR-0008; `missing` STD-IT-0010, STD-IT-0011, POL-IT-0015, PRC-OP-0008). Sara (u01) preferred language `ar`. Check M02 type publish rules (POL all_translations_current, others master_only_with_banner).
+- A6 integration tests (test-b for mutations, "nour" read-only); LibTests counts must stay intact.
+- B screens:
+  - `/documents/$code/translate?lang=` (translate.html): header progress, filters, aligned grid with mini redline, row states and actions, Alt+↑/↓, lock banner, mobile stacking.
+  - Translation cell editing: decide between per-clause Tiptap on the collab variant and the full editor column. Record it as D-M06-x.
+  - Reader toggle and fallback banners on the document page using `/loc/documents/{id}/reader-language`.
+  - Documents column chips; editor header chip "AR: n out of date" and a Translation action.
+- C: E2E `loc.spec.ts`, axe, demo capture `qa/M06/capture.mjs`, QA report, tag `M06-done`.
 
 ## Known risks
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.
