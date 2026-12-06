@@ -29,7 +29,7 @@ export class InternalApi {
     return this.call<StateLoad>('GET', tenant, `/api/v1/internal/aut/variants/${encodeURIComponent(variant)}/state`);
   }
 
-  async store(tenant: string, variant: string, body: { state: string; content: unknown; editors: string[] }): Promise<void> {
+  async store(tenant: string, variant: string, body: { state: string; content: unknown; editors: string[]; initial?: boolean }): Promise<void> {
     await this.call('PUT', tenant, `/api/v1/internal/aut/variants/${encodeURIComponent(variant)}/state`, body);
   }
 

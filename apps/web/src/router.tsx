@@ -13,9 +13,10 @@ import { iamPages } from './modules/iam/routes';
 import { admPages } from './modules/adm/routes';
 import { DocumentPage, libPages, LibSearchPage } from './modules/lib/routes';
 import type { SearchParams } from './modules/lib/types';
+import { autPages, EditorPage, NewDocumentPage } from './modules/authoring/routes';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages };
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
@@ -67,6 +68,15 @@ const documentRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/documents/$code',
   component: () => <Guard rule={anyOf(perm('doc.view_published'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><DocumentPage /></Suspense></Guard>,
 });
+// New document wizard and editor (M04 §7.1–7.2). The API enforces edit and draft visibility itself.
+const newDocumentRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/new',
+  component: () => <Guard rule={perm('doc.edit')}><Suspense fallback={<Loading />}><NewDocumentPage /></Suspense></Guard>,
+});
+const editorRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/$code/edit',
+  component: () => <Guard rule={anyOf(perm('doc.edit'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><EditorPage /></Suspense></Guard>,
+});
 // The spec's path for bulk import; the sidebar item lives at /import.
 const documentImportRoute = createRoute({ getParentRoute: () => rootRoute, path: '/documents/import', component: () => <Navigate to="/$page" params={{ page: 'import' }} replace /> });
 const loginRoute = createRoute({
@@ -110,7 +120,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

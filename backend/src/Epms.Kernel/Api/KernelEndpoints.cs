@@ -54,8 +54,9 @@ internal static class KernelEndpoints
                 return Results.Accepted($"/api/v1/kernel/files/{id}");
             }).RequireUser().WithName("CompleteUpload");
 
+        // Upload status for the uploader only: a file id alone must never yield a download link (modules serve files behind their own checks).
         k.MapGet("/files/{id:guid}", async (Guid id, IFileService files, CancellationToken ct) =>
-                await files.GetAsync(id, ct) is { } f ? Results.Ok(f) : throw new NotFoundException())
+                await files.GetOwnUploadAsync(id, ct) is { } f ? Results.Ok(f) : throw new NotFoundException())
             .RequireUser().WithName("GetFile");
 
         // Signed download (expires after Files:DownloadUrlMinutes → 403 link_expired).

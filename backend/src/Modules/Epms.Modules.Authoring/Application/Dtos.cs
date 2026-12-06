@@ -16,10 +16,10 @@ public sealed record EditorVersion(Guid Id, string Label, string Status, string?
 public sealed record SourceFileView(Guid FileId, string Name, string ContentType, long Size, string Status, string? PreviewUrl, bool Convertible);
 
 public sealed record EditorVariant(Guid Id, string Language, bool IsMaster, JsonObject Content, string SourceMode, SourceFileView? Source, int WordCount,
-    int ClauseCount, DateTimeOffset? SavedAt, PersonRef? SavedBy, long Etag);
+    int ClauseCount, DateTimeOffset? SavedAt, PersonRef? SavedBy, long Etag, int CollabEpoch);
 
 public sealed record EditorView(EditorDocument Document, EditorVersion Version, EditorVariant Variant, IReadOnlyList<ClauseInfo> Clauses, bool CanEdit,
-    bool CanManage, string? ReadOnlyReason, IReadOnlyDictionary<string, bool> Flags, string CollabUrl, IReadOnlyList<SubmitCheck> SubmitChecks,
+    bool CanManage, string? ReadOnlyReason, IReadOnlyDictionary<string, bool> Flags, string CollabUrl, string CollabDocument, IReadOnlyList<SubmitCheck> SubmitChecks,
     int MaxAttachmentMb, bool AllowDocxConvert);
 
 public sealed record DraftMeta(string? TitleEn, string? TitleAr, Guid? CategoryId, string? DepartmentCode, Guid? OwnerId, string? Classification,
@@ -31,7 +31,8 @@ public sealed record CreateDraftRequest(string? TypeCode, DraftMeta? Meta, strin
 public sealed record DraftCreatedResult(Guid DocumentId, string Code, Guid VersionId);
 public sealed record SaveContentRequest(JsonElement Content);
 public sealed record CollabToken(string Token, string DocumentName, string Url, DateTimeOffset ExpiresAt, string Color);
-public sealed record StateSaveRequest(string? State, JsonElement Content, IReadOnlyList<Guid>? Editors);
+public sealed record StateSaveRequest(string? State, JsonElement Content, IReadOnlyList<Guid>? Editors, bool Initial = false);
 public sealed record StateLoad(string? State, JsonObject Content, bool Editable);
 public sealed record AiDecisionRequest(string? StableKey, string? Decision, string? InteractionId);
 public sealed record CoAuthorsRequest(IReadOnlyList<Guid>? UserIds);
+public sealed record ImageUrl(string Url, DateTimeOffset? ExpiresAt);

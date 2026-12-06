@@ -81,6 +81,7 @@ export function DocumentPage() {
 
 function DocumentHeader({ d, lang, onLang }: { d: DocumentDetail; lang: 'en' | 'ar'; onLang: (l: 'en' | 'ar') => void }) {
   const { t } = useTranslation();
+  const actions = usePanels('action');
   const fmt = useFmt();
   const lbl = useLabels();
   const doc = d.document;
@@ -115,6 +116,7 @@ function DocumentHeader({ d, lang, onLang }: { d: DocumentDetail; lang: 'en' | '
           <div className="flex flex-col items-end gap-2">
             <PillTabs label={t('lib.doc.reading')} value={lang} onChange={(v) => onLang(v as 'en' | 'ar')} items={[{ id: 'en', label: 'EN' }, { id: 'ar', label: 'العربية' }]} />
             <div className="flex gap-2">
+              {actions.map((p) => { const A = p.component; return <A key={p.id} detail={d} />; })}
               <FavouriteButton id={doc.id} title={lbl.title(doc)} on={doc.favourite} />
               <Button variant="secondary" size="sm" icon={<Link2 />} onClick={() => void copy()} data-testid="copy-link">{t('lib.doc.copyLink')}</Button>
             </div>

@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M04 · step C · web screens (wizard, editor with co-authoring, comments, attachments, exports, templates). Done: backend (463/463), @epms/editor schema + plugins (38 tests), apps/collab Hocuspocus server (5 tests, verified live against the API).
+Current: M04 · step C done (web screens: wizard, editor with live co-editing/comments/files/details, source mode, preview, export, templates; image links; collab epoch; kernel file-read fix). Next: step D tests — E2E (wizard EN/AR, co-edit in two contexts, comment + mention, crash recovery, offline, export, read-only) + axe on wizard/editor/templates, update lib.spec new-document flow; then demo walk-through, QA report, tag M04-done.
 Updated: 2026-12-06
 
 ## Environment

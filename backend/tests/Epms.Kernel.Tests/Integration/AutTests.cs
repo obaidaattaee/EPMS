@@ -123,7 +123,9 @@ public sealed class AutTests(EpmsFixture f)
             content["content"]![0]!["content"]![1]!["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "This policy protects remote work." });
             req = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(new { content }) };
             req.Headers.TryAddWithoutValidation("If-Match", etag);
+            var epoch = view.GetProperty("variant").GetProperty("collabEpoch").GetInt32();
             var saved = await Json(await c.SendAsync(req));
+            Assert.Equal(epoch + 1, saved.GetProperty("variant").GetProperty("collabEpoch").GetInt32()); // offline copies of the old history are discarded
             Assert.Equal("This policy protects remote work.", saved.GetProperty("clauses").EnumerateArray().First(x => x.GetProperty("number").GetString() == "1.1").GetProperty("textPlain").GetString());
             req = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(new { content }) };
             req.Headers.TryAddWithoutValidation("If-Match", etag);
@@ -189,6 +191,11 @@ public sealed class AutTests(EpmsFixture f)
             var content = JsonNode.Parse(loaded.GetProperty("content").GetRawText())!.AsObject();
             content["content"]![0]!["content"]![1]!["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "Typed together." });
             var me = (await f.Client(user: CoAuthor).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
+            // The server's first load stores the state it built, without a projection; it never replaces a stored state.
+            var initial = new { state = Convert.ToBase64String([9, 9]), content = loaded.GetProperty("content"), editors = Array.Empty<Guid>(), initial = true };
+            Assert.False((await Json(await hook.PutAsJsonAsync(url, initial))).GetProperty("changed").GetBoolean());
+            Assert.Equal("CQk=", (await Json(await hook.GetAsync(url))).GetProperty("state").GetString());
+            Assert.Equal(0, await f.ScalarAsync($"SELECT count(*) FROM kernel.outbox_message WHERE type = 'Aut.ContentSaved' AND payload->>'variantId' = '{variantId}'", f.Nour.Id, f.AppConnectionString));
             var body = new { state = Convert.ToBase64String([1, 2, 3]), content, editors = new[] { me } };
             Assert.True((await Json(await hook.PutAsJsonAsync(url, body))).GetProperty("changed").GetBoolean());
             Assert.False((await Json(await hook.PutAsJsonAsync(url, body))).GetProperty("changed").GetBoolean()); // replay: no new projection
@@ -196,12 +203,46 @@ public sealed class AutTests(EpmsFixture f)
             var after = await Json(await f.Client(user: Author).GetAsync($"{Aut}/editor/{created.GetProperty("code").GetString()}"));
             Assert.Contains(me, after.GetProperty("version").GetProperty("editors").EnumerateArray().Select(e => e.GetGuid()));
             Assert.Equal("AQID", (await Json(await hook.GetAsync(url))).GetProperty("state").GetString());
+            await Json(await hook.PutAsJsonAsync(url, initial));
+            Assert.Equal("AQID", (await Json(await hook.GetAsync(url))).GetProperty("state").GetString());
+            Assert.Equal($"nour:{variantId}", after.GetProperty("collabDocument").GetString());
 
             // Tokens only for editors.
             var token = await Json(await f.Client(user: Author).PostAsync($"{Aut}/variants/{variantId}/collab-token", null));
             Assert.Equal($"nour:{variantId}", token.GetProperty("documentName").GetString());
             // Another author (own scope, not the owner or a co-author) can neither see the draft nor get a token.
             Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee, roles: "employee,author").PostAsync($"{Aut}/variants/{variantId}/collab-token", null)).StatusCode);
+        }
+        finally { await DeleteAsync(Author, documentId); }
+    }
+
+    [Fact]
+    public async Task Image_links_go_to_the_uploader_and_to_people_who_can_see_a_draft_that_holds_the_image()
+    {
+        var created = await CreateDraftAsync(Author, new { typeCode = "POL", start = "template", meta = await MetaAsync("Image Policy") });
+        var documentId = created.GetProperty("documentId").GetGuid();
+        try
+        {
+            var a = f.Client(user: Author);
+            byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89];
+            var fileId = await FilePipelineTests.UploadAsync(f, a, "diagram.png", png, "image/png", "aut");
+            var url = $"{Aut}/images/{fileId}/url";
+            Assert.False(string.IsNullOrEmpty((await Json(await a.GetAsync(url))).GetProperty("url").GetString())); // the uploader, before it is placed
+            Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: CoAuthor).GetAsync(url)).StatusCode); // not in any draft yet
+            Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: CoAuthor).GetAsync($"/api/v1/kernel/files/{fileId}")).StatusCode);
+
+            // Placed in a draft the co-author edits: the co-author may load it, a reader still may not.
+            var hook = f.Client(user: null);
+            hook.DefaultRequestHeaders.Add("X-Internal-Key", "test-internal-key");
+            var variantId = (await Json(await a.GetAsync($"{Aut}/editor/{created.GetProperty("code").GetString()}"))).GetProperty("variant").GetProperty("id").GetGuid();
+            var state = $"/api/v1/internal/aut/variants/{variantId}/state";
+            var content = JsonNode.Parse((await Json(await hook.GetAsync(state))).GetProperty("content").GetRawText())!.AsObject();
+            content["content"]![0]!["content"]!.AsArray().Add(new JsonObject { ["type"] = "image", ["attrs"] = new JsonObject { ["fileId"] = fileId.ToString(), ["src"] = "" } });
+            await Json(await hook.PutAsJsonAsync(state, new { state = Convert.ToBase64String([4]), content, editors = Array.Empty<Guid>() }));
+            var saad = (await f.Client(user: CoAuthor).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
+            await Json(await a.PutAsJsonAsync($"{Aut}/versions/{created.GetProperty("versionId").GetGuid()}/coauthors", new { userIds = new[] { saad } }));
+            Assert.False(string.IsNullOrEmpty((await Json(await f.Client(user: CoAuthor).GetAsync(url))).GetProperty("url").GetString()));
+            Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).GetAsync(url)).StatusCode);
         }
         finally { await DeleteAsync(Author, documentId); }
     }
@@ -221,6 +262,7 @@ public sealed class AutTests(EpmsFixture f)
             var thread = await Json(await a.PostAsJsonAsync($"{Aut}/variants/{variantId}/threads", new { clauseKey, quote = "remote", body = $"@{{{compliance}}} please check" }));
             var threadId = thread.GetProperty("id").GetGuid();
             Assert.Equal("1.1", thread.GetProperty("clauseNumber").GetString());
+            Assert.Equal(compliance, thread.GetProperty("comments")[0].GetProperty("mentions")[0].GetProperty("id").GetGuid());
             Assert.Equal(1, await f.ScalarAsync($"SELECT count(*) FROM kernel.outbox_message WHERE type = 'Aut.MentionRaised' AND payload->>'threadId' = '{threadId}'", f.Nour.Id, f.AppConnectionString));
             Assert.Equal(1, await f.ScalarAsync($"SELECT count(*) FROM kernel.audit_event WHERE action = 'aut.mention.raised' AND object_id = '{created.GetProperty("code").GetString()}'", f.Nour.Id, f.AppConnectionString));
             var unknown = await a.PostAsJsonAsync($"{Aut}/variants/{variantId}/threads", new { clauseKey = "nope", body = "x" });

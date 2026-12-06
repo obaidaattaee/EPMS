@@ -73,10 +73,10 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
             new EditorVersion(v.Id, v.ProvisionalLabel, v.Status, v.BasedOnLabel, P(v.AuthorId), v.CoAuthorIds.Select(x => P(x)).OfType<PersonRef>().ToList(),
                 v.Editors, v.LastSavedAt),
             new EditorVariant(variant.Id, variant.Language, variant.IsMaster, content, variant.SourceMode, source, variant.WordCount, variant.ClauseCount,
-                variant.SavedAt, P(variant.SavedBy), variant.Etag),
+                variant.SavedAt, P(variant.SavedBy), variant.Etag, variant.CollabEpoch),
             await ClausesAsync(variant.Id, ct), canEdit, access.CanManage(d), reason,
             new Dictionary<string, bool> { [AutFlags.Suggestions] = await flags.IsEnabledAsync(AutFlags.Suggestions, ct) },
-            _o.CollabUrl, Checks(d, content), cfg.MaxAttachmentMb, cfg.AllowDocxConvert);
+            _o.CollabUrl, CollabDocumentName(variant.Id), Checks(d, content), cfg.MaxAttachmentMb, cfg.AllowDocxConvert);
     }
 
     internal async Task<IReadOnlyList<ClauseInfo>> ClausesAsync(Guid variantId, CancellationToken ct) =>
@@ -114,6 +114,7 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
             if (ContentModel.RemovedMandatorySections(JsonNode.Parse(variant.ContentJson)!.AsObject(), json).Count > 0)
                 throw new EpmsProblemException(422, "mandatory_section_removed");
             variant.YdocState = null; // the JSON is now the source of truth; the collaboration server rebuilds its state from it
+            variant.CollabEpoch++;
             await ApplySaveAsync(d, v, variant, json, Projection.Hash(json), [access.Me], c);
         }, ct);
         return await ViewAsync(d, (await versions.GetAsync(v.Id, ct))!, lang, ct);
@@ -131,6 +132,12 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
         return await uow.ExecuteAsync(async c =>
         {
             var variant = await db.Variants.FirstOrDefaultAsync(x => x.Id == variantId, c) ?? throw new NotFoundException("no_variant");
+            if (r.Initial)
+            {
+                // The collaboration server built its first state from the JSON: keep it so every later load shares one Yjs history.
+                if (variant.YdocState is null && state is not null) variant.YdocState = state;
+                return false;
+            }
             if (variant.ContentHash == hash) { if (state is not null) variant.YdocState = state; return false; } // replay: no new projection
             var v = await versions.GetAsync(variant.VersionId, c) ?? throw new NotFoundException();
             if (!v.IsDraft) throw new EpmsProblemException(409, "version_locked");
@@ -180,6 +187,9 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
 
     // ── Collaboration ───────────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>The collaboration server's document name: "{tenant}:{variantId}" (the token is bound to it).</summary>
+    private string CollabDocumentName(Guid variantId) => $"{tenant.Tenant!.Slug}:{variantId}";
+
     /// <summary>A short-lived token for the collaboration server; only users who may edit get one (M04-US-07).</summary>
     public async Task<CollabToken> CollabTokenAsync(Guid variantId, CancellationToken ct)
     {
@@ -188,7 +198,7 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
         await access.EditableAsync(variant.DocumentId, v, ct);
         var me = await users.GetAsync(access.Me, ct);
         var exp = clock.UtcNow.AddMinutes(_o.CollabTokenMinutes);
-        var name = $"{tenant.Tenant!.Slug}:{variant.Id}";
+        var name = CollabDocumentName(variant.Id);
         var color = me?.AvatarColor ?? "#0f766e";
         var payload = JsonSerializer.Serialize(new
         {
@@ -196,6 +206,32 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
             color, exp = exp.ToUnixTimeSeconds(),
         }, Web);
         return new CollabToken(CollabTokens.Sign(payload, _o.CollabSecret), name, _o.CollabUrl, exp, color);
+    }
+
+    // ── Images ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A fresh signed link for an image in the content (signed links expire, so content stores the file id). Allowed for the uploader
+    /// (the image may not be saved yet) or for anyone who can view a version whose content contains it.
+    /// </summary>
+    public async Task<ImageUrl> ImageUrlAsync(Guid fileId, CancellationToken ct)
+    {
+        var own = await files.GetOwnUploadAsync(fileId, ct);
+        var f = own ?? await files.GetAsync(fileId, ct);
+        if (f is null || f.OwnerModule != "aut" || f.DownloadUrl is null) throw new NotFoundException();
+        if (own is null)
+        {
+            var needle = $"%{fileId}%";
+            var holders = await db.Variants.FromSqlInterpolated($"SELECT * FROM aut.content_variant WHERE content_json::text LIKE {needle}")
+                .AsNoTracking().Select(v => new { v.DocumentId, v.VersionId }).Take(20).ToListAsync(ct);
+            var visible = false;
+            foreach (var h in holders)
+            {
+                if (await docs.GetAsync(h.DocumentId, ct) is { } d && await access.CanViewAsync(d, await versions.GetAsync(h.VersionId, ct), ct)) { visible = true; break; }
+            }
+            if (!visible) throw new NotFoundException();
+        }
+        return new ImageUrl(f.DownloadUrl, f.DownloadExpiresAt);
     }
 
     // ── AI suggestions (BR-20) and co-authors ───────────────────────────────────────────────────────────────────

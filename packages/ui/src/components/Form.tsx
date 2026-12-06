@@ -85,28 +85,37 @@ export function RadioCards({ name, value, onChange, options, label, columns = 3 
   );
 }
 
-export interface ComboboxProps { options: readonly SelectOption[]; value: string | null; onChange: (v: string) => void; placeholder: string; searchPlaceholder: string; emptyText: string; id?: string }
+export interface ComboboxProps {
+  options: readonly SelectOption[]; value: string | null; onChange: (v: string) => void; placeholder: string; searchPlaceholder: string; emptyText: string; id?: string;
+  /** Server-side search: called as the user types; the options are then shown as given (no client filtering). */
+  onQueryChange?: (q: string) => void;
+  /** Label of the selected value when it isn't among the current options (e.g. after a server search). */
+  selectedLabel?: string;
+  invalid?: boolean;
+  'aria-describedby'?: string;
+}
 
 /** Searchable single select (cmdk inside a popover). */
-export function Combobox({ options, value, onChange, placeholder, searchPlaceholder, emptyText, id }: ComboboxProps) {
+export function Combobox({ options, value, onChange, placeholder, searchPlaceholder, emptyText, id, onQueryChange, selectedLabel, invalid, ...aria }: ComboboxProps) {
   const [open, setOpen] = useState(false);
-  const selected = options.find((o) => o.value === value);
+  const selected = options.find((o) => o.value === value) ?? (value && selectedLabel ? { value, label: selectedLabel } : undefined);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button id={id} type="button" role="combobox" aria-expanded={open} className="input flex items-center justify-between text-start">
+        <button id={id} type="button" role="combobox" aria-expanded={open} aria-invalid={invalid || undefined} aria-describedby={aria['aria-describedby']}
+          className={cn('input flex items-center justify-between text-start', invalid && 'is-err')}>
           <span className={cn(!selected && 'muted')}>{selected?.label ?? placeholder}</span>
           <ChevronsUpDown className="ic muted" aria-hidden />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="popover !p-0 w-[var(--radix-popover-trigger-width)]" sideOffset={6} align="start">
-          <Command className="cmdk !shadow-none !border-0 !max-w-none">
-            <Command.Input placeholder={searchPlaceholder} />
+          <Command className="cmdk !shadow-none !border-0 !max-w-none" shouldFilter={!onQueryChange}>
+            <Command.Input placeholder={searchPlaceholder} onValueChange={onQueryChange} />
             <Command.List>
               <Command.Empty>{emptyText}</Command.Empty>
               {options.map((o) => (
-                <Command.Item key={o.value} value={o.label} onSelect={() => { onChange(o.value); setOpen(false); }}>
+                <Command.Item key={o.value} value={onQueryChange ? o.value : o.label} onSelect={() => { onChange(o.value); setOpen(false); }}>
                   <Check className={cn('ic', o.value === value ? 'opacity-100' : 'opacity-0')} aria-hidden />
                   {o.label}
                 </Command.Item>

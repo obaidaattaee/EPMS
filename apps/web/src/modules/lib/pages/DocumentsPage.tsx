@@ -4,14 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Eye, Files, Languages, Plus, Trash2, UploadCloud } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiList, useApiQuery } from '@epms/api-client';
-import { Button, Card, CardHeader, Chip, Field, IconButton, Input, Modal, OverdueFlag, ScreenState, Select, StatusChip, TableSkeleton, Tooltip, cn, toast, type ChipTone, type LifecycleStatus } from '@epms/ui';
+import { Button, Card, CardHeader, Chip, IconButton, OverdueFlag, ScreenState, StatusChip, TableSkeleton, Tooltip, cn, toast, type ChipTone, type LifecycleStatus } from '@epms/ui';
 import { Page } from '../../../pages/system';
 import { useApiErrorToast } from '../../iam/lib';
 import { ConfirmModal, useFmt } from '../../adm/components';
-import { fieldErrorsOf } from '../../adm/lib';
 import { CategoryTile, DocLink, qs, useCatalog, useLabels } from '../lib';
 import { FilterSelect, SavedViewsMenu, Toolbar, useDebounced, type Filters } from '../components';
-import type { CreatedDocument, DocumentListItem } from '../types';
+import type { DocumentListItem } from '../types';
 
 const STATUSES: LifecycleStatus[] = ['draft', 'in_review', 'approved', 'published', 'under_revision', 'retired', 'archived'];
 const BAR: Record<string, string> = {
@@ -34,7 +33,6 @@ export function DocumentsPage() {
   const [open, setOpen] = useState(false);
   const [del, setDel] = useState<DocumentListItem | null>(null);
   const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(false);
   const dq = useDebounced(q);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
 
@@ -81,7 +79,7 @@ export function DocumentsPage() {
           actions={canEdit ? (
             <div className="flex gap-2">
               {canImport && <Link to="/$page" params={{ page: 'import' }} className="btn btn-secondary btn-sm"><UploadCloud className="ic" aria-hidden />{t('lib.ws.import')}</Link>}
-              <Button variant="primary" size="sm" icon={<Plus />} onClick={() => setCreating(true)} data-testid="new-document">{t('lib.ws.new')}</Button>
+              <Button variant="primary" size="sm" icon={<Plus />} onClick={() => void navigate({ to: '/documents/new' })} data-testid="new-document">{t('lib.ws.new')}</Button>
             </div>
           ) : undefined} />
         <Toolbar q={q} onQ={setQ} placeholder={t('lib.ph')} filterCount={active} filtersOpen={open} onToggleFilters={() => setOpen(!open)}>
@@ -98,7 +96,7 @@ export function DocumentsPage() {
         )}
         {list.isPending ? <TableSkeleton rows={8} cols={6} /> : list.error ? <ScreenState kind="error" traceId={list.error.traceId} onRetry={() => void list.refetch()} /> : rows.length === 0 ? (
           anyFilter ? <ScreenState kind="empty" title={t('lib.ws.noRes.t')} description={t('lib.ws.noRes.d')} />
-            : <ScreenState kind="empty" title={t('lib.ws.empty.t')} description={t('lib.ws.empty.d')} action={canEdit ? <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>{t('lib.ws.new')}</Button> : undefined} />
+            : <ScreenState kind="empty" title={t('lib.ws.empty.t')} description={t('lib.ws.empty.d')} action={canEdit ? <Button variant="primary" icon={<Plus />} onClick={() => void navigate({ to: '/documents/new' })}>{t('lib.ws.new')}</Button> : undefined} />
         ) : (
           <>
             <div className="tbl-wrap">
@@ -147,57 +145,6 @@ export function DocumentsPage() {
       <ConfirmModal open={!!del} title={t('lib.ws.deleteT')} body={t('lib.ws.delD')} confirmLabel={t('common.delete')} danger busy={busy} onConfirm={() => void remove()} onClose={() => setDel(null)}>
         {del && <p className="mt-2 strong">{lbl.title(del)} <span className="id">{del.code}</span></p>}
       </ConfirmModal>
-      {creating && <CreateModal onClose={() => setCreating(false)} />}
     </Page>
-  );
-}
-
-/** Minimal draft creation (type, titles, category, department, classification). M04 replaces it with the full editor flow. */
-function CreateModal({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  const onError = useApiErrorToast();
-  const lbl = useLabels();
-  const cat = useCatalog().data;
-  const [v, setV] = useState({ typeCode: '', titleEn: '', titleAr: '', categoryId: '', departmentCode: '', classification: 'internal' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const pick = { value: '', label: t('lib.ws.pick') };
-  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
-
-  const save = async () => {
-    const errs: Record<string, string> = {};
-    if (!v.typeCode) errs.typeCode = t('adm.err.required');
-    if (!v.titleEn.trim()) errs.titleEn = t('adm.err.required');
-    if (!v.categoryId) errs.categoryId = t('adm.err.required');
-    if (!v.departmentCode) errs.departmentCode = t('adm.err.required');
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setBusy(true);
-    try {
-      const created = await api.post<CreatedDocument>('/lib/documents', { ...v, titleAr: v.titleAr.trim() || null, masterLanguage: 'en' });
-      toast.success(t('lib.ws.created', { code: created.code }));
-      await qc.invalidateQueries({ queryKey: ['lib'] });
-      onClose();
-      void navigate({ to: '/documents/$code', params: { code: created.code } });
-    } catch (e) {
-      const fe = fieldErrorsOf(e);
-      if (fe) setErrors(Object.fromEntries(Object.keys(fe).map((k) => [k, t('adm.err.required')]))); else onError(e);
-    } finally { setBusy(false); }
-  };
-
-  return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={t('lib.ws.newT')} closeLabel={t('hdr.close')}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="create-confirm">{t('common.create')}</Button></>}>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Field label={t('lib.col.type')} required error={errors.typeCode}>{(id, d) => <Select id={id} aria-describedby={d} invalid={!!errors.typeCode} value={v.typeCode} onChange={set('typeCode')} options={[pick, ...(cat?.types ?? []).map((x) => ({ value: x.code, label: lbl.L(x.nameEn, x.nameAr) }))]} />}</Field>
-        <Field label={t('lib.col.classification')}>{(id) => <Select id={id} value={v.classification} onChange={set('classification')} options={(cat?.classifications ?? []).filter((x) => x.key !== 'restricted').map((x) => ({ value: x.key, label: lbl.L(x.labelEn, x.labelAr) }))} />}</Field>
-        <Field label={t('lib.ws.titleEn')} required error={errors.titleEn}>{(id, d) => <Input id={id} aria-describedby={d} invalid={!!errors.titleEn} value={v.titleEn} onChange={set('titleEn')} maxLength={300} lang="en" dir="ltr" />}</Field>
-        <Field label={t('lib.ws.titleAr')} optionalLabel={t('common.optional')}>{(id) => <Input id={id} value={v.titleAr} onChange={set('titleAr')} maxLength={300} lang="ar" dir="rtl" />}</Field>
-        <Field label={t('lib.col.category')} required error={errors.categoryId}>{(id, d) => <Select id={id} aria-describedby={d} invalid={!!errors.categoryId} value={v.categoryId} onChange={set('categoryId')} options={[pick, ...(cat?.categories ?? []).map((x) => ({ value: x.id, label: lbl.L(x.nameEn, x.nameAr) }))]} />}</Field>
-        <Field label={t('lib.col.department')} required error={errors.departmentCode}>{(id, d) => <Select id={id} aria-describedby={d} invalid={!!errors.departmentCode} value={v.departmentCode} onChange={set('departmentCode')} options={[pick, ...(cat?.departments ?? []).map((x) => ({ value: x.code, label: lbl.L(x.nameEn, x.nameAr) }))]} />}</Field>
-      </div>
-    </Modal>
   );
 }

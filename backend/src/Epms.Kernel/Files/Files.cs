@@ -39,6 +39,8 @@ public interface IFileService
     /// <summary>Marks the upload complete and schedules the malware scan.</summary>
     Task CompleteAsync(Guid fileId, CancellationToken ct);
     Task<FileInfoDto?> GetAsync(Guid fileId, CancellationToken ct);
+    /// <summary>Like <see cref="GetAsync"/>, but only for the user who uploaded the file (null otherwise). Others reach files through their module's access checks.</summary>
+    Task<FileInfoDto?> GetOwnUploadAsync(Guid fileId, CancellationToken ct);
     /// <summary>Decrypted content of a clean file. Throws when the file isn't clean.</summary>
     Task<(Stream Content, string Name, string ContentType)> OpenReadAsync(Guid fileId, CancellationToken ct);
     /// <summary>Stores server-generated content (e.g. an import error file) directly as clean.</summary>
@@ -291,6 +293,19 @@ internal sealed class FileService(
             (url, exp) = ($"{O.PublicBaseUrl}/api/v1/kernel/files/{fileId}/content?{q}", e);
         }
         return f with { DownloadUrl = url, DownloadExpiresAt = exp };
+    }
+
+    public async Task<FileInfoDto?> GetOwnUploadAsync(Guid fileId, CancellationToken ct)
+    {
+        if (user.UserId is not { Length: > 0 } me) return null;
+        var conn = await session.OpenAsync(ct);
+        await using (var cmd = new NpgsqlCommand("SELECT 1 FROM kernel.file_object WHERE id = $1 AND created_by = $2", conn, session.Transaction))
+        {
+            cmd.Parameters.Add(new NpgsqlParameter { Value = fileId });
+            cmd.Parameters.Add(new NpgsqlParameter { Value = me, NpgsqlDbType = NpgsqlDbType.Text });
+            if (await cmd.ExecuteScalarAsync(ct) is null) return null;
+        }
+        return await GetAsync(fileId, ct);
     }
 
     public async Task<(Stream Content, string Name, string ContentType)> OpenReadAsync(Guid fileId, CancellationToken ct)

@@ -38,6 +38,7 @@ public sealed class ContentVariant : ITenantOwned
     public string Language { get; set; } = "en";
     public bool IsMaster { get; set; } = true;
     public byte[]? YdocState { get; set; }
+    public int CollabEpoch { get; set; } = 1;
     public string ContentJson { get; set; } = "{}";
     public string? ContentHash { get; set; }
     public Guid? TemplateId { get; set; }

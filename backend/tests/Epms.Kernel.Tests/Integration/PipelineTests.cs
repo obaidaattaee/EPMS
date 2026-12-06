@@ -93,8 +93,9 @@ public sealed class FilePipelineTests(EpmsFixture f)
         }
         finally { f.Clock.Offset = TimeSpan.Zero; }
 
-        // Another tenant can't see it, and a tampered signature fails.
+        // Another tenant can't see it, nor can another user of the same tenant (a file id alone never yields a link), and a tampered signature fails.
         Assert.Equal(HttpStatusCode.NotFound, (await f.Client("test-b").GetAsync($"/api/v1/kernel/files/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: "u12").GetAsync($"/api/v1/kernel/files/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync(url[..^3] + "abc")).StatusCode);
     }
 

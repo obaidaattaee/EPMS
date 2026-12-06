@@ -14,7 +14,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Epms.Modules.Authoring.Application;
 
-public sealed record CommentDto(Guid Id, PersonRef? Author, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool CanEdit, bool CanDelete);
+/// <summary>A comment; <paramref name="Mentions"/> resolves the body's @{id} tokens to names for display.</summary>
+public sealed record CommentDto(Guid Id, PersonRef? Author, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool CanEdit, bool CanDelete,
+    IReadOnlyList<PersonRef> Mentions);
 public sealed record ThreadDto(Guid Id, string? ClauseKey, string? ClauseNumber, string? Quote, string Status, bool Detached, PersonRef? CreatedBy,
     DateTimeOffset CreatedAt, PersonRef? ResolvedBy, DateTimeOffset? ResolvedAt, IReadOnlyList<CommentDto> Comments);
 public sealed record NewThreadRequest(string? ClauseKey, string? Quote, string? Body);
@@ -34,7 +36,8 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
         var comments = await db.Comments.AsNoTracking().Where(c => ids.Contains(c.ThreadId)).OrderBy(c => c.CreatedAt).ToListAsync(ct);
         var numbers = await db.Clauses.AsNoTracking().Where(c => c.VariantId == variant.Id).ToDictionaryAsync(c => c.StableKey, c => c.Number, ct);
         var people = (await users.GetManyAsync(comments.Select(c => c.AuthorId).Concat(threads.Select(t => t.CreatedBy))
-            .Concat(threads.Where(t => t.ResolvedBy is not null).Select(t => t.ResolvedBy!.Value)).Distinct().ToList(), ct)).ToDictionary(u => u.Id);
+            .Concat(threads.Where(t => t.ResolvedBy is not null).Select(t => t.ResolvedBy!.Value)).Concat(comments.SelectMany(c => Mentions.Parse(c.Body)))
+            .Distinct().ToList(), ct)).ToDictionary(u => u.Id);
         PersonRef? P(Guid? id) => id is { } x && people.TryGetValue(x, out var u) ? new PersonRef(u.Id, u.NameEn, u.NameAr, u.Initials, u.AvatarColor) : null;
         var now = clock.UtcNow;
         return threads.Select(t =>
@@ -43,7 +46,8 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
             return new ThreadDto(t.Id, t.ClauseKey, t.ClauseKey is { } k && numbers.TryGetValue(k, out var n) ? n : null, t.Quote, t.Status, t.Detached,
                 P(t.CreatedBy), t.CreatedAt, P(t.ResolvedBy), t.ResolvedAt,
                 list.Select((c, i) => new CommentDto(c.Id, P(c.AuthorId), c.Body, c.CreatedAt, c.EditedAt, CommentRules.CanEdit(c, access.Me, now),
-                    CommentRules.CanDelete(c, access.Me, i < list.Count - 1))).ToList());
+                    CommentRules.CanDelete(c, access.Me, i < list.Count - 1),
+                    Mentions.Parse(c.Body).Select(m => P(m)).OfType<PersonRef>().ToList())).ToList());
         }).ToList();
     }
 

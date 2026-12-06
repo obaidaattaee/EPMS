@@ -48,7 +48,7 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
     return { tenant: name.slice(0, i), variant: name.slice(i + 1) };
   };
 
-  return new Server<Ctx>({
+  const server: Server<Ctx> = new Server<Ctx>({
     port: cfg.port,
     quiet: true,
     debounce: cfg.debounceMs ?? 2000,
@@ -78,8 +78,26 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
       const loaded = await api.load(tenant, variant);
       const update = loaded.state ? new Uint8Array(Buffer.from(loaded.state, 'base64')) : contentToState(loaded.content);
       Y.applyUpdate(document, update);
+      if (!loaded.state) {
+        // Persist the state built from the JSON right away: every later load (and every browser's offline copy) must share this one
+        // Yjs history, or two independently built histories would merge into duplicated content.
+        await api.store(tenant, variant, { state: Buffer.from(update).toString('base64'), content: loaded.content, editors: [], initial: true });
+      }
       log('info', 'collab.loaded', { documentName, fromState: Boolean(loaded.state) });
       return document;
+    },
+
+    /** Ctrl/Cmd+S in the editor: store now instead of waiting for the debounce, then tell the client it's saved. Also relays comment pings. */
+    async onStateless({ payload, document, documentName, connection }) {
+      let msg: { type?: string } = {};
+      try { msg = JSON.parse(payload) as { type?: string }; } catch { return; }
+      // A comment thread changed: tell the other editors of this document to refresh their comments panel.
+      if (msg.type === 'comments') { document.broadcastStateless(JSON.stringify({ type: 'comments' })); return; }
+      if (msg.type !== 'save') return;
+      const id = `onStoreDocument-${documentName}`;
+      const { debouncer } = server.hocuspocus;
+      if (debouncer.isDebounced(id)) await debouncer.executeNow(id);
+      connection.sendStateless(JSON.stringify({ type: 'saved', at: new Date().toISOString(), clients: document.getConnectionsCount() }));
     },
 
     async onChange({ documentName, context }) {
@@ -108,4 +126,5 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
       }
     },
   });
+  return server;
 }

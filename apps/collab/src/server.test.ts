@@ -27,7 +27,7 @@ const content: JsonNode = {
   ],
 };
 
-interface Stored { host: string; key: string; body: { state: string; content: JsonNode; editors: string[] } }
+interface Stored { host: string; key: string; body: { state: string; content: JsonNode; editors: string[]; initial?: boolean } }
 const stored: Stored[] = [];
 const loads: { host: string; key: string; url: string }[] = [];
 let state: string | null = null;
@@ -142,6 +142,7 @@ describe('collaboration server', () => {
     expect(await b.synced).toBe(true);
     expect(loads[0]).toMatchObject({ host: 'nour.localhost:8080', key: KEY, url: `/api/v1/internal/aut/variants/${VARIANT}/state` });
     expect(loads).toHaveLength(1); // one load per open document, however many clients
+    expect(stored[0]?.body).toMatchObject({ initial: true, editors: [] }); // the first state built from JSON is kept at once
 
     typeInFirstClause(a.doc, 0, 'Always ');
     typeInFirstClause(b.doc, 'Protect data.'.length, ' Now.');
@@ -168,6 +169,21 @@ describe('collaboration server', () => {
     expect(await c.synced).toBe(true);
     expect(loads.length).toBe(before + 1);
     expect(c.doc.getXmlFragment(FIELD).toString()).toContain('Always Protect data. Now.');
+    c.close();
+  });
+
+  it('stores at once on a save request and confirms it', async () => {
+    const c = connect(signToken(claims('u03'), SECRET));
+    expect(await c.synced).toBe(true);
+    const provider = (c.doc as Y.Doc & { provider?: HocuspocusProvider }).provider!;
+    const reply = new Promise<string>((r) => provider.on('stateless', ({ payload }: { payload: string }) => r(payload)));
+    const before = stored.length;
+    typeInFirstClause(c.doc, 0, 'Saved: ');
+    await until(() => !provider.hasUnsyncedChanges);
+    provider.sendStateless(JSON.stringify({ type: 'save' }));
+    expect(JSON.parse(await reply)).toMatchObject({ type: 'saved' });
+    expect(stored.length).toBeGreaterThan(before);
+    expect(JSON.stringify(stored.at(-1)!.body.content)).toContain('Saved: ');
     c.close();
   });
 

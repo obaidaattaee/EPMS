@@ -64,6 +64,9 @@ internal static class AutEndpoints
         aut.MapPost("/variants/{variantId:guid}/collab-token", async (Guid variantId, ContentService s, CancellationToken ct) =>
             Results.Ok(await s.CollabTokenAsync(variantId, ct))).WithName("GetCollabToken");
 
+        aut.MapGet("/images/{fileId:guid}/url", async (Guid fileId, ContentService s, CancellationToken ct) =>
+            Results.Ok(await s.ImageUrlAsync(fileId, ct))).WithName("GetImageUrl");
+
         // ── Uploaded source (AUT-02) ──
         aut.MapGet("/versions/{versionId:guid}/variants/{lang}/preview", async (Guid versionId, string lang, SourceService s, CancellationToken ct) =>
             Results.Ok(await s.PreviewAsync(versionId, lang, ct))).WithName("GetSourcePreview");
