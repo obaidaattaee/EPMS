@@ -1,0 +1,93 @@
+using Epms.Modules.Notifications.Contracts;
+
+namespace Epms.Modules.Notifications.Domain;
+
+public sealed record TemplateText(string SubjectEn, string SubjectAr, string BodyEn, string BodyAr);
+
+/// <summary>
+/// Platform default templates (EN + AR) for every catalogue event. E-mail bodies use the template markdown; the layout adds the tenant
+/// header, the "Open in EPMS" button with <c>{{deep_link}}</c> and the confidentiality footer. In-app templates are the title only.
+/// Tenants get a copy on first edit (version 1 = this text).
+/// </summary>
+public static class DefaultTemplates
+{
+    private static readonly Dictionary<string, (string TitleEn, string TitleAr, string BodyEn, string BodyAr)> Texts = new(StringComparer.Ordinal)
+    {
+        ["attestation.assigned"] = ("Action needed: acknowledge {{document.title}}", "إجراء مطلوب: الإقرار بـ {{document.title}}",
+            "Hello {{user.first_name}},\n\nPlease read and acknowledge **{{document.title}}** ({{document.id}}) by {{due_date}}.",
+            "مرحبًا {{user.first_name}}،\n\nيُرجى قراءة **{{document.title}}** ({{document.id}}) والإقرار بها قبل {{due_date}}."),
+        ["attestation.reminder"] = ("Reminder: acknowledge {{document.title}}", "تذكير: الإقرار بـ {{document.title}}",
+            "Hello {{user.first_name}},\n\nYour acknowledgment of **{{document.title}}** is due on {{due_date}} ({{days_left}} days left).",
+            "مرحبًا {{user.first_name}}،\n\nموعد إقرارك بـ **{{document.title}}** هو {{due_date}} (متبقٍّ {{days_left}} أيام)."),
+        ["attestation.overdue_escalation"] = ("Overdue acknowledgment in your team: {{document.title}}", "إقرار متأخر في فريقك: {{document.title}}",
+            "Hello {{user.first_name}},\n\n{{employee.name}} hasn't acknowledged **{{document.title}}**. It is {{days_overdue}} days overdue.",
+            "مرحبًا {{user.first_name}}،\n\nلم يُقرّ {{employee.name}} بـ **{{document.title}}**، والإقرار متأخر {{days_overdue}} أيام."),
+        ["workflow.task.assigned"] = ("Approval needed: {{document.title}} {{version}}", "مطلوب اعتماد: {{document.title}} {{version}}",
+            "Hello {{user.first_name}},\n\n**{{document.title}}** {{version}} is waiting for your decision at step \"{{step}}\". Please respond by {{due_date}}.",
+            "مرحبًا {{user.first_name}}،\n\nتنتظر **{{document.title}}** {{version}} قرارك في خطوة \"{{step}}\". يُرجى الرد قبل {{due_date}}."),
+        ["workflow.task.reminder"] = ("Reminder: approval pending for {{document.title}}", "تذكير: اعتماد معلّق لـ {{document.title}}",
+            "Hello {{user.first_name}},\n\nYour decision on **{{document.title}}** {{version}} (step \"{{step}}\") is due on {{due_date}}.",
+            "مرحبًا {{user.first_name}}،\n\nموعد قرارك على **{{document.title}}** {{version}} (خطوة \"{{step}}\") هو {{due_date}}."),
+        ["workflow.task.escalated"] = ("Escalated approval: {{document.title}}", "اعتماد مُصعَّد: {{document.title}}",
+            "Hello {{user.first_name}},\n\nThe approval of **{{document.title}}** {{version}} assigned to {{assignee.name}} is overdue and was escalated to you.",
+            "مرحبًا {{user.first_name}}،\n\nتأخر اعتماد **{{document.title}}** {{version}} المسند إلى {{assignee.name}} وتم تصعيده إليك."),
+        ["workflow.decision_recorded"] = ("Decision recorded on {{document.title}}", "تم تسجيل قرار على {{document.title}}",
+            "Hello {{user.first_name}},\n\n{{actor.name}} recorded the decision \"{{decision}}\" on **{{document.title}}** {{version}}.",
+            "مرحبًا {{user.first_name}}،\n\nسجّل {{actor.name}} القرار \"{{decision}}\" على **{{document.title}}** {{version}}."),
+        ["workflow.info_requested"] = ("More information requested on {{document.title}}", "طلب معلومات إضافية حول {{document.title}}",
+            "Hello {{user.first_name}},\n\n{{actor.name}} asked for more information on **{{document.title}}** {{version}}.",
+            "مرحبًا {{user.first_name}}،\n\nطلب {{actor.name}} معلومات إضافية حول **{{document.title}}** {{version}}."),
+        ["workflow.returned"] = ("Returned for changes: {{document.title}}", "أُعيدت للتعديل: {{document.title}}",
+            "Hello {{user.first_name}},\n\n{{actor.name}} returned **{{document.title}}** {{version}} for changes.",
+            "مرحبًا {{user.first_name}}،\n\nأعاد {{actor.name}} **{{document.title}}** {{version}} للتعديل."),
+        ["document.published"] = ("{{document.title}} updated to {{version}}", "تحديث {{document.title}} إلى الإصدار {{version}}",
+            "Hello {{user.first_name}},\n\n**{{document.title}}** ({{document.id}}) was published as {{version}}.",
+            "مرحبًا {{user.first_name}}،\n\nنُشرت **{{document.title}}** ({{document.id}}) بالإصدار {{version}}."),
+        ["document.retired"] = ("{{document.title}} was retired", "تم إيقاف {{document.title}}",
+            "Hello {{user.first_name}},\n\n**{{document.title}}** ({{document.id}}) is no longer in force.",
+            "مرحبًا {{user.first_name}}،\n\nلم تعد **{{document.title}}** ({{document.id}}) سارية."),
+        ["review.due"] = ("Review due: {{document.title}}", "موعد مراجعة: {{document.title}}",
+            "Hello {{user.first_name}},\n\nThe periodic review of **{{document.title}}** is due on {{due_date}}.",
+            "مرحبًا {{user.first_name}}،\n\nموعد المراجعة الدورية لـ **{{document.title}}** هو {{due_date}}."),
+        ["review.overdue"] = ("Review overdue: {{document.title}}", "مراجعة متأخرة: {{document.title}}",
+            "Hello {{user.first_name}},\n\nThe review of **{{document.title}}** is {{days_overdue}} days overdue.",
+            "مرحبًا {{user.first_name}}،\n\nمراجعة **{{document.title}}** متأخرة {{days_overdue}} أيام."),
+        ["exception.submitted"] = ("New exception request {{exception.id}}", "طلب استثناء جديد {{exception.id}}",
+            "Hello {{user.first_name}},\n\n{{requester.name}} requested exception {{exception.id}} on **{{document.title}}**.",
+            "مرحبًا {{user.first_name}}،\n\nطلب {{requester.name}} الاستثناء {{exception.id}} على **{{document.title}}**."),
+        ["exception.decided"] = ("Your exception {{exception.id}}: {{decision}}", "طلب الاستثناء {{exception.id}}: {{decision}}",
+            "Hello {{user.first_name}},\n\nA decision was recorded on exception {{exception.id}} ({{document.title}}): {{decision}}.",
+            "مرحبًا {{user.first_name}}،\n\nتم تسجيل قرار على الاستثناء {{exception.id}} ({{document.title}}): {{decision}}."),
+        ["exception.expiring"] = ("Exception {{exception.id}} expires on {{expires_on}}", "ينتهي الاستثناء {{exception.id}} في {{expires_on}}",
+            "Hello {{user.first_name}},\n\nException {{exception.id}} on **{{document.title}}** expires on {{expires_on}}.",
+            "مرحبًا {{user.first_name}}،\n\nينتهي الاستثناء {{exception.id}} على **{{document.title}}** في {{expires_on}}."),
+        ["exception.expired"] = ("Exception {{exception.id}} has expired", "انتهى الاستثناء {{exception.id}}",
+            "Hello {{user.first_name}},\n\nException {{exception.id}} on **{{document.title}}** has expired.",
+            "مرحبًا {{user.first_name}}،\n\nانتهى الاستثناء {{exception.id}} على **{{document.title}}**."),
+        ["mention.created"] = ("{{actor.name}} mentioned you on {{document.title}}", "أشار إليك {{actor.name}} في {{document.title}}",
+            "Hello {{user.first_name}},\n\n{{actor.name}} mentioned you in a comment on **{{document.title}}** (clause {{clause.number}}).",
+            "مرحبًا {{user.first_name}}،\n\nأشار إليك {{actor.name}} في تعليق على **{{document.title}}** (البند {{clause.number}})."),
+        ["campaign.launched"] = ("New campaign: {{campaign.name}}", "حملة جديدة: {{campaign.name}}",
+            "Hello {{user.first_name}},\n\nThe campaign **{{campaign.name}}** asks you to acknowledge {{document_count}} documents by {{due_date}}.",
+            "مرحبًا {{user.first_name}}،\n\nتطلب منك حملة **{{campaign.name}}** الإقرار بـ {{document_count}} وثائق قبل {{due_date}}."),
+        ["quiz.failed_max_attempts"] = ("Quiz attempts used up: {{document.title}}", "استُنفدت محاولات الاختبار: {{document.title}}",
+            "Hello {{user.first_name}},\n\n{{employee.name}} used every quiz attempt for **{{document.title}}** without passing.",
+            "مرحبًا {{user.first_name}}،\n\nاستنفد {{employee.name}} كل محاولات الاختبار لـ **{{document.title}}** دون نجاح."),
+        ["owner.transferred"] = ("You now own {{document.title}}", "أصبحت مالك {{document.title}}",
+            "Hello {{user.first_name}},\n\nOwnership of **{{document.title}}** ({{document.id}}) moved to you from {{previous_owner.name}}.",
+            "مرحبًا {{user.first_name}}،\n\nانتقلت ملكية **{{document.title}}** ({{document.id}}) إليك من {{previous_owner.name}}."),
+    };
+
+    public static TemplateText For(string eventKey, string channel)
+    {
+        var t = Texts.TryGetValue(eventKey, out var x) ? x : ("{{tenant.name}}: " + eventKey, "{{tenant.name}}: " + eventKey, "", "");
+        return channel == NotificationChannels.Email
+            ? new TemplateText(t.Item1, t.Item2, t.Item3, t.Item4)
+            : new TemplateText(t.Item1, t.Item2, "", "");
+    }
+
+    public static bool Has(string eventKey) => Texts.ContainsKey(eventKey);
+
+    /// <summary>Channels with an editable template (in-app is the title only).</summary>
+    public static readonly string[] Channels = [NotificationChannels.Email, NotificationChannels.InApp];
+}

@@ -48,6 +48,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public CapturingJobClient Jobs { get; } = new();
     public CapturingLogSink Logs { get; } = new();
     public RecordingIdentityAdmin IdentityAdmin { get; } = new();
+    public CapturingMail Mail { get; } = new();
     public IReadOnlyDictionary<string, string?> Settings { get; private set; } = new Dictionary<string, string?>();
 
     public string SuperConnectionString => _pg.GetConnectionString();
@@ -83,6 +84,9 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             ["Epms:Oidc:Authority"] = "https://idp.test/realms/epms",
             ["Epms:Oidc:ClientSecret"] = "test-only",
             ["Epms:Oidc:SecureCookies"] = "false",
+            ["Notifications:WebUrl"] = "https://{tenant}.epms.test",
+            ["Notifications:WebhookSecrets:test"] = "test-hook-secret",
+            ["Notifications:VerifiedDomains:0"] = "test-b.example",
         };
         foreach (var (k, v) in Settings) Environment.SetEnvironmentVariable(k.Replace(":", "__"), v);
 
@@ -114,6 +118,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<Epms.Modules.Iam.Infrastructure.OidcClient, FakeOidcClient>();
             s.RemoveAll<Epms.Modules.Iam.Application.IIdentityAdmin>();
             s.AddSingleton<Epms.Modules.Iam.Application.IIdentityAdmin>(IdentityAdmin);
+            s.RemoveAll<Epms.Modules.Notifications.Application.IEmailTransport>();
+            s.AddSingleton<Epms.Modules.Notifications.Application.IEmailTransport>(Mail);
         });
     }
 
@@ -213,6 +219,23 @@ public sealed class CapturingLogSink : Serilog.Core.ILogEventSink
 }
 
 /// <summary>Stands in for Keycloak's admin API: records what would be pushed, and can be told to refuse.</summary>
+/// <summary>E-mail transport that records instead of sending (M07). <see cref="Fail"/> makes the next sends fail (transient unless permanent).</summary>
+public sealed class CapturingMail : Epms.Modules.Notifications.Application.IEmailTransport
+{
+    public ConcurrentQueue<Epms.Modules.Notifications.Application.OutgoingEmail> Sent { get; } = new();
+    public Func<Epms.Modules.Notifications.Application.OutgoingEmail, bool>? Fail { get; set; }
+    public string Provider => "smtp";
+
+    public Task<Epms.Modules.Notifications.Contracts.ChannelSendResult> SendAsync(Epms.Modules.Notifications.Application.OutgoingEmail email, CancellationToken ct)
+    {
+        if (Fail?.Invoke(email) == true) return Task.FromResult(new Epms.Modules.Notifications.Contracts.ChannelSendResult(false, null, "SocketException"));
+        Sent.Enqueue(email);
+        return Task.FromResult(new Epms.Modules.Notifications.Contracts.ChannelSendResult(true, email.MessageId));
+    }
+
+    public IReadOnlyList<Epms.Modules.Notifications.Application.OutgoingEmail> To(string address) => [.. Sent.Where(m => m.To == address)];
+}
+
 public sealed class RecordingIdentityAdmin : Epms.Modules.Iam.Application.IIdentityAdmin
 {
     public ConcurrentQueue<string> Calls { get; } = new();

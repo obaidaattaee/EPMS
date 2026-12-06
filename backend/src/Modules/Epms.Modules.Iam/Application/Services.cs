@@ -122,7 +122,8 @@ internal sealed class UserDirectory(IamDbContext db) : IUserDirectory
     }
 
     internal static UserSummary ToSummary(User u) => new(u.Id, u.NameEn, u.NameAr, u.Email, u.OrgUnitCode, u.OrgUnitEn, u.OrgUnitAr,
-        u.JobTitleEn, u.JobTitleAr, u.ManagerId, u.Status, u.IsExternal, Initials(u.NameEn), Palette[Math.Abs(u.Id.GetHashCode()) % Palette.Length]);
+        u.JobTitleEn, u.JobTitleAr, u.ManagerId, u.Status, u.IsExternal, Initials(u.NameEn), Palette[Math.Abs(u.Id.GetHashCode()) % Palette.Length],
+        u.PreferredLanguage);
 
     internal static string Initials(string name)
     {

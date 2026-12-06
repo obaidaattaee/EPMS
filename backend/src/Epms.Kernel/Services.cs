@@ -48,18 +48,25 @@ namespace Epms.Kernel.Flags
 
 namespace Epms.Kernel.Notifications
 {
-    public sealed record NotificationRequest(string EventKey, IReadOnlyList<string> RecipientUserIds, string? DeepLink,
-        IReadOnlyDictionary<string, string>? Data = null);
+    /// <summary>The object a notification is about. The deep link and the title come from it, never from the caller (NTF-04, NTF-05).</summary>
+    public sealed record NotificationObject(string Type, string Id, string? Action = null);
 
-    /// <summary>Raise a notification. NTF (M07) decides channels, language and digests.</summary>
+    /// <summary>
+    /// One notification event for a set of recipients (M07). <paramref name="EventKey"/> is a catalogue key (e.g. <c>attestation.assigned</c>).
+    /// Placeholders hold plain values (escaped when rendered). The dedup key makes retries harmless (SDC-07): the same key raises once per recipient.
+    /// </summary>
+    public sealed record NotificationRequest(string EventKey, IReadOnlyList<Guid> RecipientUserIds, NotificationObject? Object = null,
+        IReadOnlyDictionary<string, string>? Placeholders = null, string? DedupKey = null);
+
+    /// <summary>Raise a notification inside the caller's transaction; delivery happens after commit (a rollback sends nothing).</summary>
     public interface INotifier
     {
-        Task NotifyAsync(NotificationRequest request, CancellationToken ct = default);
+        Task RaiseAsync(NotificationRequest request, CancellationToken ct = default);
     }
 
     internal sealed class LogNotifier(ILogger<LogNotifier> logger) : INotifier
     {
-        public Task NotifyAsync(NotificationRequest request, CancellationToken ct = default)
+        public Task RaiseAsync(NotificationRequest request, CancellationToken ct = default)
         {
             // Titles and links only — never content (SDC-13). No PII in logs (SDC-22): count recipients only.
             logger.LogInformation("Notification {EventKey} raised for {Count} recipients", request.EventKey, request.RecipientUserIds.Count);

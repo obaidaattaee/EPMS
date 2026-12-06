@@ -18,7 +18,8 @@ public static class IamPermissions
 
 /// <summary>A person as other modules see them: display names, unit and avatar hints. No secrets, no employee no.</summary>
 public sealed record UserSummary(Guid Id, string NameEn, string? NameAr, string Email, string? OrgUnitCode, string? OrgUnitEn,
-    string? OrgUnitAr, string? JobTitleEn, string? JobTitleAr, Guid? ManagerId, string Status, bool IsExternal, string Initials, string AvatarColor)
+    string? OrgUnitAr, string? JobTitleEn, string? JobTitleAr, Guid? ManagerId, string Status, bool IsExternal, string Initials, string AvatarColor,
+    string? PreferredLanguage = null)
 {
     public string DisplayName(string lang) => lang == "ar" && !string.IsNullOrWhiteSpace(NameAr) ? NameAr! : NameEn;
 }

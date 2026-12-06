@@ -205,6 +205,12 @@ public interface IUnitOfWork
     Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct = default);
     Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken ct = default);
     bool InTransaction { get; }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> once the outermost transaction commits (dropped on rollback), or now when no transaction is open.
+    /// Use it for side effects outside the database, such as enqueuing a job that reads the rows just written.
+    /// </summary>
+    void AfterCommit(Action action);
 }
 
 /// <summary>Hooks that run inside the transaction just before commit (audit chain, outbox).</summary>
@@ -216,7 +222,15 @@ public interface IPreCommitHook
 
 internal sealed class UnitOfWork(DbSession session, IEnumerable<IPreCommitHook> hooks) : IUnitOfWork
 {
+    private readonly List<Action> _afterCommit = [];
+
     public bool InTransaction => session.Transaction is not null;
+
+    public void AfterCommit(Action action)
+    {
+        if (InTransaction) _afterCommit.Add(action);
+        else action();
+    }
 
     public async Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken ct = default) =>
         await ExecuteAsync<bool>(async c => { await work(c); return true; }, ct);
@@ -226,18 +240,19 @@ internal sealed class UnitOfWork(DbSession session, IEnumerable<IPreCommitHook> 
         if (InTransaction) return await work(ct); // nested: join the outer transaction
 
         var tx = await session.BeginAsync(ct);
+        T result;
         try
         {
-            var result = await work(ct);
+            result = await work(ct);
             foreach (var ctx in session.Contexts.Where(c => c.ChangeTracker.HasChanges()).ToList())
                 await ctx.SaveChangesAsync(ct);
             foreach (var hook in hooks.OrderBy(h => h.Order))
                 await hook.BeforeCommitAsync(session.Connection, tx, ct);
             await tx.CommitAsync(ct);
-            return result;
         }
         catch
         {
+            _afterCommit.Clear();
             await tx.RollbackAsync(CancellationToken.None);
             foreach (var hook in hooks.OfType<IRollbackAware>()) hook.OnRollback();
             throw;
@@ -246,6 +261,12 @@ internal sealed class UnitOfWork(DbSession session, IEnumerable<IPreCommitHook> 
         {
             await session.EndAsync();
         }
+
+        // Committed: run the deferred side effects (outside the try, so a failure here never rolls back committed work).
+        var pending = _afterCommit.ToList();
+        _afterCommit.Clear();
+        foreach (var action in pending) action();
+        return result;
     }
 }
 

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Epms.Modules.Notifications</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Epms.Kernel\Epms.Kernel.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Iam\Epms.Modules.Iam.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Adm\Epms.Modules.Adm.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Lib\Epms.Modules.Lib.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="MimeKit" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\*.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Epms.Kernel.Tests" />
+    <InternalsVisibleTo Include="Epms.Modules.Notifications.Tests" />
+  </ItemGroup>
+
+</Project>

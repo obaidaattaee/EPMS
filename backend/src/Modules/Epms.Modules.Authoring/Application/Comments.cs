@@ -143,9 +143,8 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
         if (active.Count == 0) return;
         outbox.Publish(new MentionRaised(variant.Id, thread.Id, comment.Id, active));
         // M07 delivers it (in-app, e-mail, digests); titles and links only, never the comment text (SDC-13).
-        await notifier.NotifyAsync(new NotificationRequest("aut.mention", active.Select(u => u.ToString()).ToList(),
-            $"/documents/{d.Code}/edit#thread-{thread.Id}",
-            new Dictionary<string, string> { ["documentCode"] = d.Code, ["clauseKey"] = thread.ClauseKey ?? "", ["by"] = access.Me.ToString() }), ct);
+        await notifier.RaiseAsync(new NotificationRequest("mention.created", active, new NotificationObject("document", d.Code, $"thread:{thread.Id}"),
+            new Dictionary<string, string> { ["clause.key"] = thread.ClauseKey ?? "", ["actor.id"] = access.Me.ToString() }, $"mention:{comment.Id}"), ct);
         audit.Record("aut.mention.raised", "lib.document", d.Code, after: new { thread = thread.Id, users = active });
     }
 

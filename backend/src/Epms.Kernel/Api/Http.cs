@@ -86,7 +86,9 @@ internal static class TenantlessPaths
 {
     public static bool Match(PathString p) =>
         p.StartsWithSegments("/health") || p.StartsWithSegments("/openapi") || p.StartsWithSegments("/docs") ||
-        p.StartsWithSegments("/scalar") || p.StartsWithSegments("/hangfire") || p == "/" || p.StartsWithSegments("/favicon.ico");
+        p.StartsWithSegments("/scalar") || p.StartsWithSegments("/hangfire") || p == "/" || p.StartsWithSegments("/favicon.ico") ||
+        // Provider webhooks (M07): signed, and the payload names its tenant.
+        p.StartsWithSegments("/hooks");
 }
 
 /// <summary>

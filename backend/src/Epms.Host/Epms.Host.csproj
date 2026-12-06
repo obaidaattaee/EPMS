@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Modules\Epms.Modules.Versions\Epms.Modules.Versions.csproj" />
     <ProjectReference Include="..\Modules\Epms.Modules.Authoring\Epms.Modules.Authoring.csproj" />
     <ProjectReference Include="..\Modules\Epms.Modules.Loc\Epms.Modules.Loc.csproj" />
+    <ProjectReference Include="..\Modules\Epms.Modules.Notifications\Epms.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Epms.Modules.Sample\Epms.Modules.Sample.csproj" />
   </ItemGroup>
 
