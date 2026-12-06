@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M04 · step A · start (read prompts/M04-*.md, plan backend). M03 done: backend 389/389, web unit 104/104, E2E 68/68, k6 search p95 63.6 ms, QA report qa/M03/qa-report.md.
+Current: M04 · step B · editor package + collab server (backend done and pushed: versions skeleton, authoring module, export via Gotenberg/OpenXML, seed; backend 463/463).
 Updated: 2026-12-06
 
 ## Environment
@@ -84,6 +84,17 @@ Updated: 2026-12-06
 - D-M03-7: Seeded attachments are stored as real clean files (plain-text bodies under a `.txt` file name; the display name keeps the original, e.g. "Per diem rates 2026.pdf") so the Attachments tab can download them through a visibility-checked `GET /lib/documents/{code}/attachments/{fileId}`.
 - D-M03-8: Until M04 ships the editor, "New document" on the Documents screen opens a minimal create dialog (type, titles, category, department, classification) on `POST /lib/documents`. Bulk import lives at `/import` (the nav item); `/documents/import` redirects there.
 - D-M03-9: The document page is a frame with a slot registry (`registerDocumentPanel`, documented in apps/web/README.md). M03 renders Content (seed provider), Related and Attachments itself and registers the "Mapped to frameworks" side panel; Summary & FAQ and Versions arrive with M11/M05 as registered tabs.
+- D-M04-1: Saad Al-Qarni (u19) plays the co-author "Sami" of the M04 demo.
+- D-M04-2: Co-authors live on the draft version (`ver.document_version.co_author_ids`). Edit scope "own" means document owner or a co-author of the draft; viewing an unpublished version needs doc.view_drafts ("all", or "own" as owner) or edit rights, so readers of a published document never see a revision in progress.
+- D-M04-3: POL-IT-0012's v4.0 draft is seeded while the document stays Published (keeps the M03 counts). The first "New version" moves it to Under revision and opens that draft; later presses return 409 `draft_exists` with the editor URL in `detail`.
+- D-M04-4: Never-published drafts are searchable by content through the Lib extension point `IDraftContentProvider` (draft clauses + text extracted from an uploaded source). Documents under revision stay indexed by their published version only. Search applies the normal visibility filter, so only people who may see the draft find it.
+- D-M04-5: Text extraction uses OpenXML (Word) and PdfPig (PDF) in-process instead of Tika; OCR of scanned PDFs stays deferred (Tika/Tesseract not installed, disk). DOCX → PDF previews and branded PDFs use Gotenberg 8 (LibreOffice / Chromium), which is pulled locally and started by the integration fixture.
+- D-M04-6: Uploaded sources are content-sniffed (.docx must be a ZIP package, .pdf must start with %PDF) and must be clean before the draft is created.
+- D-M04-7: "doc.create" is audited by Authoring next to Lib's "lib.document.created". Autosaves aren't audited one by one: only each user's first edit of a draft (`aut.content.first_edit`).
+- D-M04-8: @mentions go through `INotifier` (the M07 bell and e-mail deliver them); the notification carries the deep link, never the comment text.
+- D-M04-9: Translation and Submit controls stay hidden until M06/M08; the Mapping tab is a placeholder until M15. Suggestion mode (`aut.suggestions`, D-2) stays off.
+- D-M04-10: Export fonts (Almarai, Figtree, Source Code Pro, OFL) are embedded in the Authoring assembly and inlined as data URIs, so exports render identically offline. Exports are cached per (content ETag, language, format, watermark, branding version, status).
+- D-M04-11: Template section key "compliance" is stored as `compliance_monitoring` (role keys may not appear as string literals in backend code, SDC-23).
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
 
@@ -91,4 +102,4 @@ Updated: 2026-12-06
 - None yet.
 
 ## Known risks
-- Low disk space (about 9 GB free after M00). Keycloak, Gotenberg, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.
+- Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.

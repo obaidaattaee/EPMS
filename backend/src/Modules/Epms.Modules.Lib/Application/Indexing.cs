@@ -26,7 +26,8 @@ internal sealed class SeedContentProvider(LibDbContext db) : IPublishedContentPr
 }
 
 /// <summary>Builds and writes search entries (IDocumentIndexer). Search failures never fail the business write; the entry is rebuilt later.</summary>
-internal sealed class LibIndexer(LibDbContext db, LibSearchIndex index, IPublishedContentProvider content, ILogger<LibIndexer> log) : IDocumentIndexer
+internal sealed class LibIndexer(LibDbContext db, LibSearchIndex index, IPublishedContentProvider content, IEnumerable<IDraftContentProvider> drafts,
+    ILogger<LibIndexer> log) : IDocumentIndexer
 {
     public async Task ReindexAsync(Guid documentId, CancellationToken ct)
     {
@@ -94,9 +95,13 @@ internal sealed class LibIndexer(LibDbContext db, LibSearchIndex index, IPublish
             ["effective_date"] = d.EffectiveDate?.ToString("yyyy-MM-dd"),
             ["next_review_date"] = d.NextReviewDate?.ToString("yyyy-MM-dd"),
         };
-        // Clauses and attachments of the published version only (drafts are never searchable by content).
+        // Published documents: the published version only (a revision in progress never leaks to readers). Never-published drafts: the
+        // draft content from M04, found only by people who may see the draft (same visibility filter).
         var published = d.Status is DocumentStatuses.Published or DocumentStatuses.UnderRevision or DocumentStatuses.Retired;
-        var c = published ? await content.GetAsync(d.Id, ct) : null;
+        PublishedContent? c = null;
+        if (published) c = await content.GetAsync(d.Id, ct);
+        else if (d.Status == DocumentStatuses.Draft)
+            foreach (var p in drafts) if ((c = await p.GetAsync(d.Id, ct)) is not null) break;
         doc["clauses"] = new JsonArray((c?.Clauses ?? []).Where(x => !x.Heading).Select(x => (JsonNode)new JsonObject
         {
             ["stable_key"] = x.StableKey, ["number"] = x.Number, ["text_en"] = x.TextEn, ["text_ar"] = x.TextAr,

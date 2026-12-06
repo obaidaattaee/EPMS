@@ -1,0 +1,3695 @@
+{
+ "description": "Shared numbering and projection vectors (M04 §5.3). Section n = index among sections; clause n.m = index among the clauses directly in section n. Rows skip duplicate or missing keys; a section without a stable key uses s{n}. Read by packages/editor (Vitest) and Epms.Modules.Authoring.Tests (xUnit).",
+ "cases": [
+  {
+   "name": "empty document",
+   "doc": {
+    "type": "doc",
+    "content": []
+   },
+   "expected": [],
+   "duplicates": []
+  },
+  {
+   "name": "one section without clauses",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "one section with three clauses",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "a1",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "a2",
+     "number": "1.2",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "a3",
+     "number": "1.3",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "three sections with 1, 0 and 2 clauses",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "p1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "scope",
+       "mandatory": false,
+       "stableKey": "s2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Scope"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s3"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "x1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "x2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "p1",
+     "number": "1.1",
+     "heading": false,
+     "section": "purpose"
+    },
+    {
+     "key": "s2",
+     "number": "2",
+     "heading": true,
+     "section": "scope"
+    },
+    {
+     "key": "s3",
+     "number": "3",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "x1",
+     "number": "3.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "x2",
+     "number": "3.2",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "paragraphs and lists between clauses are not counted",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": "note"
+         }
+        ]
+       },
+       {
+        "type": "bulletList",
+        "content": [
+         {
+          "type": "listItem",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "item"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "a1",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "a2",
+     "number": "1.2",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "clauses nested in a callout are not numbered",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "callout",
+        "attrs": {
+         "kind": "info"
+        },
+        "content": [
+         {
+          "type": "clause",
+          "attrs": {
+           "stableKey": "n1",
+           "dir": "auto",
+           "aiSuggested": false
+          },
+          "content": [
+           {
+            "type": "text",
+            "text": "Clause text"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "a1",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "a2",
+     "number": "1.2",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "level 2 headings do not start a section",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 2
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Sub"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "monitoring",
+       "mandatory": false,
+       "stableKey": "s2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Monitoring"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "b1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "a1",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "a2",
+     "number": "1.2",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "s2",
+     "number": "2",
+     "heading": true,
+     "section": "monitoring"
+    },
+    {
+     "key": "b1",
+     "number": "2.1",
+     "heading": false,
+     "section": "monitoring"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "ten and more clauses keep numeric order",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k5",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k7",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k8",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k9",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k10",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k11",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k12",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "k1",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k2",
+     "number": "1.2",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k3",
+     "number": "1.3",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k4",
+     "number": "1.4",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k5",
+     "number": "1.5",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k6",
+     "number": "1.6",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k7",
+     "number": "1.7",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k8",
+     "number": "1.8",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k9",
+     "number": "1.9",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k10",
+     "number": "1.10",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k11",
+     "number": "1.11",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k12",
+     "number": "1.12",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "twelve sections",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_1",
+       "mandatory": false,
+       "stableKey": "sec1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 1"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_2",
+       "mandatory": false,
+       "stableKey": "sec2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 2"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_3",
+       "mandatory": false,
+       "stableKey": "sec3"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 3"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_4",
+       "mandatory": false,
+       "stableKey": "sec4"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 4"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_5",
+       "mandatory": false,
+       "stableKey": "sec5"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 5"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c5",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_6",
+       "mandatory": false,
+       "stableKey": "sec6"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 6"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_7",
+       "mandatory": false,
+       "stableKey": "sec7"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 7"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c7",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_8",
+       "mandatory": false,
+       "stableKey": "sec8"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 8"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c8",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_9",
+       "mandatory": false,
+       "stableKey": "sec9"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 9"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c9",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_10",
+       "mandatory": false,
+       "stableKey": "sec10"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 10"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c10",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_11",
+       "mandatory": false,
+       "stableKey": "sec11"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 11"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c11",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s_12",
+       "mandatory": false,
+       "stableKey": "sec12"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 12"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c12",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "sec1",
+     "number": "1",
+     "heading": true,
+     "section": "s_1"
+    },
+    {
+     "key": "c1",
+     "number": "1.1",
+     "heading": false,
+     "section": "s_1"
+    },
+    {
+     "key": "sec2",
+     "number": "2",
+     "heading": true,
+     "section": "s_2"
+    },
+    {
+     "key": "c2",
+     "number": "2.1",
+     "heading": false,
+     "section": "s_2"
+    },
+    {
+     "key": "sec3",
+     "number": "3",
+     "heading": true,
+     "section": "s_3"
+    },
+    {
+     "key": "c3",
+     "number": "3.1",
+     "heading": false,
+     "section": "s_3"
+    },
+    {
+     "key": "sec4",
+     "number": "4",
+     "heading": true,
+     "section": "s_4"
+    },
+    {
+     "key": "c4",
+     "number": "4.1",
+     "heading": false,
+     "section": "s_4"
+    },
+    {
+     "key": "sec5",
+     "number": "5",
+     "heading": true,
+     "section": "s_5"
+    },
+    {
+     "key": "c5",
+     "number": "5.1",
+     "heading": false,
+     "section": "s_5"
+    },
+    {
+     "key": "sec6",
+     "number": "6",
+     "heading": true,
+     "section": "s_6"
+    },
+    {
+     "key": "c6",
+     "number": "6.1",
+     "heading": false,
+     "section": "s_6"
+    },
+    {
+     "key": "sec7",
+     "number": "7",
+     "heading": true,
+     "section": "s_7"
+    },
+    {
+     "key": "c7",
+     "number": "7.1",
+     "heading": false,
+     "section": "s_7"
+    },
+    {
+     "key": "sec8",
+     "number": "8",
+     "heading": true,
+     "section": "s_8"
+    },
+    {
+     "key": "c8",
+     "number": "8.1",
+     "heading": false,
+     "section": "s_8"
+    },
+    {
+     "key": "sec9",
+     "number": "9",
+     "heading": true,
+     "section": "s_9"
+    },
+    {
+     "key": "c9",
+     "number": "9.1",
+     "heading": false,
+     "section": "s_9"
+    },
+    {
+     "key": "sec10",
+     "number": "10",
+     "heading": true,
+     "section": "s_10"
+    },
+    {
+     "key": "c10",
+     "number": "10.1",
+     "heading": false,
+     "section": "s_10"
+    },
+    {
+     "key": "sec11",
+     "number": "11",
+     "heading": true,
+     "section": "s_11"
+    },
+    {
+     "key": "c11",
+     "number": "11.1",
+     "heading": false,
+     "section": "s_11"
+    },
+    {
+     "key": "sec12",
+     "number": "12",
+     "heading": true,
+     "section": "s_12"
+    },
+    {
+     "key": "c12",
+     "number": "12.1",
+     "heading": false,
+     "section": "s_12"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "duplicate clause key keeps the first only",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "dup",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "dup",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "u3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "dup",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "u3",
+     "number": "1.3",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": [
+    "dup"
+   ]
+  },
+  {
+   "name": "duplicate key across sections",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "same",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "scope",
+       "mandatory": false,
+       "stableKey": "s2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Scope"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "same",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "other",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "same",
+     "number": "1.1",
+     "heading": false,
+     "section": "purpose"
+    },
+    {
+     "key": "s2",
+     "number": "2",
+     "heading": true,
+     "section": "scope"
+    },
+    {
+     "key": "other",
+     "number": "2.2",
+     "heading": false,
+     "section": "scope"
+    }
+   ],
+   "duplicates": [
+    "same"
+   ]
+  },
+  {
+   "name": "clause without a key keeps its number slot",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "a1",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "a3",
+     "number": "1.3",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "section without a stable key gets s{n}",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "p1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "scope",
+       "mandatory": false
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Scope"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "q1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "p1",
+     "number": "1.1",
+     "heading": false,
+     "section": "purpose"
+    },
+    {
+     "key": "s2",
+     "number": "2",
+     "heading": true,
+     "section": "scope"
+    },
+    {
+     "key": "q1",
+     "number": "2.1",
+     "heading": false,
+     "section": "scope"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "section key colliding with a clause key",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false,
+       "stableKey": "shared"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "shared",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "p2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "shared",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "p2",
+     "number": "1.2",
+     "heading": false,
+     "section": "purpose"
+    }
+   ],
+   "duplicates": [
+    "shared"
+   ]
+  },
+  {
+   "name": "Arabic clauses",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "الغرض"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "ar1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "تحدد هذه السياسة الاستخدام المقبول"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "ar2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "تنطبق هذه السياسة على جميع الموظفين"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "ar1",
+     "number": "1.1",
+     "heading": false,
+     "section": "purpose"
+    },
+    {
+     "key": "ar2",
+     "number": "1.2",
+     "heading": false,
+     "section": "purpose"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "seeded keys like c3-4",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false,
+       "stableKey": "c1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c1-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "scope",
+       "mandatory": false,
+       "stableKey": "c2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Scope"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c2-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "c3"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Policy statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c3-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c3-2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c3-3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c3-4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c3-5",
+         "dir": "auto",
+         "aiSuggested": true
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c3-6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "c1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "c1-1",
+     "number": "1.1",
+     "heading": false,
+     "section": "purpose"
+    },
+    {
+     "key": "c2",
+     "number": "2",
+     "heading": true,
+     "section": "scope"
+    },
+    {
+     "key": "c2-1",
+     "number": "2.1",
+     "heading": false,
+     "section": "scope"
+    },
+    {
+     "key": "c3",
+     "number": "3",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "c3-1",
+     "number": "3.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "c3-2",
+     "number": "3.2",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "c3-3",
+     "number": "3.3",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "c3-4",
+     "number": "3.4",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "c3-5",
+     "number": "3.5",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "c3-6",
+     "number": "3.6",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "empty section between full ones",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "a",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "A"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "a1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "b",
+       "mandatory": false,
+       "stableKey": "s2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "B"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "c",
+       "mandatory": false,
+       "stableKey": "s3"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "C"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "c2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "a"
+    },
+    {
+     "key": "a1",
+     "number": "1.1",
+     "heading": false,
+     "section": "a"
+    },
+    {
+     "key": "s2",
+     "number": "2",
+     "heading": true,
+     "section": "b"
+    },
+    {
+     "key": "s3",
+     "number": "3",
+     "heading": true,
+     "section": "c"
+    },
+    {
+     "key": "c1",
+     "number": "3.1",
+     "heading": false,
+     "section": "c"
+    },
+    {
+     "key": "c2",
+     "number": "3.2",
+     "heading": false,
+     "section": "c"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "mandatory flags do not affect numbering",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": true,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "p1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "related",
+       "mandatory": false,
+       "stableKey": "s2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Related"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "r1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "history",
+       "mandatory": true,
+       "stableKey": "s3"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "History"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "p1",
+     "number": "1.1",
+     "heading": false,
+     "section": "purpose"
+    },
+    {
+     "key": "s2",
+     "number": "2",
+     "heading": true,
+     "section": "related"
+    },
+    {
+     "key": "r1",
+     "number": "2.1",
+     "heading": false,
+     "section": "related"
+    },
+    {
+     "key": "s3",
+     "number": "3",
+     "heading": true,
+     "section": "history"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "empty clauses are still numbered",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "e1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": []
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "e2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": []
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "e3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "e1",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "e2",
+     "number": "1.2",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "e3",
+     "number": "1.3",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "reordered clauses take their new positions",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "statements",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Statements"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "k2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "statements"
+    },
+    {
+     "key": "k3",
+     "number": "1.1",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k1",
+     "number": "1.2",
+     "heading": false,
+     "section": "statements"
+    },
+    {
+     "key": "k2",
+     "number": "1.3",
+     "heading": false,
+     "section": "statements"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "non-section top-level nodes are ignored",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "stray"
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "purpose",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Purpose"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "p1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "purpose"
+    },
+    {
+     "key": "p1",
+     "number": "1.1",
+     "heading": false,
+     "section": "purpose"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "five sections of six clauses",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s1",
+       "mandatory": false,
+       "stableKey": "S1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 1"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S1-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S1-2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S1-3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S1-4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S1-5",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S1-6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s2",
+       "mandatory": false,
+       "stableKey": "S2"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 2"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S2-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S2-2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S2-3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S2-4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S2-5",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S2-6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s3",
+       "mandatory": false,
+       "stableKey": "S3"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 3"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S3-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S3-2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S3-3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S3-4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S3-5",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S3-6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s4",
+       "mandatory": false,
+       "stableKey": "S4"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 4"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S4-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S4-2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S4-3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S4-4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S4-5",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S4-6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "section",
+      "attrs": {
+       "key": "s5",
+       "mandatory": false,
+       "stableKey": "S5"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Section 5"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S5-1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S5-2",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S5-3",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S5-4",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S5-5",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "S5-6",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "S1",
+     "number": "1",
+     "heading": true,
+     "section": "s1"
+    },
+    {
+     "key": "S1-1",
+     "number": "1.1",
+     "heading": false,
+     "section": "s1"
+    },
+    {
+     "key": "S1-2",
+     "number": "1.2",
+     "heading": false,
+     "section": "s1"
+    },
+    {
+     "key": "S1-3",
+     "number": "1.3",
+     "heading": false,
+     "section": "s1"
+    },
+    {
+     "key": "S1-4",
+     "number": "1.4",
+     "heading": false,
+     "section": "s1"
+    },
+    {
+     "key": "S1-5",
+     "number": "1.5",
+     "heading": false,
+     "section": "s1"
+    },
+    {
+     "key": "S1-6",
+     "number": "1.6",
+     "heading": false,
+     "section": "s1"
+    },
+    {
+     "key": "S2",
+     "number": "2",
+     "heading": true,
+     "section": "s2"
+    },
+    {
+     "key": "S2-1",
+     "number": "2.1",
+     "heading": false,
+     "section": "s2"
+    },
+    {
+     "key": "S2-2",
+     "number": "2.2",
+     "heading": false,
+     "section": "s2"
+    },
+    {
+     "key": "S2-3",
+     "number": "2.3",
+     "heading": false,
+     "section": "s2"
+    },
+    {
+     "key": "S2-4",
+     "number": "2.4",
+     "heading": false,
+     "section": "s2"
+    },
+    {
+     "key": "S2-5",
+     "number": "2.5",
+     "heading": false,
+     "section": "s2"
+    },
+    {
+     "key": "S2-6",
+     "number": "2.6",
+     "heading": false,
+     "section": "s2"
+    },
+    {
+     "key": "S3",
+     "number": "3",
+     "heading": true,
+     "section": "s3"
+    },
+    {
+     "key": "S3-1",
+     "number": "3.1",
+     "heading": false,
+     "section": "s3"
+    },
+    {
+     "key": "S3-2",
+     "number": "3.2",
+     "heading": false,
+     "section": "s3"
+    },
+    {
+     "key": "S3-3",
+     "number": "3.3",
+     "heading": false,
+     "section": "s3"
+    },
+    {
+     "key": "S3-4",
+     "number": "3.4",
+     "heading": false,
+     "section": "s3"
+    },
+    {
+     "key": "S3-5",
+     "number": "3.5",
+     "heading": false,
+     "section": "s3"
+    },
+    {
+     "key": "S3-6",
+     "number": "3.6",
+     "heading": false,
+     "section": "s3"
+    },
+    {
+     "key": "S4",
+     "number": "4",
+     "heading": true,
+     "section": "s4"
+    },
+    {
+     "key": "S4-1",
+     "number": "4.1",
+     "heading": false,
+     "section": "s4"
+    },
+    {
+     "key": "S4-2",
+     "number": "4.2",
+     "heading": false,
+     "section": "s4"
+    },
+    {
+     "key": "S4-3",
+     "number": "4.3",
+     "heading": false,
+     "section": "s4"
+    },
+    {
+     "key": "S4-4",
+     "number": "4.4",
+     "heading": false,
+     "section": "s4"
+    },
+    {
+     "key": "S4-5",
+     "number": "4.5",
+     "heading": false,
+     "section": "s4"
+    },
+    {
+     "key": "S4-6",
+     "number": "4.6",
+     "heading": false,
+     "section": "s4"
+    },
+    {
+     "key": "S5",
+     "number": "5",
+     "heading": true,
+     "section": "s5"
+    },
+    {
+     "key": "S5-1",
+     "number": "5.1",
+     "heading": false,
+     "section": "s5"
+    },
+    {
+     "key": "S5-2",
+     "number": "5.2",
+     "heading": false,
+     "section": "s5"
+    },
+    {
+     "key": "S5-3",
+     "number": "5.3",
+     "heading": false,
+     "section": "s5"
+    },
+    {
+     "key": "S5-4",
+     "number": "5.4",
+     "heading": false,
+     "section": "s5"
+    },
+    {
+     "key": "S5-5",
+     "number": "5.5",
+     "heading": false,
+     "section": "s5"
+    },
+    {
+     "key": "S5-6",
+     "number": "5.6",
+     "heading": false,
+     "section": "s5"
+    }
+   ],
+   "duplicates": []
+  },
+  {
+   "name": "section with a heading-less title",
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "section",
+      "attrs": {
+       "key": "untitled",
+       "mandatory": false,
+       "stableKey": "s1"
+      },
+      "content": [
+       {
+        "type": "heading",
+        "attrs": {
+         "level": 1
+        },
+        "content": []
+       },
+       {
+        "type": "clause",
+        "attrs": {
+         "stableKey": "u1",
+         "dir": "auto",
+         "aiSuggested": false
+        },
+        "content": [
+         {
+          "type": "text",
+          "text": "Clause text"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "key": "s1",
+     "number": "1",
+     "heading": true,
+     "section": "untitled"
+    },
+    {
+     "key": "u1",
+     "number": "1.1",
+     "heading": false,
+     "section": "untitled"
+    }
+   ],
+   "duplicates": []
+  }
+ ]
+}

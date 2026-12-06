@@ -135,7 +135,7 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
         if (library)
         {
             // Library: published documents; retired ones only with the Retired filter or under "All I can access" (BR-10).
-            if (statuses.Length == 0) statuses = q.Scope == "mine" ? [DocumentStatuses.Published] : DocumentStatuses.PublishedSide;
+            if (statuses.Length == 0) statuses = q.Scope == "mine" ? [DocumentStatuses.Published, DocumentStatuses.UnderRevision] : DocumentStatuses.PublishedSide;
             statuses = statuses.Intersect(DocumentStatuses.PublishedSide).ToArray();
             if (statuses.Length == 0) statuses = ["__none__"];
         }

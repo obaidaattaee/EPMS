@@ -54,9 +54,9 @@ public sealed class OutboxTests(EpmsFixture f)
 [Collection("epms")]
 public sealed class FilePipelineTests(EpmsFixture f)
 {
-    internal static async Task<Guid> UploadAsync(EpmsFixture f, HttpClient c, string name, byte[] content, string type = "application/pdf")
+    internal static async Task<Guid> UploadAsync(EpmsFixture f, HttpClient c, string name, byte[] content, string type = "application/pdf", string owner = "sample")
     {
-        var begin = await (await c.PostAsJsonAsync("/api/v1/kernel/files", new { ownerModule = "sample", name, contentType = type, size = content.Length }))
+        var begin = await (await c.PostAsJsonAsync("/api/v1/kernel/files", new { ownerModule = owner, name, contentType = type, size = content.Length }))
             .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
         var id = begin.GetProperty("fileId").GetGuid();
         var put = await c.PutAsync(begin.GetProperty("uploadUrl").GetString(), new ByteArrayContent(content));

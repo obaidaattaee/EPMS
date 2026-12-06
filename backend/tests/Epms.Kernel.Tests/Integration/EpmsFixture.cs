@@ -37,6 +37,12 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(9200).ForPath("/_cluster/health")))
         .Build();
 
+    // Gotenberg 8 for M04 exports and DOCX previews (Chromium + LibreOffice).
+    private readonly IContainer _gotenberg = new ContainerBuilder("gotenberg/gotenberg:8")
+        .WithPortBinding(3000, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(3000).ForPath("/health")))
+        .Build();
+
     public MutableClock Clock { get; } = new();
     public InMemoryObjectStore Store { get; } = new();
     public CapturingJobClient Jobs { get; } = new();
@@ -55,7 +61,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_pg.StartAsync(), _redis.StartAsync(), _search.StartAsync());
+        await Task.WhenAll(_pg.StartAsync(), _redis.StartAsync(), _search.StartAsync(), _gotenberg.StartAsync());
         Settings = new Dictionary<string, string?>
         {
             ["EPMS_ROLE"] = "api",
@@ -69,6 +75,9 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             ["Epms:Crypto:UrlSigningKey"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 7)).ToArray()),
             ["Epms:Files:PublicBaseUrl"] = "",
             ["Epms:Search:Url"] = $"http://{_search.Hostname}:{_search.GetMappedPublicPort(9200)}",
+            ["Epms:Aut:GotenbergUrl"] = $"http://{_gotenberg.Hostname}:{_gotenberg.GetMappedPublicPort(3000)}",
+            ["Epms:Aut:CollabSecret"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 3)).ToArray()),
+            ["Epms:Aut:InternalKey"] = "test-internal-key",
             ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:1",
             // BFF on a fake IdP (FakeOidcClient); plain-HTTP cookies in tests.
             ["Epms:Oidc:Authority"] = "https://idp.test/realms/epms",
@@ -152,6 +161,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
         await _pg.DisposeAsync();
         await _redis.DisposeAsync();
         await _search.DisposeAsync();
+        await _gotenberg.DisposeAsync();
     }
 }
 

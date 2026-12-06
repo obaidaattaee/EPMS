@@ -44,11 +44,12 @@ public sealed class LibTests(EpmsFixture f)
         var all = await GetAsync(PolicyAdmin, "/api/v1/lib/documents?view=documents&limit=100");
         Assert.Equal(30, all.GetProperty("total").GetInt32());
         var library = await GetAsync(Employee, "/api/v1/lib/documents?view=library&scope=all&limit=100");
-        Assert.Equal(22, library.GetProperty("total").GetInt32()); // 21 published (POL-FN-0009 hidden) + retired Clean Desk
+        // 21 published (POL-FN-0009 hidden) + POL-HR-0008 under revision (readers keep the published version, SRS §6.3) + retired Clean Desk
+        Assert.Equal(23, library.GetProperty("total").GetInt32());
         Assert.Contains("POL-IT-0004", Codes(library));
         var mine = await GetAsync(Employee, "/api/v1/lib/documents?view=library&scope=mine&limit=100");
         Assert.DoesNotContain("POL-IT-0004", Codes(mine)); // retired only under "All I can access" or the Retired filter
-        Assert.All(mine.GetProperty("items").EnumerateArray(), i => Assert.Equal("published", i.GetProperty("status").GetString()));
+        Assert.All(mine.GetProperty("items").EnumerateArray(), i => Assert.Contains(i.GetProperty("status").GetString(), new[] { "published", "under_revision" }));
         Assert.Equal(0, (await GetAsync(External, "/api/v1/lib/documents?view=library&scope=all")).GetProperty("total").GetInt32());
 
         // Authors see their own documents and their department's (scope Own); the owner filter can't widen it.
@@ -198,7 +199,7 @@ public sealed class LibTests(EpmsFixture f)
 
         // English stemming, attachment text, ID prefix and facets.
         Assert.Contains("POL-IT-0012", Codes(await S("working remotely")));
-        Assert.DoesNotContain("POL-HR-0008", Codes(await S("remote work"))); // under revision: not on the employee's published side
+        Assert.Contains("POL-HR-0008", Codes(await S("remote work"))); // under revision: readers keep finding the published version (SRS §6.3)
         var perDiem = (await S("per diem")).GetProperty("items")[0];
         Assert.Equal("POL-FN-0005", perDiem.GetProperty("code").GetString());
         Assert.Equal("Per diem rates 2026.pdf", perDiem.GetProperty("attachmentName").GetString());

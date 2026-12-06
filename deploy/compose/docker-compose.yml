@@ -118,6 +118,7 @@ services:
 
   gotenberg:
     image: gotenberg/gotenberg:8
+    ports: ["3002:3000"]
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://127.0.0.1:3000/health"]
       interval: 10s

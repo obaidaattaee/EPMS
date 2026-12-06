@@ -1,0 +1,80 @@
+using System.Text.Json.Nodes;
+using Epms.Kernel.Events;
+
+namespace Epms.Modules.Authoring.Contracts;
+
+public static class AutFlags
+{
+    /// <summary>Suggestion (track-changes) mode, decision D-2. Off by default: the Editing/Suggesting toggle stays hidden.</summary>
+    public const string Suggestions = "aut.suggestions";
+}
+
+public sealed record ClauseInfo(string StableKey, string Number, bool IsHeading, string SectionKey, string TextPlain, string Html, bool AiSuggested);
+
+public sealed record VariantInfo(Guid Id, Guid DocumentId, Guid VersionId, string Language, bool IsMaster, string SourceMode, Guid? SourceFileId,
+    int WordCount, int ClauseCount, DateTimeOffset? SavedAt, long Etag);
+
+/// <summary>Draft content and clauses (docs/14). Reads trust the caller; M05/M06/M09 check visibility themselves.</summary>
+public interface IContentStore
+{
+    Task<VariantInfo?> GetVariantAsync(Guid versionId, string lang, CancellationToken ct);
+    Task<IReadOnlyList<ClauseInfo>> GetClausesAsync(Guid versionId, string lang, CancellationToken ct);
+    /// <summary>Canonical ProseMirror JSON without comment marks, for hashing (M05 freeze).</summary>
+    Task<JsonObject?> GetCanonicalJsonAsync(Guid versionId, string lang, CancellationToken ct);
+}
+
+public enum VariantStart { Empty, Template, Clone }
+
+/// <summary>Content editing for other modules (docs/14).</summary>
+public interface IContentCommands
+{
+    Task<VariantInfo> CreateVariantAsync(Guid versionId, string lang, VariantStart start, Guid? cloneOfVersionId, CancellationToken ct);
+    /// <summary>Copies every variant (same stable keys) and the attachments (by reference) into a new version.</summary>
+    Task CopyForNewVersionAsync(Guid fromVersionId, Guid toVersionId, CancellationToken ct);
+}
+
+public sealed record AttachmentInfo(Guid Id, Guid VersionId, Guid FileId, string Name, string? TitleEn, string? TitleAr, string Kind, long Size,
+    string ContentType, string Status);
+
+/// <summary>Attachments per version (docs/14): M10 read proof, M03 Attachments tab.</summary>
+public interface IAttachmentReader
+{
+    Task<IReadOnlyList<AttachmentInfo>> ListAsync(Guid versionId, CancellationToken ct);
+    /// <summary>A signed download URL when the file is clean; null otherwise.</summary>
+    Task<string?> SignedUrlAsync(Guid attachmentId, CancellationToken ct);
+}
+
+public sealed record ExportRequest(Guid DocumentId, Guid? VersionId, string Language, string Format, string? Watermark = null);
+public sealed record ExportStatus(Guid Id, string Status, Guid? FileId, string? DownloadUrl, string? Error);
+
+/// <summary>Branded PDF/DOCX export (AUT-07, docs/14). Async: Request returns a job; results are cached.</summary>
+public interface IExportService
+{
+    Task<ExportStatus> RequestAsync(ExportRequest request, CancellationToken ct);
+    Task<ExportStatus> GetAsync(Guid exportId, CancellationToken ct);
+}
+
+public sealed record TemplateSectionInfo(string Key, string TitleEn, string TitleAr, string? GuidanceEn, string? GuidanceAr, bool Mandatory, int Sort);
+public sealed record TemplateInfo(Guid Id, string TypeCode, string NameEn, string NameAr, int Version, IReadOnlyList<TemplateSectionInfo> Sections);
+
+/// <summary>Document templates and their mandatory sections (docs/14): M22 drafts from them.</summary>
+public interface ITemplateCatalog
+{
+    Task<TemplateInfo?> GetActiveAsync(string typeCode, CancellationToken ct);
+    Task<IReadOnlyList<TemplateInfo>> ListActiveAsync(CancellationToken ct);
+}
+
+/// <summary>One line of the pre-submit checks (editor slot "submitChecks"; M08 blocks submit while any is false).</summary>
+public sealed record SubmitCheck(string Key, bool Ok);
+
+// ── Integration events (docs/14 §M04) ───────────────────────────────────────────────────────────────────────────
+
+[IntegrationEvent("Aut.DraftCreated")] public sealed record DraftCreated(Guid DocumentId, Guid VersionId, string Start) : IntegrationEvent;
+[IntegrationEvent("Aut.ContentSaved")] public sealed record ContentSaved(Guid DocumentId, Guid VersionId, Guid VariantId, string Language, IReadOnlyList<Guid> Editors) : IntegrationEvent;
+[IntegrationEvent("Aut.ClauseStructureChanged")] public sealed record ClauseStructureChanged(Guid VersionId, Guid VariantId, IReadOnlyList<string> Added,
+    IReadOnlyList<string> Removed, bool Reordered) : IntegrationEvent;
+[IntegrationEvent("Aut.CommentAdded")] public sealed record CommentAdded(Guid VariantId, Guid ThreadId, Guid CommentId, string? ClauseKey) : IntegrationEvent;
+[IntegrationEvent("Aut.MentionRaised")] public sealed record MentionRaised(Guid VariantId, Guid ThreadId, Guid CommentId, IReadOnlyList<Guid> UserIds) : IntegrationEvent;
+[IntegrationEvent("Aut.AttachmentAdded")] public sealed record AttachmentAdded(Guid VersionId, Guid AttachmentId, Guid FileId) : IntegrationEvent;
+[IntegrationEvent("Aut.AttachmentRemoved")] public sealed record AttachmentRemoved(Guid VersionId, Guid AttachmentId, Guid FileId) : IntegrationEvent;
+[IntegrationEvent("Aut.ExportReady")] public sealed record ExportReady(Guid ExportId, Guid DocumentId, string Format, Guid FileId) : IntegrationEvent;

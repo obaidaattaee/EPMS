@@ -17,8 +17,11 @@ public static class DocumentStatuses
     public const string Draft = "draft", InReview = "in_review", Approved = "approved", Published = "published",
         UnderRevision = "under_revision", Retired = "retired", Archived = "archived";
     public static readonly string[] All = [Draft, InReview, Approved, Published, UnderRevision, Retired, Archived];
-    /// <summary>Statuses readers with doc.view_published see; every other status needs doc.view_drafts.</summary>
-    public static readonly string[] PublishedSide = [Published, Retired];
+    /// <summary>
+    /// Statuses readers with doc.view_published see; every other status needs doc.view_drafts. Under revision is on both sides:
+    /// the published version stays in force while the new draft is prepared (SRS §6.3).
+    /// </summary>
+    public static readonly string[] PublishedSide = [Published, UnderRevision, Retired];
     public static readonly string[] DraftSide = [Draft, InReview, Approved, UnderRevision, Archived];
 }
 
@@ -170,6 +173,16 @@ public sealed record PublishedContent(Guid DocumentId, string? VersionLabel, IRe
 
 /// <summary>Current published content of a document, for reading and search (docs/14: owned by M05).</summary>
 public interface IPublishedContentProvider
+{
+    Task<PublishedContent?> GetAsync(Guid documentId, CancellationToken ct);
+}
+
+/// <summary>
+/// Content of a never-published draft for search (M04 registers it): the draft clauses and the text extracted from an uploaded source.
+/// Search applies the same visibility rule, so only people who may see the draft find it. Documents under revision stay indexed by
+/// their published content only.
+/// </summary>
+public interface IDraftContentProvider
 {
     Task<PublishedContent?> GetAsync(Guid documentId, CancellationToken ct);
 }

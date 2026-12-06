@@ -4,7 +4,7 @@ using Epms.Modules.Lib.Domain;
 namespace Epms.Modules.Lib.Tests;
 
 /// <summary>
-/// The visibility truth table (LIB-10, BR-11): 9 viewers × 10 documents. The same table is replayed against SQL and OpenSearch in
+/// The visibility truth table (LIB-10, BR-11): 9 viewers × 11 documents. The same table is replayed against SQL and OpenSearch in
 /// the integration suite (LibTests.Visibility_compiles_identically_to_sql_and_search), so the three evaluators can't disagree.
 /// </summary>
 public static class VisibilityTable
@@ -43,20 +43,22 @@ public static class VisibilityTable
         ["review_assigned"] = new("in_review", "internal", Other, [], [Approver], "IT", false),
         ["restricted_owned_by_author"] = new("published", "restricted", Author, [], [], "IT", false),
         ["draft_restricted_group"] = new("draft", "restricted", Other, [$"group:{Group}"], [], "FIN", false),
+        // The published version stays in force while a new draft is prepared (SRS §6.3), so readers still see it.
+        ["under_revision"] = new("under_revision", "internal", Other, [], [], "IT", false),
     };
 
     // Columns in the order of Documents above.
     private static readonly Dictionary<string, string> Expected = new()
     {
-        ["employee"] = "1 0 1 1 1 0 0 0 0 0",
-        ["external"] = "0 0 1 0 0 0 0 0 0 0",
-        ["author"] = "1 0 1 1 1 1 0 0 1 0",
-        ["approver"] = "1 0 1 1 1 0 0 1 0 0",
-        ["admin"] = "1 0 1 1 1 1 1 1 0 0",
-        ["auditor"] = "1 0 1 1 1 1 1 1 0 0",
-        ["fin_approver"] = "1 1 1 1 1 0 0 0 0 0",
-        ["fin_admin"] = "1 1 1 1 1 1 1 1 0 1",
-        ["none"] = "0 0 0 0 0 0 0 0 0 0",
+        ["employee"] = "1 0 1 1 1 0 0 0 0 0 1",
+        ["external"] = "0 0 1 0 0 0 0 0 0 0 0",
+        ["author"] = "1 0 1 1 1 1 0 0 1 0 1",
+        ["approver"] = "1 0 1 1 1 0 0 1 0 0 1",
+        ["admin"] = "1 0 1 1 1 1 1 1 0 0 1",
+        ["auditor"] = "1 0 1 1 1 1 1 1 0 0 1",
+        ["fin_approver"] = "1 1 1 1 1 0 0 0 0 0 1",
+        ["fin_admin"] = "1 1 1 1 1 1 1 1 0 1 1",
+        ["none"] = "0 0 0 0 0 0 0 0 0 0 0",
     };
 
     public static IEnumerable<(string Viewer, string Document, bool Visible)> Cases()
