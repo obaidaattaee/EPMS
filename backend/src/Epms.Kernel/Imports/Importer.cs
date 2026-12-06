@@ -20,7 +20,8 @@ public sealed class ImportRow(int rowNo, IReadOnlyDictionary<string, string?> va
     public string? Get(string key) => Values.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
 }
 
-public sealed record RowError(string? Column, string Code, string MessageEn, string MessageAr);
+/// <summary>A problem with a row. Errors skip the row; warnings (<see cref="Warning"/>) are reported and the row is still imported.</summary>
+public sealed record RowError(string? Column, string Code, string MessageEn, string MessageAr, bool Warning = false);
 
 public enum RowOutcome { Create, Update, Unchanged }
 

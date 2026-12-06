@@ -194,12 +194,14 @@ public sealed class ImportPipelineTests(EpmsFixture f)
         Assert.Equal("done", done.GetProperty("status").GetString());
         Assert.Equal(1, await f.ScalarAsync($"SELECT count(*) FROM kernel.outbox_message WHERE type = 'Kernel.ImportCompleted' AND payload->>'importId' = '{id}'", f.Nour.Id, f.AppConnectionString));
 
-        // Error file: the 10 bad rows plus an Arabic "Error" column.
+        // Error file: the 10 bad rows plus Arabic "Level" and "Error" columns (levels: error / warning, LIB-08).
         var errBytes = await c.GetByteArrayAsync($"/api/v1/kernel/imports/{id}/errors.xlsx");
         using (var wb = new XLWorkbook(new MemoryStream(errBytes)))
         {
             var ws = wb.Worksheets.First();
-            Assert.Equal("الخطأ", ws.Cell(1, 4).GetString());
+            Assert.Equal("المستوى", ws.Cell(1, 4).GetString());
+            Assert.Equal("الخطأ", ws.Cell(1, 5).GetString());
+            Assert.Equal("خطأ", ws.Cell(2, 4).GetString());
             Assert.Equal(11, ws.RowsUsed().Count());
         }
 

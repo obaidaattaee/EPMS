@@ -13,11 +13,12 @@ using NpgsqlTypes;
 namespace Epms.Kernel.Imports;
 
 public sealed record ImporterInfo(string Key, string LabelEn, string LabelAr, IReadOnlyList<ImportField> Fields);
-public sealed record ImportCounts(int Create, int Update, int Unchanged, int Error, IReadOnlyDictionary<string, string>? Facts = null);
+/// <summary>Row counts of a dry run or commit. <see cref="Warning"/> rows are imported (and counted in Create/Update) but were flagged.</summary>
+public sealed record ImportCounts(int Create, int Update, int Unchanged, int Error, IReadOnlyDictionary<string, string>? Facts = null, int Warning = 0);
 public sealed record ImportJobDto(Guid Id, string ImporterKey, string Status, Guid? FileId, Dictionary<string, string?>? Mapping,
     ImportCounts? Counts, int CommittedRows, Guid? ErrorFileId, string? StartedBy, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt,
     IReadOnlyList<string> Columns, JsonElement? Options = null);
-public sealed record ImportRowErrorDto(int RowNo, string? Column, string Code, string Message);
+public sealed record ImportRowErrorDto(int RowNo, string? Column, string Code, string Message, string Level = "error");
 
 [IntegrationEvent("Kernel.ImportCompleted")]
 public sealed record ImportCompleted(Guid ImportId, string ImporterKey, int Created, int Updated, int Failed) : IntegrationEvent;
@@ -149,17 +150,18 @@ internal sealed class ImportPipeline(
         var outcomes = await imp.ClassifyAsync(valid, ct);
         var counts = new ImportCounts(
             outcomes.Values.Count(o => o == RowOutcome.Create), outcomes.Values.Count(o => o == RowOutcome.Update),
-            outcomes.Values.Count(o => o == RowOutcome.Unchanged), errors.Select(e => e.RowNo).Distinct().Count(),
-            (imp as IImportBatchRules)?.Summarize(valid));
+            outcomes.Values.Count(o => o == RowOutcome.Unchanged), ErrorRows(errors),
+            (imp as IImportBatchRules)?.Summarize(valid), WarningRows(errors));
 
         await uow.ExecuteAsync(async c =>
         {
             await Exec("DELETE FROM kernel.import_row_error WHERE import_id = $1", c, importId);
             foreach (var (rowNo, e) in errors)
                 await Exec("""
-                    INSERT INTO kernel.import_row_error (import_id, tenant_id, row_no, "column", code, message_en, message_ar)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7)
-                    """, c, importId, tenant.TenantId, rowNo, (object?)e.Column ?? DBNull.Value, e.Code, e.MessageEn, e.MessageAr);
+                    INSERT INTO kernel.import_row_error (import_id, tenant_id, row_no, "column", code, message_en, message_ar, level)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+                    """, c, importId, tenant.TenantId, rowNo, (object?)e.Column ?? DBNull.Value, e.Code, e.MessageEn, e.MessageAr,
+                    e.Warning ? "warning" : "error");
             await Exec("UPDATE kernel.import_job SET status = 'dry_run_done', counts = $2::jsonb WHERE id = $1",
                 c, importId, JsonSerializer.Serialize(counts, Json));
         }, ct);
@@ -217,15 +219,15 @@ internal sealed class ImportPipeline(
     {
         var conn = await session.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand("""
-            SELECT row_no, "column", code, message_en, message_ar FROM kernel.import_row_error
-            WHERE import_id = $1 ORDER BY row_no LIMIT 100000
+            SELECT row_no, "column", code, message_en, message_ar, level FROM kernel.import_row_error
+            WHERE import_id = $1 ORDER BY row_no, level LIMIT 100000
             """, conn, session.Transaction);
         cmd.Parameters.Add(new NpgsqlParameter { Value = importId });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var list = new List<ImportRowErrorDto>();
         while (await r.ReadAsync(ct))
             list.Add(new ImportRowErrorDto(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetString(2),
-                language == "ar" ? r.GetString(4) : r.GetString(3)));
+                language == "ar" ? r.GetString(4) : r.GetString(3), r.GetString(5)));
         return list;
     }
 
@@ -247,11 +249,13 @@ internal sealed class ImportPipeline(
         var imp = Importer(job.ImporterKey, check: false);
         var (header, rows) = await ParseAsync(imp, job.FileId!.Value, job.Mapping, ct);
         var lang = await LanguageOfAsync(job.Id, ct);
-        var errors = (await ErrorsCoreAsync(job.Id, lang, ct)).GroupBy(e => e.RowNo)
-            .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(e => e.Message)));
-        List<IReadOnlyList<string?>> output = [[.. header, lang == "ar" ? "الخطأ" : "Error"]];
+        // Skipped rows (errors) and imported-with-warnings rows, each with its level and messages.
+        var issues = (await ErrorsCoreAsync(job.Id, lang, ct)).GroupBy(e => e.RowNo).ToDictionary(g => g.Key, g => (
+            Level: g.Any(e => e.Level == "error") ? (lang == "ar" ? "خطأ" : "Error") : (lang == "ar" ? "تحذير" : "Warning"),
+            Message: string.Join("; ", g.Select(e => e.Message))));
+        List<IReadOnlyList<string?>> output = [[.. header, lang == "ar" ? "المستوى" : "Level", lang == "ar" ? "الخطأ" : "Error"]];
         foreach (var (rowNo, cells) in rows)
-            if (errors.TryGetValue(rowNo, out var msg)) output.Add([.. cells, msg]);
+            if (issues.TryGetValue(rowNo, out var issue)) output.Add([.. cells, issue.Level, issue.Message]);
         return Tabular.WriteXlsx("errors", output, 1, lang == "ar");
     }
 
@@ -304,6 +308,18 @@ internal sealed class ImportPipeline(
         return compared > 0;
     }
 
+    /// <summary>Rows skipped because of at least one error.</summary>
+    internal static int ErrorRows(IEnumerable<(int RowNo, RowError Error)> issues) =>
+        issues.Where(i => !i.Error.Warning).Select(i => i.RowNo).Distinct().Count();
+
+    /// <summary>Rows imported despite warnings (no error on the same row).</summary>
+    internal static int WarningRows(IEnumerable<(int RowNo, RowError Error)> issues)
+    {
+        var list = issues.ToList();
+        var bad = list.Where(i => !i.Error.Warning).Select(i => i.RowNo).ToHashSet();
+        return list.Where(i => i.Error.Warning && !bad.Contains(i.RowNo)).Select(i => i.RowNo).Distinct().Count();
+    }
+
     internal async Task<(List<ImportRow> Valid, List<(int RowNo, RowError Error)> Errors)> ValidateAllAsync(
         IImporter imp, ImportJobDto job, CancellationToken ct)
     {
@@ -325,15 +341,16 @@ internal sealed class ImportPipeline(
             var row = new ImportRow(rowNo, values);
             var rowErrors = imp.Schema.Fields.Select(f => FieldChecks.Check(f, values[f.Key])).OfType<RowError>().ToList();
             if (rowErrors.Count == 0) rowErrors.AddRange(imp.Validate(row));
-            if (rowErrors.Count == 0 && !seenKeys.Add(imp.NaturalKey(row)))
+            if (rowErrors.All(e => e.Warning) && !seenKeys.Add(imp.NaturalKey(row)))
                 rowErrors.Add(new RowError(null, "duplicate_in_file", "This row repeats an earlier row in the file.", "هذا الصف مكرر في الملف."));
-            if (rowErrors.Count == 0) valid.Add(row);
-            else errors.AddRange(rowErrors.Select(e => (rowNo, e)));
+            // Warnings alone don't stop a row; any error does.
+            if (rowErrors.All(e => e.Warning)) valid.Add(row);
+            errors.AddRange(rowErrors.Select(e => (rowNo, e)));
         }
         if (imp is IImportBatchRules rules)
         {
             var batch = await rules.ValidateBatchAsync(valid, ct);
-            var bad = batch.Select(b => b.RowNo).ToHashSet();
+            var bad = batch.Where(b => !b.Error.Warning).Select(b => b.RowNo).ToHashSet();
             errors.AddRange(batch);
             valid = rules.Order(valid.Where(r => !bad.Contains(r.RowNo)).ToList()).ToList();
         }
@@ -415,7 +432,8 @@ public sealed class ImportCommitJob(IServiceProvider sp, IUnitOfWork uow, DbSess
             if (CrashAfterChunk?.Invoke(chunkNo) == true) throw new InvalidOperationException("simulated crash");
         }
 
-        var errorRows = errors.Select(e => e.RowNo).Distinct().Count();
+        var errorRows = ImportPipeline.ErrorRows(errors);
+        var warningRows = ImportPipeline.WarningRows(errors);
         Guid? errorFileId = null;
         if (errorRows > 0)
         {
@@ -428,8 +446,8 @@ public sealed class ImportCommitJob(IServiceProvider sp, IUnitOfWork uow, DbSess
         {
             // Totals are re-derived from the dry-run counts when resuming (earlier chunks were applied by a previous attempt).
             var counts = job.CommittedRows == 0
-                ? new ImportCounts(totals[0], totals[1], totals[2], errorRows)
-                : job.Counts! with { Error = errorRows };
+                ? new ImportCounts(totals[0], totals[1], totals[2], errorRows, null, warningRows)
+                : job.Counts! with { Error = errorRows, Warning = warningRows };
             await using var cmd = new NpgsqlCommand("""
                 UPDATE kernel.import_job SET status = 'done', finished_at = now(), counts = $2::jsonb, error_file_id = $3
                 WHERE id = $1 AND status = 'committing'

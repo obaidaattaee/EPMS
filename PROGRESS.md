@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M03 · step A · start Library & search (read prompts/M03-library-and-search.md). M02 done and tagged M02-done.
+Current: M03 · step B · backend done (lib module, search, importer, seed; 386 backend tests green). Next: frontend screens (Library, Search, Document frame, Documents, Bulk import, ⌘K).
 Updated: 2026-12-06
 
 ## Environment
@@ -14,7 +14,7 @@ Updated: 2026-12-06
 | M00 Kernel & shell | done | M00-done | qa/M00/qa-report.md | L1–L4 env limits, O-1, O-2 (minor) |
 | M01 Identity & access | done | M01-done | qa/M01/qa-report.md | D1 (Publish/Approvals demo → M08/M09), D2 realm-wide password policy, D3 invite e-mail → M07 |
 | M02 Organization & configuration | done | M02-done | qa/M02/qa-report.md | O1 working-day table owner sign-off, O2 E2E shares the demo tenant (minor) |
-| M03 Library & search | todo | | | |
+| M03 Library & search | in progress | | | |
 | M04 Authoring & templates | todo | | | |
 | M05 Version control | todo | | | |
 | M06 Bilingual content | todo | | | |
@@ -75,6 +75,12 @@ Updated: 2026-12-06
 - D-M02-4: approval SLA and other reminder defaults are the reminders.html values; the calendar card opens on next year in December (holidays are planned ahead).
 - D-M02-5: Config history and Import center stay in the Organization menu for `config.org` (+ `users.import` for import), exactly as the mockup; Policy Admins import through Authoring › Import (M04) and the API importers they hold.
 - D-M02-6: rollback restores v(N−1) as a new version; a rollback's summary names the original change only once.
+- D-M03-1: Demo persona "Ahmad (Compliance)" doesn't exist; Omar (u06) plays the non-assigned Compliance Officer. POL-FN-0009 is assigned to the "Finance approvers" group plus Khalid (owner), Reem and Lina (u06 deliberately excluded).
+- D-M03-2: Bulk import runs on the kernel import pipeline (importer `lib.documents`, ZIP passed as job option `zipFileId`) instead of separate `lib.import_job` tables and `/lib/import/*` endpoints; it shares dry run, error file (now with a Level column), history and resume. Committing without a dry run returns the kernel's `409 import_invalid_state` (the prompt's `dry_run_required`).
+- D-M03-3: Tika/Tesseract aren't installed (disk). Plain-text sources (.txt/.md) are indexed; Word/PDF text extraction and OCR are deferred. The ZIP is malware-scanned as a whole: a rejected ZIP makes every row that references a file a `file_rejected` error.
+- D-M03-4: Restricted documents can't be bulk-imported (`restricted_not_importable`) because they need an explicit assignment (BR-11).
+- D-M03-5: POL-IT-0012's published v3.1 clauses exclude the v4.0 AI clause (it's part of the in-review proposal); numbering is contiguous (3.1–3.5).
+- D-M03-6: Integration tests start a throwaway OpenSearch container, so search, facets and the visibility filter are tested against the real engine; the visibility truth table (90 cases) is replayed against the in-memory evaluator, SQL and OpenSearch.
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
 

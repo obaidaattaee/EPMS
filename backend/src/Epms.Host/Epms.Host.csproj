@@ -9,6 +9,7 @@
     <ProjectReference Include="..\Epms.Kernel\Epms.Kernel.csproj" />
     <ProjectReference Include="..\Modules\Epms.Modules.Iam\Epms.Modules.Iam.csproj" />
     <ProjectReference Include="..\Modules\Epms.Modules.Adm\Epms.Modules.Adm.csproj" />
+    <ProjectReference Include="..\Modules\Epms.Modules.Lib\Epms.Modules.Lib.csproj" />
     <ProjectReference Include="..\Modules\Epms.Modules.Sample\Epms.Modules.Sample.csproj" />
   </ItemGroup>
 

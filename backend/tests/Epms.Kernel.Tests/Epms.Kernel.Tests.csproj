@@ -22,4 +22,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The visibility truth table, replayed against SQL and OpenSearch in LibTests. -->
+    <Compile Include="..\Epms.Modules.Lib.Tests\VisibilityTable.cs" Link="Integration\VisibilityTable.cs" />
+  </ItemGroup>
+
 </Project>

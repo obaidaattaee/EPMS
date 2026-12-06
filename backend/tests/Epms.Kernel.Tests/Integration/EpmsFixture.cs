@@ -15,6 +15,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -27,6 +29,13 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("epms").WithUsername("postgres").WithPassword(SuperPassword).Build();
     private readonly RedisContainer _redis = new RedisBuilder("valkey/valkey:8-alpine").Build();
+    // A throwaway single-node OpenSearch for the library index (M03 search, facets and visibility filters).
+    private readonly IContainer _search = new ContainerBuilder("opensearchproject/opensearch:2")
+        .WithEnvironment("discovery.type", "single-node").WithEnvironment("DISABLE_SECURITY_PLUGIN", "true")
+        .WithEnvironment("DISABLE_INSTALL_DEMO_CONFIG", "true").WithEnvironment("OPENSEARCH_JAVA_OPTS", "-Xms512m -Xmx512m")
+        .WithPortBinding(9200, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(9200).ForPath("/_cluster/health")))
+        .Build();
 
     public MutableClock Clock { get; } = new();
     public InMemoryObjectStore Store { get; } = new();
@@ -46,7 +55,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_pg.StartAsync(), _redis.StartAsync());
+        await Task.WhenAll(_pg.StartAsync(), _redis.StartAsync(), _search.StartAsync());
         Settings = new Dictionary<string, string?>
         {
             ["EPMS_ROLE"] = "api",
@@ -59,7 +68,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             ["Epms:Crypto:MasterKey"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 1)).ToArray()),
             ["Epms:Crypto:UrlSigningKey"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 7)).ToArray()),
             ["Epms:Files:PublicBaseUrl"] = "",
-            ["Epms:Search:Url"] = "http://127.0.0.1:1",
+            ["Epms:Search:Url"] = $"http://{_search.Hostname}:{_search.GetMappedPublicPort(9200)}",
             ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:1",
             // BFF on a fake IdP (FakeOidcClient); plain-HTTP cookies in tests.
             ["Epms:Oidc:Authority"] = "https://idp.test/realms/epms",
@@ -142,6 +151,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
         await base.DisposeAsync();
         await _pg.DisposeAsync();
         await _redis.DisposeAsync();
+        await _search.DisposeAsync();
     }
 }
 
