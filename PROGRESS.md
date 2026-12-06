@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M06 · step B (screens) — backend committed in fff85de (601/601 green). Next: translate page, reader toggle/banners, editor chip, then step C (E2E, demo, QA, tag).
+Current: M07 · Notifications — not started. Next: read prompts/M07-notifications.md and plan.
 Updated: 2026-12-07
 
 ## Environment
@@ -17,7 +17,7 @@ Updated: 2026-12-07
 | M03 Library & search | done | M03-done | qa/M03/qa-report.md | O1 OCR/Office extraction deferred (disk), O2 k6 uses clause texts not attachment pages, O4 E2E shares the demo tenant (minor) |
 | M04 Authoring & templates | done | M04-done | qa/M04/qa-report.md | O1 mention bell → M07, O2 clause drag → Move up/down, O3 suggestions (D-2), O5 OCR (disk), O6 screen-reader smoke, O7 Linux visual baselines from first CI run, O9 collab single replica |
 | M05 Version control | done | M05-done | qa/M05/qa-report.md | O1 publish from the UI → M08/M09, O2 AI "What changed" → M22, O4 E2E shares the demo tenant (minor) |
-| M06 Bilingual content | todo | | | |
+| M06 Bilingual content | done | M06-done | qa/M06/qa-report.md | O1 publish gate UI → M09, O2 AI translation → M22/M14, O3 add a language from the editor (metadata), O5 E2E shares the demo tenant (minor) |
 | M07 Notifications | todo | | | |
 | M08 Workflow & approval | todo | | | |
 | M09 Publishing & distribution | todo | | | |
@@ -110,36 +110,17 @@ Updated: 2026-12-07
 - D-M04-18: Images need an English and an Arabic description before they are inserted; exports use the description in their language and fall back to the other.
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
-
-## Substitutes in use (need real credentials before go-live)
-- None yet.
-
-## M06 plan (working notes; delete when M06 is done)
-- New module `Epms.Modules.Loc` (schema `loc`, runs after Authoring): tables `translation` and `clause_sync` (prompt §5). It references Lib, Adm, Versions and Authoring contracts. Authoring doesn't reference Loc, so Loc consumes `Aut.ContentSaved` / `Aut.ClauseStructureChanged` from the outbox.
-- A1 migration `0001_loc.sql`: RLS, unique (version, language), clause_sync PK (translation, key). Mutations need an open (draft) version: check `ver.version_is_open` in the service; 409 `version_locked`.
-- A2 pure domain: `ClauseHash` (NFC, tatweel, whitespace collapse; reuse the Versions normaliser if public), `TranslationStatusCalc` truth table, `PublishGate` evaluation, `ReaderLanguageResolver` matrix. All unit-tested in a new `Epms.Modules.Loc.Tests`.
-- A3 services:
-  - `TranslationService`: start (copy the master skeleton with the same keys and empty text through an Authoring port, `IContentCommands.CreateVariant` or a new `ITranslationVariantFactory` in Aut contracts); grid; mark-updated (422 `no_change_since_flag`), confirm, remove/keep; mark-current (409 `flags_outstanding`); `ApplyAiSuggestion`.
-  - `MasterSync`: on a master save, debounce about 10 s per variant (a delayed job keyed by variant) and flag by hash idempotently. One `Loc.ClausesFlagged` per batch; status changes emit `Loc.TranslationStatusChanged` once and push the worst status to Lib `translation_status`.
-  - Copy translations and states on `Ver.VersionCreated` (based-on) or inside the Authoring new-version copy.
-  - `ILocalizationGate`, `IReaderLanguage`, `ITranslationStatus`; register the submit check in the M04 submit-checks registry.
-- A4 endpoints `/api/v1/loc` (§6), error catalog EN/AR, audit `loc.translation.started`, `loc.clause.updated`, `loc.clause.confirmed`, `loc.clause.removed`, `loc.translation.marked_current`.
-- A5 seed: POL-IT-0012 AR translations current for ≤ v3.1; v4.0 flags c3-2/c3-4 modified and c3-5 added. Statuses per mock.js (`outdated` PRC-IS-0007, POL-HR-0008; `missing` STD-IT-0010, STD-IT-0011, POL-IT-0015, PRC-OP-0008). Sara (u01) preferred language `ar`. Check M02 type publish rules (POL all_translations_current, others master_only_with_banner).
-- A6 integration tests (test-b for mutations, "nour" read-only); LibTests counts must stay intact.
-- B screens:
-  - `/documents/$code/translate?lang=` (translate.html): header progress, filters, aligned grid with mini redline, row states and actions, Alt+↑/↓, lock banner, mobile stacking.
-  - Translation cell editing: decide between per-clause Tiptap on the collab variant and the full editor column. Record it as D-M06-x.
-  - Reader toggle and fallback banners on the document page using `/loc/documents/{id}/reader-language`.
-  - Documents column chips; editor header chip "AR: n out of date" and a Translation action.
-- C: E2E `loc.spec.ts`, axe, demo capture `qa/M06/capture.mjs`, QA report, tag `M06-done`.
-
-### M06 decisions (move to the decisions list at close)
 - D-M06-1: POL-IT-0012 v4.0 is in review (D-M05-4), so its seeded flags (3.2, 3.4 modified; 3.5 new) show read-only with the lock banner; the interactive grid demo runs on a draft (new version of POL-HR-0008, whose published Arabic lags on two clauses, or a fresh test-b draft in tests).
 - D-M06-2: The grid edits a translation clause by clause over REST (`PUT /loc/translations/{id}/clauses/{key}` → Authoring `IClauseEditor`, which edits the latest JSON and bumps the collab epoch). Different clauses never overwrite each other; the full editor on the translation variant still uses collab.
 - D-M06-3: Master sync runs on `Aut.ContentSaved`/`Aut.ClauseStructureChanged` through a delayed job keyed by version and 10-second window, and also on every read (idempotent by hash), because collab saves publish `ContentSaved` at most once a minute.
 - D-M06-4: An empty master clause needs no translation (current); it flags as modified once the master writes it. Skeleton rows are untranslated without "added"; only clauses the master adds later are "New clause".
 - D-M06-5: The Documents column shows the worst status across required languages of the working version (draft or in review, else published; retired/archived use the last version). POL-IT-0012 therefore shows "Outdated" (v4.0), not the mock's "Current".
 - D-M06-6: Documents with a "missing" translation list Arabic as required but get no Arabic variant in the seed. STD-IT-0011 is in review, so notice A is shown to reviewers (Sara can't open it).
+- D-M06-7: BR-19 refusal lists the open clauses in the RFC 9457 `errors` object (`{"c3-5": ["untranslated"]}`), the same shape as validation errors, rather than the prompt's array.
+- D-M06-8: The reader's language is the requested pill, else the saved preference (`me.preferredLanguage`, which the UI language switch saves). Dev identities keep the tester's UI language, so the E2E sets Sara's preference explicitly. Languages are document metadata: a new document lists only its master, so the grid offers no start until `languages[]` includes Arabic.
+
+## Substitutes in use (need real credentials before go-live)
+- None yet.
 
 ## Known risks
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.

@@ -45,7 +45,7 @@ export function TranslationAction({ view }: EditorPanelProps) {
     <div className="flex items-center gap-2" data-testid="translation-action">
       {langs.map((l) => (
         <Chip key={l.language} tone={l.status === 'current' ? 'green' : l.status === 'outdated' ? 'amber' : l.status === 'missing' ? 'outline' : 'grey'} dot={false}
-          icon={<Languages />} data-testid={`tr-chip-${l.language}`}>
+          icon={<Languages />} className="max-xl:!hidden" data-testid={`tr-chip-${l.language}`}>
           {l.status === 'outdated' ? t('loc.chipOut', { lang: l.language.toUpperCase(), count: l.flagged }) : t('loc.chip', { lang: l.language.toUpperCase(), status: t(`lib.tr.${l.status}`) })}
         </Chip>
       ))}
@@ -83,7 +83,7 @@ export function OutdatedClauseLink({ masterText, master }: { masterText: string;
   const [open, setOpen] = useState(false);
   return (
     <span className="block mt-1" data-testid="outdated-link">
-      <Button variant="ghost" size="sm" className="!h-6 !px-1.5 text-[12px] c-warning" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <Button variant="ghost" size="sm" className="!h-6 !px-1.5 text-[12px] text-[var(--warning-ink)]" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {t('loc.updatedIn', { lang: t(`loc.lang.${master}`) })}
       </Button>
       {open && <span className="block mt-1 text-[13px] text-2 border-s-2 border-[var(--warning)] ps-3" lang={master} dir={master === 'ar' ? 'rtl' : 'ltr'} data-testid="outdated-master">{masterText}</span>}

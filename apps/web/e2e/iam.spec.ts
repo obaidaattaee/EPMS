@@ -68,7 +68,7 @@ test('real Keycloak sign-in: lands back on the page, saved language applies, coo
   await expect(page).toHaveURL(/nour\.localhost:5173\/(users|tasks|$)/, { timeout: 30_000 });
   await ready(page);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl'); // saved on another device, applied at sign-in
-  expect((await request.patch('/api/v1/me/preferences', { headers: asSara, data: { preferredLanguage: 'en' } })).ok()).toBe(true);
+  expect((await request.patch('/api/v1/me/preferences', { headers: asSara, data: { preferredLanguage: 'ar' } })).ok()).toBe(true); // back to the seed (Sara prefers Arabic since M06)
 
   const sid = (await context.cookies()).find((c) => c.name === 'epms_sid');
   expect(sid?.httpOnly).toBe(true);
