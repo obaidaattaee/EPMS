@@ -4,6 +4,7 @@ using Epms.Kernel.Api;
 using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
 using Epms.Kernel.Events;
+using Epms.Kernel.Files;
 using Epms.Kernel.Security;
 using Epms.Kernel.Time;
 using Epms.Modules.Adm.Contracts;
@@ -68,7 +69,7 @@ internal static class Preconditions
 /// <summary>Documents: lists, detail and commands (M03 §6). Visibility is part of every query (SDC-05, SDC-14).</summary>
 internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerService viewers, IPermissionService permissions, IApplicabilityRule applicability,
     IUserDirectory users, ITaxonomy taxonomy, IDocumentTypeCatalogue types, IDocumentCodeGenerator codes, IMetadataSchema schema, IOrgDirectory org,
-    IAuditWriter audit, IOutbox outbox, IClock clock, ICalendar calendar, LibIndexer indexer)
+    IAuditWriter audit, IOutbox outbox, IClock clock, ICalendar calendar, LibIndexer indexer, IPublishedContentProvider content)
     : IDocumentCatalogue, IDocumentCommands, IDocumentLifecycle
 {
     private Dictionary<Guid, CategoryRef>? _categories;
@@ -329,6 +330,23 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
             assignment, views, d.ReviewFrequencyMonths, d.MasterLanguage, d.Tags, canManage, canAssign);
     }
 
+    /// <summary>Current published content of a visible document (Content and Attachments tabs). Same 404 rule as the detail.</summary>
+    public async Task<PublishedContent> ContentAsync(string idOrCode, CancellationToken ct)
+    {
+        RequireReader();
+        var d = await VisibleOrNotFoundAsync(idOrCode, ct);
+        return await content.GetAsync(d.Id, ct) ?? new PublishedContent(d.Id, d.CurrentVersionLabel, [], []);
+    }
+
+    /// <summary>Signed download link for an attachment of a visible document; a file that isn't attached to it is 404.</summary>
+    public async Task<FileInfoDto> AttachmentAsync(string idOrCode, Guid fileId, IFileService files, CancellationToken ct)
+    {
+        RequireReader();
+        var d = await VisibleOrNotFoundAsync(idOrCode, ct);
+        if (!await db.AttachmentTexts.AnyAsync(a => a.DocumentId == d.Id && a.FileId == fileId, ct)) throw new NotFoundException("document_not_found");
+        return await files.GetAsync(fileId, ct) ?? throw new NotFoundException("document_not_found");
+    }
+
     // ── IDocumentCatalogue ──────────────────────────────────────────────────────────────────────────────────────
 
     private static DocumentInfo Info(Document d) => new(d.Id, d.Code, d.TypeCode, d.ParentDocumentId, d.TitleEn, d.TitleAr, d.SummaryEn, d.SummaryAr,
@@ -551,7 +569,9 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
         var from = await VisibleOrNotFoundAsync(idOrCode, ct);
         var to = await VisibleOrNotFoundAsync(r.Target, ct);
         await AddRelationAsync(from.Id, to.Id, r.Kind, ct);
-        return (await DetailAsync(from.Id.ToString(), ct)).Related.First(x => x.Document.Id == to.Id && x.Kind == r.Kind && x.Direction == "out");
+        // Built directly (not via DetailAsync), so adding a relation doesn't count as a read or a view.
+        var rel = await db.Relations.AsNoTracking().FirstAsync(x => x.FromId == from.Id && x.ToId == to.Id && x.Kind == r.Kind, ct);
+        return new RelatedDocument(rel.Id, rel.Kind, "out", rel.Kind, Link(to, await CategoriesAsync(ct)), CanEdit(from));
     }
 
     public async Task AddRelationAsync(Guid fromId, Guid toId, string kind, CancellationToken ct)

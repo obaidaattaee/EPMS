@@ -1,20 +1,21 @@
 import { lazy, Suspense } from 'react';
 import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router';
-import { perm, type Rule } from '@epms/permissions';
+import { anyOf, perm, type Rule } from '@epms/permissions';
 import { Card, ScreenState } from '@epms/ui';
 import { AppShell, BareShell } from './shell/AppShell';
 import { LoginPage, type LoginSearch } from './modules/iam/pages/LoginPage';
 import { itemForPage } from './shell/nav';
 import { useSession } from './lib/session';
 import { TasksPage } from './pages/TasksPage';
-import { SearchPage } from './pages/SearchPage';
 import { ForbiddenPage, NotFoundPage, Page, PlaceholderPage, RouteErrorPage } from './pages/system';
 import { devTools } from './lib/env';
 import { iamPages } from './modules/iam/routes';
 import { admPages } from './modules/adm/routes';
+import { DocumentPage, libPages, LibSearchPage } from './modules/lib/routes';
+import type { SearchParams } from './modules/lib/types';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages };
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
@@ -49,11 +50,25 @@ const rootRoute = createRootRoute({
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <Navigate to="/$page" params={{ page: 'tasks' }} replace /> });
 const tasksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/tasks', component: () => <Guard rule={perm('self.service')}><TasksPage /></Guard> });
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' ? [v] : []);
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/search',
-  validateSearch: (s: Record<string, unknown>): { q?: string; modal?: string } => ({ ...(typeof s.q === 'string' ? { q: s.q } : {}), ...(typeof s.modal === 'string' ? { modal: s.modal } : {}) }),
-  component: () => <Guard rule={perm('doc.view_published')}><SearchPage /></Guard>,
+  validateSearch: (s: Record<string, unknown>): SearchParams => {
+    const out: SearchParams = {};
+    if (typeof s.q === 'string') out.q = s.q;
+    if (typeof s.modal === 'string') out.modal = s.modal;
+    for (const k of ['type', 'cat', 'lang'] as const) { const v = strings(s[k]); if (v.length) out[k] = v; }
+    return out;
+  },
+  component: () => <Guard rule={perm('doc.view_published')}><Suspense fallback={<Loading />}><LibSearchPage /></Suspense></Guard>,
 });
+// Document page (M03 §7.3): anyone who reads documents; the API returns 404 for documents the reader can't see.
+const documentRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/$code',
+  component: () => <Guard rule={anyOf(perm('doc.view_published'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><DocumentPage /></Suspense></Guard>,
+});
+// The spec's path for bulk import; the sidebar item lives at /import.
+const documentImportRoute = createRoute({ getParentRoute: () => rootRoute, path: '/documents/import', component: () => <Navigate to="/$page" params={{ page: 'import' }} replace /> });
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/login',
   validateSearch: (s: Record<string, unknown>): LoginSearch => {
@@ -95,7 +110,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

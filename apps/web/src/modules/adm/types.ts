@@ -64,9 +64,9 @@ export interface RollbackPreviewDto { version: ConfigVersionDto; target: ConfigV
 
 export interface ImportField { key: string; labelEn: string; labelAr: string; required: boolean }
 export interface ImporterInfo { key: string; labelEn: string; labelAr: string; fields: ImportField[] }
-export interface ImportCounts { create: number; update: number; unchanged: number; error: number; facts?: Record<string, string> | null }
+export interface ImportCounts { create: number; update: number; unchanged: number; error: number; facts?: Record<string, string> | null; warning?: number }
 export interface ImportJob {
   id: string; importerKey: string; status: string; mapping: Record<string, string | null> | null; counts: ImportCounts | null; committedRows: number;
   startedBy: string | null; startedAt: string; finishedAt: string | null; columns: string[];
 }
-export interface RowError { rowNo: number; column: string | null; code: string; message: string }
+export interface RowError { rowNo: number; column: string | null; code: string; message: string; level?: 'error' | 'warning' }

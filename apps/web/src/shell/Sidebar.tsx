@@ -4,7 +4,7 @@ import { ShieldCheck, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { Avatar, IconButton, cn } from '@epms/ui';
 import { useDisplayName, useRoleNames, useSession } from '../lib/session';
-import { visibleNav } from './nav';
+import { pageKeyForPath, visibleNav } from './nav';
 import type { NavItem } from './nav-types';
 
 function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
@@ -21,7 +21,7 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t, i18n } = useTranslation();
   const { me, permissions, flags } = useSession();
-  const page = useRouterState({ select: (s) => s.location.pathname.split('/')[1] ?? '' });
+  const page = useRouterState({ select: (s) => pageKeyForPath(s.location.pathname) });
   const groups = visibleNav(permissions, flags);
   const tenantName = me ? (i18n.language === 'ar' ? me.tenant.nameAr : me.tenant.nameEn) : '';
   const name = useDisplayName();

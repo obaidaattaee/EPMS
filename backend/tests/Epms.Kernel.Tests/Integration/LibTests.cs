@@ -210,6 +210,44 @@ public sealed class LibTests(EpmsFixture f)
         Assert.Empty((await S("zzqxv nonsense")).GetProperty("items").EnumerateArray());
     }
 
+    /// <summary>
+    /// M03 §12 relevance gate: 40 queries (20 English, 20 Arabic with diacritics, alef / ya / ta-marbuta variants, stems and IDs),
+    /// each with the document expected in the top 3. Fails below 90% recall@3.
+    /// </summary>
+    private static readonly (string Query, string Expected)[] Golden =
+    [
+        ("acceptable use", "POL-IT-0012"), ("code of conduct", "POL-HR-0003"), ("information security", "POL-IS-0001"),
+        ("passwords", "STD-IS-0004"), ("authentication standard", "STD-IS-0004"), ("incident response", "PRC-IS-0007"),
+        ("personal data protection", "POL-PR-0002"), ("travel expenses", "POL-FN-0005"), ("bribery", "POL-LG-0004"),
+        ("corruption", "POL-LG-0004"), ("procurement approval", "PRC-FN-0011"), ("secure coding", "GDL-IS-0003"),
+        ("health and safety", "POL-HS-0001"), ("conflict of interest", "POL-LG-0006"), ("data classification", "STD-PR-0002"),
+        ("onboarding new employees", "PRC-HR-0012"), ("expense claim form", "FRM-FN-0002"), ("business continuity", "POL-OP-0003"),
+        ("whistleblowing", "POL-HR-0010"), ("STD-IS-0002", "STD-IS-0002"),
+
+        ("سياسة الاستخدام المقبول", "POL-IT-0012"), ("سياسه الاستخدام", "POL-IT-0012"), ("مدونة قواعد السلوك", "POL-HR-0003"),
+        ("امن المعلومات", "POL-IS-0001"), ("أمن المعلومات", "POL-IS-0001"), ("كلمات المرور", "STD-IS-0004"), ("المصادقة", "STD-IS-0004"),
+        ("الاستجابة للحوادث", "PRC-IS-0007"), ("حماية البيانات الشخصية", "POL-PR-0002"), ("السفر والمصروفات", "POL-FN-0005"),
+        ("الرشوة", "POL-LG-0004"), ("مكافحة الفساد", "POL-LG-0004"), ("اعتماد المشتريات", "PRC-FN-0011"), ("البرمجة الامنة", "GDL-IS-0003"),
+        ("الصحة والسلامة", "POL-HS-0001"), ("تعارض المصالح", "POL-LG-0006"), ("تصنيف البيانات", "STD-PR-0002"), ("التشفير", "STD-IS-0002"),
+        ("استمراريه الاعمال", "POL-OP-0003"), ("سِيَاسَةُ الإِبْلَاغِ عَنِ المُخَالَفَات", "POL-HR-0010"),
+    ];
+
+    [Fact]
+    public async Task Search_golden_set_recall_at_3_is_at_least_90_percent()
+    {
+        var c = f.Client(user: Employee);
+        var misses = new List<string>();
+        foreach (var (q, expected) in Golden)
+        {
+            var top = Codes(await Json(await c.GetAsync($"/api/v1/lib/search?q={Uri.EscapeDataString(q)}&limit=3"))).Take(3).ToList();
+            if (!top.Contains(expected)) misses.Add($"{q} → [{string.Join(", ", top)}] (want {expected})");
+        }
+        Assert.Equal(40, Golden.Length);
+        var recall = (Golden.Length - misses.Count) / (double)Golden.Length;
+        Assert.True(recall >= 0.9, $"recall@3 = {recall:P0}; misses:{Environment.NewLine}{string.Join(Environment.NewLine, misses)}");
+        Assert.True(misses.Count == 0, $"recall@3 = {recall:P0} (gate passes) but these regressed:{Environment.NewLine}{string.Join(Environment.NewLine, misses)}");
+    }
+
     [Fact]
     public async Task Visibility_compiles_identically_to_sql_and_search()
     {
@@ -264,6 +302,40 @@ public sealed class LibTests(EpmsFixture f)
     }
 
     // ── Bulk import ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Content_and_attachments_follow_document_visibility()
+    {
+        var sara = f.Client(user: Employee);
+        var aup = await Json(await sara.GetAsync("/api/v1/lib/documents/POL-IT-0012/content"));
+        Assert.Contains(aup.GetProperty("clauses").EnumerateArray(), c => c.GetProperty("number").GetString() == "3.5");
+        var perDiem = await Json(await sara.GetAsync("/api/v1/lib/documents/POL-FN-0005/content"));
+        var file = perDiem.GetProperty("attachments").EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Per diem rates 2026.pdf");
+        var fileId = file.GetProperty("fileId").GetString();
+
+        // The seeded attachment is a real, clean file with a signed download link.
+        var info = await Json(await sara.GetAsync($"/api/v1/lib/documents/POL-FN-0005/attachments/{fileId}"));
+        Assert.Equal("clean", info.GetProperty("status").GetString());
+        Assert.False(string.IsNullOrEmpty(info.GetProperty("downloadUrl").GetString()));
+        // Another document's attachment id is not reachable through this document.
+        Assert.Equal(HttpStatusCode.NotFound, (await sara.GetAsync($"/api/v1/lib/documents/POL-IT-0012/attachments/{fileId}")).StatusCode);
+        // Restricted content is 404 for a reader outside the assignment, like the detail.
+        Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Compliance).GetAsync("/api/v1/lib/documents/POL-FN-0009/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await f.Client(user: PolicyAdmin).GetAsync("/api/v1/lib/documents/POL-FN-0009/content")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Adding_a_relation_does_not_count_as_a_view()
+    {
+        var admin = f.Client(user: PolicyAdmin);
+        long Views(JsonElement d) => d.GetProperty("views").GetInt64();
+        var before = Views(await Json(await admin.GetAsync("/api/v1/lib/documents/STD-IS-0002")));
+        var rel = await Json(await admin.PostAsJsonAsync("/api/v1/lib/documents/STD-IS-0002/relations", new { target = "POL-IT-0012", kind = "references" }));
+        Assert.Equal("out", rel.GetProperty("direction").GetString());
+        var after = Views(await Json(await admin.GetAsync("/api/v1/lib/documents/STD-IS-0002")));
+        Assert.Equal(before + 1, after); // only the second detail read counted
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/lib/relations/{rel.GetProperty("relationId").GetString()}")).StatusCode);
+    }
 
     private static byte[] Workbook(IEnumerable<string?[]> rows)
     {
@@ -368,10 +440,11 @@ public sealed class LibTests(EpmsFixture f)
         var favs = await Json(await sara.GetAsync("/api/v1/lib/me/favourites"));
         Assert.Equal(["POL-FN-0005", "POL-HR-0003", "POL-IT-0012"], favs.EnumerateArray().Select(x => x.GetProperty("code").GetString()).Order());
         var views = await Json(await sara.GetAsync("/api/v1/lib/me/saved-views?screen=library"));
-        Assert.Equal("Security policies", views[0].GetProperty("name").GetString());
+        Assert.Equal(["Mine", "Security policies", "This month"], views.EnumerateArray().Select(v => v.GetProperty("name").GetString()).Order());
         var dup = await sara.PostAsJsonAsync("/api/v1/lib/me/saved-views", new { screen = "library", name = "security POLICIES", query = new { } });
         Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
-        Assert.Empty((await Json(await f.Client(user: Compliance).GetAsync("/api/v1/lib/me/saved-views?screen=library"))).EnumerateArray());
+        // Omar only has his own seeded shortcut, never Sara's views.
+        Assert.Equal(["Mine"], (await Json(await f.Client(user: Compliance).GetAsync("/api/v1/lib/me/saved-views?screen=library"))).EnumerateArray().Select(v => v.GetProperty("name").GetString()));
         // A favourite of a document the user can't see is a 404, never a silent leak.
         var dofa = (await Json(await f.Client(user: PolicyAdmin).GetAsync("/api/v1/lib/documents/POL-FN-0009"))).GetProperty("document").GetProperty("id").GetString();
         Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Compliance).PostAsync($"/api/v1/lib/me/favourites/{dofa}", null)).StatusCode);

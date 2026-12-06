@@ -1,3 +1,4 @@
+using Epms.Kernel.Files;
 using System.Text.Json.Nodes;
 using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
@@ -107,6 +108,7 @@ internal static class LibSeeder
     private static readonly (string Code, string Name, string Text)[] Attachments =
     [
         ("POL-FN-0005", "Per diem rates 2026.pdf", "Per diem rates for business travel. Riyadh, Jeddah and Dammam: 600 SAR per night. Other cities: 450 SAR. International travel follows the Finance schedule. بدل السفر اليومي للرياض وجدة والدمام 600 ريال لليلة."),
+        ("POL-IT-0012", "Acceptable use quick guide.pdf", "Acceptable use quick guide: use company systems for work, never share passwords, use MFA, keep confidential data off personal devices and report a lost device within 2 hours. الدليل السريع للاستخدام المقبول."),
         ("POL-IT-0012", "Approved software list.xlsx", "Approved software list: Microsoft 365, Zoom, Adobe Acrobat Reader, 7-Zip, Google Chrome. Browser extensions need IT approval. قائمة البرمجيات المعتمدة."),
         ("PRC-IS-0007", "Incident severity matrix.pdf", "Incident severity matrix: critical incidents are escalated to the CISO within 30 minutes; ransomware, data breach and outage scenarios. مصفوفة شدة الحوادث."),
     ];
@@ -134,6 +136,12 @@ internal static class LibSeeder
         var financeApprovers = (await org.GroupsAsync(ct)).FirstOrDefault(g => g.NameEn == "Finance approvers")?.Id;
         var today = calendar.Today;
 
+        // Attachments are stored as real (clean) files so the reader can download them; the seed keeps their text as plain text.
+        var files = sp.GetRequiredService<IFileService>();
+        var attachmentFiles = new Dictionary<string, Guid>();
+        foreach (var (code, name, text) in Attachments)
+            attachmentFiles[name] = await files.StoreGeneratedAsync("lib", code, Path.ChangeExtension(name, ".txt"), "text/plain", System.Text.Encoding.UTF8.GetBytes(text), ct);
+
         await uow.ExecuteAsync(async c =>
         {
             var byCode = new Dictionary<string, Document>();
@@ -145,6 +153,9 @@ internal static class LibSeeder
                 var approved = r.Status is not (DocumentStatuses.Draft or DocumentStatuses.InReview);
                 var custom = new JsonObject();
                 if (type is "POL" or "STD" && r.Status != DocumentStatuses.Draft) custom["regulatory_reference"] = RegRef(r.Code);
+                // Required risk rating (POL/STD/PRC) on everything past draft; drafts keep the "required details missing" flag.
+                if (type is "POL" or "STD" or "PRC" && r.Status != DocumentStatuses.Draft)
+                    custom["risk_rating"] = r.Cls switch { "restricted" => "critical", "confidential" => "high", "public" => "low", _ => "medium" };
                 var d = new Document
                 {
                     Id = Guid.CreateVersion7(), Code = r.Code, TypeCode = type, TitleEn = r.En, TitleAr = r.Ar,
@@ -188,7 +199,7 @@ internal static class LibSeeder
                     db.SeedClauses.Add(new SeedClause { DocumentId = d.Id, StableKey = cl.Key, Number = cl.N, Heading = cl.H, TextEn = cl.En, TextAr = cl.Ar, Sort = sort++ });
             }
             foreach (var (code, name, text) in Attachments)
-                db.AttachmentTexts.Add(new AttachmentText { DocumentId = byCode[code].Id, FileId = Guid.CreateVersion7(), Name = name, Text = text, ExtractedAt = now });
+                db.AttachmentTexts.Add(new AttachmentText { DocumentId = byCode[code].Id, FileId = attachmentFiles[name], Name = name, Text = text, ExtractedAt = now });
 
             // Personal shortcuts for the employee persona (Sara) and the policy admin (Reem).
             if (people.TryGetValue("u01", out var sara))
@@ -210,6 +221,22 @@ internal static class LibSeeder
                     Id = Guid.CreateVersion7(), UserId = reem, Screen = "documents", Name = "Overdue reviews",
                     Query = new JsonObject { ["overdue"] = "true" }.ToJsonString(), CreatedAt = now,
                 });
+            // Shortcut views for each persona (§11): "Mine" (library, applicable to me), "This month" (effective / due this month), "Overdue".
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            foreach (var (handle, workspace) in new[] { ("u01", false), ("u03", true), ("u05", true), ("u06", true) })
+            {
+                if (!people.TryGetValue(handle, out var uid)) continue;
+                void View(string screen, string name, JsonObject q) =>
+                    db.SavedViews.Add(new SavedView { Id = Guid.CreateVersion7(), UserId = uid, Screen = screen, Name = name, Query = q.ToJsonString(), CreatedAt = now });
+                View("library", "Mine", new JsonObject { ["scope"] = "mine" });
+                if (workspace)
+                {
+                    View("documents", "Overdue", new JsonObject { ["overdue"] = "true" });
+                    View("documents", "This month", new JsonObject { ["reviewFrom"] = monthStart.ToString("yyyy-MM-dd"), ["reviewTo"] = monthEnd.ToString("yyyy-MM-dd") });
+                }
+                else View("library", "This month", new JsonObject { ["scope"] = "all", ["effectiveFrom"] = monthStart.ToString("yyyy-MM-dd"), ["effectiveTo"] = monthEnd.ToString("yyyy-MM-dd") });
+            }
             audit.Record("lib.demo.seeded", "lib.document", tenant.Slug, after: new { documents = Docs.Length });
         }, ct);
 

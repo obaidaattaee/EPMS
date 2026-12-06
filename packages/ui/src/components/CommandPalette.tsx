@@ -14,12 +14,17 @@ export interface CommandPaletteProps {
   emptyText: string;
   searchLabel: (q: string) => string;
   onSearch: (q: string) => void;
+  /** Server suggestions for the current text (e.g. documents); shown after the pages and never filtered out locally. */
+  suggestions?: readonly CommandItem[];
+  suggestionsLabel?: string;
+  onQueryChange?: (q: string) => void;
 }
 
 /** ⌘K / Ctrl K palette (cmdk in a Radix dialog). Enter on the search row → onSearch(q). */
-export function CommandPalette({ open, onOpenChange, items, groupLabel, placeholder, emptyText, searchLabel, onSearch }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, items, groupLabel, placeholder, emptyText, searchLabel, onSearch, suggestions = [], suggestionsLabel, onQueryChange }: CommandPaletteProps) {
   const [q, setQ] = useState('');
   useEffect(() => { if (!open) setQ(''); }, [open]);
+  useEffect(() => { onQueryChange?.(q); }, [q, onQueryChange]);
   const run = (fn: () => void) => { onOpenChange(false); fn(); };
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -33,11 +38,6 @@ export function CommandPalette({ open, onOpenChange, items, groupLabel, placehol
               <Command.Input value={q} onValueChange={setQ} placeholder={placeholder} autoFocus />
               <Command.List>
                 <Command.Empty>{emptyText}</Command.Empty>
-                {q.trim() && (
-                  <Command.Item value={`search ${q}`} forceMount onSelect={() => run(() => onSearch(q.trim()))}>
-                    <Search className="ic" aria-hidden />{searchLabel(q.trim())}
-                  </Command.Item>
-                )}
                 <Command.Group heading={groupLabel}>
                   {items.map((it) => (
                     <Command.Item key={it.id} value={`${it.label} ${it.id}`} keywords={it.keywords} onSelect={() => run(it.onSelect)}>
@@ -45,6 +45,20 @@ export function CommandPalette({ open, onOpenChange, items, groupLabel, placehol
                     </Command.Item>
                   ))}
                 </Command.Group>
+                {q.trim() && suggestions.length > 0 && (
+                  <Command.Group heading={suggestionsLabel} forceMount>
+                    {suggestions.map((it) => (
+                      <Command.Item key={it.id} value={`suggest ${it.id} ${q}`} forceMount onSelect={() => run(it.onSelect)}>
+                        {it.icon && <span className="ic" aria-hidden>{it.icon}</span>}{it.label}
+                      </Command.Item>
+                    ))}
+                  </Command.Group>
+                )}
+                {q.trim() && (
+                  <Command.Item value={`search ${q}`} forceMount onSelect={() => run(() => onSearch(q.trim()))}>
+                    <Search className="ic" aria-hidden />{searchLabel(q.trim())}
+                  </Command.Item>
+                )}
               </Command.List>
             </Command>
           </Dialog.Content>

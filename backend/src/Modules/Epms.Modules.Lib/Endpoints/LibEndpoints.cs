@@ -1,4 +1,5 @@
 using Epms.Kernel.Api;
+using Epms.Kernel.Files;
 using Epms.Kernel.Security;
 using Epms.Modules.Lib.Application;
 using Epms.Modules.Lib.Contracts;
@@ -34,6 +35,10 @@ internal static class LibEndpoints
             ETags.Set(http, d.Document.Version);
             return Results.Ok(d);
         }).WithName("GetDocument");
+        lib.MapGet("/documents/{idOrCode}/content", async (string idOrCode, DocumentService s, CancellationToken ct) =>
+            Results.Ok(await s.ContentAsync(idOrCode, ct))).WithName("GetDocumentContent");
+        lib.MapGet("/documents/{idOrCode}/attachments/{fileId:guid}", async (string idOrCode, Guid fileId, IFileService files, DocumentService s, CancellationToken ct) =>
+            Results.Ok(await s.AttachmentAsync(idOrCode, fileId, files, ct))).WithName("GetDocumentAttachment");
         lib.MapPost("/documents", async (CreateDocumentRequest body, DocumentService s, CancellationToken ct) =>
         {
             var created = await s.CreateAsync(body, ct);

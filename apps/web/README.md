@@ -29,3 +29,27 @@ Keys are flat (`area.thing`). Add them to `packages/i18n/scripts/extras.mjs` as 
 ## Screen states
 
 Every data screen handles all six states with `<ScreenState kind=…>` from `@epms/ui`: `loading` (or a skeleton), `empty`, `error` (pass `traceId` from `ApiError`), `forbidden`, `offline` and `notFound`. Toasts use `toast()`. Destructive actions offer undo.
+
+## Document page slots (M03)
+
+The document page (`/documents/{code}`) is a frame. Later modules add tabs and side cards through the registry in
+`src/modules/lib/slots.ts`, without editing the page:
+
+```ts
+// e.g. src/modules/versions/routes.ts (M05), loaded with the module's pages
+import { perm } from '@epms/permissions';
+import { registerDocumentPanel } from '../lib/slots';
+import { VersionsTab } from './VersionsTab';
+
+registerDocumentPanel({
+  id: 'versions',            // registering the same id again replaces the panel
+  area: 'tab',               // 'tab' = extra tab after Content / Related / Attachments; 'side' = card in the side column
+  order: 30,                 // lower first; ties sort by id
+  labelKey: 'nav.versions',  // i18n key of the tab label or card title
+  permission: perm('doc.view_published'), // optional: hidden without it (the API still checks its own data)
+  flag: 'versions.history',  // optional: feature flag from /me that must be on
+  component: VersionsTab,    // receives { detail: DocumentDetail }
+});
+```
+
+M03 registers one side panel itself, `frameworks` ("Mapped to frameworks"), which M15 replaces with the control mapping.

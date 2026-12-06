@@ -1,0 +1,28 @@
+# M03 demo step 4: restricted read audit evidence (2026-12-06T06:50:13Z)
+
+Omar (u06, Compliance, not in Finance approvers): search 'Delegation of Authority' returns 0 hits and GET /api/v1/lib/documents/POL-FN-0009 returns:
+  search -> 200 total 0
+  detail -> 404 {"type":"https://epms.dev/problems/document_not_found","title":"This document doesn't exist or you don't have access to it.","status":404,"instance":"/api/v1/li
+Reem (u05, assigned reader): detail -> 200 POL-FN-0009
+audit/verify (u07 auditor) -> 200 {'ok': True, 'checked': 506, 'firstBrokenSeq': None}
+
+## kernel.audit_event: doc.read events in tenant nour (latest 10). Only restricted/confidential reads are audited; Omar's 404 attempts write none.
+ seq |              at               |     actor      |  action  | object_type  |  object_id  | classification 
+-----+-------------------------------+----------------+----------+--------------+-------------+----------------
+ 506 | 2026-12-06 06:50:19.745945+00 | Reem Al-Dosari | doc.read | lib.document | POL-FN-0009 | restricted
+ 364 | 2026-12-06 06:48:03.463598+00 | Reem Al-Dosari | doc.read | lib.document | POL-FN-0009 | restricted
+ 313 | 2026-12-05 18:38:35.354585+00 | Reem Al-Dosari | doc.read | lib.document | POL-FN-0009 | restricted
+(3 rows)
+
+## M03 actions in tenant nour (counts by action)
+         action          | count 
+-------------------------+-------
+ doc.read                |     3
+ kernel.import.committed |     7
+ lib.demo.seeded         |     4
+ lib.document.created    |     2
+ lib.document.deleted    |     2
+ lib.document.imported   |   141
+ lib.relation.added      |     1
+(7 rows)
+

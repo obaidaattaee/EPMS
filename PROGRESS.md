@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M03 · step B · backend done (lib module, search, importer, seed; 386 backend tests green). Next: frontend screens (Library, Search, Document frame, Documents, Bulk import, ⌘K).
+Current: M04 · step A · start (read prompts/M04-*.md, plan backend). M03 done: backend 389/389, web unit 104/104, E2E 68/68, k6 search p95 63.6 ms, QA report qa/M03/qa-report.md.
 Updated: 2026-12-06
 
 ## Environment
@@ -14,8 +14,8 @@ Updated: 2026-12-06
 | M00 Kernel & shell | done | M00-done | qa/M00/qa-report.md | L1–L4 env limits, O-1, O-2 (minor) |
 | M01 Identity & access | done | M01-done | qa/M01/qa-report.md | D1 (Publish/Approvals demo → M08/M09), D2 realm-wide password policy, D3 invite e-mail → M07 |
 | M02 Organization & configuration | done | M02-done | qa/M02/qa-report.md | O1 working-day table owner sign-off, O2 E2E shares the demo tenant (minor) |
-| M03 Library & search | in progress | | | |
-| M04 Authoring & templates | todo | | | |
+| M03 Library & search | done | M03-done | qa/M03/qa-report.md | O1 OCR/Office extraction deferred (disk), O2 k6 uses clause texts not attachment pages, O4 E2E shares the demo tenant (minor) |
+| M04 Authoring & templates | in progress | | | |
 | M05 Version control | todo | | | |
 | M06 Bilingual content | todo | | | |
 | M07 Notifications | todo | | | |
@@ -81,6 +81,9 @@ Updated: 2026-12-06
 - D-M03-4: Restricted documents can't be bulk-imported (`restricted_not_importable`) because they need an explicit assignment (BR-11).
 - D-M03-5: POL-IT-0012's published v3.1 clauses exclude the v4.0 AI clause (it's part of the in-review proposal); numbering is contiguous (3.1–3.5).
 - D-M03-6: Integration tests start a throwaway OpenSearch container, so search, facets and the visibility filter are tested against the real engine; the visibility truth table (90 cases) is replayed against the in-memory evaluator, SQL and OpenSearch.
+- D-M03-7: Seeded attachments are stored as real clean files (plain-text bodies under a `.txt` file name; the display name keeps the original, e.g. "Per diem rates 2026.pdf") so the Attachments tab can download them through a visibility-checked `GET /lib/documents/{code}/attachments/{fileId}`.
+- D-M03-8: Until M04 ships the editor, "New document" on the Documents screen opens a minimal create dialog (type, titles, category, department, classification) on `POST /lib/documents`. Bulk import lives at `/import` (the nav item); `/documents/import` redirects there.
+- D-M03-9: The document page is a frame with a slot registry (`registerDocumentPanel`, documented in apps/web/README.md). M03 renders Content (seed provider), Related and Attachments itself and registers the "Mapped to frameworks" side panel; Summary & FAQ and Versions arrive with M11/M05 as registered tabs.
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
 

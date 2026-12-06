@@ -1,0 +1,246 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: deploy/k6/lib.js
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 50 max VUs, 1m30s max duration (incl. graceful stop):
+              * library: 25 looping VUs for 1m0s (exec: library, gracefulStop: 30s)
+              * search: 25 looping VUs for 1m0s (exec: search, gracefulStop: 30s)
+
+
+library   [   2% ] 25 VUs  0m01.0s/1m0s
+search    [   2% ] 25 VUs  0m01.0s/1m0s
+
+library   [   3% ] 25 VUs  0m02.0s/1m0s
+search    [   3% ] 25 VUs  0m02.0s/1m0s
+
+library   [   5% ] 25 VUs  0m03.0s/1m0s
+search    [   5% ] 25 VUs  0m03.0s/1m0s
+
+library   [   7% ] 25 VUs  0m04.0s/1m0s
+search    [   7% ] 25 VUs  0m04.0s/1m0s
+
+library   [   8% ] 25 VUs  0m05.0s/1m0s
+search    [   8% ] 25 VUs  0m05.0s/1m0s
+
+library   [  10% ] 25 VUs  0m06.0s/1m0s
+search    [  10% ] 25 VUs  0m06.0s/1m0s
+
+library   [  12% ] 25 VUs  0m07.0s/1m0s
+search    [  12% ] 25 VUs  0m07.0s/1m0s
+
+library   [  13% ] 25 VUs  0m08.0s/1m0s
+search    [  13% ] 25 VUs  0m08.0s/1m0s
+
+library   [  15% ] 25 VUs  0m09.0s/1m0s
+search    [  15% ] 25 VUs  0m09.0s/1m0s
+
+library   [  17% ] 25 VUs  0m10.0s/1m0s
+search    [  17% ] 25 VUs  0m10.0s/1m0s
+
+library   [  18% ] 25 VUs  0m11.0s/1m0s
+search    [  18% ] 25 VUs  0m11.0s/1m0s
+
+library   [  20% ] 25 VUs  0m12.0s/1m0s
+search    [  20% ] 25 VUs  0m12.0s/1m0s
+
+library   [  22% ] 25 VUs  0m13.0s/1m0s
+search    [  22% ] 25 VUs  0m13.0s/1m0s
+
+library   [  23% ] 25 VUs  0m14.0s/1m0s
+search    [  23% ] 25 VUs  0m14.0s/1m0s
+
+library   [  25% ] 25 VUs  0m15.0s/1m0s
+search    [  25% ] 25 VUs  0m15.0s/1m0s
+
+library   [  27% ] 25 VUs  0m16.0s/1m0s
+search    [  27% ] 25 VUs  0m16.0s/1m0s
+
+library   [  28% ] 25 VUs  0m17.0s/1m0s
+search    [  28% ] 25 VUs  0m17.0s/1m0s
+
+library   [  30% ] 25 VUs  0m18.0s/1m0s
+search    [  30% ] 25 VUs  0m18.0s/1m0s
+
+library   [  32% ] 25 VUs  0m19.0s/1m0s
+search    [  32% ] 25 VUs  0m19.0s/1m0s
+
+library   [  33% ] 25 VUs  0m20.0s/1m0s
+search    [  33% ] 25 VUs  0m20.0s/1m0s
+
+library   [  35% ] 25 VUs  0m21.0s/1m0s
+search    [  35% ] 25 VUs  0m21.0s/1m0s
+
+library   [  37% ] 25 VUs  0m22.0s/1m0s
+search    [  37% ] 25 VUs  0m22.0s/1m0s
+
+library   [  38% ] 25 VUs  0m23.0s/1m0s
+search    [  38% ] 25 VUs  0m23.0s/1m0s
+
+library   [  40% ] 25 VUs  0m24.0s/1m0s
+search    [  40% ] 25 VUs  0m24.0s/1m0s
+
+library   [  42% ] 25 VUs  0m25.0s/1m0s
+search    [  42% ] 25 VUs  0m25.0s/1m0s
+
+library   [  43% ] 25 VUs  0m26.0s/1m0s
+search    [  43% ] 25 VUs  0m26.0s/1m0s
+
+library   [  45% ] 25 VUs  0m27.0s/1m0s
+search    [  45% ] 25 VUs  0m27.0s/1m0s
+
+library   [  47% ] 25 VUs  0m28.0s/1m0s
+search    [  47% ] 25 VUs  0m28.0s/1m0s
+
+library   [  48% ] 25 VUs  0m29.0s/1m0s
+search    [  48% ] 25 VUs  0m29.0s/1m0s
+
+library   [  50% ] 25 VUs  0m30.0s/1m0s
+search    [  50% ] 25 VUs  0m30.0s/1m0s
+
+library   [  52% ] 25 VUs  0m31.0s/1m0s
+search    [  52% ] 25 VUs  0m31.0s/1m0s
+
+library   [  53% ] 25 VUs  0m32.0s/1m0s
+search    [  53% ] 25 VUs  0m32.0s/1m0s
+
+library   [  55% ] 25 VUs  0m33.0s/1m0s
+search    [  55% ] 25 VUs  0m33.0s/1m0s
+
+library   [  57% ] 25 VUs  0m34.0s/1m0s
+search    [  57% ] 25 VUs  0m34.0s/1m0s
+
+library   [  58% ] 25 VUs  0m35.0s/1m0s
+search    [  58% ] 25 VUs  0m35.0s/1m0s
+
+library   [  60% ] 25 VUs  0m36.0s/1m0s
+search    [  60% ] 25 VUs  0m36.0s/1m0s
+
+library   [  62% ] 25 VUs  0m37.0s/1m0s
+search    [  62% ] 25 VUs  0m37.0s/1m0s
+
+library   [  63% ] 25 VUs  0m38.0s/1m0s
+search    [  63% ] 25 VUs  0m38.0s/1m0s
+
+library   [  65% ] 25 VUs  0m39.0s/1m0s
+search    [  65% ] 25 VUs  0m39.0s/1m0s
+
+library   [  67% ] 25 VUs  0m40.0s/1m0s
+search    [  67% ] 25 VUs  0m40.0s/1m0s
+
+library   [  68% ] 25 VUs  0m41.0s/1m0s
+search    [  68% ] 25 VUs  0m41.0s/1m0s
+
+library   [  70% ] 25 VUs  0m42.0s/1m0s
+search    [  70% ] 25 VUs  0m42.0s/1m0s
+
+library   [  72% ] 25 VUs  0m43.0s/1m0s
+search    [  72% ] 25 VUs  0m43.0s/1m0s
+
+library   [  73% ] 25 VUs  0m44.0s/1m0s
+search    [  73% ] 25 VUs  0m44.0s/1m0s
+
+library   [  75% ] 25 VUs  0m45.0s/1m0s
+search    [  75% ] 25 VUs  0m45.0s/1m0s
+
+library   [  77% ] 25 VUs  0m46.0s/1m0s
+search    [  77% ] 25 VUs  0m46.0s/1m0s
+
+library   [  78% ] 25 VUs  0m47.0s/1m0s
+search    [  78% ] 25 VUs  0m47.0s/1m0s
+
+library   [  80% ] 25 VUs  0m48.0s/1m0s
+search    [  80% ] 25 VUs  0m48.0s/1m0s
+
+library   [  82% ] 25 VUs  0m49.0s/1m0s
+search    [  82% ] 25 VUs  0m49.0s/1m0s
+
+library   [  83% ] 25 VUs  0m50.0s/1m0s
+search    [  83% ] 25 VUs  0m50.0s/1m0s
+
+library   [  85% ] 25 VUs  0m51.0s/1m0s
+search    [  85% ] 25 VUs  0m51.0s/1m0s
+
+library   [  87% ] 25 VUs  0m52.0s/1m0s
+search    [  87% ] 25 VUs  0m52.0s/1m0s
+
+library   [  88% ] 25 VUs  0m53.0s/1m0s
+search    [  88% ] 25 VUs  0m53.0s/1m0s
+
+library   [  90% ] 25 VUs  0m54.0s/1m0s
+search    [  90% ] 25 VUs  0m54.0s/1m0s
+
+library   [  92% ] 25 VUs  0m55.0s/1m0s
+search    [  92% ] 25 VUs  0m55.0s/1m0s
+
+library   [  93% ] 25 VUs  0m56.0s/1m0s
+search    [  93% ] 25 VUs  0m56.0s/1m0s
+
+library   [  95% ] 25 VUs  0m57.0s/1m0s
+search    [  95% ] 25 VUs  0m57.0s/1m0s
+
+library   [  97% ] 25 VUs  0m58.0s/1m0s
+search    [  97% ] 25 VUs  0m58.0s/1m0s
+
+library   [  98% ] 25 VUs  0m59.0s/1m0s
+search    [  98% ] 25 VUs  0m59.0s/1m0s
+
+library   [ 100% ] 25 VUs  1m00.0s/1m0s
+search    [ 100% ] 25 VUs  1m00.0s/1m0s
+
+library ↓ [ 100% ] 25 VUs  1m0s
+search  ✓ [ 100% ] 25 VUs  1m0s
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{scenario:library}
+    ✓ 'p(95)<500' p(95)=83.5ms
+
+    http_req_duration{scenario:search}
+    ✓ 'p(95)<2000' p(95)=63.61ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 4413    72.300971/s
+    checks_succeeded...: 100.00% 4413 out of 4413
+    checks_failed......: 0.00%   0 out of 4413
+
+    ✓ search 200
+    ✓ has hits
+    ✓ list 200
+
+    HTTP
+    http_req_duration..............: avg=30.56ms min=703.09µs med=23.38ms max=201.14ms p(90)=58.39ms p(95)=68ms   
+      { expected_response:true }...: avg=30.56ms min=703.09µs med=23.38ms max=201.14ms p(90)=58.39ms p(95)=68ms   
+      { scenario:library }.........: avg=33.42ms min=14.28ms  med=26.24ms max=201.14ms p(90)=50.56ms p(95)=83.5ms 
+      { scenario:search }..........: avg=27.72ms min=703.09µs med=14.75ms max=167.58ms p(90)=59.55ms p(95)=63.61ms
+    http_req_failed................: 0.00%  0 out of 2938
+    http_reqs......................: 2938   48.135113/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.03s   min=1s       med=1.02s   max=1.2s     p(90)=1.05s   p(95)=1.06s  
+    iterations.....................: 2938   48.135113/s
+    vus............................: 1      min=1         max=50
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 94 MB  1.5 MB/s
+    data_sent......................: 505 kB 8.3 kB/s
+
+
+
+
+library ✓ [ 100% ] 25 VUs  1m0s
+search  ✓ [ 100% ] 25 VUs  1m0s

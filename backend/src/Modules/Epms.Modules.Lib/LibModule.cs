@@ -62,7 +62,11 @@ public sealed class LibModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder app) => LibEndpoints.Map(app);
 
-    public Task SeedAsync(IServiceProvider services, TenantInfo tenant, CancellationToken ct) => LibSeeder.SeedAsync(services, tenant, ct);
+    public async Task SeedAsync(IServiceProvider services, TenantInfo tenant, CancellationToken ct)
+    {
+        await LibSeeder.SeedAsync(services, tenant, ct);
+        await LoadSeeder.SeedAsync(services, tenant, ct); // opt-in performance dataset (test-b only)
+    }
 }
 
 internal static class LibErrors
