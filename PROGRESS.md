@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M07 · Notifications — not started. Next: read prompts/M07-notifications.md and plan.
+Current: M08 · Workflow & approvals — not started. Next: read prompts/M08-*.md and plan.
 Updated: 2026-12-07
 
 ## Environment
@@ -18,7 +18,7 @@ Updated: 2026-12-07
 | M04 Authoring & templates | done | M04-done | qa/M04/qa-report.md | O1 mention bell → M07, O2 clause drag → Move up/down, O3 suggestions (D-2), O5 OCR (disk), O6 screen-reader smoke, O7 Linux visual baselines from first CI run, O9 collab single replica |
 | M05 Version control | done | M05-done | qa/M05/qa-report.md | O1 publish from the UI → M08/M09, O2 AI "What changed" → M22, O4 E2E shares the demo tenant (minor) |
 | M06 Bilingual content | done | M06-done | qa/M06/qa-report.md | O1 publish gate UI → M09, O2 AI translation → M22/M14, O3 add a language from the editor (metadata), O5 E2E shares the demo tenant (minor) |
-| M07 Notifications | todo | | | |
+| M07 Notifications | done | M07-done | qa/M07/qa-report.md | O1 SSE stream (polling 60 s), O2 Teams/Slack/Push → M20/M21, O3 live DNS verifier, O4 caller-formatted dates in Arabic e-mails |
 | M08 Workflow & approval | todo | | | |
 | M09 Publishing & distribution | todo | | | |
 | M10 Attestation & campaigns | todo | | | |
@@ -119,19 +119,20 @@ Updated: 2026-12-07
 - D-M06-7: BR-19 refusal lists the open clauses in the RFC 9457 `errors` object (`{"c3-5": ["untranslated"]}`), the same shape as validation errors, rather than the prompt's array.
 - D-M06-8: The reader's language is the requested pill, else the saved preference (`me.preferredLanguage`, which the UI language switch saves). Dev identities keep the tester's UI language, so the E2E sets Sara's preference explicitly. Languages are document metadata: a new document lists only its master, so the grid offers no start until `languages[]` includes Arabic.
 
-## Substitutes in use (need real credentials before go-live)
-- None yet.
+- D-M07-1: Modules raise notifications through the kernel `INotifier.RaiseAsync`, which only writes `Ntf.NotificationRaised` to the caller's outbox: rollback sends nothing, and the fan-out runs after commit. M04's mention call became the catalogue event `mention.created`.
+- D-M07-2: Kernel `IUnitOfWork.AfterCommit(Action)` defers side effects (job enqueues) to after the outermost commit and drops them on rollback, so the send job never races the fan-out transaction.
+- D-M07-3: Audiences above 500 are split into `FanOutChunkJob`s (500 each, own transaction, same dedup key). Title visibility (NTF-04) is checked once per chunk through batch `IDocumentVisibility.WhoCanSeeAsync`, `IPrincipalResolver.ResolveManyAsync` and `IOrgDirectory.GroupIdsOfUsersAsync` (each dynamic group rule is evaluated once, not once per user).
+- D-M07-4: The in-app row always exists (inbox history); the in-app preference only sets its `in_app` flag (bell and inbox show flagged rows). Frequency applies to e-mail only; in-app is always immediate.
+- D-M07-5: The digest is an hourly per-tenant job that sends batches due at 08:00 tenant time on working days. Each batch is claimed atomically; a partial unique index keeps one open batch per user and day.
+- D-M07-6: Sender-domain verification goes through `IDomainVerifier`; the shipped adapter trusts the configured domain list (substitute). Records shown: SPF TXT and DKIM CNAME.
+- D-M07-7: Provider webhooks are normalised to `{type, messageId, reason}` with `X-Epms-Signature: sha256=<hmac>` per provider secret, served tenantless under `/hooks/ntf/{provider}`; the tenant comes from the message id (`<delivery>.<tenant>@epms`).
+- D-M07-8: E-mails show the tenant initial on a brand-coloured tile when no logo is set, and never carry document content (titles and links only; sentinel test over every event).
+- D-M07-9: Sara's seed language is Arabic (mockup), while the demo script wants her in English: the E2E and the demo capture set her preference to English and restore Arabic afterwards.
+- D-M07-10: Templates, the delivery log and the Integrations e-mail card use existing permissions (`config.documents`; the log also `config.org`; sender domain `config.org`), not new ones.
 
-## M07 plan (working notes; delete when M07 is done)
-- Module `Epms.Modules.Notifications` (schema `ntf`, README path fixed by the prompt). References Iam, Adm, Lib contracts. Kernel `INotifier` stays; `NotificationRequest` gains optional `ObjectType`, `ObjectId`, `DedupKey` (positional, defaulted). M04's `aut.mention` call becomes catalogue key `mention.created`.
-- A1 contracts: `NotificationEventCatalog` (code registry: key, category, default channels, mandatory, placeholders, sensitivity), `IDeepLinkBuilder`, `INotificationChannel` (+ contract test kit), `INotificationTitleSource` per object type (document → Lib `IDocumentVisibility` + title), events `Ntf.Delivered|Bounced|Failed`. Iam: `IUserDirectory` needs preferred language → add `GetRecipientsAsync` (or extend `UserSummary`).
-- A2 migration `0001_ntf.sql`: event_type (platform, no RLS, upserted from the catalogue at startup), template (versions), preference, notification (unique tenant,user,dedup), delivery, digest_batch, sender_domain. RLS on tenant tables.
-- A3 pure domain + unit tests: language resolution, mandatory rule, placeholder validation/escaping, title redaction, digest time (08:00 tenant time, next working day), deep links.
-- A4 services: `NtfNotifier` publishes `Ntf.NotificationRaised` (internal) in the caller's transaction (own UoW if none); fan-out handler (idempotent by dedup key) → in-app rows + deliveries per preference; email send job with retries; digest job (hourly per tenant, sends at 08:00 working days); MailKit SMTP adapter (Mailpit `localhost:1025`, already in Compose and running) + one API provider adapter (Postmark-style HTTP) chosen by config; SMS channel interface disabled; webhook `POST /hooks/ntf/{provider}` HMAC; sender domain with SPF/DKIM verification adapter.
-- A5 endpoints §6 + Development-only `POST /api/v1/ntf/dev/raise`. Errors: mandatory_category, channel_disabled, unknown_placeholder, both_languages_required.
-- A6 seed: Sara's inbox = mock.js notifications (6 items, 3 unread), Sara's preferences, default EN/AR templates (email + in-app) for every catalogue key (§11), some deliveries incl. a bounce for the log.
-- B screens: header bell dropdown (shell/Header.tsx, poll 60 s), `/notifications` (Inbox | Preferences), `/setup/templates` (+ Delivery log tab), `/org/integrations` Email card (sender domain).
-- C: E2E `ntf.spec.ts`, sentinel no-content test over every event × channel, INotificationChannel kit, fan-out load check, `qa/M07/capture.mjs`, QA report, README catalogue, tag `M07-done`.
+## Substitutes in use (need real credentials before go-live)
+- E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
+- Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).
 
 ## Known risks
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.

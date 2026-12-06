@@ -214,7 +214,7 @@ function TemplateEditor({ eventKey }: { eventKey: string }) {
                 <IconButton label={t('ntf.tpl.paragraph')} onMouseDown={(e) => e.preventDefault()} onClick={() => format('paragraph')}><Pilcrow className="flip-rtl" /></IconButton>
               </div>
               <Textarea ref={bodyRef} id={id} aria-describedby={describedBy} dir={dir} lang={lang} rows={6} value={draft[bodyKey]}
-                className="!border-0 !rounded-none !ring-0 font-mono !text-[12.5px]" onFocus={() => { lastFocus.current = 'body'; }}
+                className="!border-0 !rounded-none !ring-0 !text-[13px]" onFocus={() => { lastFocus.current = 'body'; }}
                 onChange={(e) => set(bodyKey, e.target.value)} data-testid="tpl-body" />
             </div>
           )}
@@ -228,8 +228,8 @@ function TemplateEditor({ eventKey }: { eventKey: string }) {
           <div className="rounded-2xl border border-[var(--border)] overflow-hidden bg-[#F4F6F8]" data-testid="tpl-preview">
             {preview.data ? (
               <>
-                <div className="px-3 py-2 text-[12px] border-b border-[var(--border)] bg-[var(--surface)] truncate" dir={preview.data.dir} lang={preview.data.lang}>
-                  <span className="muted">{t('ntf.tpl.subject')}{': '}</span><span className="font-semibold" data-testid="tpl-preview-subject">{preview.data.subject}</span>
+                <div className="px-3 py-2 text-[12px] border-b border-[var(--border)] bg-[var(--surface)] truncate">
+                  <span className="muted">{t('ntf.tpl.subject')}{': '}</span><bdi className="font-semibold" dir={preview.data.dir} lang={preview.data.lang} data-testid="tpl-preview-subject">{preview.data.subject}</bdi>
                 </div>
                 <iframe title={t('ntf.tpl.preview')} srcDoc={preview.data.html} sandbox="" className="w-full h-[360px] bg-white block" />
               </>

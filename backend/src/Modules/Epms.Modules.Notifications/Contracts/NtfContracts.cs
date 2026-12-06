@@ -120,6 +120,15 @@ public interface INotificationObjectSource
     string ObjectType { get; }
     Task<NotificationObjectInfo?> GetAsync(string id, CancellationToken ct);
     Task<bool> CanSeeTitleAsync(Guid userId, string id, CancellationToken ct);
+
+    /// <summary>Batch form of <see cref="CanSeeTitleAsync"/> for fan-out and sending; sources with a cheaper set query override it.</summary>
+    async Task<IReadOnlySet<Guid>> WhoCanSeeTitleAsync(IReadOnlyCollection<Guid> userIds, string id, CancellationToken ct)
+    {
+        var visible = new HashSet<Guid>();
+        foreach (var u in userIds.Distinct()) if (await CanSeeTitleAsync(u, id, ct)) visible.Add(u);
+        return visible;
+    }
+
     string Path(string id, string? action);
 }
 

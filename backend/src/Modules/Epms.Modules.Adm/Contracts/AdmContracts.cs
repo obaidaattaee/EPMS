@@ -41,6 +41,14 @@ public interface IOrgDirectory
     /// <summary>Members of a group; dynamic groups are resolved against the user directory now.</summary>
     Task<IReadOnlyList<Guid>> GroupMembersAsync(Guid groupId, CancellationToken ct);
     Task<IReadOnlyList<GroupInfo>> GroupsOfUserAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Active group ids of many users at once: each dynamic rule is evaluated once, not once per user.</summary>
+    async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GroupIdsOfUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, IReadOnlyList<Guid>>();
+        foreach (var id in userIds.Distinct()) result[id] = (await GroupsOfUserAsync(id, ct)).Select(g => g.Id).ToList();
+        return result;
+    }
 }
 
 public sealed record OrgUnitUpsert(string Code, string NameEn, string NameAr, string? ParentCode, Guid? HeadUserId, string Source);

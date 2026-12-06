@@ -70,9 +70,27 @@ internal sealed class RenderContext(NtfDbContext db, ITenantContext tenant, IBra
 internal sealed class NotificationFanOut(NtfDbContext db, IUnitOfWork uow, IUserDirectory users, RenderContext render, IJobScheduler jobs, ITenantContext tenant,
     IClock clock, ICalendar calendar) : IIntegrationEventHandler<NotificationRaised>
 {
-    private const int Chunk = 500;
+    internal const int Chunk = 500;
 
     public async Task HandleAsync(NotificationRaised evt, CancellationToken ct)
+    {
+        if (NotificationEventCatalog.Find(evt.EventKey) is null) return;
+        if (evt.RecipientUserIds.Count <= Chunk) { await ProcessAsync(evt, ct); return; }
+        // Large audiences (a published policy to the whole company): one job per chunk, each in its own transaction, so memory stays bounded,
+        // progress is committed as it goes and the workers share the load. The dedup key is fixed here so every chunk uses the same one.
+        var tenantId = tenant.TenantId;
+        var dedup = evt.DedupKey ?? $"evt:{evt.EventId:N}";
+        var index = 0;
+        foreach (var ids in evt.RecipientUserIds.Chunk(Chunk))
+        {
+            var part = evt with { RecipientUserIds = ids, DedupKey = dedup };
+            var key = $"ntf.fanout:{evt.EventId:N}:{index++}";
+            uow.AfterCommit(() => jobs.EnqueueForTenant<FanOutChunkJob>(tenantId, key, new FanOutChunkJob.Args(part)));
+        }
+    }
+
+    /// <summary>Fans out to the recipients of <paramref name="evt"/> (in chunks of <see cref="Chunk"/>) in the current unit of work.</summary>
+    internal async Task ProcessAsync(NotificationRaised evt, CancellationToken ct)
     {
         var def = NotificationEventCatalog.Find(evt.EventKey);
         if (def is null) return;
@@ -91,6 +109,8 @@ internal sealed class NotificationFanOut(NtfDbContext db, IUnitOfWork uow, IUser
             if (todo.Count == 0) continue;
             var recipients = (await users.GetManyAsync(todo, ct)).Where(u => u.Status == "active").ToList();
             var prefs = (await db.Preferences.AsNoTracking().Where(p => todo.Contains(p.UserId)).ToListAsync(ct)).ToLookup(p => p.UserId);
+            var visible = source is null || evt.ObjectId is null ? new HashSet<Guid>()
+                : await source.WhoCanSeeTitleAsync(recipients.Select(u => u.Id).ToList(), evt.ObjectId, ct);
             var immediate = new List<Guid>();
 
             await uow.ExecuteAsync(async c =>
@@ -99,7 +119,7 @@ internal sealed class NotificationFanOut(NtfDbContext db, IUnitOfWork uow, IUser
                 foreach (var u in recipients)
                 {
                     var lang = RecipientLanguage.Resolve(u.PreferredLanguage, render.DefaultLanguage);
-                    var canSee = source is not null && evt.ObjectId is not null && await source.CanSeeTitleAsync(u.Id, evt.ObjectId, c);
+                    var canSee = visible.Contains(u.Id);
                     var recipient = new NotificationRecipient(u.Id, u.NameEn, u.Email, lang);
                     string Title(string l) => Placeholders.RenderText(l == "ar" ? inapp.SubjectAr : inapp.SubjectEn,
                         MessageRenderer.Values(def, recipient with { Name = l == "ar" ? u.NameAr ?? u.NameEn : u.NameEn }, l, look, link, info, canSee, evt.Placeholders)).Trim();
@@ -175,6 +195,13 @@ internal sealed class SendDeliveriesJob(NtfDbContext db, IUnitOfWork uow, IOutbo
         var notifications = await db.Notifications.AsNoTracking().Where(n => deliveries.Select(d => d.NotificationId).Contains(n.Id)).ToDictionaryAsync(n => n.Id, ct);
         var people = (await users.GetManyAsync(deliveries.Select(d => d.UserId).Distinct().ToList(), ct)).ToDictionary(u => u.Id);
         var look = await render.LookAsync(ct);
+        // NTF-04 is checked again at send time, once per object for the whole batch.
+        var visibleByObject = new Dictionary<(string, string), IReadOnlySet<Guid>>();
+        foreach (var g in deliveries.Where(d => notifications.ContainsKey(d.NotificationId)).GroupBy(d => notifications[d.NotificationId]).GroupBy(g => (g.Key.ObjectType, g.Key.ObjectId)))
+        {
+            if (g.Key.ObjectType is not { } type || g.Key.ObjectId is not { } id || render.Source(type) is not { } src) continue;
+            visibleByObject[(type, id)] = await src.WhoCanSeeTitleAsync(g.SelectMany(x => x).Select(d => d.UserId).Distinct().ToList(), id, ct);
+        }
         var retry = new List<Guid>();
         var failed = new List<NotificationFailed>();
 
@@ -184,7 +211,8 @@ internal sealed class SendDeliveriesJob(NtfDbContext db, IUnitOfWork uow, IOutbo
             var def = NotificationEventCatalog.Find(d.EventKey);
             if (def is null) continue;
             var recipient = new NotificationRecipient(u.Id, d.Language == "ar" ? u.NameAr ?? u.NameEn : u.NameEn, u.Email, d.Language);
-            var message = await RenderAsync(def, n, recipient, look, ct);
+            var canSee = n.ObjectType is not null && n.ObjectId is not null && visibleByObject.TryGetValue((n.ObjectType, n.ObjectId), out var vis) && vis.Contains(d.UserId);
+            var message = await RenderAsync(def, n, recipient, look, canSee, ct);
             var result = await channel.SendAsync(d.Id, message, recipient, ct);
             d.Attempts++;
             d.UpdatedAt = clock.UtcNow;
@@ -217,19 +245,38 @@ internal sealed class SendDeliveriesJob(NtfDbContext db, IUnitOfWork uow, IOutbo
     }
 
     /// <summary>Re-renders from the stored notification: the object's title is checked again at send time (NTF-04).</summary>
-    internal async Task<RenderedMessage> RenderAsync(NotificationEventDefinition def, Notification n, NotificationRecipient recipient, TenantLook look, CancellationToken ct)
+    internal async Task<RenderedMessage> RenderAsync(NotificationEventDefinition def, Notification n, NotificationRecipient recipient, TenantLook look, bool canSee,
+        CancellationToken ct)
     {
         var source = render.Source(n.ObjectType);
-        var info = source is null || n.ObjectId is null ? null : await source.GetAsync(n.ObjectId, ct);
-        var canSee = source is not null && n.ObjectId is not null && await source.CanSeeTitleAsync(recipient.UserId, n.ObjectId, ct);
+        var info = source is null || n.ObjectId is null ? null : await ObjectInfoAsync(source, n.ObjectId, ct);
         var template = await render.TemplateAsync(def.Key, NotificationChannels.Email, ct);
         var values = MessageRenderer.Values(def, recipient, recipient.Language, look, n.DeepLink, info, canSee, Extra(n));
         return MessageRenderer.Render(def, template, recipient.Language, values, look);
     }
 
+    private readonly Dictionary<(string, string), NotificationObjectInfo?> _info = [];
+    private async Task<NotificationObjectInfo?> ObjectInfoAsync(INotificationObjectSource source, string id, CancellationToken ct)
+    {
+        if (!_info.TryGetValue((source.ObjectType, id), out var info)) _info[(source.ObjectType, id)] = info = await source.GetAsync(id, ct);
+        return info;
+    }
+
     /// <summary>The caller's own placeholders (dates, versions, names), stored with the item; never document content.</summary>
     internal static IReadOnlyDictionary<string, string> Extra(Notification n) =>
         System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(n.Data) ?? [];
+}
+
+/// <summary>One chunk of a large fan-out (see <see cref="NotificationFanOut.HandleAsync"/>), in its own unit of work. Re-runs are safe (dedup key).</summary>
+internal sealed class FanOutChunkJob(NotificationFanOut fanOut, IUnitOfWork uow) : ITenantJob
+{
+    public sealed record Args(NotificationRaised Event);
+
+    public async Task RunAsync(TenantJobContext context, CancellationToken ct)
+    {
+        if (context.ArgsAs<Args>()?.Event is not { } evt) return;
+        await uow.ExecuteAsync(c => fanOut.ProcessAsync(evt, c), ct);
+    }
 }
 
 /// <summary>

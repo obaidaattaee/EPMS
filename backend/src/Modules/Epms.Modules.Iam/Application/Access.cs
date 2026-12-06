@@ -64,6 +64,30 @@ internal sealed class IamPrincipalResolver(IamDbContext db, IamCache cache) : IP
         await cache.SetAsync(epoch, subject, p, ct);
         return p.ToResolved();
     }
+
+    /// <summary>Batch form for fan-out: users and role links by chunk, every role's grants loaded once.</summary>
+    public async Task<IReadOnlyDictionary<Guid, ResolvedPrincipal>> ResolveManyAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var roles = (await db.Roles.AsNoTracking().Include(r => r.Permissions).ToListAsync(ct))
+            .ToDictionary(r => r.Id, r => (Role: r, Grants: (IReadOnlyDictionary<string, string>)r.Permissions.ToDictionary(x => x.PermissionKey, x => x.Scope)));
+        var result = new Dictionary<Guid, ResolvedPrincipal>();
+        foreach (var chunk in userIds.Distinct().Chunk(1000))
+        {
+            var users = await db.Users.AsNoTracking().Where(u => chunk.Contains(u.Id)).ToListAsync(ct);
+            var links = (await db.UserRoles.AsNoTracking().Where(ur => chunk.Contains(ur.UserId)).Select(ur => new { ur.UserId, ur.RoleId }).ToListAsync(ct))
+                .ToLookup(l => l.UserId, l => l.RoleId);
+            foreach (var user in users)
+            {
+                var held = links[user.Id].Where(roles.ContainsKey).Select(id => roles[id]).OrderBy(r => r.Role.SortOrder).ToList();
+                var union = PermissionMath.Union(held.Select(r => r.Grants));
+                result[user.Id] = new ResolvedPrincipal(user.Id.ToString(), user.NameEn, user.NameAr ?? user.NameEn, user.Status, user.IsExternal,
+                    union.ToDictionary(kv => kv.Key, kv => (IReadOnlySet<string>)kv.Value.ToHashSet()),
+                    held.Select(r => r.Role.Id.ToString()).ToList(), held.Select(r => r.Role.TemplateKey ?? r.Role.Key).ToList(),
+                    user.PreferredLanguage, user.CalendarPref, user.AuthSource);
+            }
+        }
+        return result;
+    }
 }
 
 public sealed record EffectivePermission(string Key, IReadOnlyList<string> Scopes, IReadOnlyList<EffectiveSource> Sources);

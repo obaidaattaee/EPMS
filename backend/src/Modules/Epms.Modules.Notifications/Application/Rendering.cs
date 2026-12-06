@@ -76,6 +76,12 @@ internal sealed class DocumentObjectSource(IDocumentCatalogue catalogue, IDocume
         return d is not null && await visibility.CanSeeAsync(userId, d.Id, ct);
     }
 
+    public async Task<IReadOnlySet<Guid>> WhoCanSeeTitleAsync(IReadOnlyCollection<Guid> userIds, string id, CancellationToken ct)
+    {
+        var d = await Find(id, ct);
+        return d is null ? new HashSet<Guid>() : await visibility.WhoCanSeeAsync(d.Id, userIds, ct);
+    }
+
     public string Path(string id, string? action)
     {
         var code = Uri.EscapeDataString(id);

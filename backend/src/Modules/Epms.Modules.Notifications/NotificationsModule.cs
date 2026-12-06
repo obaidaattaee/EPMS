@@ -43,6 +43,7 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<RenderContext>();
         services.AddScoped<NotificationFanOut>();
         services.AddScoped<SendDeliveriesJob>();
+        services.AddScoped<FanOutChunkJob>();
         services.AddScoped<DigestJob>();
         services.AddScoped<InboxService>();
         services.AddScoped<PreferenceService>();

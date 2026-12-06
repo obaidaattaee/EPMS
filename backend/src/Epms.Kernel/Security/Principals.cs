@@ -36,6 +36,15 @@ public sealed record ResolvedPrincipal(
 public interface IPrincipalResolver
 {
     Task<ResolvedPrincipal?> ResolveAsync(PrincipalRef subject, CancellationToken ct);
+
+    /// <summary>Resolves many users by id at once (notification fan-out, audience checks). Unknown ids are left out.</summary>
+    async Task<IReadOnlyDictionary<Guid, ResolvedPrincipal>> ResolveManyAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, ResolvedPrincipal>();
+        foreach (var id in userIds.Distinct())
+            if (await ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, id.ToString()), ct) is { } p) result[id] = p;
+        return result;
+    }
 }
 
 /// <summary>Kernel default (no identity module): dev handles get the permissions of their seed templates.</summary>

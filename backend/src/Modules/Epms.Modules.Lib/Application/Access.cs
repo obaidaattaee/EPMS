@@ -35,6 +35,16 @@ internal sealed class ViewerService(ICurrentUser me, IPrincipalResolver principa
         return new Viewer(userId, p.IsExternal, Scopes(p.Permissions, LibPermissions.ViewPublished), Scopes(p.Permissions, LibPermissions.ViewDrafts), groups);
     }
 
+    /// <summary>Viewers of many users at once (active users only): one principal batch and one group batch.</summary>
+    public async Task<IReadOnlyList<Viewer>> ForUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var principalsById = await principals.ResolveManyAsync(userIds, ct);
+        var active = principalsById.Where(kv => kv.Value.Status == "active").ToList();
+        var groups = await org.GroupIdsOfUsersAsync(active.Select(kv => kv.Key).ToList(), ct);
+        return active.Select(kv => new Viewer(kv.Key, kv.Value.IsExternal, Scopes(kv.Value.Permissions, LibPermissions.ViewPublished),
+            Scopes(kv.Value.Permissions, LibPermissions.ViewDrafts), groups.TryGetValue(kv.Key, out var g) ? g.ToList() : [])).ToList();
+    }
+
     private static IReadOnlySet<string> Scopes(IReadOnlyDictionary<string, IReadOnlySet<string>> perms, string key) =>
         perms.TryGetValue(key, out var s) ? s : None;
 }
@@ -61,6 +71,14 @@ internal sealed class DocumentVisibility(LibDbContext db, ViewerService viewers,
         if (d is null) return false;
         var viewer = await viewers.ForUserAsync(userId, ct);
         return viewer is not null && RuleCompiler.Evaluate(VisibilityRule.For(viewer), Facts.Of(d));
+    }
+
+    public async Task<IReadOnlySet<Guid>> WhoCanSeeAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var d = await db.Documents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == documentId, ct);
+        if (d is null || userIds.Count == 0) return new HashSet<Guid>();
+        var facts = Facts.Of(d);
+        return (await viewers.ForUsersAsync(userIds, ct)).Where(v => RuleCompiler.Evaluate(VisibilityRule.For(v), facts)).Select(v => v.UserId).ToHashSet();
     }
 
     public async Task SetRestrictedAssignmentAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, IReadOnlyCollection<Guid> groupIds, CancellationToken ct)

@@ -1,0 +1,7 @@
+tenant nour = 01a24c98-a9f2-7089-8a90-3ab998e36078; creating 25000 synthetic users
+API working set before: 168 MB
+raise: HTTP 202 
+t=1s in-app=0 deliveries=0 mem=195MB
+t=12s in-app=25000 deliveries=25000 mem=481MB
+RESULT pass: 25000 in-app rows, 25000 deliveries in 13s; memory before 168 MB, peak 481 MB, after 355 MB
+cleaning up

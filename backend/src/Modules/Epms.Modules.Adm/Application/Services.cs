@@ -111,6 +111,22 @@ public sealed class OrgDirectory(AdmDbContext db, IUserDirectory users) : IOrgDi
         return result;
     }
 
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GroupIdsOfUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var ids = userIds.Distinct().ToList();
+        var map = ids.ToDictionary(id => id, _ => new List<Guid>());
+        var groups = await db.Groups.AsNoTracking().Where(g => g.Active).ToListAsync(ct);
+        foreach (var chunk in ids.Chunk(1000))
+            foreach (var m in await db.GroupMembers.AsNoTracking().Where(m => chunk.Contains(m.UserId)).Select(m => new { m.UserId, m.GroupId }).ToListAsync(ct))
+                if (groups.Any(g => g.Id == m.GroupId && g.Kind == GroupKinds.Static)) map[m.UserId].Add(m.GroupId);
+        foreach (var g in groups.Where(g => g.Kind != GroupKinds.Static))
+        {
+            var members = (await users.MatchAsync(OrgHandlers.ToFilter(OrgHandlers.ReadRule(g.Rule)), ct)).ToHashSet();
+            foreach (var id in ids) if (members.Contains(id)) map[id].Add(g.Id);
+        }
+        return map.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<Guid>)kv.Value);
+    }
+
     public async Task<IReadOnlyList<OrgUnitRef>> ListActiveAsync(CancellationToken ct) =>
         (await AllAsync(ct)).Where(u => u.Active).Select(u => new OrgUnitRef(u.Id, u.Code, u.NameEn, u.NameAr)).ToList();
 }

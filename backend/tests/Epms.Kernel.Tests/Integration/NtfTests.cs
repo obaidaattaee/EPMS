@@ -333,6 +333,66 @@ public sealed class NtfTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Large_audience_fans_out_in_chunk_jobs_once_per_recipient_even_when_redelivered()
+    {
+        var n = NotificationFanOut.Chunk * 2 + 200;
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var key = Key();
+        try
+        {
+            Assert.Equal(n, await f.ScalarAsync($"""
+                WITH ins AS (INSERT INTO iam."user" (id, tenant_id, email, name_en, status, created_at, updated_at)
+                  SELECT gen_random_uuid(), '{f.TestB.Id}', 'bulk' || g || '.{tag}@load.test', 'Bulk ' || g, 'active', now(), now()
+                  FROM generate_series(1, {n}) g RETURNING 1) SELECT count(*) FROM ins
+                """));
+            var ids = new List<Guid>();
+            await using (var conn = new Npgsql.NpgsqlConnection(f.SuperConnectionString))
+            {
+                await conn.OpenAsync();
+                await using var cmd = new Npgsql.NpgsqlCommand($"SELECT id FROM iam.\"user\" WHERE email LIKE '%.{tag}@load.test'", conn);
+                await using var r = await cmd.ExecuteReaderAsync();
+                while (await r.ReadAsync()) ids.Add(r.GetGuid(0));
+            }
+            Assert.Equal(n, ids.Count);
+            var request = new NotificationRequest("document.published", ids, new NotificationObject("document", "NO-SUCH-DOC"),
+                new Dictionary<string, string> { ["version"] = "2.0" }, key);
+            await RaiseAsync(f.TestB, request);
+            await RaiseAsync(f.TestB, request); // a redelivered event: the dedup key keeps one item per person
+            await FlushAsync();
+            Assert.Equal(n, await Count($"SELECT count(*) FROM ntf.notification WHERE dedup_key = '{key}'"));
+            Assert.Equal(n, await Count($"SELECT count(DISTINCT user_id) FROM ntf.notification WHERE dedup_key = '{key}'"));
+            Assert.Equal(n, await Count($"SELECT count(*) FROM ntf.delivery d JOIN ntf.notification x ON x.id = d.notification_id WHERE x.dedup_key = '{key}' AND d.status = 'sent'"));
+        }
+        finally
+        {
+            await f.ScalarAsync($"""
+                WITH u AS (SELECT id FROM iam."user" WHERE email LIKE '%.{tag}@load.test'),
+                     d AS (DELETE FROM ntf.delivery WHERE user_id IN (SELECT id FROM u) RETURNING 1),
+                     x AS (DELETE FROM ntf.notification WHERE user_id IN (SELECT id FROM u) RETURNING 1)
+                SELECT (SELECT count(*) FROM d) + (SELECT count(*) FROM x)
+                """);
+            await f.ScalarAsync($"""WITH del AS (DELETE FROM iam."user" WHERE email LIKE '%.{tag}@load.test' RETURNING 1) SELECT count(*) FROM del""");
+        }
+    }
+
+    [Fact]
+    public async Task Batched_title_visibility_matches_the_one_by_one_check()
+    {
+        await using var scope = await f.TenantScope(f.Nour);
+        var sp = scope.ServiceProvider;
+        var users = await sp.GetRequiredService<IUserDirectory>().MatchAsync(new UserFilter(), default);
+        var source = sp.GetServices<INotificationObjectSource>().Single(s => s.ObjectType == "document");
+        foreach (var code in new[] { "POL-IT-0012", "PRC-IS-0007", "STD-IT-0011", "POL-HR-0008" })
+        {
+            var batch = await source.WhoCanSeeTitleAsync(users, code, default);
+            var single = new HashSet<Guid>();
+            foreach (var u in users) if (await source.CanSeeTitleAsync(u, code, default)) single.Add(u);
+            Assert.True(single.SetEquals(batch), $"{code}: batch {batch.Count} vs single {single.Count}");
+            Assert.NotEmpty(single);
+        }
+    }
+
+    [Fact]
     public async Task Unknown_recipients_and_inactive_users_are_skipped()
     {
         var key = Key();

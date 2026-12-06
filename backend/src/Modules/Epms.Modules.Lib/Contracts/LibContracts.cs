@@ -147,6 +147,8 @@ public interface IDocumentLifecycle
 public interface IDocumentVisibility
 {
     Task<bool> CanSeeAsync(Guid userId, Guid documentId, CancellationToken ct);
+    /// <summary>Which of these users may see the document (same rule as <see cref="CanSeeAsync"/>, batched for notification fan-out).</summary>
+    Task<IReadOnlySet<Guid>> WhoCanSeeAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
     /// <summary>The visibility rule of a user (the current user when null).</summary>
     Task<DocRule> BuildFilterAsync(Guid? userId, CancellationToken ct);
     Task SetRestrictedAssignmentAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, IReadOnlyCollection<Guid> groupIds, CancellationToken ct);
