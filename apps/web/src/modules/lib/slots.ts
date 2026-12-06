@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { Rule } from '@epms/permissions';
 import type { DocumentDetail } from './types';
 
@@ -41,3 +41,28 @@ export function subscribePanels(l: () => void) {
   listeners.add(l);
   return () => { listeners.delete(l); };
 }
+
+/** What the reader-language provider (M06) tells the document page: the language to show, which pills are live and the notice to show. */
+export interface ReaderLanguageState {
+  lang: 'en' | 'ar';
+  available: readonly string[];
+  masterLanguage: 'en' | 'ar';
+  /** Clauses whose translation lags the master (banner B mode): they get an "Updated in {master} — view" link. */
+  outdatedKeys: ReadonlySet<string>;
+  notice: ReactNode;
+}
+export type ReaderLanguageHook = (detail: DocumentDetail, requested: 'en' | 'ar' | null) => ReaderLanguageState | null;
+
+const noReaderLanguage: ReaderLanguageHook = () => null;
+let readerLanguageHook: ReaderLanguageHook = noReaderLanguage;
+
+/** Registers the reader-language provider (one per app, at module load, before the first render: it is called as a hook). */
+export function registerReaderLanguage(hook: ReaderLanguageHook) { readerLanguageHook = hook; }
+
+/** The registered provider (a no-op returning null when no module provides one). */
+export const useReaderLanguageSlot: ReaderLanguageHook = (detail, requested) => readerLanguageHook(detail, requested);
+
+let outdatedLink: ComponentType<{ masterText: string; master: 'en' | 'ar' }> | null = null;
+/** The per-clause "Updated in {master} — view" component of the reader-language provider. */
+export function registerOutdatedClauseLink(c: ComponentType<{ masterText: string; master: 'en' | 'ar' }>) { outdatedLink = c; }
+export const outdatedClauseLink = () => outdatedLink;

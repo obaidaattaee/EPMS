@@ -15,6 +15,8 @@ import { DocumentPage, libPages, LibSearchPage } from './modules/lib/routes';
 import type { SearchParams } from './modules/lib/types';
 import { autPages, EditorPage, NewDocumentPage } from './modules/authoring/routes';
 import { VersionsPage } from './modules/versions/routes';
+import { TranslatePage } from './modules/loc/routes';
+import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
 const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages };
@@ -83,6 +85,12 @@ const versionsRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/documents/$code/versions',
   component: () => <Guard rule={anyOf(perm('doc.view_published'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><VersionsPage /></Suspense></Guard>,
 });
+// Translation editor (M06 §7.1). The API answers 404 for an invisible version and 403 for readers who neither edit nor review it.
+const translateRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/$code/translate',
+  validateSearch: (s: Record<string, unknown>): TranslateSearch => (s.lang === 'en' || s.lang === 'ar' ? { lang: s.lang } : {}),
+  component: () => <Guard rule={anyOf(perm('doc.edit'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><TranslatePage /></Suspense></Guard>,
+});
 // The spec's path for bulk import; the sidebar item lives at /import.
 const documentImportRoute = createRoute({ getParentRoute: () => rootRoute, path: '/documents/import', component: () => <Navigate to="/$page" params={{ page: 'import' }} replace /> });
 const loginRoute = createRoute({
@@ -126,7 +134,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

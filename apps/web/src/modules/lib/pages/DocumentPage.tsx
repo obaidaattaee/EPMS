@@ -12,7 +12,7 @@ import { useSession } from '../../../lib/session';
 import { useApiErrorToast } from '../../iam/lib';
 import { useFmt, Stat } from '../../adm/components';
 import { CategoryTile, ClassificationChip, DocLink, FavouriteButton, useLabels } from '../lib';
-import { allDocumentPanels, subscribePanels, type DocumentPanel } from '../slots';
+import { allDocumentPanels, outdatedClauseLink, subscribePanels, useReaderLanguageSlot, type DocumentPanel, type ReaderLanguageState } from '../slots';
 import { ClauseRenderer } from '../../../lib/ClauseRenderer';
 import type { DocumentDetail, DocumentLink, PublishedContent } from '../types';
 
@@ -30,10 +30,6 @@ export function DocumentPage() {
   const { t, i18n } = useTranslation();
   const { code } = useParams({ from: '/documents/$code' });
   const detail = useApiQuery<DocumentDetail>(['lib', 'doc', code], `/lib/documents/${encodeURIComponent(code)}`, { retry: (n, e) => e.status !== 404 && n < 2 });
-  const [lang, setLang] = useState<'en' | 'ar'>(i18n.language === 'ar' ? 'ar' : 'en');
-  const [tab, setTab] = useState('content');
-  const tabs = usePanels('tab');
-  const side = usePanels('side');
 
   if (detail.isPending) return <Page><Card className="p-6"><Skeleton className="h-6 w-1/3" /><Skeleton className="h-8 w-2/3 mt-4" /><Skeleton className="h-4 w-1/2 mt-4" /></Card><Card className="mt-4 p-6"><Skeleton className="h-40 w-full" /></Card></Page>;
   if (detail.error) {
@@ -45,7 +41,21 @@ export function DocumentPage() {
       </Card></Page>
     );
   }
-  const d = detail.data;
+  return <DocumentLoaded d={detail.data} uiLang={i18n.language === 'ar' ? 'ar' : 'en'} />;
+}
+
+/**
+ * The loaded document. The reading language comes from the reader-language provider (M06, LOC-05) when one is registered: the user's
+ * preferred language by default, the master with notice A when there's no translation, banner B when the translation lags.
+ */
+function DocumentLoaded({ d, uiLang }: { d: DocumentDetail; uiLang: 'en' | 'ar' }) {
+  const { t } = useTranslation();
+  const [requested, setRequested] = useState<'en' | 'ar' | null>(null);
+  const reader = useReaderLanguageSlot(d, requested);
+  const lang = reader?.lang ?? requested ?? uiLang;
+  const [tab, setTab] = useState('content');
+  const tabs = usePanels('tab');
+  const side = usePanels('side');
   const doc = d.document;
   const tabItems = [
     { id: 'content', label: t('lib.doc.tab.content') },
@@ -57,7 +67,7 @@ export function DocumentPage() {
 
   return (
     <Page>
-      <DocumentHeader d={d} lang={lang} onLang={setLang} />
+      <DocumentHeader d={d} lang={lang} onLang={setRequested} reader={reader} />
       {doc.status === 'retired' && <Callout icon={<Archive />} className="mt-3"><span data-testid="retired-banner">{t('lib.doc.retiredBanner')}</span></Callout>}
       {!['published', 'retired'].includes(doc.status) && <Callout icon={<FileText />} className="mt-3">{t('lib.doc.draftBanner')}</Callout>}
 
@@ -65,7 +75,7 @@ export function DocumentPage() {
         <Card className="min-w-0">
           <div className="px-4 pt-2 border-b border-[var(--border)] overflow-x-auto"><Tabs label={t('lib.doc.tabs')} value={tab} onChange={setTab} items={tabItems} /></div>
           <div role="tabpanel" aria-label={tabItems.find((x) => x.id === tab)?.label as string} data-testid={`tab-${tab}`}>
-            {tab === 'content' && <ContentTab code={doc.code} lang={lang} />}
+            {tab === 'content' && <ContentTab code={doc.code} lang={lang} reader={reader} />}
             {tab === 'related' && <RelatedTab d={d} />}
             {tab === 'attachments' && <AttachmentsTab code={doc.code} />}
             {Extra && <Extra detail={d} />}
@@ -80,7 +90,7 @@ export function DocumentPage() {
   );
 }
 
-function DocumentHeader({ d, lang, onLang }: { d: DocumentDetail; lang: 'en' | 'ar'; onLang: (l: 'en' | 'ar') => void }) {
+function DocumentHeader({ d, lang, onLang, reader }: { d: DocumentDetail; lang: 'en' | 'ar'; onLang: (l: 'en' | 'ar') => void; reader: ReaderLanguageState | null }) {
   const { t } = useTranslation();
   const actions = usePanels('action');
   const fmt = useFmt();
@@ -115,7 +125,10 @@ function DocumentHeader({ d, lang, onLang }: { d: DocumentDetail; lang: 'en' | '
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <PillTabs label={t('lib.doc.reading')} value={lang} onChange={(v) => onLang(v as 'en' | 'ar')} items={[{ id: 'en', label: 'EN' }, { id: 'ar', label: 'العربية' }]} />
+            <PillTabs label={t('lib.doc.reading')} value={lang} onChange={(v) => onLang(v as 'en' | 'ar')} items={(['en', 'ar'] as const).map((l) => {
+              const off = !!reader && !reader.available.includes(l);
+              return { id: l, label: l === 'en' ? 'EN' : 'العربية', disabled: off, hint: off ? t(l === 'ar' ? 'lib.doc.notInAr' : 'lib.doc.notInEn') : undefined, testId: `read-${l}` };
+            })} />
             <div className="flex gap-2">
               {actions.map((p) => { const A = p.component; return <A key={p.id} detail={d} />; })}
               <FavouriteButton id={doc.id} title={lbl.title(doc)} on={doc.favourite} />
@@ -124,12 +137,12 @@ function DocumentHeader({ d, lang, onLang }: { d: DocumentDetail; lang: 'en' | '
           </div>
         </div>
       </Card>
-      {fallback && <Callout icon={<FileText />} className="mt-3"><span data-testid="fallback-banner">{t(lang === 'ar' ? 'lib.doc.fallback' : 'lib.doc.fallbackEn')}</span></Callout>}
+      {reader ? reader.notice : fallback && <Callout icon={<FileText />} className="mt-3"><span data-testid="fallback-banner">{t(lang === 'ar' ? 'lib.doc.fallback' : 'lib.doc.fallbackEn')}</span></Callout>}
     </>
   );
 }
 
-function ContentTab({ code, lang }: { code: string; lang: 'en' | 'ar' }) {
+function ContentTab({ code, lang, reader }: { code: string; lang: 'en' | 'ar'; reader: ReaderLanguageState | null }) {
   const { t } = useTranslation();
   const content = useApiQuery<PublishedContent>(['lib', 'content', code], `/lib/documents/${encodeURIComponent(code)}/content`);
   const hash = useRouterState({ select: (s) => s.location.hash });
@@ -154,10 +167,20 @@ function ContentTab({ code, lang }: { code: string; lang: 'en' | 'ar' }) {
         key: c.stableKey, number: c.number, heading: c.heading,
         text: (lang === 'ar' ? c.textAr ?? c.textEn : c.textEn ?? c.textAr) ?? '',
         lang: lang === 'ar' ? (c.textAr ? 'ar' : 'en') : (c.textEn ? 'en' : 'ar'),
-      }))} />
+      }))} aside={reader && reader.outdatedKeys.size > 0 && lang !== reader.masterLanguage ? (row) => {
+        const master = clauses.find((c) => c.stableKey === row.key);
+        const masterText = reader.masterLanguage === 'ar' ? master?.textAr : master?.textEn;
+        return reader.outdatedKeys.has(row.key) && masterText ? <OutdatedClause masterText={masterText} master={reader.masterLanguage} /> : null;
+      } : undefined} />
       <p className="muted text-[12px] mt-8 border-t border-[var(--border)] pt-4">{t('lib.doc.endNote')}</p>
     </div>
   );
+}
+
+/** The "Updated in {master} — view" link a reader-language provider supplies (rendered only when registered). */
+function OutdatedClause({ masterText, master }: { masterText: string; master: 'en' | 'ar' }) {
+  const C = outdatedClauseLink();
+  return C ? <C masterText={masterText} master={master} /> : null;
 }
 
 function LinkRow({ doc, label, action }: { doc: DocumentLink; label?: React.ReactNode; action?: React.ReactNode }) {

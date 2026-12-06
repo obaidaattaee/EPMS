@@ -16,7 +16,7 @@ const STATUSES: LifecycleStatus[] = ['draft', 'in_review', 'approved', 'publishe
 const BAR: Record<string, string> = {
   draft: '#A8B3BC', in_review: '#E9A100', approved: '#016BF8', published: '#00A35C', under_revision: '#7B3FF2', retired: '#5C6C7A', archived: '#3D4F5B',
 };
-const TR_TONE: Record<string, ChipTone> = { current: 'green', outdated: 'amber', missing: 'grey', in_progress: 'sky', not_started: 'grey', not_required: 'outline' };
+const TR_TONE: Record<string, ChipTone> = { current: 'green', outdated: 'amber', missing: 'outline', in_progress: 'grey', not_started: 'grey', not_required: 'outline' };
 
 /** Documents workspace (M03 §7.4): every governed document across its lifecycle, within the reader's draft scope. */
 export function DocumentsPage() {
@@ -89,7 +89,7 @@ export function DocumentsPage() {
           <div className="filter-panel" data-testid="filter-panel">
             <FilterSelect label={t('lib.col.type')} value={f.type ?? ''} onChange={(v) => set('type', v)} options={cat.types.map((x) => ({ value: x.code, label: lbl.L(x.nameEn, x.nameAr) }))} />
             <FilterSelect label={t('lib.col.owner')} value={f.owner ?? ''} onChange={(v) => set('owner', v)} options={cat.owners.map((x) => ({ value: x.id, label: lbl.L(x.nameEn, x.nameAr) }))} />
-            <FilterSelect label={t('lib.col.translation')} value={f.translation ?? ''} onChange={(v) => set('translation', v)} options={['current', 'outdated', 'missing'].map((x) => ({ value: x, label: t(`lib.tr.${x}`) }))} />
+            <FilterSelect label={t('lib.col.translation')} value={f.translation ?? ''} onChange={(v) => set('translation', v)} options={['current', 'outdated', 'in_progress', 'missing'].map((x) => ({ value: x, label: t(`lib.tr.${x}`) }))} />
             <FilterSelect label={t('lib.col.nextReview')} value={f.overdue ?? ''} onChange={(v) => set('overdue', v)} options={[{ value: 'true', label: t('lib.ws.overdueOnly') }]} />
             <div className="field justify-end"><Button variant="ghost" size="sm" onClick={() => { setF({}); setQ(''); }}>{t('lib.reset')}</Button></div>
           </div>
