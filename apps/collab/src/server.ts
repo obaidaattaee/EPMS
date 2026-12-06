@@ -3,6 +3,7 @@ import { TiptapTransformer } from '@hocuspocus/transformer';
 import { epmsExtensions } from '@epms/editor';
 import * as Y from 'yjs';
 import { ApiError, InternalApi, type ApiConfig } from './api';
+import { telemetry, traced } from './telemetry';
 import { verifyToken, type CollabClaims } from './token';
 
 /** The Y.Doc field the web editor's Collaboration extension binds to. */
@@ -66,6 +67,7 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
     async onAuthenticate({ token, documentName, connectionConfig }) {
       const claims = verifyToken(token, cfg.secret, documentName);
       if (!claims) {
+        telemetry.authRejected.add(1);
         log('warn', 'collab.auth_rejected', { documentName });
         throw new Error('unauthorized');
       }
@@ -73,7 +75,15 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
       return { claims } satisfies Ctx;
     },
 
-    async onLoadDocument({ document, documentName }) {
+    async onConnect() {
+      telemetry.connections.add(1);
+    },
+
+    async onDisconnect() {
+      telemetry.connections.add(-1);
+    },
+
+    onLoadDocument: ({ document, documentName }) => traced('collab.load', { 'epms.document': documentName }, async () => {
       const { tenant, variant } = parse(documentName);
       const loaded = await api.load(tenant, variant);
       const update = loaded.state ? new Uint8Array(Buffer.from(loaded.state, 'base64')) : contentToState(loaded.content);
@@ -85,7 +95,7 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
       }
       log('info', 'collab.loaded', { documentName, fromState: Boolean(loaded.state) });
       return document;
-    },
+    }),
 
     /** Ctrl/Cmd+S in the editor: store now instead of waiting for the debounce, then tell the client it's saved. Also relays comment pings. */
     async onStateless({ payload, document, documentName, connection }) {
@@ -108,13 +118,15 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
       set.add(user);
     },
 
-    async onStoreDocument({ document, documentName }) {
+    onStoreDocument: ({ document, documentName }) => traced('collab.store', { 'epms.document': documentName }, async () => {
       const { tenant, variant } = parse(documentName);
       const who = [...(editors.get(documentName) ?? [])];
       const content = stateToContent(document);
       const state = Buffer.from(Y.encodeStateAsUpdate(document)).toString('base64');
+      const started = performance.now();
       try {
         await api.store(tenant, variant, { state, content, editors: who });
+        telemetry.storeDuration.record(performance.now() - started);
         editors.delete(documentName);
         log('info', 'collab.stored', { documentName, editors: who.length });
       } catch (e) {
@@ -124,7 +136,7 @@ export function createCollabServer(cfg: CollabConfig): Server<Ctx> {
         if (e instanceof ApiError && e.status < 500) editors.delete(documentName);
         else throw e;
       }
-    },
+    }),
   });
   return server;
 }

@@ -7,6 +7,6 @@ COPY . .
 RUN pnpm install --frozen-lockfile --filter @epms/collab... && chown -R node /repo/apps/collab
 WORKDIR /repo/apps/collab
 ENV NODE_ENV=production PORT=1234
-USER node
+USER 1000
 EXPOSE 1234
 CMD ["pnpm", "start"]

@@ -60,8 +60,11 @@ public sealed class ExportTests
         var (body, header, footer) = ExportHtml.Compose(Model("ar"));
         Assert.Contains("<html lang=\"ar\" dir=\"rtl\">", body, StringComparison.Ordinal);
         Assert.Contains("مسودة", body, StringComparison.Ordinal);
-        Assert.Contains("dir=\"rtl\"", header, StringComparison.Ordinal);
+        // Chromium drops the template's <body>, so the direction must sit on the wrapper that holds the rows (mirrored header/footer).
+        Assert.Contains("<div class=\"hf\" dir=\"rtl\">", header, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"hf\" dir=\"rtl\">", footer, StringComparison.Ordinal);
         Assert.Contains("صفحة", footer, StringComparison.Ordinal);
+        Assert.DoesNotContain("}}", header, StringComparison.Ordinal);
     }
 
     [Fact]

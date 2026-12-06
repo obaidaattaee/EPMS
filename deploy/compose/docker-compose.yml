@@ -141,6 +141,9 @@ services:
       EPMS_INTERNAL_KEY: ${EPMS_INTERNAL_KEY}
       EPMS_API_URL: http://api:8080
       EPMS_TENANT_HOST: "{slug}.localhost"
+      # OTLP over HTTP (protobuf), so port 4318 rather than the API's gRPC 4317.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_SERVICE_NAME: epms-collab
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:1234/health || exit 1"]
       interval: 10s

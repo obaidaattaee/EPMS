@@ -38,7 +38,7 @@ internal sealed class ExportService(AutDbContext db, IUnitOfWork uow, AutAccess 
     ITenantContext tenant, IBranding branding, IAuditWriter audit, IFileService files, IClock clock) : IExportService
 {
     /// <summary>Bumped whenever the export layout changes, so files cached with the old layout are rebuilt.</summary>
-    private const int LayoutVersion = 2;
+    private const int LayoutVersion = 4;
 
     public async Task<ExportStatus> RequestAsync(ExportRequest r, CancellationToken ct)
     {
@@ -135,9 +135,10 @@ internal sealed class ExportService(AutDbContext db, IUnitOfWork uow, AutAccess 
             await using (s) { using var ms = new MemoryStream(); await s.CopyToAsync(ms, ct); images[fid] = $"data:{type};base64,{Convert.ToBase64String(ms.ToArray())}"; }
         }
         var tenantName = lang == "ar" ? tenant.Tenant?.NameAr ?? tenant.Tenant?.NameEn ?? "" : tenant.Tenant?.NameEn ?? "";
-        var footer = (lang == "ar" ? brand.ExportFooterAr : brand.ExportFooterEn) is { Length: > 0 } custom ? custom : ExportText.Get(lang, "uncontrolled");
+        // A footer set in Branding is the whole line; otherwise "Uncontrolled when printed · <tenant>".
+        var footer = (lang == "ar" ? brand.ExportFooterAr : brand.ExportFooterEn) is { Length: > 0 } custom ? custom : $"{ExportText.Get(lang, "uncontrolled")} · {tenantName}";
         return new ExportModel(lang, job.Format, job.Watermark, tenantName, d.Code, d.Title(lang), label, d.Status, d.EffectiveDate, d.Classification,
-            $"{footer} · {tenantName}", lang == "ar" ? brand.WatermarkTextAr : brand.WatermarkTextEn, logo, logoType, content, images);
+            footer, lang == "ar" ? brand.WatermarkTextAr : brand.WatermarkTextEn, logo, logoType, content, images);
     }
 
     private static IEnumerable<string> ImageFileIds(JsonNode? n)
@@ -272,7 +273,7 @@ public static class ExportHtml
             .footnotes { font-size: 9pt; color: #475569; border-top: 1px solid #e2e8f0; padding-top: 6pt; margin-top: 18pt; }
             .wm { position: fixed; top: 45%; inset-inline: 0; text-align: center; transform: rotate(-35deg); font-size: 96pt; font-weight: 700;
                   color: rgba(185, 28, 28, 0.10); letter-spacing: 6pt; z-index: -1; white-space: nowrap; }
-            .wm.cc { color: rgba(15, 118, 110, 0.08); font-size: 64pt; }
+            .wm.cc { color: rgba(15, 118, 110, 0.08); font-size: 52pt; }
             """;
         var wm = mark is null ? "" : $"<div class=\"wm{(m.Watermark == Watermarks.ControlledCopy ? " cc" : "")}\" aria-hidden=\"true\">{E(mark)}</div>";
         var html = $"""
@@ -281,16 +282,25 @@ public static class ExportHtml
             <div class="meta"><span class="id">{E(m.Code)}</span> · {E(m.VersionLabel)} · {E(status)} · {effective}{(m.Classification is { } c ? $" · {E(ExportText.Get(m.Lang, $"cls.{c}"))}" : "")}</div>
             {body}</body></html>
             """;
-        var hf = $"{fonts} html,body{{margin:0}} body{{font-family:'Figtree','Almarai',sans-serif;font-size:8pt;color:#475569;width:100%;padding:0 16mm;" +
-                 "box-sizing:border-box;-webkit-print-color-adjust:exact}} body[dir=rtl]{font-family:'Almarai','Figtree',sans-serif} .row{display:flex;align-items:center;" +
-                 "justify-content:space-between;gap:8pt} .logo{height:14pt} .id{font-family:'Source Code Pro',monospace;unicode-bidi:isolate}";
+        // Chromium drops the header/footer template's <html>/<body> and places its children in its own flex box, so everything
+        // (direction, padding, the two rows) lives on one wrapper. The padding matches the page margins set by the renderer.
+        var hf = $$"""
+            {{fonts}}
+            .hf { font-family: 'Figtree', 'Almarai', sans-serif; font-size: 8pt; color: #475569; width: 100%; padding: 0 0.75in; box-sizing: border-box;
+                  display: flex; flex-direction: column; gap: 2pt; -webkit-print-color-adjust: exact; }
+            .hf[dir=rtl] { font-family: 'Almarai', 'Figtree', sans-serif; }
+            .row { display: flex; align-items: center; justify-content: space-between; gap: 8pt; }
+            .logo { height: 14pt; }
+            .id { font-family: 'Source Code Pro', monospace; unicode-bidi: isolate; }
+            """;
         var header = $"""
-            <!doctype html><html><head><meta charset="utf-8"><style>{hf}</style></head><body dir="{dir}">
-            <div class="row"><span>{logo}</span><span>{headerLine}</span></div><div class="row"><span></span><span>{effective}</span></div></body></html>
+            <!doctype html><html><head><meta charset="utf-8"><style>{hf}</style></head><body>
+            <div class="hf" dir="{dir}"><div class="row"><span>{logo}</span><span>{headerLine}</span></div><div class="row"><span></span><span>{effective}</span></div></div>
+            </body></html>
             """;
         var footer = $"""
-            <!doctype html><html><head><meta charset="utf-8"><style>{hf}</style></head><body dir="{dir}">
-            <div class="row"><span>{E(m.FooterText)}</span><span>{E(ExportText.Get(m.Lang, "page"))} <span class="pageNumber"></span> {E(ExportText.Get(m.Lang, "of"))} <span class="totalPages"></span></span></div>
+            <!doctype html><html><head><meta charset="utf-8"><style>{hf}</style></head><body>
+            <div class="hf" dir="{dir}"><div class="row"><span>{E(m.FooterText)}</span><span>{E(ExportText.Get(m.Lang, "page"))} <span class="pageNumber"></span> {E(ExportText.Get(m.Lang, "of"))} <span class="totalPages"></span></span></div></div>
             </body></html>
             """;
         return (html, header, footer);

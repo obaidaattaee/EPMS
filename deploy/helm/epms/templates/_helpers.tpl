@@ -27,6 +27,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 - { name: Epms__Oidc__ClientId, value: {{ .Values.external.oidc.clientId | quote }} }
 - { name: Epms__KeycloakAdmin__Url, value: {{ .Values.external.keycloak.url | quote }} }
 - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.external.otlp.endpoint | quote }} }
+- { name: Epms__Aut__GotenbergUrl, value: {{ .Values.external.gotenberg.url | quote }} }
+- { name: Epms__Aut__CollabUrl, value: "/collab" }
 - { name: ConnectionStrings__Valkey, value: {{ .Values.external.valkey.host | quote }} }
 {{- $pg := .Values.external.postgres }}
 {{- $s := .Values.secrets.existingSecret }}
@@ -48,6 +50,10 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   valueFrom: { secretKeyRef: { name: {{ $s }}, key: KEYCLOAK_BFF_SECRET } }
 - name: Epms__KeycloakAdmin__ClientSecret
   valueFrom: { secretKeyRef: { name: {{ $s }}, key: KEYCLOAK_ADMIN_CLIENT_SECRET } }
+- name: Epms__Aut__CollabSecret
+  valueFrom: { secretKeyRef: { name: {{ $s }}, key: EPMS_COLLAB_SECRET } }
+- name: Epms__Aut__InternalKey
+  valueFrom: { secretKeyRef: { name: {{ $s }}, key: EPMS_INTERNAL_KEY } }
 {{- end -}}
 
 {{- define "epms.securityContext" -}}

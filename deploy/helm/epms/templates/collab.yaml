@@ -1,0 +1,46 @@
+# Co-authoring server (M04, Hocuspocus). It verifies API-signed tokens and loads/stores documents through the API's internal hook.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-collab
+  labels: {{- include "epms.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collab
+spec:
+  replicas: {{ .Values.collab.replicas }}
+  selector: { matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: collab } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: collab }
+    spec:
+      terminationGracePeriodSeconds: 40   # lets pending debounced stores finish (max debounce 30 s)
+      containers:
+        - name: collab
+          image: {{ include "epms.image" (dict "root" . "name" "epms-collab") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: PORT, value: "1234" }
+            - { name: EPMS_API_URL, value: "http://{{ .Release.Name }}-api:8080" }
+            - { name: EPMS_TENANT_HOST, value: "{slug}.{{ first .Values.deployment.baseDomains }}" }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.external.otlp.httpEndpoint | quote }} }
+            - { name: OTEL_SERVICE_NAME, value: epms-collab }
+            - name: EPMS_COLLAB_SECRET
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.existingSecret }}, key: EPMS_COLLAB_SECRET } }
+            - name: EPMS_INTERNAL_KEY
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.existingSecret }}, key: EPMS_INTERNAL_KEY } }
+          ports: [{ name: ws, containerPort: 1234 }]
+          readinessProbe: { httpGet: { path: /health, port: ws }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health, port: ws }, periodSeconds: 20 }
+          resources: {{- toYaml .Values.collab.resources | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+          {{- include "epms.securityContext" . | nindent 10 }}
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-collab
+  labels: {{- include "epms.labels" . | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: collab }
+  ports: [{ name: ws, port: 1234, targetPort: ws }]

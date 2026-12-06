@@ -263,6 +263,55 @@ test('export: a branded PDF of the draft downloads', async ({ page, request }) =
   } finally { await removeDraft(request, 'u03', d); }
 });
 
+test('image: an uploaded picture is inserted only once it has an English and an Arabic description', async ({ page, request }) => {
+  const d = await createDraft(request, 'u03', `E2E image ${uniq()}`);
+  try {
+    await prime(page, { user: 'u03' });
+    await openEditor(page, d.code);
+    await caretInClause(page, 1);
+    // 1×1 PNG
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await page.getByTestId('image-file').setInputFiles({ name: 'network-diagram.png', mimeType: 'image/png', buffer: png });
+    await expect(page.getByTestId('image-alt-en')).toHaveValue('network diagram', { timeout: 30_000 });
+    await expect(page.getByTestId('image-alt-save')).toBeDisabled();
+    await page.getByTestId('image-alt-ar').fill('مخطط الشبكة');
+    await page.getByTestId('image-alt-save').click();
+    const img = page.locator('.epms-doc img:not(.ProseMirror-separator)');
+    await expect(img).toHaveAttribute('alt', 'network diagram');
+    await expect.poll(async () => {
+      const v = await (await request.get(`/api/v1/aut/editor/${d.code}`, as('u03'))).json() as { variant: { content: unknown } };
+      return JSON.stringify(v.variant.content);
+    }, { timeout: 40_000 }).toContain('"altAr":"مخطط الشبكة"');
+  } finally { await removeDraft(request, 'u03', d); }
+});
+
+test('AI suggestion: Accept removes the mark, attributes it to me and the submit check clears', async ({ page, request }) => {
+  const d = await createDraft(request, 'u03', `E2E AI ${uniq()}`);
+  try {
+    // Flag the first clause of section 1 as an AI suggestion through the guarded save (If-Match).
+    const got = await request.get(`/api/v1/aut/editor/${d.code}`, as('u03'));
+    const view = await got.json() as { variant: { content: { content: { type: string; content: { type: string; attrs?: Record<string, unknown> }[] }[] } } };
+    const section = view.variant.content.content.find((n) => n.type === 'section')!;
+    const clause = section.content.find((n) => n.type === 'clause')!;
+    clause.attrs = { ...clause.attrs, stableKey: 'aiE2Eclse1', aiSuggested: true, aiInteractionId: 'e2e' };
+    (clause as { content?: unknown }).content = [{ type: 'text', text: 'Staff must not paste confidential data into public AI tools.' }];
+    const saved = await request.put(`/api/v1/aut/versions/${d.versionId}/variants/en`, { ...as('u03'), headers: { 'X-Dev-User': 'u03', 'If-Match': got.headers()['etag']! }, data: { content: view.variant.content } });
+    expect(saved.status(), await saved.text()).toBe(200);
+
+    await prime(page, { user: 'u03' });
+    await openEditor(page, d.code);
+    const bar = page.locator('[data-ai-for="aiE2Eclse1"]');
+    await expect(bar).toBeVisible();
+    await bar.getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByText('Suggestion accepted and attributed to you')).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    await expect.poll(async () => {
+      const v = await (await request.get(`/api/v1/aut/editor/${d.code}`, as('u03'))).json() as { submitChecks: { key: string; ok: boolean }[]; variant: { content: unknown } };
+      return { ai: JSON.stringify(v.variant.content).includes('"aiSuggested":true'), checks: v.submitChecks.every((c) => c.ok || c.key !== 'ai_resolved') };
+    }, { timeout: 40_000 }).toEqual({ ai: false, checks: true });
+  } finally { await removeDraft(request, 'u03', d); }
+});
+
 test('read-only: someone who may read drafts but not edit them sees the banner and no toolbar', async ({ page, request }) => {
   const d = await createDraft(request, 'u05', `E2E read-only ${uniq()}`);
   try {

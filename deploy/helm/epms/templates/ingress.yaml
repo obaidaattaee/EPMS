@@ -1,5 +1,5 @@
 {{- if .Values.ingress.enabled }}
-# Wildcard host per base domain: <tenant>.<domain> → web (SPA) and /api → api.
+# Wildcard host per base domain: <tenant>.<domain> → web (SPA), /api → api and /collab → collab (WebSocket).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -17,6 +17,7 @@ spec:
     - host: "*.{{ . }}"
       http:
         paths:
+          - { path: /collab, pathType: Prefix, backend: { service: { name: {{ $.Release.Name }}-collab, port: { number: 1234 } } } }
           - { path: /api, pathType: Prefix, backend: { service: { name: {{ $.Release.Name }}-api, port: { number: 8080 } } } }
           - { path: /, pathType: Prefix, backend: { service: { name: {{ $.Release.Name }}-web, port: { number: 80 } } } }
     {{- end }}

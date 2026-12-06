@@ -137,6 +137,8 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
   const [href, setHref] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState('');
+  // An uploaded image waits here until its English and Arabic descriptions (alt text) are given (AUT-01, accessibility).
+  const [img, setImg] = useState<{ fileId: string; url: string; altEn: string; altAr: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -168,7 +170,7 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
     try {
       const fileId = await uploadScanned(file, 'aut');
       const url = await imageUrl(fileId);
-      editor.chain().focus().setImage({ src: url, alt: file.name }).updateAttributes('image', { fileId, altEn: file.name }).run();
+      setImg({ fileId, url, altEn: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), altAr: '' });
     } catch (e) { toast.error(e instanceof FileRejectedError ? t('aut.file.rejected') : t('dk.toastErr')); }
   };
 
@@ -226,7 +228,7 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
         <B label={t('aut.ed.comment')} keys="Mod+Alt+M" disabled={!s.hasSelection} on={onComment} testId="tb-comment"><MessageSquarePlus /></B>
         <B label={t('aut.ed.undo')} keys="Mod+Z" disabled={!s.canUndo} on={() => editor.chain().focus().undo().run()}><Undo2 /></B>
         <B label={t('aut.ed.redo')} keys="Mod+Shift+Z" disabled={!s.canRedo} on={() => editor.chain().focus().redo().run()}><Redo2 /></B>
-        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { void insertImage(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" tabIndex={-1} aria-hidden data-testid="image-file" onChange={(e) => { void insertImage(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
       <Modal open={linkOpen} onOpenChange={setLinkOpen} title={t('aut.ed.linkT')} closeLabel={t('common.cancel')}
         footer={<>
@@ -246,6 +248,20 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
           setNoteOpen(false);
         }} data-testid="footnote-save">{t('common.save')}</Button>}>
         <Field label={t('aut.ed.footnoteText')}>{(id) => <Input id={id} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} autoFocus data-testid="footnote-text" />}</Field>
+      </Modal>
+      <Modal open={img !== null} onOpenChange={(o) => { if (!o) setImg(null); }} title={t('aut.ed.imageAltT')} description={t('aut.ed.imageAltD')} closeLabel={t('common.cancel')}
+        footer={<Button variant="primary" disabled={!img?.altEn.trim() || !img?.altAr.trim()} onClick={() => {
+          if (!img) return;
+          editor.chain().focus().setImage({ src: img.url, alt: img.altEn.trim() })
+            .updateAttributes('image', { fileId: img.fileId, altEn: img.altEn.trim(), altAr: img.altAr.trim() }).run();
+          setImg(null);
+        }} data-testid="image-alt-save">{t('aut.ed.imageInsert')}</Button>}>
+        <div className="grid gap-3">
+          <Field label={t('aut.ed.imageAltEn')} required>{(id) => <Input id={id} dir="ltr" lang="en" value={img?.altEn ?? ''} autoFocus data-testid="image-alt-en"
+            onChange={(e) => setImg((v) => (v ? { ...v, altEn: e.target.value } : v))} />}</Field>
+          <Field label={t('aut.ed.imageAltAr')} required>{(id) => <Input id={id} dir="rtl" lang="ar" value={img?.altAr ?? ''} data-testid="image-alt-ar"
+            onChange={(e) => setImg((v) => (v ? { ...v, altAr: e.target.value } : v))} />}</Field>
+        </div>
       </Modal>
     </>
   );

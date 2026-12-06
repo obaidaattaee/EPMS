@@ -64,6 +64,20 @@ public sealed class ContentModelTests
         Assert.NotEmpty(ContentModel.Threads(doc)); // the original is untouched
     }
 
+    [Theory]
+    [InlineData("en", "Network diagram", "مخطط الشبكة", "Network diagram")]
+    [InlineData("ar", "Network diagram", "مخطط الشبكة", "مخطط الشبكة")]
+    [InlineData("ar", "Network diagram", "", "Network diagram")] // an image described in one language only keeps that description
+    public void Images_carry_the_description_in_the_export_language(string lang, string altEn, string altAr, string expected)
+    {
+        var doc = Doc($$$"""
+            {"type":"doc","content":[{"type":"section","attrs":{"key":"s"},"content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"S"}]},
+              {"type":"image","attrs":{"fileId":"f1","altEn":"{{{altEn}}}","altAr":"{{{altAr}}}"}}]}]}
+            """);
+        var html = Html.Document(doc, new Html.Options(lang, _ => "data:image/png;base64,AA=="));
+        Assert.Contains($"alt=\"{System.Net.WebUtility.HtmlEncode(expected)}\"", html, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Rendering_escapes_text_and_drops_unsafe_links()
     {

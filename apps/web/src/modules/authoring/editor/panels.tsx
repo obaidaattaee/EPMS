@@ -148,7 +148,7 @@ export function CommentsPanel({ view, draft, onDraftSaved, onDraftCancel, onJump
       )}
       {threads.isPending && <><Skeleton className="h-16" /><Skeleton className="h-16" /></>}
       {!threads.isPending && !open.length && !draft && (
-        <div className="text-center py-6 text-[13px] muted"><MessageSquare className="ic mx-auto mb-2" aria-hidden />{t('aut.cm.empty')}</div>
+        <div className="text-center py-6 text-[13px] muted"><MessageSquare className="ic block mx-auto mb-2" aria-hidden />{t('aut.cm.empty')}</div>
       )}
       {open.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canEdit} L={L} ago={ago} />)}
       {resolved.length > 0 && (

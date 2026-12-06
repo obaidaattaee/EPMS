@@ -305,7 +305,9 @@ public static class Html
             case "tableCell": sb.Append("<td>"); Kids(n); sb.Append("</td>"); break;
             case "image":
                 var src = ContentModel.Attr(n, "fileId") is { } fid ? o.ImageSource?.Invoke(fid) : null;
-                var alt = (o.Lang == "ar" ? ContentModel.Attr(n, "altAr") : ContentModel.Attr(n, "altEn")) ?? ContentModel.Attr(n, "altEn") ?? "";
+                // The description in the export's language, else the other one (older images may only have one).
+                var alt = new[] { ContentModel.Attr(n, o.Lang == "ar" ? "altAr" : "altEn"), ContentModel.Attr(n, o.Lang == "ar" ? "altEn" : "altAr"), ContentModel.Attr(n, "alt") }
+                    .FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)) ?? "";
                 if (src is not null) sb.Append($"<figure><img src=\"{Enc(src)}\" alt=\"{Enc(alt)}\"></figure>");
                 break;
             case "horizontalRule": sb.Append("<hr>"); break;

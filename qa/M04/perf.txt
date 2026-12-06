@@ -1,0 +1,5 @@
+M04 performance — 2026-12-06T12:22:07.603Z — dev stack on one Windows 11 laptop (Vite dev server, API in Debug, Gotenberg in Docker)
+Draft POL-IT-0024: 248 clauses, 10831 words
+1. Editor load, 30-page policy (navigation → last clause rendered and synced): n=12 median 1045 ms · p95 1053 ms · max 1053 ms — target p95 < 2500 ms
+2. Autosave round trip (Ctrl+S → stored through the API with projection → "saved"): n=25 median 92 ms · p95 125 ms · max 126 ms — target p95 < 500 ms
+3. Export to PDF (request → file ready), 31 pages: n=5 median 676 ms · p95 699 ms · max 699 ms — target p95 < 15000 ms

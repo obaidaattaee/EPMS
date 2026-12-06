@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M04 · step D done (E2E aut.spec: axe EN/AR×light/dark on wizard/templates/editor, wizard EN+AR, employee refused, co-editing + presence + comment/mention, crash recovery, offline, PDF export, read-only, New version; full suite 81 green after fixes). Next: run qa/M04/capture.mjs demo walk-through (screens), then QA report, fixes, tag M04-done.
+Current: M04 done (tag M04-done; QA pass in qa/M04/qa-report.md: 5 Major + 8 Minor fixed; backend 468, frontend 156, E2E 91 green; perf and visual goldens in). Next: M05 Version control — read prompts/M05-*.md, then backend step A.
 Updated: 2026-12-06
 
 ## Environment
@@ -15,7 +15,7 @@ Updated: 2026-12-06
 | M01 Identity & access | done | M01-done | qa/M01/qa-report.md | D1 (Publish/Approvals demo → M08/M09), D2 realm-wide password policy, D3 invite e-mail → M07 |
 | M02 Organization & configuration | done | M02-done | qa/M02/qa-report.md | O1 working-day table owner sign-off, O2 E2E shares the demo tenant (minor) |
 | M03 Library & search | done | M03-done | qa/M03/qa-report.md | O1 OCR/Office extraction deferred (disk), O2 k6 uses clause texts not attachment pages, O4 E2E shares the demo tenant (minor) |
-| M04 Authoring & templates | in progress | | | |
+| M04 Authoring & templates | done | M04-done | qa/M04/qa-report.md | O1 mention bell → M07, O2 clause drag → Move up/down, O3 suggestions (D-2), O5 OCR (disk), O6 screen-reader smoke, O7 Linux visual baselines from first CI run, O9 collab single replica |
 | M05 Version control | todo | | | |
 | M06 Bilingual content | todo | | | |
 | M07 Notifications | todo | | | |
@@ -99,6 +99,9 @@ Updated: 2026-12-06
 - D-M04-13: Section and clause numbers are editor decorations, never stored; stable keys are repaired by a plugin (the node that already owned a key keeps it).
 - D-M04-14: Clauses move with Move up/down (toolbar, Alt+↑/↓) inside their section; drag-and-drop of clauses is deferred (the Tiptap drag handle isn't wired). The stable key shows on hover as a badge.
 - D-M04-15: "Applicable to me" keeps attestation documents while Under revision (the published version stays in force); people lookup matches names anywhere and e-mails only from the start.
+- D-M04-16: The collab server exports OpenTelemetry over OTLP/HTTP (port 4318) only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; Helm runs one replica (documents live in process memory) until sticky routing or the Redis extension is added.
+- D-M04-17: Visual goldens are per platform. Windows baselines are committed; CI writes missing Linux baselines (`updateSnapshots: missing`, artifact `visual-baselines-linux`) to be reviewed and committed, and enforces existing ones.
+- D-M04-18: Images need an English and an Arabic description before they are inserted; exports use the description in their language and fall back to the other.
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
 

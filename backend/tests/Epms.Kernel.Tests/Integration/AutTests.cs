@@ -16,7 +16,7 @@ namespace Epms.Kernel.Tests.Integration;
 [Collection("epms")]
 public sealed class AutTests(EpmsFixture f)
 {
-    private const string Author = "u03", CoAuthor = "u19", PolicyAdmin = "u05", Employee = "u01", Compliance = "u06";
+    private const string Author = "u03", CoAuthor = "u19", PolicyAdmin = "u05", Employee = "u01", Compliance = "u06", Auditor = "u07";
     private const string Aut = "/api/v1/aut";
 
     private static async Task<JsonElement> Json(HttpResponseMessage r)
@@ -168,6 +168,28 @@ public sealed class AutTests(EpmsFixture f)
         Assert.Contains(mine.GetProperty("items").EnumerateArray(), i => i.GetProperty("code").GetString() == "POL-HR-0003"); // still applicable while under revision
         // An author who doesn't own it can't start one.
         Assert.Equal(HttpStatusCode.Forbidden, (await f.Client(user: Author).PostAsync($"{Aut}/documents/{id}/new-draft", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ai_suggestion_decisions_are_attributed_in_the_audit_and_need_edit_rights()
+    {
+        // POL-IT-0012's seeded v4.0 draft holds clause c3-5 flagged aiSuggested (BR-20).
+        var c = f.Client(user: Author);
+        var view = await c.GetFromJsonAsync<JsonElement>($"{Aut}/editor/POL-IT-0012");
+        var versionId = view.GetProperty("version").GetProperty("id").GetGuid();
+        Assert.Contains(view.GetProperty("submitChecks").EnumerateArray(), x => x.GetProperty("key").GetString() == "ai_resolved" && !x.GetProperty("ok").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "accepted" })).StatusCode);
+        Assert.Equal(1, await f.ScalarAsync(
+            "SELECT count(*) FROM kernel.audit_event WHERE action = 'aut.ai_suggestion.accepted' AND object_id = 'POL-IT-0012' " +
+            "AND after->>'clause' = 'c3-5' AND after->>'by' IS NOT NULL AND after->>'at' IS NOT NULL", f.Nour.Id, f.AppConnectionString));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "maybe" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "zzzzzzzzzz", decision = "rejected" })).StatusCode);
+        // Someone who may read the draft but not edit it is refused; someone who can't see it doesn't learn it exists.
+        Assert.Equal(HttpStatusCode.Forbidden, (await f.Client(user: Auditor).PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "rejected" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).PostAsJsonAsync($"{Aut}/versions/{versionId}/ai-decisions", new { stableKey = "c3-5", decision = "rejected" })).StatusCode);
+        Assert.Equal(0, await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'aut.ai_suggestion.rejected' AND object_id = 'POL-IT-0012'", f.Nour.Id, f.AppConnectionString));
     }
 
     [Fact]
