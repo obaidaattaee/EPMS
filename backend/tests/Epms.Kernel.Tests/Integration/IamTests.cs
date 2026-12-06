@@ -151,6 +151,11 @@ public sealed class IamTests(EpmsFixture f)
         var found = await f.Client(user: "u01").GetFromJsonAsync<JsonElement>("/api/v1/iam/users/lookup?q=khalid");
         Assert.Contains(found.EnumerateArray(), u => u.GetProperty("nameEn").GetString() == "Khalid Al-Otaibi");
         Assert.DoesNotContain("employeeNo", found.GetRawText());
+        // The shared email domain doesn't make everyone match ("nou" is in every @nour.example address); names that start with it rank first.
+        var nou = await f.Client(user: "u01").GetFromJsonAsync<JsonElement>("/api/v1/iam/users/lookup?q=Nou");
+        Assert.Equal("Noura Al-Harbi", nou[0].GetProperty("nameEn").GetString());
+        Assert.All(nou.EnumerateArray(), u => Assert.Contains("nou", (u.GetProperty("nameEn").GetString() + u.GetProperty("email").GetString()).ToLowerInvariant()));
+        Assert.True(nou.GetArrayLength() < 5);
     }
 
     [Fact]

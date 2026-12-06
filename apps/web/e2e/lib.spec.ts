@@ -146,14 +146,16 @@ test('documents: status tiles filter, a draft is created and deleted (BR-13 conf
   await expect(page.getByTestId('documents-table').locator('tr[data-code="POL-IT-0004"]')).toBeVisible();
   await page.getByTestId('status-tiles').locator('[data-status="retired"]').click();
 
-  const title = `E2E draft ${uniq()}`;
+  // "New document" opens the M04 wizard; the draft itself is created through the API here (the wizard has its own tests).
   await page.getByTestId('new-document').click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Type').selectOption('GDL');
-  await dialog.getByLabel('Title (English)').fill(title);
-  await dialog.getByLabel('Category').selectOption({ index: 1 });
-  await dialog.getByLabel('Department').selectOption('IT');
-  await page.getByTestId('create-confirm').click();
+  await expect(page).toHaveURL(/\/documents\/new$/);
+  const catalog = await (await page.request.get('/api/v1/lib/catalog', { headers: { 'X-Dev-User': 'u05' } })).json();
+  const created = await page.request.post('/api/v1/aut/drafts', { headers: { 'X-Dev-User': 'u05' }, data: {
+    typeCode: 'GDL', start: 'template',
+    meta: { titleEn: `E2E draft ${uniq()}`, categoryId: catalog.categories[0].id, departmentCode: 'IT', classification: 'internal', masterLanguage: 'en' },
+  } });
+  expect(created.status()).toBe(201);
+  await page.goto(`/documents/${(await created.json()).code}`);
   await expect(page).toHaveURL(/\/documents\/GDL-IT-\d+/);
   const code = page.url().split('/').pop()!;
   await open(page, '/documents', 'documents-table');

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Editor } from '@tiptap/core';
+import { epmsExtensions, project, type JsonNode } from '@epms/editor';
+import { canMoveClause, moveClause } from './editor/move';
 import { structureImportedHtml } from './editor/convert';
 import { fileSize, mentionParts, readingMinutes } from './lib';
 
@@ -41,5 +44,42 @@ describe('helpers', () => {
   it('formats sizes', () => {
     expect(fileSize(84 * 1024, 'en')).toBe('84 KB');
     expect(fileSize(1.2 * 1024 * 1024, 'en')).toBe('1.2 MB');
+  });
+});
+
+describe('moving clauses', () => {
+  const make = () => new Editor({
+    extensions: epmsExtensions({}),
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'section', attrs: { key: 'a', stableKey: 's1' }, content: [
+          { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Rules' }] },
+          { type: 'clause', attrs: { stableKey: 'c3-2' }, content: [{ type: 'text', text: 'Two' }] },
+          { type: 'clause', attrs: { stableKey: 'c3-5' }, content: [{ type: 'text', text: 'Five' }] },
+        ] },
+        { type: 'section', attrs: { key: 'b', stableKey: 's2' }, content: [
+          { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Other' }] },
+          { type: 'clause', attrs: { stableKey: 'c4-1' }, content: [{ type: 'text', text: 'Elsewhere' }] },
+        ] },
+      ],
+    },
+  });
+  const order = (e: Editor) => project(e.getJSON() as JsonNode).filter((c) => !c.heading).map((c) => `${c.number}:${c.key}`);
+  const caretIn = (e: Editor, text: string) => {
+    let at = 0;
+    e.state.doc.descendants((n, pos) => { if (n.isText && n.text === text) at = pos + 1; return !at; });
+    e.commands.setTextSelection(at);
+  };
+
+  it('moves the clause node, so its key goes with it and only the numbers change', () => {
+    const e = make();
+    caretIn(e, 'Five');
+    expect(canMoveClause(e.state, 1)).toBe(false); // last in its section: never crosses into the next one
+    expect(moveClause(e.state, -1, (tr) => e.view.dispatch(tr))).toBe(true);
+    expect(order(e)).toEqual(['1.1:c3-5', '1.2:c3-2', '2.1:c4-1']);
+    expect(e.state.selection.$from.parent.textContent).toBe('Five'); // the caret follows the clause
+    expect(canMoveClause(e.state, -1)).toBe(false); // never above the section heading
+    e.destroy();
   });
 });

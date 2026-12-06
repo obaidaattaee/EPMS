@@ -113,10 +113,14 @@ export function useCollab(view: EditorView | undefined, user: CollabUser, enable
     // While the server can't be reached at all, show the local copy after a short wait instead of a spinner.
     const offlineFallback = setTimeout(() => { if (!provider.isSynced && localLoaded) { wasOffline.current = true; setState('offline'); setReady(true); } }, 4000);
     const onOffline = () => { wasOffline.current = true; setState('offline'); };
+    // The socket may have survived a short outage; if so there is no new "connected" status to wait for.
+    const onOnline = () => { if (provider.configuration.websocketProvider.status === 'connected') onStatus({ status: 'connected' }); };
     window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
     return () => {
       clearTimeout(offlineFallback);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
       provider.awareness?.off('change', onAwareness);
       provider.off('synced', onSynced);
       provider.off('status', onStatus);

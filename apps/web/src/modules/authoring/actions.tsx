@@ -30,3 +30,9 @@ export function AuthoringAction({ detail }: { detail: DocumentDetail }) {
   };
   return <Button variant="primary" size="sm" icon={<GitBranchPlus />} loading={busy} onClick={() => void create()} data-testid="new-version">{t('aut.act.newVersion')}</Button>;
 }
+
+/** The editor's Mapping tab until M15 registers the control mapping under the same id. */
+export function MappingPlaceholder() {
+  const { t } = useTranslation();
+  return <div className="card-b text-[12.5px] muted" data-testid="mapping-placeholder">{t('aut.p.mapSoon')}</div>;
+}

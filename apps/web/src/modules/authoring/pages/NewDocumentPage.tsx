@@ -266,7 +266,7 @@ function CustomField({ field, value, onChange, error }: { field: MetadataFieldDt
   return (
     <Field label={label} required={field.required} help={help} error={error}>
       {(id, d) => {
-        const common = { id, 'aria-describedby': d, invalid: !!error, 'data-field': field.key };
+        const common = { id, 'aria-describedby': d, 'aria-required': field.required || undefined, invalid: !!error, 'data-field': field.key };
         if (field.type === 'single_select') return <Select {...common} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} options={[{ value: '', label: t('aut.new.select') }, ...field.options.map((o) => ({ value: o.value, label: L(o.en, o.ar) }))]} />;
         if (field.type === 'org_unit') return <Select {...common} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} options={[{ value: '', label: t('aut.new.select') }, ...(catalog.data?.departments ?? []).map((x) => ({ value: x.code, label: L(x.nameEn, x.nameAr) }))]} />;
         if (field.type === 'user') return <PeoplePicker id={id} describedBy={d} value={(value as string) ?? null} invalid={!!error} onChange={(v) => onChange(v)} />;

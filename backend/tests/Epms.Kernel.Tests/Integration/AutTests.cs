@@ -164,6 +164,8 @@ public sealed class AutTests(EpmsFixture f)
         // Readers still get the published version (search and library), never the draft.
         Assert.Equal(HttpStatusCode.NotFound, (await f.Client(user: Employee).GetAsync($"{Aut}/editor/POL-HR-0003")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await f.Client(user: Employee).GetAsync("/api/v1/lib/documents/POL-HR-0003")).StatusCode);
+        var mine = await f.Client(user: Employee).GetFromJsonAsync<JsonElement>("/api/v1/lib/documents?view=library&scope=mine&limit=100");
+        Assert.Contains(mine.GetProperty("items").EnumerateArray(), i => i.GetProperty("code").GetString() == "POL-HR-0003"); // still applicable while under revision
         // An author who doesn't own it can't start one.
         Assert.Equal(HttpStatusCode.Forbidden, (await f.Client(user: Author).PostAsync($"{Aut}/documents/{id}/new-draft", null)).StatusCode);
     }

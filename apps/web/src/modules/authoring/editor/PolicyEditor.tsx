@@ -4,7 +4,7 @@ import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { EpmsImage, epmsExtensions } from '@epms/editor';
 import {
-  Bold, ImagePlus, Italic, Link2, List, ListOrdered, MessageSquarePlus, PanelTop, Quote, Redo2, Superscript, Table, Underline, Undo2, Languages,
+  ArrowDown, ArrowUp, Asterisk, Bold, ImagePlus, Italic, Link2, List, ListOrdered, MessageSquarePlus, PanelTop, Quote, Redo2, Superscript, Table, Underline, Undo2, Languages,
 } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api } from '@epms/api-client';
@@ -12,6 +12,7 @@ import { Button, DropdownMenu, Field, Input, Modal, toast, cn } from '@epms/ui';
 import { FileRejectedError, uploadScanned } from '../../adm/lib';
 import { EditorChrome, chromeKey, type ChromeContext } from './chrome';
 import { PendingComment } from './pending';
+import { ClauseMove, canMoveClause, moveClause } from './move';
 import './editor.css';
 import type { Collab } from './useCollab';
 import type { JsonNode } from '@epms/editor';
@@ -48,7 +49,10 @@ export interface PolicyEditorProps {
   collab: Collab | null;
   editable: boolean;
   lang: 'en' | 'ar';
-  user: { name: string; color: string };
+  /** The document type's name in the UI language, for "Required by the Policy template". */
+  typeName: string;
+  /** Shared with the caret extension: it owns the awareness "user" field, which presence reads too. */
+  user: { id: string; name: string; color: string; initials: string };
   onReady: (editor: Editor) => void;
   onUpdate: (editor: Editor) => void;
   onAiDecision: (editor: Editor, stableKey: string, decision: 'accepted' | 'rejected') => void;
@@ -70,14 +74,14 @@ export function PolicyEditor(p: PolicyEditorProps) {
     lang: p.lang, editable: p.editable,
     labels: {
       aiEyebrow: t('aut.ed.aiEyebrow'), aiNeeds: t('aut.ed.aiNeeds'), accept: t('aut.ed.accept'), reject: t('aut.ed.reject'), regenerate: t('aut.ed.regenerate'),
-      regenerateSoon: t('aut.ed.regenerateSoon'), locked: t('aut.ed.locked'), guidance: t('aut.ed.guidance'),
+      regenerateSoon: t('aut.ed.regenerateSoon'), locked: t('aut.ed.locked', { type: p.typeName }), guidance: t('aut.ed.guidance'),
     },
     onAiDecision: (key, decision) => { if (editorRef.current) cb.current.onAiDecision(editorRef.current, key, decision); },
   };
 
   const extensions = useMemo(() => {
     const base = epmsExtensions({ collaboration: !!p.collab, guards: { onBlocked: (k) => cb.current.onBlocked(k) } }).filter((e) => e.name !== 'image');
-    const list = [...base, WebImage.configure({ inline: false, allowBase64: false }), EditorChrome.configure({ context: () => chrome.current }), PendingComment];
+    const list = [...base, WebImage.configure({ inline: false, allowBase64: false }), EditorChrome.configure({ context: () => chrome.current }), PendingComment, ClauseMove];
     if (p.collab) {
       list.push(Collaboration.configure({ document: p.collab.doc, field: 'default' }));
       list.push(CollaborationCaret.configure({ provider: p.collab.provider, user: p.user }));
@@ -94,7 +98,7 @@ export function PolicyEditor(p: PolicyEditorProps) {
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: { class: 'doc-body epms-doc', 'aria-label': t('aut.ed.content'), 'aria-multiline': 'true', role: 'textbox', 'data-testid': 'editor-content', spellcheck: 'true' },
+      attributes: { id: 'editor-content', class: 'doc-body epms-doc', 'aria-label': t('aut.ed.content'), 'aria-multiline': 'true', role: 'textbox', 'data-testid': 'editor-content', spellcheck: 'true' },
       handleKeyDown: (_view, e) => {
         const mod = e.ctrlKey || e.metaKey;
         if (mod && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); cb.current.onSaveShortcut(); return true; }
@@ -111,7 +115,7 @@ export function PolicyEditor(p: PolicyEditorProps) {
 
   useEffect(() => { if (editor && !editor.isDestroyed) editor.setEditable(p.editable); }, [editor, p.editable]);
   // Language switch: redraw the chrome (labels) without touching the content.
-  useEffect(() => { if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(chromeKey, true).setMeta('addToHistory', false)); }, [editor, p.lang, p.editable]);
+  useEffect(() => { if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(chromeKey, true).setMeta('addToHistory', false)); }, [editor, p.lang, p.editable, p.typeName]);
   useEffect(() => { if (editor && !editor.isDestroyed && p.collab) editor.commands.updateUser?.(p.user); }, [editor, p.collab, p.user]);
 
   if (!editor) return null;
@@ -131,6 +135,8 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
   const { t } = useTranslation();
   const [linkOpen, setLinkOpen] = useState(false);
   const [href, setHref] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -144,6 +150,7 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
       bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'),
       quote: e.isActive('blockquote'), sup: e.isActive('superscript'), link: e.isActive('link'), dir: (e.getAttributes('clause').dir as string | undefined) ?? 'auto',
       inClause: e.isActive('clause'), canUndo: e.can().undo(), canRedo: e.can().redo(), hasSelection: !e.state.selection.empty,
+      canUp: canMoveClause(e.state, -1), canDown: canMoveClause(e.state, 1),
     }),
   });
 
@@ -208,9 +215,13 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
         <B label={t('aut.ed.link')} active={s.link} on={() => { setHref((editor.getAttributes('link').href as string | undefined) ?? 'https://'); setLinkOpen(true); }}><Link2 /></B>
         <B label={t('aut.ed.quote')} keys="Mod+Shift+B" active={s.quote} on={() => editor.chain().focus().toggleBlockquote().run()}><Quote /></B>
         <B label={t('aut.ed.callout')} on={() => editor.chain().focus().insertContent({ type: 'callout', attrs: { kind: 'info' }, content: [{ type: 'paragraph' }] }).run()} testId="tb-callout"><PanelTop /></B>
+        <B label={t('aut.ed.footnote')} on={() => { setNote(''); setNoteOpen(true); }} testId="tb-footnote"><Asterisk /></B>
         <B label={t('aut.ed.superscript')} keys="Mod+." active={s.sup} on={() => editor.chain().focus().toggleSuperscript().run()}><Superscript /></B>
         <DropdownMenu align="start" trigger={<button type="button" className="icon-btn" aria-label={t('aut.ed.dir')} title={t('aut.ed.dir')} disabled={!s.inClause}><span className="ic" aria-hidden><Languages /></span></button>}
           sections={[{ label: t('aut.ed.dir'), items: (['auto', 'ltr', 'rtl'] as const).map((d) => ({ id: d, label: t(`aut.ed.dir.${d}`), checked: s.dir === d, onSelect: () => editor.chain().focus().updateAttributes('clause', { dir: d }).run() })) }]} />
+        <span className="w-px h-5 bg-[var(--border)] mx-1" aria-hidden />
+        <B label={t('aut.ed.moveUp')} keys="Alt+↑" disabled={!s.canUp} on={() => { moveClause(editor.state, -1, (tr) => editor.view.dispatch(tr)); editor.commands.focus(); }} testId="tb-move-up"><ArrowUp /></B>
+        <B label={t('aut.ed.moveDown')} keys="Alt+↓" disabled={!s.canDown} on={() => { moveClause(editor.state, 1, (tr) => editor.view.dispatch(tr)); editor.commands.focus(); }} testId="tb-move-down"><ArrowDown /></B>
         <span className="w-px h-5 bg-[var(--border)] mx-1" aria-hidden />
         <B label={t('aut.ed.comment')} keys="Mod+Alt+M" disabled={!s.hasSelection} on={onComment} testId="tb-comment"><MessageSquarePlus /></B>
         <B label={t('aut.ed.undo')} keys="Mod+Z" disabled={!s.canUndo} on={() => editor.chain().focus().undo().run()}><Undo2 /></B>
@@ -228,6 +239,13 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
           }}>{t('common.save')}</Button>
         </>}>
         <Field label={t('aut.ed.linkUrl')}>{(id) => <Input id={id} dir="ltr" value={href} onChange={(e) => setHref(e.target.value)} autoFocus />}</Field>
+      </Modal>
+      <Modal open={noteOpen} onOpenChange={setNoteOpen} title={t('aut.ed.footnoteT')} closeLabel={t('common.cancel')}
+        footer={<Button variant="primary" disabled={!note.trim()} onClick={() => {
+          editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: note.trim() } }).run();
+          setNoteOpen(false);
+        }} data-testid="footnote-save">{t('common.save')}</Button>}>
+        <Field label={t('aut.ed.footnoteText')}>{(id) => <Input id={id} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} autoFocus data-testid="footnote-text" />}</Field>
       </Modal>
     </>
   );

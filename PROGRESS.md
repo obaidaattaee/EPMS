@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M04 · step C done (web screens: wizard, editor with live co-editing/comments/files/details, source mode, preview, export, templates; image links; collab epoch; kernel file-read fix). Next: step D tests — E2E (wizard EN/AR, co-edit in two contexts, comment + mention, crash recovery, offline, export, read-only) + axe on wizard/editor/templates, update lib.spec new-document flow; then demo walk-through, QA report, tag M04-done.
+Current: M04 · step D done (E2E aut.spec: axe EN/AR×light/dark on wizard/templates/editor, wizard EN+AR, employee refused, co-editing + presence + comment/mention, crash recovery, offline, PDF export, read-only, New version; full suite 81 green after fixes). Next: run qa/M04/capture.mjs demo walk-through (screens), then QA report, fixes, tag M04-done.
 Updated: 2026-12-06
 
 ## Environment
@@ -97,6 +97,8 @@ Updated: 2026-12-06
 - D-M04-11: Template section key "compliance" is stored as `compliance_monitoring` (role keys may not appear as string literals in backend code, SDC-23).
 - D-M04-12: The collaboration server moves from deploy/compose/hocuspocus to apps/collab (Hocuspocus 4.9, TypeScript via tsx) so it shares the content schema with the web editor through @epms/editor. Documents are named `{tenant}:{variantId}`; it calls the API internal hook with the tenant Host header and X-Internal-Key.
 - D-M04-13: Section and clause numbers are editor decorations, never stored; stable keys are repaired by a plugin (the node that already owned a key keeps it).
+- D-M04-14: Clauses move with Move up/down (toolbar, Alt+↑/↓) inside their section; drag-and-drop of clauses is deferred (the Tiptap drag handle isn't wired). The stable key shows on hover as a badge.
+- D-M04-15: "Applicable to me" keeps attestation documents while Under revision (the published version stays in force); people lookup matches names anywhere and e-mails only from the start.
 - D-M02-7: SDC-08 is enforced twice: `.semgrep/sdc-08-day-offsets.yml` in the CI Semgrep step and the architecture test `No_numeric_day_offsets_in_scheduler_code` (Semgrep isn't installed locally).
 - Kernel fix: import history passes the allowed importer keys as one array parameter (`ANY($1)`).
 

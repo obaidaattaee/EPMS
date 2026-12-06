@@ -13,6 +13,7 @@ import { useApiErrorToast } from '../../iam/lib';
 import { useFmt, Stat } from '../../adm/components';
 import { CategoryTile, ClassificationChip, DocLink, FavouriteButton, useLabels } from '../lib';
 import { allDocumentPanels, subscribePanels, type DocumentPanel } from '../slots';
+import { ClauseRenderer } from '../../../lib/ClauseRenderer';
 import type { DocumentDetail, DocumentLink, PublishedContent } from '../types';
 
 const KINDS = ['implements', 'supports', 'references', 'supersedes'] as const;
@@ -148,17 +149,14 @@ function ContentTab({ code, lang }: { code: string; lang: 'en' | 'ar' }) {
   const clauses = content.data.clauses;
   if (!clauses.length) return <ScreenState kind="empty" title={t('lib.doc.noContent.t')} description={t('lib.doc.noContent.d')} />;
   return (
-    <article className="p-6 max-w-[820px]" data-testid="doc-content">
-      {clauses.map((c) => {
-        const text = (lang === 'ar' ? c.textAr ?? c.textEn : c.textEn ?? c.textAr) ?? '';
-        const textLang = (lang === 'ar' ? (c.textAr ? 'ar' : 'en') : (c.textEn ? 'en' : 'ar'));
-        const id = `c${c.number}`;
-        return c.heading
-          ? <h3 key={c.stableKey} id={id} lang={textLang} className="text-[16px] font-bold mt-6 first:mt-0 scroll-mt-24">{c.number}. {text}</h3>
-          : <p key={c.stableKey} id={id} lang={textLang} className={`mt-3 leading-7 scroll-mt-24 rounded-lg px-2 -mx-2 transition-colors ${flash === id ? 'bg-[var(--feature)]' : ''}`}><b className="me-2 num">{c.number}</b>{text}</p>;
-      })}
+    <div className="p-6 max-w-[820px]">
+      <ClauseRenderer testId="doc-content" highlight={flash} rows={clauses.map((c) => ({
+        key: c.stableKey, number: c.number, heading: c.heading,
+        text: (lang === 'ar' ? c.textAr ?? c.textEn : c.textEn ?? c.textAr) ?? '',
+        lang: lang === 'ar' ? (c.textAr ? 'ar' : 'en') : (c.textEn ? 'en' : 'ar'),
+      }))} />
       <p className="muted text-[12px] mt-8 border-t border-[var(--border)] pt-4">{t('lib.doc.endNote')}</p>
-    </article>
+    </div>
   );
 }
 

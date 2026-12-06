@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/react';
 import { ArrowLeft, CloudCheck, CloudOff, Download, Eye, FileUp, Loader2, Lock, RefreshCw, TriangleAlert, Wand2, WifiOff } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
-import { api, ApiError } from '@epms/api-client';
+import { api, ApiError, useApiQuery } from '@epms/api-client';
 import { project, wordCount, type JsonNode } from '@epms/editor';
 import { Avatar, Button, Callout, Card, DropdownMenu, Modal, ScreenState, Skeleton, StatusChip, Tabs, Tooltip, toast, cn } from '@epms/ui';
 import { useSession } from '../../../lib/session';
@@ -16,8 +16,10 @@ import { CommentsPanel, DetailsPanel, FilesPanel, type CommentDraft } from '../e
 import { structureImportedHtml } from '../editor/convert';
 import { useCollab, type Collab } from '../editor/useCollab';
 import { getPending, setPending } from '../editor/pending';
+import { useEditorPanels } from '../slots';
 import { readingMinutes, runExport, useEditorView } from '../lib';
 import type { ConvertResult, EditorView, ThreadDto } from '../types';
+import type { DocumentTypeDto } from '../../adm/types';
 
 const PALETTE = ['#0F766E', '#1D4ED8', '#7C3AED', '#BE185D', '#B45309', '#15803D', '#0369A1', '#9333EA'];
 const colorFor = (id: string) => PALETTE[[...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % PALETTE.length]!;
@@ -70,9 +72,13 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
     return { id, name, initials: initialsOf(name), color: colorFor(id) };
   }, [me, L]);
   const collab = useCollab(view, user, editable);
+  const types = useApiQuery<DocumentTypeDto[]>(['adm', 'doc-types'], '/adm/document-types');
+  const type = types.data?.find((x) => x.code === d.typeCode);
+  const typeName = type ? L(type.nameEn, type.nameAr) : d.typeCode;
   const [editor, setEditor] = useState<Editor | null>(null);
   const [stats, setStats] = useState({ words: view.variant.wordCount, clauses: view.variant.clauseCount, rows: [] as ReturnType<typeof project> });
   const [panel, setPanel] = useState('comments');
+  const sidePanels = useEditorPanels('side');
   const [draft, setDraft] = useState<CommentDraft | null>(null);
   const [commentsTick, setCommentsTick] = useState(0);
   const [preview, setPreview] = useState(false);
@@ -173,7 +179,7 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
 
   return (
     <div className="page !max-w-none" data-testid="editor-page">
-      <Header view={view} collab={collab} onPreview={() => setPreview(true)} onExport={exportAs} />
+      <Header view={view} editor={editor} collab={collab} onPreview={() => setPreview(true)} onExport={exportAs} />
       {view.readOnlyReason && <Callout icon={<Lock />} className="mt-3"><span data-testid="readonly-banner">{t(`aut.ro.${view.readOnlyReason}`)}</span></Callout>}
       {collab?.state === 'offline' && <Callout icon={<WifiOff />} className="mt-3 callout-warn"><span data-testid="offline-banner" role="status">{t('aut.ed.offlineBanner')}</span></Callout>}
 
@@ -204,10 +210,10 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
           {!uploaded && (!editable || collab?.ready) && (
             <div lang={contentLang}>
               <PolicyEditor key={collab ? `c-${view.variant.id}-${view.variant.collabEpoch}` : `r-${view.variant.id}`} content={view.variant.content} collab={editable ? collab : null}
-                editable={editable} lang={uiLang} user={{ name: user.name, color: user.color }}
+                editable={editable} lang={uiLang} typeName={typeName} user={user}
                 onReady={(ed) => { setEditor(ed); computeStats(ed); }} onUpdate={computeStats}
                 onAiDecision={(ed, k, dec) => void onAiDecision(ed, k, dec)} onComment={onComment}
-                onBlocked={() => toast.error(t('aut.ed.mandatoryBlocked'))} onSaveShortcut={() => void saveNow()} />
+                onBlocked={() => toast.error(t('aut.ed.mandatoryBlocked', { type: typeName }))} onSaveShortcut={() => void saveNow()} />
             </div>
           )}
         </section>
@@ -215,10 +221,14 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
         <aside className="card h-fit xl:sticky xl:top-20 min-w-0" aria-label={t('aut.ed.panels')}>
           <div className="px-3 border-b border-[var(--border)] overflow-x-auto">
             <Tabs label={t('aut.ed.panels')} value={panel} onChange={setPanel}
-              items={[{ id: 'map', label: t('aut.p.map') }, { id: 'comments', label: t('aut.p.comments') }, { id: 'files', label: t('aut.p.files') }, { id: 'meta', label: t('aut.p.meta') }]} />
+              items={[
+                ...sidePanels.filter((x) => x.order < 50).map((x) => ({ id: x.id, label: t(x.labelKey) })),
+                { id: 'comments', label: t('aut.p.comments') }, { id: 'files', label: t('aut.p.files') }, { id: 'meta', label: t('aut.p.meta') },
+                ...sidePanels.filter((x) => x.order >= 50).map((x) => ({ id: x.id, label: t(x.labelKey) })),
+              ]} />
           </div>
-          <div role="tabpanel" aria-label={t(`aut.p.${panel}`)}>
-            {panel === 'map' && <div className="card-b text-[12.5px] muted" data-testid="mapping-placeholder">{t('aut.p.mapSoon')}</div>}
+          <div role="tabpanel" aria-label={t(sidePanels.find((x) => x.id === panel)?.labelKey ?? `aut.p.${panel}`)}>
+            {sidePanels.filter((x) => x.id === panel).map((x) => <x.component key={x.id} view={view} editor={editor} />)}
             {panel === 'comments' && <CommentsPanel view={view} draft={draft} refreshKey={commentsTick}
               onDraftSaved={(_pending, id) => { if (editor) anchorThread(editor, id); setDraft(null); }}
               onDraftCancel={() => { if (editor) setPending(editor, null); setDraft(null); }}
@@ -257,7 +267,8 @@ function SaveStatus({ collab, view }: { collab: Collab | null; view: EditorView 
   );
 }
 
-function Header({ view, collab, onPreview, onExport }: { view: EditorView; collab: Collab | null; onPreview: () => void; onExport: (f: 'pdf' | 'docx', l: 'en' | 'ar') => void }) {
+function Header({ view, editor, collab, onPreview, onExport }: { view: EditorView; editor: Editor | null; collab: Collab | null; onPreview: () => void; onExport: (f: 'pdf' | 'docx', l: 'en' | 'ar') => void }) {
+  const actions = useEditorPanels('action');
   const { t } = useTranslation();
   const L = useBilingual();
   const d = view.document;
@@ -287,6 +298,7 @@ function Header({ view, collab, onPreview, onExport }: { view: EditorView; colla
         </div>
       </div>
       <div className="flex gap-2 flex-wrap">
+        {actions.map((x) => <x.component key={x.id} view={view} editor={editor} />)}
         <Button variant="secondary" size="sm" icon={<Eye />} onClick={onPreview} data-testid="preview">{t('aut.ed.preview')}</Button>
         <DropdownMenu trigger={<Button variant="secondary" size="sm" icon={<Download />} data-testid="export">{t('aut.ed.export')}</Button>}
           sections={[{ label: t('aut.exp.title'), items: [

@@ -99,7 +99,8 @@ internal static class Assignments
 
 /// <summary>
 /// The provisional "applicable to me" rule (M03 §5.4) until M09 registers its audience rule: published documents that need
-/// attestation, or whose department is the user's org unit or one of its ancestors.
+/// attestation (also while under revision: the published version stays in force), or whose department is the user's org unit
+/// or one of its ancestors.
 /// </summary>
 internal sealed class DefaultApplicabilityRule(IUserDirectory users, IOrgDirectory org, LibDbContext db) : IApplicabilityRule
 {
@@ -113,7 +114,7 @@ internal sealed class DefaultApplicabilityRule(IUserDirectory users, IOrgDirecto
             units.AddRange((await org.AncestorsAsync(code, ct)).Select(a => a.Code));
         }
         return DocRule.Any(
-            DocRule.All(DocRule.In(RuleFields.Attestation, "true"), DocRule.In(RuleFields.Status, DocumentStatuses.Published)),
+            DocRule.All(DocRule.In(RuleFields.Attestation, "true"), DocRule.In(RuleFields.Status, DocumentStatuses.Published, DocumentStatuses.UnderRevision)),
             DocRule.In(RuleFields.Department, [.. units]));
     }
 

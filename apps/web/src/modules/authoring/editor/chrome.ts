@@ -40,7 +40,7 @@ function build(doc: PmNode, ctx: ChromeContext): DecorationSet {
         s.title = ctx.labels.locked;
         s.contentEditable = 'false';
         return s;
-      }, { side: 1, key: `lock-${section.attrs.stableKey as string}-${ctx.lang}`, ignoreSelection: true }));
+      }, { side: 1, key: `lock-${section.attrs.stableKey as string}-${ctx.labels.locked}`, ignoreSelection: true }));
     }
     const guidance = (ctx.lang === 'ar' ? section.attrs.guidanceAr ?? section.attrs.guidanceEn : section.attrs.guidanceEn ?? section.attrs.guidanceAr) as string | null;
     if (guidance && heading && isEmptySection(section)) {

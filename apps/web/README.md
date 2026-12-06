@@ -53,3 +53,40 @@ registerDocumentPanel({
 ```
 
 M03 registers one side panel itself, `frameworks` ("Mapped to frameworks"), which M15 replaces with the control mapping.
+
+## Editor slots (M04)
+
+The policy editor (`/documents/{code}/edit`) takes extra side tabs and header buttons from `src/modules/authoring/slots.ts`:
+
+```ts
+// e.g. src/modules/mapping/routes.ts (M15)
+import { registerEditorPanel } from '../authoring/slots';
+import { ControlMappingPanel } from './ControlMappingPanel';
+
+registerEditorPanel({
+  id: 'mapping',             // replaces M04's placeholder tab (same id)
+  area: 'side',              // 'side' = tab in the side column; 'action' = button next to Preview / Export (M06 Translation, M08 Submit)
+  order: 0,                  // side tabs below 50 come before Comments / Files / Details, 50 and up after them
+  labelKey: 'aut.p.map',
+  permission: perm('map.view'), // optional; flag: optional feature flag from /me
+  component: ControlMappingPanel, // receives { view: EditorView, editor: Editor | null } (Tiptap editor for selection-aware panels)
+});
+```
+
+The editor content itself is shared with the collaboration server through `@epms/editor` (schema, stable keys, numbering,
+mandatory-section guard). Editor-only chrome (AI bars, locks, guidance, the pending comment highlight) are decorations in
+`src/modules/authoring/editor/`, never stored in the document.
+
+## ClauseRenderer (M04)
+
+`src/lib/ClauseRenderer.tsx` renders numbered clauses read-only. Pass rows from the API's clause projection or from
+`project(json)` in `@epms/editor`:
+
+```tsx
+<ClauseRenderer rows={rows} highlight={`c${number}`} aside={(row) => <DiffMarker clause={row.key} />} />
+```
+
+Each clause gets the id `c{number}` for deep links and `data-key` with its stable key. `aside` adds something per clause (a
+diff marker in M05, the other language in M06, a mapping chip in M15) without forking the renderer. The document page's
+Content tab uses it.
+

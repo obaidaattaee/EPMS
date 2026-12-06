@@ -54,10 +54,15 @@ internal sealed class UserDirectory(IamDbContext db) : IUserDirectory
         var q = db.Users.AsNoTracking().Where(u => u.Status == UserStatus.Active);
         if (!string.IsNullOrWhiteSpace(query))
         {
-            var like = $"%{query.Trim()}%";
-            q = q.Where(u => EF.Functions.ILike(u.NameEn, like) || EF.Functions.ILike(u.NameAr ?? "", like) || EF.Functions.ILike(u.Email, like));
+            // Names match anywhere; an email only from its start (every address shares the tenant domain, so "%nou%" would match everyone).
+            var term = query.Trim().Replace("\\", "\\\\").Replace("%", @"\%").Replace("_", @"\_");
+            var like = $"%{term}%";
+            var prefix = $"{term}%";
+            q = q.Where(u => EF.Functions.ILike(u.NameEn, like) || EF.Functions.ILike(u.NameAr ?? "", like) || EF.Functions.ILike(u.Email, prefix))
+                .OrderBy(u => EF.Functions.ILike(u.NameEn, prefix) || EF.Functions.ILike(u.NameAr ?? "", prefix) ? 0 : 1).ThenBy(u => u.NameEn);
         }
-        return (await q.OrderBy(u => u.NameEn).Take(Math.Clamp(limit, 1, 100)).ToListAsync(ct)).Select(ToSummary).ToList();
+        else q = q.OrderBy(u => u.NameEn);
+        return (await q.Take(Math.Clamp(limit, 1, 100)).ToListAsync(ct)).Select(ToSummary).ToList();
     }
 
     public async Task<UserSummary?> GetManagerAsync(Guid userId, CancellationToken ct)
