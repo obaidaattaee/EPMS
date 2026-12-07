@@ -44,7 +44,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <div className="w-9 h-9 rounded-xl grid place-items-center bg-primary" aria-hidden><ShieldCheck className="text-teal-deep w-5 h-5" /></div>
         <div className="min-w-0">
           <div className="text-white font-bold text-[15px] leading-tight">{t('app.name')}</div>
-          <div className="text-[11.5px] text-[#A8B3BC] truncate" data-testid="tenant-name">{tenantName}</div>
+          {/* External people get the partner portal brand (PUB-06): an identity attribute, not a role. */}
+          {me?.user?.isExternal
+            ? <div className="text-[11.5px] text-[#00ED64] font-semibold truncate" data-testid="tenant-name" data-portal>{t('pub.portal', { tenant: tenantName })}</div>
+            : <div className="text-[11.5px] text-[#A8B3BC] truncate" data-testid="tenant-name">{tenantName}</div>}
         </div>
       </div>
       <nav className="flex-1 overflow-y-auto py-2" aria-label={t('nav.label')}>

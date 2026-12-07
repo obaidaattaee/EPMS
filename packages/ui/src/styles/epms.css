@@ -150,6 +150,7 @@ html[dir="rtl"] .sidebar .nav-item.active { box-shadow: inset -3px 0 0 #00ED64; 
 .hdr-btn { width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 9999px; color: var(--text-2); position: relative; }
 .hdr-btn:hover { background: var(--surface-3); }
 .hdr-btn .dot { position: absolute; top: 6px; inset-inline-end: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--surface); }
+.dark .hdr-btn .dot { color: #001E2B; } /* white on the dark-theme coral is under 4.5:1 */
 .search-box { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 12px; height: 40px; color: var(--muted); }
 .search-box input { background: transparent; outline: none; border: 0; flex: 1; color: var(--text); font-size: 13.5px; min-width: 0; }
 .kbd { font-size: 11px; border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; color: var(--muted); background: var(--surface); }

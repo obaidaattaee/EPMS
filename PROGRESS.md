@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M09 · Publishing & distribution — start (M08 done and tagged).
+Current: M10 · Attestation & campaigns — start (M09 done and tagged).
 Updated: 2026-12-07
 
 ## Environment
@@ -20,7 +20,7 @@ Updated: 2026-12-07
 | M06 Bilingual content | done | M06-done | qa/M06/qa-report.md | O1 publish gate UI → M09, O2 AI translation → M22/M14, O3 add a language from the editor (metadata), O5 E2E shares the demo tenant (minor) |
 | M07 Notifications | done | M07-done | qa/M07/qa-report.md | O1 SSE stream (polling 60 s), O2 Teams/Slack/Push → M20/M21, O3 live DNS verifier, O4 caller-formatted dates in Arabic e-mails |
 | M08 Workflow & approval | done | M08-done | qa/M08/qa-report.md | O1 free-form diagram (structured lanes), O2 approval dashboard → M17, O3 exception subject/tab → M14, O4 one-tap decisions → M20/M21 |
-| M09 Publishing & distribution | todo | | | |
+| M09 Publishing & distribution | done | M09-done | qa/M09/qa-report.md | O1 campaign link and quiz picker → M10, O2 acknowledge panel and 409 document_retired → M10, O3 Arabic scheduled chip repeats "الإصدار" with a v-label (cosmetic) |
 | M10 Attestation & campaigns | todo | | | |
 | M11 Training & quizzes | todo | | | |
 | M12 Employee portal | todo | | | |
@@ -152,6 +152,20 @@ Updated: 2026-12-07
 - D-M08-14: Connection pools are capped when the connection string sets no "Pool Size": app 50, resolver 10, Hangfire 20 (`Database:*MaxPoolSize`). Together they stay below Postgres' default 100 connections, so a burst queues instead of failing with 53300.
 - D-M08-15: Adding reviewers to a document does not reindex it inline; `LibReindexJob` runs after commit, so a decision never waits for the search refresh.
 - D-M08-16: The audit chain stays one serialized chain per tenant in M08. The burst p95 (QA-15, risk R-M08-1) is accepted for now; the remedy (chain lanes) belongs to the NFR hardening pass.
+
+- D-M09-1: "Everyone" means every active internal person. External people join only through an explicit rule (a group, a person), and inactive people are never in an audience.
+- D-M09-2: Intern is an employment type (`EmploymentTypes.Intern`) and the seeded "Interns" group is dynamic over it, so the demo's "exclude Interns" works through either attribute. The generated Nour workforce totals 2,480 internal people (46 interns) plus 87 external contractors, 38 of them active in IT contractors: the demo audience is 2,480 − 46 + 38 = 2,472.
+- D-M09-3: External access follows the audience. External members of a publication are written as `aud:{userId}` ACL entries on the document (`IDocumentLifecycle.SetExternalAudienceAsync`), apart from the explicit Restricted assignment; anything not assigned answers 404. The demo contractor is x07 Omar Tanaka, and the sidebar shows "Partner Portal · Nour Holding Co." for external people.
+- D-M09-4: "Applicable to me" in the library follows the audience for documents that M09 governs (published or retired through a publication); seeded documents without a publication keep M03's rule. `IAudienceMembership` is its own class over the Pub tables only: Lib's applicability rule needs it while the document catalogue is being built, so a dependency back on Lib was a DI cycle that hung the container.
+- D-M09-5: Members are inserted with `unnest` arrays rather than COPY (COPY bypasses the RLS column defaults). Above 5,000 people `MaterialiseJob` writes them after commit and the publication shows `materialising`.
+- D-M09-6: One live publication per version is a partial unique index (`publication_version_live`); the loser of a parallel publish gets 409 `already_published_concurrently` (BR-04).
+- D-M09-7: Lib computes the next review date when a version is published (effective date + review frequency, REV-01) through `IDocumentLifecycle.SetVersionAsync(..., effectiveDate)`. The publish gate's "review date" (BR-01) is therefore satisfied by a stored date or a review frequency; before this, a brand-new document could never be published.
+- D-M09-8: The seeded scheduled publication is STD-PR-0002 v1.4 (an approved minor revision seeded by Aut), 08:00 tenant time in 7 days; POL-IT-0016 does not exist in the seed. PRC-IT-0014's approved version is v2.0 in the M05/M08 seed (the prompt says v1.2).
+- D-M09-9: Development hooks stand in for a test clock: `POST /pub/dev/publications/{id}/go` (go live now) and `POST /pub/dev/retirements/{id}/expire` (close the undo window). Both answer 404 for another tenant's ids.
+- D-M09-10: Campaign linking and the quiz row are placeholders until M10/M11 (the wizard shows "none yet"); "Track attestation" on the done screen links to `/campaigns`.
+- D-M09-11: The public page is an API (`GET /api/v1/public/{tenant}/docs/{slug}`) plus an SPA route without app chrome, behind the tenant flag `pub.public`, for Public documents in force only. Embedding is an iframe with `?embed=1`; there is no separate `embed.js`.
+- D-M09-12: The mass confirmation (over 500 people) needs the exact count back in the API for both publish and retire (SDC-20). The `IPublishing.RetireAsync` port has no count, so other modules cannot retire a document assigned to more than 500 people without a person confirming in the dialog.
+- D-M09-13: i18n parity is checked per plural group: English needs `_one`/`_other`, Arabic all six forms, and Arabic singular/dual forms may spell the number out instead of `{{count}}` (or its formatted copy `{{n}}`).
 
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).

@@ -20,6 +20,8 @@ export const REAL_SIGN_IN = '';
 /** Codes from a 401 on /me that the sign-in page explains. */
 const SESSION_END_CODES = new Set(['session_expired', 'signed_out_elsewhere', 'account_inactive']);
 const onLoginPage = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/login');
+/** Public documents (PUB-07) are read without a session: no /me call and no sign-in redirect. */
+export const onPublicPage = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/public/');
 
 /** Where a signed-out visitor goes: the sign-in page, keeping the page they asked for. */
 export function loginRedirectUrl(code: string | undefined, here: string): string {
@@ -59,13 +61,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     csrfToken: () => meRef.current?.csrfToken ?? null,
   });
 
-  const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1, enabled: !onLoginPage() });
+  const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1, enabled: !onLoginPage() && !onPublicPage() });
   meRef.current = q.data;
 
   // No session (or it ended): go to the sign-in page. Dev identities never hit this; a 401 for them is a real error.
   const unauthenticated = q.error?.status === 401 && !(devTools && devUser);
   useEffect(() => {
-    if (!unauthenticated || onLoginPage()) return;
+    if (!unauthenticated || onLoginPage() || onPublicPage()) return;
     window.location.assign(loginRedirectUrl(q.error?.code, window.location.pathname + window.location.search));
   }, [unauthenticated, q.error]);
   // A real sign-in starts in the person's saved language and theme (set on any device). Applied once per sign-in, so the

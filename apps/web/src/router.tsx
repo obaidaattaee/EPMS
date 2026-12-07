@@ -18,10 +18,14 @@ import { VersionsPage } from './modules/versions/routes';
 import { TranslatePage } from './modules/loc/routes';
 import { ntfPages } from './modules/ntf/routes';
 import { ApprovalPage, WorkflowDesignerPage, wfPages } from './modules/wf/routes';
+import { PartnerLibraryPage, PublicDocumentPage, PublishPage } from './modules/pub/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
 const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages };
+
+/** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
+const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
@@ -41,9 +45,9 @@ function Guard({ rule, children }: { rule: Rule; children: React.ReactNode }) {
   return can(rule) ? <>{children}</> : <ForbiddenPage />;
 }
 
-/** The sign-in page has no sidebar or header. */
+/** The sign-in page and public documents have no sidebar or header. */
 function RootLayout() {
-  const bare = useRouterState({ select: (st) => st.location.pathname.startsWith('/login') });
+  const bare = useRouterState({ select: (st) => st.location.pathname.startsWith('/login') || st.location.pathname.startsWith('/public/') });
   return bare ? <BareShell><Outlet /></BareShell> : <AppShell><Outlet /></AppShell>;
 }
 
@@ -116,15 +120,26 @@ const workflowRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/workflows/$id',
   component: () => <Guard rule={perm('config.documents')}><Suspense fallback={<Loading />}><WorkflowDesignerPage /></Suspense></Guard>,
 });
+// Publish wizard (M09 §7.1). The API answers 409 when the document has no approved version.
+const publishRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/$code/publish',
+  component: () => <Guard rule={perm('pub.publish_retire')}><Suspense fallback={<Loading />}><PublishPage /></Suspense></Guard>,
+});
+// Public document (PUB-07): no sign-in; the API answers 404 unless the tenant flag, the link and the document allow it.
+const publicRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/public/$tenant/docs/$slug',
+  component: () => <Suspense fallback={null}><PublicDocumentPage /></Suspense>,
+});
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
 function ModulePage() {
   const { page } = useParams({ from: '/$page' });
+  const { me } = useSession();
   const item = itemForPage(page);
   const extra = EXTRA_PAGES[page];
   if (!item && !extra) return <NotFoundPage />;
   const rule = extra?.rule ?? item!.permission;
-  const Screen = PAGES[page];
+  const Screen = (me?.user?.isExternal ? EXTERNAL_PAGES[page] : undefined) ?? PAGES[page];
   return <Guard rule={rule}>{Screen ? <Suspense fallback={<Loading />}><Screen /></Suspense> : <PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} />}</Guard>;
 }
 const pageRoute = createRoute({
@@ -147,7 +162,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, documentRoute, approvalRoute, workflowRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

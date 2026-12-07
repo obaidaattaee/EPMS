@@ -10,8 +10,12 @@ export function Toaster({ dir }: { dir: 'ltr' | 'rtl' }) {
   );
 }
 
-export interface ToastOptions { undo?: { label: string; onUndo: () => void } }
-const opts = (o?: ToastOptions) => (o?.undo ? { action: { label: o.undo.label, onClick: o.undo.onUndo } } : {});
+/** `duration` in ms; 9,000 is the longest a toast stays (DESIGN.md). */
+export interface ToastOptions { undo?: { label: string; onUndo: () => void }; duration?: number }
+const opts = (o?: ToastOptions) => ({
+  ...(o?.undo ? { action: { label: o.undo.label, onClick: o.undo.onUndo } } : {}),
+  ...(o?.duration ? { duration: Math.min(o.duration, 9000) } : {}),
+});
 
 export const toast = {
   success: (msg: string, o?: ToastOptions) => sonner.success(msg, opts(o)),

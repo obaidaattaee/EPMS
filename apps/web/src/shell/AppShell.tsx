@@ -26,7 +26,8 @@ export function usePageTitleKey(): string {
 export function BareShell({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const dir = i18n.language === 'ar' ? 'rtl' : 'ltr';
-  if (typeof document !== 'undefined') document.title = `${t('login.title')} · ${t('app.name')}`;
+  // Public documents set their own title.
+  if (typeof document !== 'undefined' && window.location.pathname.startsWith('/login')) document.title = `${t('login.title')} · ${t('app.name')}`;
   return (
     <DirectionProvider dir={dir}>
       {children}

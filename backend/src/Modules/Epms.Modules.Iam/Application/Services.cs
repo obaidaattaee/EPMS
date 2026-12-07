@@ -110,6 +110,23 @@ internal sealed class UserDirectory(IamDbContext db) : IUserDirectory
         return rows.GroupBy(r => r.UserId).ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Select(r => r.Scope).ToHashSet());
     }
 
+    public async Task<IReadOnlyList<PersonFacts>> PeopleAsync(IReadOnlyCollection<Guid>? userIds, CancellationToken ct)
+    {
+        var q = db.Users.AsNoTracking().Where(u => u.Status == UserStatus.Active);
+        var roles = db.UserRoles.AsNoTracking().Where(ur => db.Users.Any(u => u.Id == ur.UserId && u.Status == UserStatus.Active));
+        if (userIds is not null)
+        {
+            var ids = userIds.Distinct().ToList();
+            q = q.Where(u => ids.Contains(u.Id));
+            roles = roles.Where(ur => ids.Contains(ur.UserId));
+        }
+        var people = await q.Select(u => new { u.Id, u.OrgUnitCode, u.JobTitleEn, u.LocationId, u.EmploymentType }).ToListAsync(ct);
+        var byUser = (await roles.Select(ur => new { ur.UserId, ur.RoleId }).ToListAsync(ct))
+            .GroupBy(r => r.UserId).ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(r => r.RoleId).ToList());
+        return people.Select(p => new PersonFacts(p.Id, p.OrgUnitCode, p.JobTitleEn, p.LocationId, p.EmploymentType,
+            byUser.TryGetValue(p.Id, out var r) ? r : [])).ToList();
+    }
+
     public async Task<IReadOnlyList<UserSummary>> ListByOrgUnitAsync(string orgUnitCode, CancellationToken ct) =>
         (await db.Users.AsNoTracking().Where(u => u.OrgUnitCode == orgUnitCode && u.Status == UserStatus.Active)
             .OrderBy(u => u.NameEn).ToListAsync(ct)).Select(ToSummary).ToList();

@@ -262,7 +262,7 @@ internal sealed class VersionService(VerDbContext db, IUnitOfWork uow, IOutbox o
             }
             if (d.Status is DocumentStatuses.Approved or DocumentStatuses.UnderRevision)
                 await lifecycle.RequestStatusAsync(d.Id, DocumentStatuses.Published, "published", "ver", c);
-            await lifecycle.SetVersionAsync(d.Id, v.Label, v.Id, c);
+            await lifecycle.SetVersionAsync(d.Id, v.Label, v.Id, c, effectiveDate);
             audit.Record("ver.version.published", "lib.document", d.Code, previous is null ? null : new { version = previous.Id, label = previous.Label, status = VersionStatuses.Published },
                 new { version = v.Id, label = v.Label, effectiveDate, supersededVersion = previous?.Id, hashVerified = true });
             return new PublishResult(v.Id, previous?.Id, v.ChangeClass ?? ChangeClasses.Major);

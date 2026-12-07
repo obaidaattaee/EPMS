@@ -57,7 +57,7 @@ internal static class IamSeeder
             await db.SaveChangesAsync(c);
 
             if (await db.Users.AnyAsync(c)) return;
-            var users = tenant.Slug == "nour" ? LoadNour() : DevUsers(sp.GetRequiredService<RoleTemplates>(), templates, tenant.Slug);
+            var users = tenant.Slug == "nour" ? WithWorkforce(LoadNour(), templates) : DevUsers(sp.GetRequiredService<RoleTemplates>(), templates, tenant.Slug);
             var roles = await db.Roles.Where(r => r.TemplateKey != null).ToDictionaryAsync(r => r.TemplateKey!, r => r.Id, c);
             var byHandle = new Dictionary<string, User>();
             foreach (var s in users)
@@ -88,6 +88,19 @@ internal static class IamSeeder
     {
         using var s = typeof(IamSeeder).Assembly.GetManifestResourceStream("Epms.Modules.Iam.Seed.nour-users.json")!;
         return JsonSerializer.Deserialize<SeedFile>(s, Json)!.Users;
+    }
+
+    /// <summary>The named people plus the generated staff that bring each unit to its mockup headcount (<see cref="NourWorkforce"/>).</summary>
+    private static List<SeedUser> WithWorkforce(List<SeedUser> named, TemplateData templates)
+    {
+        var active = named.Where(u => u.Status == UserStatus.Active).ToList();
+        var internalByUnit = active.Where(u => u.EmploymentType != EmploymentTypes.External && u.Unit is not null)
+            .GroupBy(u => u.Unit!.Code).ToDictionary(g => g.Key, g => g.Count());
+        var itExternal = active.Count(u => u.EmploymentType == EmploymentTypes.External && u.Unit?.Code == "IT");
+        var generated = NourWorkforce.Generate(internalByUnit, itExternal).Select(p => new SeedUser(p.Handle, p.NameEn, p.NameAr, p.TitleEn, p.TitleAr,
+            p.Email, new SeedUnit(p.UnitCode, p.UnitEn, p.UnitAr), p.Manager, [p.EmploymentType == EmploymentTypes.External ? templates.ExternalTemplate : templates.BaselineTemplate],
+            p.EmploymentType == EmploymentTypes.External ? AuthSource.Local : AuthSource.Sso, UserStatus.Active, p.EmploymentType, p.LastActiveDays, null));
+        return [.. named, .. generated];
     }
 
     private static List<SeedUser> DevUsers(RoleTemplates t, TemplateData data, string slug) => t.DevIdentities.Select(d => new SeedUser(d.Id, d.NameEn, d.NameAr,

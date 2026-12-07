@@ -92,6 +92,7 @@ public static class RuleCompiler
         RuleFields.Reviewers => $"{alias}.reviewer_ids::text[]",
         RuleFields.Department => $"{alias}.department_code",
         RuleFields.Attestation => $"(CASE WHEN {alias}.attestation_required THEN 'true' ELSE 'false' END)",
+        RuleFields.Id => $"{alias}.id::text",
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 
@@ -104,6 +105,7 @@ public static class RuleCompiler
         RuleFields.Reviewers => "reviewer_ids",
         RuleFields.Department => "department",
         RuleFields.Attestation => "attestation_required",
+        RuleFields.Id => "id",
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 
@@ -170,6 +172,7 @@ public static class RuleCompiler
         RuleFields.Reviewers => f.ReviewerIds.Select(r => r.ToString()),
         RuleFields.Department => [f.DepartmentCode],
         RuleFields.Attestation => [f.AttestationRequired ? "true" : "false"],
+        RuleFields.Id => [f.Id.ToString()],
         _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
     };
 }
@@ -178,7 +181,8 @@ public static class RuleCompiler
 public sealed record Viewer(Guid UserId, bool IsExternal, IReadOnlySet<string> PublishedScopes, IReadOnlySet<string> DraftScopes,
     IReadOnlyCollection<Guid> GroupIds)
 {
-    public IReadOnlyList<string> Principals => [$"user:{UserId}", .. GroupIds.Select(g => $"group:{g}")];
+    /// <summary>ACL entries that name this viewer: the user, their groups, and their place in a publication audience (M09, <c>aud:</c>).</summary>
+    public IReadOnlyList<string> Principals => [$"user:{UserId}", $"aud:{UserId}", .. GroupIds.Select(g => $"group:{g}")];
 }
 
 /// <summary>

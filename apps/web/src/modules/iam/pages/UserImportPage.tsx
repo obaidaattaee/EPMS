@@ -28,7 +28,7 @@ interface Rule { field: RuleField; value: string; roles: string[] }
 interface ImportOptions { defaultRoles: string[]; rules: Rule[]; existing: 'update' | 'skip' }
 // Employment types of the user record (Domain.EmploymentTypes), not role keys.
 // eslint-disable-next-line epms/no-role-checks
-const EMPLOYMENT = ['employee', 'contractor', 'external'] as const;
+const EMPLOYMENT = ['employee', 'contractor', 'intern', 'external'] as const;
 interface FileInfo { status: 'pending' | 'quarantined' | 'clean' | 'rejected'; rejectReason: string | null; name: string }
 
 async function download(path: string, fallbackName: string) {

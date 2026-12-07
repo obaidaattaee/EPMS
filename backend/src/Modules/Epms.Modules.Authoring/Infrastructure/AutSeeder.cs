@@ -270,6 +270,7 @@ internal static class AutSeeder
             noura, "seed-ai-whatchanged-0001"), ct);
 
         await SeedLibraryVersionsAsync(sp, db, uow, docs, versions, seeding, lifecycle, templates, now, ct);
+        await SeedApprovedRevisionAsync(sp, db, uow, docs, versions, seeding, now, ct);
 
         var indexer = sp.GetRequiredService<IDocumentIndexer>();
         try { foreach (var (code, _) in drafts) if (await docs.GetByCodeAsync(code, ct) is { } d) await indexer.ReindexAsync(d.Id, ct); }
@@ -278,6 +279,31 @@ internal static class AutSeeder
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Aut.Seed").LogWarning(e, "Re-indexing seeded drafts failed");
         }
     }
+
+    /// <summary>
+    /// STD-PR-0002 v1.4 (minor, approved) next to its published v1.3, built from the same content: M09 seeds it as the scheduled publication.
+    /// The document stays Published (the revision is approved, not yet in force).
+    /// </summary>
+    private static async Task SeedApprovedRevisionAsync(IServiceProvider sp, AutDbContext db, IUnitOfWork uow, IDocumentCatalogue docs, IVersionCommands versions,
+        IVersionSeeding seeding, DateTimeOffset now, CancellationToken ct)
+    {
+        var d = await docs.GetByCodeAsync(ScheduledRevisionCode, ct);
+        var published = d is null ? null : await sp.GetRequiredService<IVersionQueries>().GetPublishedAsync(d.Id, ct);
+        if (d is null || published is null) return;
+        var source = await db.Variants.AsNoTracking().Where(v => v.VersionId == published.Id).ToListAsync(ct);
+        if (source.Count == 0) return;
+        var draft = await versions.CreateDraftAsync(d.Id, d.OwnerId, published.Label, published.Id, ct);
+        await uow.ExecuteAsync(async c =>
+        {
+            foreach (var s in source)
+                if (JsonNode.Parse(s.ContentJson) is JsonObject content)
+                    await AddVariantAsync(db, d.Id, draft.Id, s.Language, s.IsMaster, content, d.OwnerId, now.AddDays(-5), c);
+        }, ct);
+        await seeding.FreezeAsync(draft.Id, new SeedVersionSpec("1.4", "minor", "approved", now.AddDays(-1),
+            "Editorial fixes to the labelling examples.", "تصحيحات تحريرية في أمثلة الوسم."), ct);
+    }
+
+    private const string ScheduledRevisionCode = "STD-PR-0002";
 
     private static JsonObject AupContent(string lang, IReadOnlyDictionary<string, Guid> threads,
         (string SecKey, string SecStable, string En, string Ar, bool Mandatory, (string Key, string En, string Ar, bool Ai)[] Clauses)[]? data = null)

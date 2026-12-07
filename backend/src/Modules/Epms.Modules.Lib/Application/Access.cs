@@ -52,7 +52,7 @@ internal sealed class ViewerService(ICurrentUser me, IPrincipalResolver principa
 internal static class Facts
 {
     public static DocFacts Of(Document d) =>
-        new(d.Status, d.Classification, d.OwnerId, d.Acl, d.ReviewerIds, d.DepartmentCode, d.AttestationRequired);
+        new(d.Status, d.Classification, d.OwnerId, d.Acl, d.ReviewerIds, d.DepartmentCode, d.AttestationRequired, d.Id);
 }
 
 /// <summary>IDocumentVisibility over the single rule in <see cref="VisibilityRule"/>.</summary>
@@ -111,7 +111,8 @@ internal static class Assignments
             db.Assignments.Add(new RestrictedAssignment { DocumentId = d.Id, PrincipalType = "user", PrincipalId = u, AddedBy = by, AddedAt = now });
         foreach (var g in groupIds.Distinct())
             db.Assignments.Add(new RestrictedAssignment { DocumentId = d.Id, PrincipalType = "group", PrincipalId = g, AddedBy = by, AddedAt = now });
-        d.Acl = [.. userIds.Distinct().Select(u => $"user:{u}"), .. groupIds.Distinct().Select(g => $"group:{g}")];
+        // Publication audience entries (aud:, M09) are kept: they are maintained apart from the explicit assignment.
+        d.Acl = [.. userIds.Distinct().Select(u => $"user:{u}"), .. groupIds.Distinct().Select(g => $"group:{g}"), .. d.Acl.Where(a => a.StartsWith("aud:"))];
     }
 }
 
@@ -120,9 +121,21 @@ internal static class Assignments
 /// attestation (also while under revision: the published version stays in force), or whose department is the user's org unit
 /// or one of its ancestors.
 /// </summary>
-internal sealed class DefaultApplicabilityRule(IUserDirectory users, IOrgDirectory org, LibDbContext db) : IApplicabilityRule
+internal sealed class DefaultApplicabilityRule(IUserDirectory users, IOrgDirectory org, LibDbContext db, IEnumerable<IAudienceMembership> audiences)
+    : IApplicabilityRule
 {
     public async Task<DocRule> BuildFilterAsync(Guid userId, CancellationToken ct)
+    {
+        var provisional = await ProvisionalAsync(userId, ct);
+        if (audiences.FirstOrDefault() is not { } audience) return provisional;
+        // M09: a document published through a publication applies to its audience; the rest keep the provisional rule.
+        var view = await audience.ForUserAsync(userId, ct);
+        return DocRule.Any(
+            DocRule.In(RuleFields.Id, [.. view.MemberDocumentIds.Select(i => i.ToString())]),
+            DocRule.All(DocRule.Not(DocRule.In(RuleFields.Id, [.. view.GovernedDocumentIds.Select(i => i.ToString())])), provisional));
+    }
+
+    private async Task<DocRule> ProvisionalAsync(Guid userId, CancellationToken ct)
     {
         var user = await users.GetAsync(userId, ct);
         var units = new List<string>();

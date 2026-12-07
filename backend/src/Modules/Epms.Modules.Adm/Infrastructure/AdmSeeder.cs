@@ -256,7 +256,7 @@ internal static class AdmSeeder
             ("IT contractors", "متعاقدو التقنية", GroupKinds.Dynamic, new GroupRule(["IT"], null, null, [UserEmploymentTypes.Of(UserEmployment.External)]), []),
             ("People managers", "المدراء", GroupKinds.Static, null, heads),
             ("Finance approvers", "معتمدو المالية", GroupKinds.Static, null, approvers),
-            ("Interns", "المتدربون", GroupKinds.Static, null, []),
+            ("Interns", "المتدربون", GroupKinds.Dynamic, new GroupRule(null, null, null, [UserEmploymentTypes.Of(UserEmployment.Intern)]), []),
             ("Field staff", "الموظفون الميدانيون", GroupKinds.Dynamic, new GroupRule(["OPS", "CC"], null, null, null), []),
         ];
         foreach (var g in groups)

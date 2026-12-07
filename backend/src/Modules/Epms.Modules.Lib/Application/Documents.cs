@@ -626,13 +626,18 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
         await indexer.ReindexAsync(documentId, ct);
     }
 
-    public async Task SetVersionAsync(Guid documentId, string? versionLabel, Guid? publishedVersionId, CancellationToken ct)
+    public async Task SetVersionAsync(Guid documentId, string? versionLabel, Guid? publishedVersionId, CancellationToken ct, DateOnly? effectiveDate = null)
     {
         await uow.ExecuteAsync(async c =>
         {
             var d = await db.Documents.FirstOrDefaultAsync(x => x.Id == documentId, c) ?? throw new NotFoundException("document_not_found");
             d.CurrentVersionLabel = versionLabel;
             if (publishedVersionId is not null) d.CurrentPublishedVersionId = publishedVersionId;
+            if (publishedVersionId is not null && effectiveDate is { } eff)
+            {
+                d.EffectiveDate = eff;
+                if (d.ReviewFrequencyMonths is > 0 and var months) d.NextReviewDate = eff.AddMonths(months);
+            }
             d.Version++; d.UpdatedAt = clock.UtcNow;
         }, ct);
         await indexer.ReindexAsync(documentId, ct);
@@ -662,6 +667,22 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
             d.ReviewerIds = [.. d.ReviewerIds, .. added];
             d.Version++; d.UpdatedAt = clock.UtcNow;
             // The search entry follows in a job after commit: an approval decision must not wait for the index refresh.
+            var tenantId = tenant.TenantId;
+            uow.AfterCommit(() => jobs.EnqueueForTenant<LibReindexJob>(tenantId, $"lib.reindex:{documentId:N}:{Guid.NewGuid():N}", new LibReindexJob.Args(documentId)));
+            return true;
+        }, ct);
+    }
+
+    public async Task SetExternalAudienceAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        await uow.ExecuteAsync(async c =>
+        {
+            var d = await db.Documents.FirstOrDefaultAsync(x => x.Id == documentId, c) ?? throw new NotFoundException("document_not_found");
+            var wanted = userIds.Distinct().Select(u => $"aud:{u}").Order(StringComparer.Ordinal).ToList();
+            var current = d.Acl.Where(a => a.StartsWith("aud:")).Order(StringComparer.Ordinal).ToList();
+            if (wanted.SequenceEqual(current)) return false;
+            d.Acl = [.. d.Acl.Where(a => !a.StartsWith("aud:")), .. wanted];
+            d.Version++; d.UpdatedAt = clock.UtcNow;
             var tenantId = tenant.TenantId;
             uow.AfterCommit(() => jobs.EnqueueForTenant<LibReindexJob>(tenantId, $"lib.reindex:{documentId:N}:{Guid.NewGuid():N}", new LibReindexJob.Args(documentId)));
             return true;

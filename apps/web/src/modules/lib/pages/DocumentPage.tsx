@@ -124,12 +124,12 @@ function DocumentHeader({ d, lang, onLang, reader }: { d: DocumentDetail; lang: 
               <span className="flex items-center gap-1.5"><Eye className="ic" aria-hidden />{t('lib.doc.views', { n: d.views })}</span>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-col items-end gap-2 max-w-full">
             <PillTabs label={t('lib.doc.reading')} value={lang} onChange={(v) => onLang(v as 'en' | 'ar')} items={(['en', 'ar'] as const).map((l) => {
               const off = !!reader && !reader.available.includes(l);
               return { id: l, label: l === 'en' ? 'EN' : 'العربية', disabled: off, hint: off ? t(l === 'ar' ? 'lib.doc.notInAr' : 'lib.doc.notInEn') : undefined, testId: `read-${l}` };
             })} />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               {actions.map((p) => { const A = p.component; return <A key={p.id} detail={d} />; })}
               <FavouriteButton id={doc.id} title={lbl.title(doc)} on={doc.favourite} />
               <Button variant="secondary" size="sm" icon={<Link2 />} onClick={() => void copy()} data-testid="copy-link">{t('lib.doc.copyLink')}</Button>

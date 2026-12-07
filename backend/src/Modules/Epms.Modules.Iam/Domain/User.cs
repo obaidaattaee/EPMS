@@ -8,7 +8,7 @@ public static class UserStatus
     public static readonly string[] All = [Invited, Active, Suspended, Deactivated];
 }
 
-public enum EmploymentKind { Employee, Contractor, External }
+public enum EmploymentKind { Employee, Contractor, Intern, External }
 
 /// <summary>Employment type as stored (lower-case enum names). Not a role: roles live in iam.role (SDC-23).</summary>
 public static class EmploymentTypes
@@ -16,8 +16,9 @@ public static class EmploymentTypes
     public static string Of(EmploymentKind kind) => kind.ToString().ToLowerInvariant();
     public static readonly string Employee = Of(EmploymentKind.Employee);
     public static readonly string Contractor = Of(EmploymentKind.Contractor);
+    public static readonly string Intern = Of(EmploymentKind.Intern);
     public static readonly string External = Of(EmploymentKind.External);
-    public static readonly string[] All = [Employee, Contractor, External];
+    public static readonly string[] All = [Employee, Contractor, Intern, External];
 }
 
 public static class AuthSource

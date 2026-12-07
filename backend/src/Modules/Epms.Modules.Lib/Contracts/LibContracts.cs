@@ -45,7 +45,7 @@ public static class RelationKinds
 public static class RuleFields
 {
     public const string Status = "status", Classification = "classification", Owner = "owner", Acl = "acl", Reviewers = "reviewers",
-        Department = "department", Attestation = "attestation";
+        Department = "department", Attestation = "attestation", Id = "id";
 }
 
 /// <summary>
@@ -83,7 +83,7 @@ public sealed record NotRule(DocRule Rule) : DocRule;
 
 /// <summary>The fields of one document as a rule sees them (multi-valued fields hold several values).</summary>
 public sealed record DocFacts(string Status, string Classification, Guid OwnerId, IReadOnlyCollection<string> Acl,
-    IReadOnlyCollection<Guid> ReviewerIds, string DepartmentCode, bool AttestationRequired);
+    IReadOnlyCollection<Guid> ReviewerIds, string DepartmentCode, bool AttestationRequired, Guid Id = default);
 
 // ── Documents ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -137,8 +137,11 @@ public interface IDocumentCommands
 public interface IDocumentLifecycle
 {
     Task RequestStatusAsync(Guid documentId, string to, string? reason, string actor, CancellationToken ct);
-    /// <summary>The version label and published version (from M05's Ver.* events).</summary>
-    Task SetVersionAsync(Guid documentId, string? versionLabel, Guid? publishedVersionId, CancellationToken ct);
+    /// <summary>
+    /// The version label and published version (from M05's Ver.* events). With an effective date (a publish), the document takes it and its next
+    /// review date is computed from it and the review frequency (REV-01).
+    /// </summary>
+    Task SetVersionAsync(Guid documentId, string? versionLabel, Guid? publishedVersionId, CancellationToken ct, DateOnly? effectiveDate = null);
     /// <summary>The Documents list translation column (M06): missing / in_progress / outdated / current.</summary>
     Task SetTranslationStatusAsync(Guid documentId, string status, CancellationToken ct);
     /// <summary>
@@ -146,6 +149,11 @@ public interface IDocumentLifecycle
     /// lets them see it, and their notifications carry the real title (NTF-04).
     /// </summary>
     Task AddReviewersAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+    /// <summary>
+    /// M09: the external people in the audience of the document's publication (PUB-06). They are stored as <c>aud:{userId}</c> ACL entries,
+    /// apart from the explicit Restricted assignment, so an external user sees exactly the documents assigned to them. Replaces the list.
+    /// </summary>
+    Task SetExternalAudienceAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }
 
 /// <summary>"Can user X see document Y" (classification, BR-11), and the same rule as a filter.</summary>
@@ -173,6 +181,18 @@ public interface IApplicabilityRule
 {
     Task<bool> IsApplicableAsync(Guid userId, Guid documentId, CancellationToken ct);
     Task<DocRule> BuildFilterAsync(Guid userId, CancellationToken ct);
+}
+
+/// <summary>Documents governed by a publication (M09), and those of them whose audience holds the user.</summary>
+public sealed record AudienceMembershipView(IReadOnlyCollection<Guid> GovernedDocumentIds, IReadOnlyCollection<Guid> MemberDocumentIds);
+
+/// <summary>
+/// Port implemented by M09. "Applicable to me" follows the audience for documents published through M09; documents without a
+/// publication (imported or seeded before M09) keep the provisional rule.
+/// </summary>
+public interface IAudienceMembership
+{
+    Task<AudienceMembershipView> ForUserAsync(Guid userId, CancellationToken ct);
 }
 
 // ── Published content (owned by M05; M03 registers a seed implementation behind a dev flag until then) ──────────────

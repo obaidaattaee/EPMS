@@ -46,12 +46,23 @@ public interface IUserDirectory
     Task<IReadOnlyList<UserSummary>> ListByRoleAsync(Guid roleId, CancellationToken ct);
     /// <summary>Active users whose effective permissions include the key, with the scopes they hold it in.</summary>
     Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> ScopesByPermissionAsync(string permission, CancellationToken ct);
+    /// <summary>
+    /// The attributes audience rules test (M09), for every active user or only the given ones (inactive ids are left out).
+    /// One lean query: no names or e-mails, so it stays fast at 25,000 people.
+    /// </summary>
+    Task<IReadOnlyList<PersonFacts>> PeopleAsync(IReadOnlyCollection<Guid>? userIds, CancellationToken ct);
+}
+
+/// <summary>What an audience rule can test about one active person.</summary>
+public sealed record PersonFacts(Guid Id, string? OrgUnitCode, string? JobTitleEn, Guid? LocationId, string EmploymentType, IReadOnlyList<Guid> RoleIds)
+{
+    public bool IsExternal => EmploymentType == UserEmploymentTypes.Of(UserEmployment.External);
 }
 
 public sealed record RoleSummary(Guid Id, string Key, string NameEn, string NameAr);
 
 /// <summary>Employment types on user rows, as other modules filter by them (dynamic groups, audiences).</summary>
-public enum UserEmployment { Employee, Contractor, External }
+public enum UserEmployment { Employee, Contractor, Intern, External }
 
 public static class UserEmploymentTypes
 {

@@ -19,7 +19,7 @@ const SECTIONS = ['units', 'locations', 'titles', 'groups'] as const;
 type Section = (typeof SECTIONS)[number];
 // Employment types of the user record (UserEmploymentTypes), not role keys.
 // eslint-disable-next-line epms/no-role-checks
-const EMPLOYMENT = ['employee', 'contractor', 'external'] as const;
+const EMPLOYMENT = ['employee', 'contractor', 'intern', 'external'] as const;
 
 export function OrgPage() {
   const { t } = useTranslation();

@@ -36,16 +36,20 @@ public sealed class LibTests(EpmsFixture f)
     private static List<string> Codes(JsonElement page) =>
         page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("code").GetString()!).ToList();
 
+    private static int Seeded(JsonElement page) =>
+        page.GetProperty("items").EnumerateArray().Count(i => i.GetProperty("titleEn").GetString()?.StartsWith("Publishing ") != true);
+
     private Task<JsonElement> GetAsync(string user, string url) => f.Client(user: user).GetFromJsonAsync<JsonElement>(url);
 
     [Fact]
     public async Task Nour_library_is_seeded_and_scoped_per_persona()
     {
         var all = await GetAsync(PolicyAdmin, "/api/v1/lib/documents?view=documents&limit=100");
-        Assert.Equal(30, all.GetProperty("total").GetInt32());
+        // The 30 seeded documents (PubTests in the shared fixture publish documents titled "Publishing …"; they are not part of the seed).
+        Assert.Equal(30, Seeded(all));
         var library = await GetAsync(Employee, "/api/v1/lib/documents?view=library&scope=all&limit=100");
         // 21 published (POL-FN-0009 hidden) + POL-HR-0008 under revision (readers keep the published version, SRS §6.3) + retired Clean Desk
-        Assert.Equal(23, library.GetProperty("total").GetInt32());
+        Assert.Equal(23, Seeded(library));
         Assert.Contains("POL-IT-0004", Codes(library));
         var mine = await GetAsync(Employee, "/api/v1/lib/documents?view=library&scope=mine&limit=100");
         Assert.DoesNotContain("POL-IT-0004", Codes(mine)); // retired only under "All I can access" or the Retired filter
