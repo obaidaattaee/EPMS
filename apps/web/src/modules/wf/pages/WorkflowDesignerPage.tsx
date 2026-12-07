@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState, type KeyboardEvent } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, ArrowUpCircle, Flag, GitFork, Play, Plus, Save, Settings2, Split, Timer, Trash2, Upload, CircleDot } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowUpCircle, Flag, GitFork, Play, Plus, Save, Settings2, Split, Timer, Trash2, Upload, CircleDot, ShieldCheck, User, UserRoundCheck, Users } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { ApiError, api, useApiQuery } from '@epms/api-client';
 import { Button, Callout, Card, Checkbox, Chip, Field, IconButton, Input, Modal, PillTabs, Popover, ScreenState, Select, Skeleton, Switch, Tabs, Tag, cn, toast } from '@epms/ui';
@@ -52,6 +52,9 @@ function Designer({ draft, options, title }: { draft: TemplateDraft; options: De
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [userLabels, setUserLabels] = useState<Record<string, string>>({});
   const byNode = useMemo(() => errorsByNode(errors), [errors]);
+  // Saved in this session (the loaded draft's draftDirty is not refetched until publish remounts the designer).
+  const [saved, setSaved] = useState(false);
+  const unpublished = draft.draftDirty || dirty || saved || draft.currentVersion === 0;
   const change = (next: Partial<Editable>) => { setD((x) => ({ ...x, ...next })); setDirty(true); };
   const setGraph = (graph: WfGraph) => change({ graph });
   const names = { step: [t('wf.d.newStep'), t('wf.d.newStepAr')] as [string, string], parallel: [t('wf.d.newParallel'), t('wf.d.newParallelAr')] as [string, string], condition: [t('wf.d.newCondition'), t('wf.d.newConditionAr')] as [string, string] };
@@ -69,6 +72,7 @@ function Designer({ draft, options, title }: { draft: TemplateDraft; options: De
     try {
       await api.put(`/wf/templates/${draft.id}/draft`, { ...d });
       setDirty(false);
+      setSaved(true);
       if (!quiet) toast.success(t('wf.d.saved'));
       await qc.invalidateQueries({ queryKey: [...WF_KEY, 'templates'] });
       const v = await api.post<{ errors: GraphError[] }>('/wf/templates/validate', { graph: d.graph, fastTrackExec: d.fastTrackExec });
@@ -109,16 +113,16 @@ function Designer({ draft, options, title }: { draft: TemplateDraft; options: De
           <h2 className="font-bold text-[16px] truncate">{L(d.nameEn, d.nameAr)}</h2>
           <div className="text-[12px] muted">{draft.currentVersion > 0 ? t('wf.d.meta', { tags: tags.join(' · ') || t('wf.list.any'), n: draft.inFlightOnCurrent, v: draft.currentVersion }) : `${tags.join(' · ') || t('wf.list.any')} · ${t('wf.d.notPublished')}`}</div>
         </div>
-        {(draft.draftDirty || dirty || draft.currentVersion === 0) && <Chip tone="amber" data-testid="draft-chip">{t('wf.d.draftV', { v: draft.draftVersion })}</Chip>}
+        {unpublished && <Chip tone="amber" data-testid="draft-chip">{t('wf.d.draftV', { v: draft.draftVersion })}</Chip>}
         <Button size="sm" variant="ghost" icon={<Save />} disabled={!dirty} loading={busy === 'save'} onClick={() => void save()} data-testid="wf-save">{t('wf.d.save')}</Button>
         <Button size="sm" variant="secondary" icon={<Play />} onClick={() => setTab('simulate')} data-testid="wf-simulate-tab">{t('wf.d.simulate')}</Button>
-        <Button size="sm" variant="primary" icon={<Upload />} loading={busy === 'publish'} onClick={() => setConfirmPublish(true)} data-testid="wf-publish">{t('wf.d.publish', { v: draft.draftVersion })}</Button>
+        <Button size="sm" variant="primary" icon={<Upload />} disabled={!unpublished} loading={busy === 'publish'} onClick={() => setConfirmPublish(true)} data-testid="wf-publish">{t('wf.d.publish', { v: draft.draftVersion })}</Button>
       </Card>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4 mt-4 items-start">
         <Card className="canvas-grid overflow-auto" style={{ minHeight: 620 }} data-testid="wf-canvas">
           <div className="flex flex-col items-center py-8 px-6 min-w-[640px]">
-            <span className="px-4 py-2 rounded-full bg-[var(--success)] text-white text-[12.5px] font-bold inline-flex items-center gap-2"><Play className="ic" aria-hidden />{t('wf.d.start')}</span>
+            <span className="px-4 py-2 rounded-full bg-[var(--green-dark)] text-white text-[12.5px] font-bold inline-flex items-center gap-2"><Play className="ic" aria-hidden />{t('wf.d.start')}</span>
             <LaneView nodes={d.graph.nodes} lane={{ parentId: null, lane: 'nodes' }} ctx={ctx} />
             <span className="px-4 py-2 rounded-full bg-[var(--teal-deep,#001E2B)] text-white text-[12.5px] font-bold inline-flex items-center gap-2"><Flag className="ic" aria-hidden />{t('wf.d.end')}</span>
           </div>
@@ -276,15 +280,22 @@ function NodeView({ node, ctx }: { node: WfNode; ctx: CanvasCtx }) {
   }
   return (
     <button type="button" className={cn('wf-node text-start', ctx.sel === node.id && 'on', bad && '!border-[var(--danger)] ring-2 ring-[var(--danger-soft)]')} onClick={() => ctx.setSel(node.id)} onKeyDown={nodeKeys(node.id, ctx)}
-      aria-pressed={ctx.sel === node.id} aria-label={`${L(node.nameEn, node.nameAr)} · ${ctx.describe(node.assignee)}${bad ? ` · ${t('wf.d.hasErrors')}` : ''}`} data-testid="wf-node" data-node={node.id}>
-      <span className="flex items-center gap-2"><span className="tile sm t-navy" aria-hidden><CircleDot className="ic" /></span>
+      aria-pressed={ctx.sel === node.id} data-testid="wf-node" data-node={node.id}>
+      <span className="flex items-center gap-2"><span className="tile sm t-navy" aria-hidden><AssigneeIcon type={node.assignee?.type} /></span>
         <span className="min-w-0"><span className="block font-bold text-[13px] truncate max-w-[200px]">{L(node.nameEn, node.nameAr)}</span><span className="block text-[11.5px] muted truncate max-w-[200px]">{ctx.describe(node.assignee)}</span></span></span>
       <span className="flex gap-1.5 mt-2">
         <span className="tag"><Timer className="ic" aria-hidden />{t('wf.d.slaDays', { n: node.slaDays ?? 3 })}</span>
         {node.escalateAfterDays ? <span className="tag"><ArrowUpCircle className="ic" aria-hidden />{t('wf.d.escalation')}</span> : null}
       </span>
+      {bad && <span className="sr-only">{t('wf.d.hasErrors')}</span>}
     </button>
   );
+}
+
+/** The node glyph says who decides: a person, a role, a unit head or a group (mockup workflow.html). */
+function AssigneeIcon({ type }: { type?: string }) {
+  const Icon = type === 'user' ? User : type === 'role' ? ShieldCheck : type === 'head' ? UserRoundCheck : type === 'group' ? Users : CircleDot;
+  return <Icon className="ic" />;
 }
 
 // ── Inspector ──────────────────────────────────────────────────────────────────────────────────────────────────

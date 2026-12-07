@@ -46,8 +46,10 @@ public static class KernelSetup
         services.AddExceptionHandler<ProblemExceptionHandler>();
 
         // Data sources: app (RLS applies), resolver (kernel.tenant only)
-        services.AddSingleton(_ => new AppDataSource(BuildDataSource(config.GetConnectionString("App"))));
-        services.AddSingleton(_ => new ResolverDataSource(BuildDataSource(config.GetConnectionString("Resolver"))));
+        // Pool caps keep bursts queueing in the pool instead of exhausting Postgres max_connections (default 100), which the app pool,
+        // the resolver pool and the Hangfire storage share. A "Maximum Pool Size" in the connection string wins.
+        services.AddSingleton(_ => new AppDataSource(BuildDataSource(config.GetConnectionString("App"), config.GetValue("Database:AppMaxPoolSize", 50))));
+        services.AddSingleton(_ => new ResolverDataSource(BuildDataSource(config.GetConnectionString("Resolver"), config.GetValue("Database:ResolverMaxPoolSize", 10))));
         services.AddScoped<DbSession>();
         services.AddScoped<TenantConnections>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -131,7 +133,7 @@ public static class KernelSetup
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(config.GetConnectionString("App")),
+            .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(Capped(config.GetConnectionString("App"), config.GetValue("Database:JobsMaxPoolSize", 20))),
                 new PostgreSqlStorageOptions { PrepareSchemaIfNecessary = false, SchemaName = "hangfire", QueuePollInterval = TimeSpan.FromSeconds(1) }));
 
         foreach (var m in modules)
@@ -152,9 +154,13 @@ public static class KernelSetup
         return services;
     }
 
-    private static NpgsqlDataSource BuildDataSource(string? cs)
+    private static string Capped(string? cs, int max) =>
+        cs is null || cs.Contains("Pool Size", StringComparison.OrdinalIgnoreCase) ? cs ?? "" : new NpgsqlConnectionStringBuilder(cs) { MaxPoolSize = max }.ConnectionString;
+
+    private static NpgsqlDataSource BuildDataSource(string? cs, int defaultMaxPoolSize)
     {
         var b = new NpgsqlDataSourceBuilder(cs ?? throw new InvalidOperationException("Missing connection string."));
+        if (!cs.Contains("Pool Size", StringComparison.OrdinalIgnoreCase)) b.ConnectionStringBuilder.MaxPoolSize = defaultMaxPoolSize;
         b.EnableDynamicJson();
         return b.Build();
     }

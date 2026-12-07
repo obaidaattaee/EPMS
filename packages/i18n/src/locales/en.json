@@ -1419,6 +1419,7 @@
   "nav.versions": "Versions",
   "nav.workflow": "Workflow designer",
   "nav.workflows": "Workflows",
+  "ntf.bellUnreadOver": "Notifications, {{shown}} unread ({{count}})",
   "ntf.bellUnread_few": "Notifications, {{count}} unread",
   "ntf.bellUnread_many": "Notifications, {{count}} unread",
   "ntf.bellUnread_one": "Notifications, {{count}} unread",

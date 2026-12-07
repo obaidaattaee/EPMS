@@ -75,7 +75,8 @@ export function NotificationBell() {
   const markAll = useMarkAllRead();
   const count = unread.data?.count ?? 0;
   const badge = badgeText(count);
-  const label = badge ? t('ntf.bellUnread', { count }) : t('hdr.notifications');
+  // The name must contain the visible badge text (WCAG 2.5.3), so "9+" gets its own wording.
+  const label = !badge ? t('hdr.notifications') : count > 9 ? t('ntf.bellUnreadOver', { count, shown: badge }) : t('ntf.bellUnread', { count });
 
   return (
     <Popover open={open} onOpenChange={setOpen} className="!p-0 w-[360px] max-w-[92vw] overflow-hidden" label={t('hdr.notifications')}

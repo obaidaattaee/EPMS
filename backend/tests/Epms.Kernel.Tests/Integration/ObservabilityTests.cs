@@ -94,7 +94,8 @@ public sealed class MetricsTests(EpmsFixture f)
         var dispatcher = ActivatorUtilities.CreateInstance<OutboxDispatcher>(f.Services);
         var res = await f.Client().PostAsJsonAsync("/api/v1/sample/items", new { code = "METRIC-1", name = "Measured" });
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
-        await dispatcher.DispatchTenantAsync(f.Nour.Id, default);
+        // Drain the whole backlog: other tests may have left events queued ahead of this one.
+        while (await dispatcher.DispatchTenantAsync(f.Nour.Id, default) > 0) { }
         await f.DrainJobsAsync();
         listener.RecordObservableInstruments();
 

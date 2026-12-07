@@ -69,7 +69,8 @@ internal static class Preconditions
 /// <summary>Documents: lists, detail and commands (M03 §6). Visibility is part of every query (SDC-05, SDC-14).</summary>
 internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerService viewers, IPermissionService permissions, IApplicabilityRule applicability,
     IUserDirectory users, ITaxonomy taxonomy, IDocumentTypeCatalogue types, IDocumentCodeGenerator codes, IMetadataSchema schema, IOrgDirectory org,
-    IAuditWriter audit, IOutbox outbox, IClock clock, ICalendar calendar, LibIndexer indexer, IPublishedContentProvider content)
+    IAuditWriter audit, IOutbox outbox, IClock clock, ICalendar calendar, LibIndexer indexer, IPublishedContentProvider content,
+    Kernel.Events.IJobScheduler jobs, Kernel.Tenancy.ITenantContext tenant)
     : IDocumentCatalogue, IDocumentCommands, IDocumentLifecycle
 {
     private Dictionary<Guid, CategoryRef>? _categories;
@@ -649,5 +650,32 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
             return true;
         }, ct);
         if (changed) await indexer.ReindexAsync(documentId, ct);
+    }
+
+    public async Task AddReviewersAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        await uow.ExecuteAsync(async c =>
+        {
+            var d = await db.Documents.FirstOrDefaultAsync(x => x.Id == documentId, c) ?? throw new NotFoundException("document_not_found");
+            var added = userIds.Distinct().Where(u => !d.ReviewerIds.Contains(u)).ToList();
+            if (added.Count == 0) return false;
+            d.ReviewerIds = [.. d.ReviewerIds, .. added];
+            d.Version++; d.UpdatedAt = clock.UtcNow;
+            // The search entry follows in a job after commit: an approval decision must not wait for the index refresh.
+            var tenantId = tenant.TenantId;
+            uow.AfterCommit(() => jobs.EnqueueForTenant<LibReindexJob>(tenantId, $"lib.reindex:{documentId:N}:{Guid.NewGuid():N}", new LibReindexJob.Args(documentId)));
+            return true;
+        }, ct);
+    }
+}
+
+/// <summary>Re-indexes one document after a change that doesn't need to show in search at once (approval reviewers, M08).</summary>
+internal sealed class LibReindexJob(LibIndexer indexer) : Kernel.Events.ITenantJob
+{
+    public sealed record Args(Guid DocumentId);
+
+    public async Task RunAsync(Kernel.Events.TenantJobContext context, CancellationToken ct)
+    {
+        if (context.ArgsAs<Args>() is { } a) await indexer.ReindexAsync(a.DocumentId, ct);
     }
 }

@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M08 · Workflow & approval — backend, seed and screens done (steps 1–3); E2E, demo and QA next (step 4).
+Current: M09 · Publishing & distribution — start (M08 done and tagged).
 Updated: 2026-12-07
 
 ## Environment
@@ -19,7 +19,7 @@ Updated: 2026-12-07
 | M05 Version control | done | M05-done | qa/M05/qa-report.md | O1 publish from the UI → M08/M09, O2 AI "What changed" → M22, O4 E2E shares the demo tenant (minor) |
 | M06 Bilingual content | done | M06-done | qa/M06/qa-report.md | O1 publish gate UI → M09, O2 AI translation → M22/M14, O3 add a language from the editor (metadata), O5 E2E shares the demo tenant (minor) |
 | M07 Notifications | done | M07-done | qa/M07/qa-report.md | O1 SSE stream (polling 60 s), O2 Teams/Slack/Push → M20/M21, O3 live DNS verifier, O4 caller-formatted dates in Arabic e-mails |
-| M08 Workflow & approval | todo | | | |
+| M08 Workflow & approval | done | M08-done | qa/M08/qa-report.md | O1 free-form diagram (structured lanes), O2 approval dashboard → M17, O3 exception subject/tab → M14, O4 one-tap decisions → M20/M21 |
 | M09 Publishing & distribution | todo | | | |
 | M10 Attestation & campaigns | todo | | | |
 | M11 Training & quizzes | todo | | | |
@@ -135,6 +135,23 @@ Updated: 2026-12-07
 - D-M07-8: E-mails show the tenant initial on a brand-coloured tile when no logo is set, and never carry document content (titles and links only; sentinel test over every event).
 - D-M07-9: Sara's seed language is Arabic (mockup), while the demo script wants her in English: the E2E and the demo capture set her preference to English and restore Arabic afterwards.
 - D-M07-10: Templates, the delivery log and the Integrations e-mail card use existing permissions (`config.documents`; the log also `config.org`; sender domain `config.org`), not new ones.
+
+- D-M08-1: The workflow graph is structured, not free-form: an ordered list of steps, parallel blocks (single-step branches, all/any/quorum) and conditions with yes/no lanes. The designer is a DOM canvas with an inspector rather than a drag-and-drop diagram library, and `GraphRules.Validate` returns per-node error codes (422 `graph_invalid`) that the canvas outlines.
+- D-M08-2: The route is planned once at start (`Planner.Plan` resolves the conditions on the subject's facts). Running instances keep their template version, and publish writes an immutable `template_version` row. Publishing an unchanged draft is refused (409 `nothing_to_publish`).
+- D-M08-3: Request info pauses the task. The author's reply creates a new task with the remaining SLA, so decided tasks never change (DB trigger) and the waiting time is not counted.
+- D-M08-4: Submission needs a planned effective date (it can change at publication). The blockers come back in the RFC 9457 `errors.blockers` array, the same shape as M06's BR-19 refusal.
+- D-M08-5: The screens are at `/workflows`, `/workflows/:id` and `/approvals/:taskId` (the shell has no `/setup` prefix). Task numbers continue as WT-n from 2300 after the seeded WT-2288…2299.
+- D-M08-6: The seeded "role" steps of the mockup are modelled as unit-head steps (Legal → head of LEG, Compliance → head of CMP, Executive → head of EXE) so that routes follow org changes. Escalation targets are the assignee's line manager (`line_manager`), then the unit chain.
+- D-M08-7: The seeded delegation is Faisal → Turki (u35 does not exist in the M01 seed). Turki heads HR, so the SoD ON/OFF demo uses his own HR draft.
+- D-M08-8: Kernel `IUnitOfWork.FlushAsync` lets the engine read its own pending rows (task numbers, step runs) inside one transaction.
+- D-M08-9: Approvers read the redline and full text through `/wf/tasks/{code}/redline` and the task view, which check the task, rather than through M05's version endpoints, which check document permissions.
+- D-M08-10: People given an approval task join `lib.document.reviewer_ids` (new `IDocumentLifecycle.AddReviewersAsync`, called through `IApprovalSubject.OnAssignedAsync` before they are notified). The "assigned" draft scope then lets them open the draft, and their notifications carry the real title instead of the NTF-04 placeholder.
+- D-M08-11: Simulate needs a sample document code (the facts come from a real version). The demo samples POL-IT-0015 and submits a fresh IT draft ("Remote Access Policy") because AUP v4.0 is already seeded in review (WT-2291). The IT unit head in the M02 seed is Yousef, not Khalid.
+- D-M08-12: Shell registries let modules add UI without the shell knowing them: `registerNavBadge` (sidebar counts, polled every 60 s; Approvals uses `/wf/tasks/mine/count`) and `registerProfileSection` (the delegations card on the profile page).
+- D-M08-13: Assignee filtering (permission, SoD, delegation) is a pure function, `AssigneeFilter.Apply`, so the property test can run it over generated cases. The SoD flag on the task view is only for the assignee of an open task; anyone else following the route sees it read-only.
+- D-M08-14: Connection pools are capped when the connection string sets no "Pool Size": app 50, resolver 10, Hangfire 20 (`Database:*MaxPoolSize`). Together they stay below Postgres' default 100 connections, so a burst queues instead of failing with 53300.
+- D-M08-15: Adding reviewers to a document does not reindex it inline; `LibReindexJob` runs after commit, so a decision never waits for the search refresh.
+- D-M08-16: The audit chain stays one serialized chain per tenant in M08. The burst p95 (QA-15, risk R-M08-1) is accepted for now; the remedy (chain lanes) belongs to the NFR hardening pass.
 
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).

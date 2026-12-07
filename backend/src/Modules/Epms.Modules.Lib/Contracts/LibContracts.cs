@@ -141,6 +141,11 @@ public interface IDocumentLifecycle
     Task SetVersionAsync(Guid documentId, string? versionLabel, Guid? publishedVersionId, CancellationToken ct);
     /// <summary>The Documents list translation column (M06): missing / in_progress / outdated / current.</summary>
     Task SetTranslationStatusAsync(Guid documentId, string status, CancellationToken ct);
+    /// <summary>
+    /// M08: people given an approval task on the document join its reviewers, so the "assigned" draft scope (doc.view_drafts:asg)
+    /// lets them see it, and their notifications carry the real title (NTF-04).
+    /// </summary>
+    Task AddReviewersAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }
 
 /// <summary>"Can user X see document Y" (classification, BR-11), and the same rule as a filter.</summary>

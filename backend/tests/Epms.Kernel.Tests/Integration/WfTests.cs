@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Epms.Kernel.Tests.Integration;
@@ -109,7 +110,11 @@ public sealed class WfTests(EpmsFixture f)
         // Compliance (wf.review_approve "all") sees it read-only; the author can follow it; an employee gets 404.
         var omar = await Json(await C(Omar).GetAsync($"{Wf}/tasks/WT-2291"));
         Assert.False(omar.GetProperty("canDecide").GetBoolean());
-        Assert.True((await Json(await C(Author).GetAsync($"{Wf}/tasks/WT-2291"))).GetProperty("isAuthor").GetBoolean());
+        var asAuthor = await Json(await C(Author).GetAsync($"{Wf}/tasks/WT-2291"));
+        Assert.True(asAuthor.GetProperty("isAuthor").GetBoolean());
+        // Following someone else's task is read-only, not "blocked by SoD" (that is only for an assignee's own open task).
+        Assert.False(asAuthor.GetProperty("sodBlocked").GetBoolean());
+        Assert.True(asAuthor.GetProperty("readOnly").GetBoolean());
         await Problem(await C(Employee).GetAsync($"{Wf}/tasks/WT-2291"), HttpStatusCode.NotFound);
         await Problem(await C(Lina).PostAsJsonAsync($"{Wf}/tasks/{task.GetProperty("taskId").GetGuid()}/decision", new { decision = "approve" }), HttpStatusCode.Forbidden);
     }
@@ -125,6 +130,10 @@ public sealed class WfTests(EpmsFixture f)
         var instanceId = started.GetProperty("instanceId").GetGuid();
         Assert.Equal("in_review", await VersionStatusAsync(versionId));
         await Problem(await C(Author).PostAsJsonAsync($"{Wf}/submissions", Submit(versionId)), HttpStatusCode.Conflict);
+
+        // The first assignee joins the document's reviewers, so the "assigned" draft scope lets him open it (and his notice is not redacted).
+        Assert.Equal(1, await Count($"SELECT count(*) FROM lib.document WHERE code = '{code}' AND '{await IdOfAsync("nawaf")}'::uuid = ANY(reviewer_ids)"));
+        Assert.Equal(HttpStatusCode.OK, (await C(Nawaf).GetAsync($"/api/v1/lib/documents/{code}")).StatusCode);
 
         // Unit head (OPS → Nawaf), Legal (Faisal), Compliance (Omar) and Security (Faisal or Yousef) in parallel, then Executive (Ibrahim).
         await DecideAsync(Nawaf, instanceId, "approve");
@@ -292,6 +301,8 @@ public sealed class WfTests(EpmsFixture f)
         await Json(await C(Reem).PutAsJsonAsync($"{Wf}/templates/{id}/draft", good));
         var published = await Json(await C(Reem).PostAsync($"{Wf}/templates/{id}/publish", null));
         Assert.Equal(1, published.GetProperty("currentVersion").GetInt32());
+        // Nothing changed since: a second publish is refused instead of adding an identical v2.
+        Assert.Equal("nothing_to_publish", Code(await Problem(await C(Reem).PostAsync($"{Wf}/templates/{id}/publish", null), HttpStatusCode.Conflict)));
         Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.template.published' AND object_id = '{created.GetProperty("key").GetString()}'"));
     }
 
@@ -325,6 +336,129 @@ public sealed class WfTests(EpmsFixture f)
         Assert.NotEqual(taskId, moved.GetProperty("taskId").GetGuid());
         Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE id = '{taskId}' AND status = 'reassigned'"));
         await OpenTaskAsync(Faisal, instanceId);
+    }
+
+    private async Task ExecSuperAsync(string sql)
+    {
+        await using var conn = new NpgsqlConnection(f.SuperConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private HttpRequestMessage DecisionRequest(Guid taskId, string key, string decision, string? comment = null) => new(HttpMethod.Post, $"{Wf}/tasks/{taskId}/decision")
+    {
+        Content = JsonContent.Create(new { decision, comment }),
+        Headers = { { "Idempotency-Key", key } },
+    };
+
+    [Fact]
+    public async Task A_repeated_decision_with_the_same_idempotency_key_is_replayed_once()
+    {
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Idempotent Decision Policy");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var taskId = (await OpenTaskAsync(Nawaf, instanceId)).GetProperty("taskId").GetGuid();
+        var key = $"{Guid.NewGuid()}:approve";
+
+        var first = await C(Nawaf).SendAsync(DecisionRequest(taskId, key, "approve"));
+        var second = await C(Nawaf).SendAsync(DecisionRequest(taskId, key, "approve"));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(await first.Content.ReadAsStringAsync(), await second.Content.ReadAsStringAsync());
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.task.decided' AND object_id = (SELECT 'WT-' || number FROM wf.task WHERE id = '{taskId}')"));
+        // Same key, different body: refused. A new key on a decided task: already decided.
+        Assert.Equal(HttpStatusCode.Conflict, (await C(Nawaf).SendAsync(DecisionRequest(taskId, key, "reject", "Changed my mind"))).StatusCode);
+        Assert.Equal("already_decided", Code(await Problem(await C(Nawaf).SendAsync(DecisionRequest(taskId, $"{Guid.NewGuid()}:approve", "approve")), HttpStatusCode.Conflict)));
+    }
+
+    [Fact]
+    public async Task A_decision_on_content_that_changed_after_submit_is_refused()
+    {
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Hash Check Policy");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var taskId = (await OpenTaskAsync(Nawaf, instanceId)).GetProperty("taskId").GetGuid();
+        await ExecSuperAsync($"UPDATE ver.document_version SET content_hash = 'tampered' WHERE id = '{versionId}'");
+
+        var res = await C(Nawaf).PostAsJsonAsync($"{Wf}/tasks/{taskId}/decision", new { decision = "approve" });
+        Assert.Equal("subject_changed", Code(await Problem(res, HttpStatusCode.Conflict)));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE id = '{taskId}' AND status = 'open' AND decision IS NULL"));
+    }
+
+    [Fact]
+    public async Task With_the_SoD_policy_off_the_author_approves_flagged_and_turning_it_on_blocks_the_decision()
+    {
+        const string Admin = "u09";
+        try
+        {
+            var off = await C(Admin).PutAsJsonAsync("/api/v1/iam/sod-policy", new { blockSelfApproval = false, reason = "Small team during the audit week", confirm = true });
+            Assert.True(off.IsSuccessStatusCode, await off.Content.ReadAsStringAsync());
+
+            // Turki heads HR and writes this HR policy: with the policy off he keeps his own unit head step, and his decision is flagged.
+            var (_, _, v1) = await DraftAsync(Turki, "HR", "Workflow SoD Off Policy");
+            var i1 = (await SubmitAsync(Turki, v1)).GetProperty("instanceId").GetGuid();
+            var t1 = (await OpenTaskAsync(Turki, i1)).GetProperty("taskId").GetGuid();
+            await DecideAsync(Turki, i1, "approve");
+            Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE id = '{t1}' AND decision = 'approve' AND sod_disabled"));
+
+            // A second one assigned while off, then the policy goes back on: the decision itself is refused.
+            var (_, _, v2) = await DraftAsync(Turki, "HR", "Workflow SoD Back On Policy");
+            var i2 = (await SubmitAsync(Turki, v2)).GetProperty("instanceId").GetGuid();
+            var t2 = (await OpenTaskAsync(Turki, i2)).GetProperty("taskId").GetGuid();
+            (await C(Admin).PutAsJsonAsync("/api/v1/iam/sod-policy", new { blockSelfApproval = true })).EnsureSuccessStatusCode();
+            var blocked = await C(Turki).PostAsJsonAsync($"{Wf}/tasks/{t2}/decision", new { decision = "approve" });
+            Assert.Equal("sod_violation", Code(await Problem(blocked, HttpStatusCode.Forbidden)));
+            Assert.True((await Json(await C(Turki).GetAsync($"{Wf}/tasks/WT-{await Count($"SELECT number FROM wf.task WHERE id = '{t2}'")}"))).GetProperty("sodBlocked").GetBoolean());
+        }
+        finally
+        {
+            (await C(Admin).PutAsJsonAsync("/api/v1/iam/sod-policy", new { blockSelfApproval = true })).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
+    public async Task Delegating_a_task_to_an_editor_of_the_version_is_refused()
+    {
+        // Faisal co-edits the draft, so he is conflicted for this instance and can't receive Nawaf's task.
+        var (code, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Delegate Editor Policy");
+        await ExecSuperAsync($"UPDATE ver.document_version SET editors = array_append(editors, '{await IdOfAsync("faisal")}'::uuid) WHERE id = '{versionId}'");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var taskId = (await OpenTaskAsync(Nawaf, instanceId)).GetProperty("taskId").GetGuid();
+
+        var editor = await C(Nawaf).PostAsJsonAsync($"{Wf}/tasks/{taskId}/delegate", new { toUserId = await IdOfAsync("faisal"), note = "Please cover" });
+        Assert.Equal("delegate_ineligible", Code(await Problem(editor, HttpStatusCode.UnprocessableEntity)));
+        var self = await C(Nawaf).PostAsJsonAsync($"{Wf}/tasks/{taskId}/delegate", new { toUserId = await IdOfAsync("nawaf"), note = (string?)null });
+        Assert.Equal("delegate_ineligible", Code(await Problem(self, HttpStatusCode.UnprocessableEntity)));
+        var ok = await Json(await C(Nawaf).PostAsJsonAsync($"{Wf}/tasks/{taskId}/delegate", new { toUserId = await IdOfAsync("ibrahim"), note = "On leave" }));
+        Assert.NotEqual(taskId, ok.GetProperty("taskId").GetGuid());
+        Assert.Contains(code, (await OpenTaskAsync(Ibrahim, instanceId)).GetProperty("documentCode").GetString());
+    }
+
+    [Fact]
+    public async Task A_leavers_open_tasks_move_to_the_fallback()
+    {
+        const string Admin = "u09";
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Leaver Policy");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var taskId = (await OpenTaskAsync(Nawaf, instanceId)).GetProperty("taskId").GetGuid();
+        var nawaf = await IdOfAsync("nawaf");
+        var dispatcher = ActivatorUtilities.CreateInstance<Epms.Kernel.Events.OutboxDispatcher>(f.Services);
+        (await C(Admin).PostAsync($"/api/v1/iam/users/{nawaf}/suspend", null)).EnsureSuccessStatusCode();
+        try
+        {
+            while (await dispatcher.DispatchTenantAsync(f.Nour.Id, default) > 0) { }
+            await f.DrainJobsAsync();
+            Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE id = '{taskId}' AND status = 'reassigned' AND end_reason = 'assignee_left'"));
+            Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE instance_id = '{instanceId}' AND status = 'open' AND assignee_id <> '{nawaf}'"));
+            Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.task.reassigned' AND after->>'reason' = 'assignee_left' AND before->>'assignee' = '{nawaf}'"));
+        }
+        finally
+        {
+            (await C(Admin).PostAsync($"/api/v1/iam/users/{nawaf}/reactivate", null)).EnsureSuccessStatusCode();
+            while (await dispatcher.DispatchTenantAsync(f.Nour.Id, default) > 0) { }
+            await f.DrainJobsAsync();
+            // Suspension marked OPS "head vacant" (BR-12) and reactivation rightly leaves it so; restore the seed for the other tests.
+            await ExecSuperAsync($"UPDATE adm.org_unit SET head_vacant = false WHERE head_user_id = '{nawaf}'");
+        }
     }
 
     [Fact]

@@ -63,6 +63,8 @@ public interface IApprovalSubject
     Task OnApprovedAsync(Guid subjectId, Guid instanceId, string expectedHash, CancellationToken ct);
     /// <summary>Rejected, returned or cancelled: the subject goes back to its editable state.</summary>
     Task OnEndedAsync(Guid subjectId, Guid instanceId, string outcome, CancellationToken ct);
+    /// <summary>People were given tasks on the subject (before they are notified): e.g. documents grant them draft access.</summary>
+    Task OnAssignedAsync(Guid subjectId, IReadOnlyCollection<Guid> userIds, CancellationToken ct) => Task.CompletedTask;
 }
 
 public sealed record StartOptions(bool FastTrack = false, string? Justification = null, string? RestartFromNodeId = null, Guid? TemplateId = null);

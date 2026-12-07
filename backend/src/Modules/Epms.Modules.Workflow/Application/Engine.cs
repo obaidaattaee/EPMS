@@ -173,9 +173,13 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
 
     }
 
-    private Task NotifyAssignedAsync(WfTask t, StepRun run, SubjectFacts facts, CancellationToken ct) =>
-        notify.RaiseAsync("workflow.task.assigned", [t.AssigneeId], facts, t.Code,
+    private async Task NotifyAssignedAsync(WfTask t, StepRun run, SubjectFacts facts, CancellationToken ct)
+    {
+        // The subject grants access first (documents: the assignee joins the reviewers), so the notification is not redacted.
+        await Subject(facts.Kind).OnAssignedAsync(facts.SubjectId, [t.AssigneeId], ct);
+        await notify.RaiseAsync("workflow.task.assigned", [t.AssigneeId], facts, t.Code,
             l => new() { ["step"] = WfNotifier.Step(run, l), ["due_date"] = notify.Date(t.DueAt, l) }, $"task:{t.Id:N}:assigned", ct);
+    }
 
     // ── Decide ────────────────────────────────────────────────────────────────────────────────────────────────────
 

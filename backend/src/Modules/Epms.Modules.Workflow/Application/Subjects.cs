@@ -6,7 +6,7 @@ using Epms.Modules.Workflow.Contracts;
 namespace Epms.Modules.Workflow.Application;
 
 /// <summary>Document versions (M05) as approval subjects: facts from the version and its document, effects through <see cref="IVersionLifecycle"/>.</summary>
-internal sealed class DocumentVersionSubject(IVersionQueries versions, IVersionLifecycle lifecycle, IDocumentCatalogue docs) : IApprovalSubject
+internal sealed class DocumentVersionSubject(IVersionQueries versions, IVersionLifecycle lifecycle, IDocumentCatalogue docs, IDocumentLifecycle docLifecycle) : IApprovalSubject
 {
     public string Kind => SubjectKinds.DocumentVersion;
 
@@ -43,6 +43,11 @@ internal sealed class DocumentVersionSubject(IVersionQueries versions, IVersionL
         // M05 recomputes the hash from the stored content: a mismatch means the text changed after submit.
         try { await lifecycle.ApproveAsync(subjectId, instanceId, expectedHash, ct); }
         catch (Epms.Kernel.Api.EpmsProblemException e) when (e.Code == "hash_mismatch") { throw new Epms.Kernel.Api.EpmsProblemException(409, "subject_changed"); }
+    }
+
+    public async Task OnAssignedAsync(Guid subjectId, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        if (await versions.GetAsync(subjectId, ct) is { } v) await docLifecycle.AddReviewersAsync(v.DocumentId, userIds, ct);
     }
 
     public async Task OnEndedAsync(Guid subjectId, Guid instanceId, string outcome, CancellationToken ct)

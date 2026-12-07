@@ -251,7 +251,7 @@ function DecisionCard({ v }: { v: TaskView }) {
           {DECISIONS.map((d) => {
             const Icon = d.icon;
             return (
-              <button key={d.k} type="button" role="radio" aria-checked={dec === d.k} disabled={locked} className={cn('option-card !p-3 text-start', dec === d.k && 'on')}
+              <button key={d.k} type="button" role="radio" aria-checked={dec === d.k} disabled={locked} className={cn('option-card !p-3 text-start disabled:opacity-50 disabled:cursor-not-allowed', dec === d.k && 'on')}
                 onClick={() => { setDec(d.k); setErr(false); }} data-testid={`dec-${d.k}`}>
                 <Icon className={cn('ic', d.cls)} aria-hidden /><div className="font-semibold text-[13px] mt-1">{t(`wf.dec.${d.k}`)}</div>
               </button>

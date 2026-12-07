@@ -178,6 +178,8 @@ internal sealed class TemplateService(WfDbContext db, IUnitOfWork uow, IPermissi
     {
         Require();
         var draft = await GetDraftAsync(id, ct);
+        // Publishing an unchanged draft would only add an identical version to the history.
+        if (draft.CurrentVersion > 0 && !draft.DraftDirty) throw new EpmsProblemException(409, "nothing_to_publish");
         var errors = await ValidateAsync(draft.Graph, draft.FastTrackExec, ct);
         if (errors.Count > 0)
             throw new EpmsProblemException(422, "graph_invalid", errors.GroupBy(e => e.NodeId ?? "_").ToDictionary(g => g.Key, g => g.Select(e => e.Code).Distinct().ToArray()));

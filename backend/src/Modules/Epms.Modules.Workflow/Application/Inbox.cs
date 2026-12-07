@@ -183,8 +183,10 @@ internal sealed class InboxService(WfDbContext db, IUnitOfWork uow, ICurrentUser
         var sodOn = await sod.PolicyEnabledAsync(ct);
         var conflicted = instance.ConflictedUsers.Contains(actor);
         var mine = task.AssigneeId == actor;
-        var sodBlocked = sodOn && conflicted;
-        var canDecide = mine && task.Status == TaskStatuses.Open && instance.Status == InstanceStatuses.Running && permissions.Has(WfPermissions.ReviewApprove) && !sodBlocked;
+        var decidable = mine && task.Status == TaskStatuses.Open && instance.Status == InstanceStatuses.Running;
+        // Only the assignee of an open task is "blocked": an author merely following the route sees it read-only.
+        var sodBlocked = decidable && sodOn && conflicted;
+        var canDecide = decidable && permissions.Has(WfPermissions.ReviewApprove) && !sodBlocked;
         var subject = await SubjectAsync(instance, ct);
         return new TaskView(task.Id, task.Code, task.Status, task.Decision, task.DueAt, people.GetValueOrDefault(task.AssigneeId),
             task.DelegatedFrom is { } df ? people.GetValueOrDefault(df) : null, mine, canDecide, !mine && !sodBlocked, sodBlocked, sodOn,

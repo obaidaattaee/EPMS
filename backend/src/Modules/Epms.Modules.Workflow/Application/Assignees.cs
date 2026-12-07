@@ -75,24 +75,8 @@ internal sealed class AssigneeResolver(WfDbContext db, IUserDirectory users, IOr
     {
         var approvers = await ApproversAsync(ct);
         var sodOn = await SodOnAsync(ct);
-        var delegations = await ActiveDelegationsAsync(people, today, ct);
-        var result = new List<ResolvedAssignee>();
-        foreach (var p in people.Distinct())
-        {
-            var target = p;
-            Guid? from = null;
-            // A standing delegation moves the task, unless the delegate may not decide it (not an approver, or an author/editor under SoD).
-            if (delegations.FirstOrDefault(d => d.FromUser == p && (d.TemplateIds is not { Length: > 0 } ids || ids.Contains(templateId))) is { } dlg
-                && approvers.ContainsKey(dlg.ToUser) && !(sodOn && conflicted.Contains(dlg.ToUser)))
-            {
-                target = dlg.ToUser; from = p;
-            }
-            if (sodOn && conflicted.Contains(target)) { removed.Add(target); continue; }
-            if (!approvers.ContainsKey(target)) continue;
-            if (result.Any(r => r.UserId == target)) continue;
-            result.Add(new ResolvedAssignee(target, from, from is null ? source : "delegation"));
-        }
-        return result;
+        var delegations = (await ActiveDelegationsAsync(people, today, ct)).Select(d => new DelegationRule(d.FromUser, d.ToUser, d.TemplateIds)).ToList();
+        return AssigneeFilter.Apply(people, conflicted, approvers.Keys.ToHashSet(), delegations, sodOn, templateId, source, removed);
     }
 
     public async Task<List<Delegation>> ActiveDelegationsAsync(IReadOnlyCollection<Guid> fromUsers, DateOnly day, CancellationToken ct)

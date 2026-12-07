@@ -1,0 +1,6 @@
+cloning WT-2291 into 50000 open tasks (200 due today)
+open tasks now: 50204
+sweep: {"checked":404,"reminders":200,"escalations":0} in 2289 ms
+SLA marks written for the synthetic tasks: 400
+second sweep: {"checked":404,"reminders":0,"escalations":0}
+result: PASS (target < 120000 ms)

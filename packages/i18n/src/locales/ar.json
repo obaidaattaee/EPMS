@@ -1423,6 +1423,7 @@
   "nav.versions": "الإصدارات",
   "nav.workflow": "مصمّم المسار",
   "nav.workflows": "مسارات الاعتماد",
+  "ntf.bellUnreadOver": "الإشعارات، {{shown}} غير مقروءة ({{count}})",
   "ntf.bellUnread_few": "الإشعارات، {{count}} إشعارات غير مقروءة",
   "ntf.bellUnread_many": "الإشعارات، {{count}} إشعارًا غير مقروء",
   "ntf.bellUnread_one": "الإشعارات، إشعار واحد غير مقروء ({{count}})",

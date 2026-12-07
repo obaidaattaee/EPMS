@@ -1,0 +1,8 @@
+setup: 200 drafts and submissions
+setup done in 75.7 s
+firing 200 decisions at once
+decisions: 200 concurrent, wall 1998 ms, ok 200, failed 0
+latency ms: p50 1313, p95 1933, p99 1976, max 1988
+repeat decisions refused: 20/20
+sla sweep over open tasks: {"checked":204,"reminders":200,"escalations":0} in 2018 ms
+result: FAIL (target p95 < 500 ms)

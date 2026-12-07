@@ -123,10 +123,10 @@ function SubmitDialog({ versionId, documentCode, onClose }: { versionId: string;
             </Field>
           )}
           {shown.length > 0 && (
-            <Callout icon={<AlertTriangle className="c-warning" />} data-testid="sub-blockers">
+            <div data-testid="sub-blockers"><Callout icon={<AlertTriangle className="c-warning" />}>
               <div className="font-semibold text-[13px]">{t('wf.sub.blockers', { count: shown.length })}</div>
               <ul className="list-disc ps-5 text-[12.5px] mt-1">{shown.map((b) => <li key={b} data-code={b}>{blockerLabel(b)}</li>)}</ul>
-            </Callout>
+            </Callout></div>
           )}
           {p?.route && <RoutePreview route={p.route} name={L(p.templateNameEn ?? '', p.templateNameAr ?? '')} fast={fast} />}
         </div>
@@ -233,7 +233,7 @@ function AddDelegation({ onClose }: { onClose: () => void }) {
     <Modal open onOpenChange={(o) => !o && onClose()} title={t('wf.dl.add')} description={t('wf.dl.addD')} closeLabel={t('common.cancel')}
       footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!to || until < from} loading={busy} onClick={() => void save()} data-testid="dl-save">{t('common.save')}</Button></>}>
       <div className="flex flex-col gap-4">
-        {err && <Callout icon={<AlertTriangle className="c-danger" />} data-testid="dl-error">{err}</Callout>}
+        {err && <div data-testid="dl-error"><Callout icon={<AlertTriangle className="c-danger" />}>{err}</Callout></div>}
         <Field label={t('wf.dl.to')} required>{(id) => <PeoplePicker id={id} value={to?.id ?? null} valueLabel={to?.label} onChange={(v, label) => setTo({ id: v, label })} />}</Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label={t('wf.dl.from')} required>{(id) => <Input id={id} type="date" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (until < e.target.value) setUntil(e.target.value); }} data-testid="dl-from" />}</Field>

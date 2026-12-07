@@ -42,6 +42,7 @@ public sealed class LibModule : IModule
         services.AddScoped<IDocumentCatalogue>(sp => sp.GetRequiredService<DocumentService>());
         services.AddScoped<IDocumentCommands>(sp => sp.GetRequiredService<DocumentService>());
         services.AddScoped<IDocumentLifecycle>(sp => sp.GetRequiredService<DocumentService>());
+        services.AddScoped<LibReindexJob>();
         services.AddScoped<SearchService>();
         services.AddScoped<PersonalService>();
         services.AddScoped<CatalogService>();
