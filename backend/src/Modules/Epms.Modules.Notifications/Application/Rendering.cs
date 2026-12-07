@@ -87,6 +87,8 @@ internal sealed class DocumentObjectSource(IDocumentCatalogue catalogue, IDocume
         var code = Uri.EscapeDataString(id);
         if (action is null) return $"/documents/{code}";
         if (action.StartsWith("thread:", StringComparison.Ordinal)) return $"/documents/{code}/edit#thread-{Uri.EscapeDataString(action[7..])}";
+        // Approval tasks (M08): the document is the object (title redaction), the link opens the task.
+        if (action.StartsWith("approval:", StringComparison.Ordinal)) return $"/approvals/{Uri.EscapeDataString(action[9..])}";
         return action switch
         {
             "edit" => $"/documents/{code}/edit",

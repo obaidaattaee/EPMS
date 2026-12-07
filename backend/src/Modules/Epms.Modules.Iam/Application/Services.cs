@@ -93,6 +93,23 @@ internal sealed class UserDirectory(IamDbContext db) : IUserDirectory
         return users.Select(ToSummary).ToList();
     }
 
+    public async Task<IReadOnlyList<RoleSummary>> ListRolesAsync(CancellationToken ct) =>
+        await db.Roles.AsNoTracking().OrderBy(r => r.SortOrder).ThenBy(r => r.NameEn).Select(r => new RoleSummary(r.Id, r.Key, r.NameEn, r.NameAr)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<UserSummary>> ListByRoleAsync(Guid roleId, CancellationToken ct) =>
+        (await db.Users.AsNoTracking().Where(u => u.Status == UserStatus.Active && db.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == roleId))
+            .OrderBy(u => u.NameEn).ToListAsync(ct)).Select(ToSummary).ToList();
+
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> ScopesByPermissionAsync(string permission, CancellationToken ct)
+    {
+        var rows = await (from ur in db.UserRoles
+                          join p in db.RolePermissions on ur.RoleId equals p.RoleId
+                          join u in db.Users on ur.UserId equals u.Id
+                          where p.PermissionKey == permission && u.Status == UserStatus.Active
+                          select new { ur.UserId, p.Scope }).AsNoTracking().ToListAsync(ct);
+        return rows.GroupBy(r => r.UserId).ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Select(r => r.Scope).ToHashSet());
+    }
+
     public async Task<IReadOnlyList<UserSummary>> ListByOrgUnitAsync(string orgUnitCode, CancellationToken ct) =>
         (await db.Users.AsNoTracking().Where(u => u.OrgUnitCode == orgUnitCode && u.Status == UserStatus.Active)
             .OrderBy(u => u.NameEn).ToListAsync(ct)).Select(ToSummary).ToList();

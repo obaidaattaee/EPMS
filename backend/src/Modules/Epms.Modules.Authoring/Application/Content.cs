@@ -25,7 +25,7 @@ namespace Epms.Modules.Authoring.Application;
 /// <summary>The editor: read a draft, save it (collaboration store hook or PUT fallback), collab tokens, AI decisions, co-authors.</summary>
 internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess access, IDocumentCatalogue docs, IVersionQueries versions,
     IVersionCommands versionCommands, IUserDirectory users, IAuditWriter audit, IOutbox outbox, IClock clock, IFeatureFlags flags, IFileService files,
-    ITenantContext tenant, IOptions<AutOptions> options, SettingsService settings, IServiceProvider services) : IClauseEditor
+    ITenantContext tenant, IOptions<AutOptions> options, SettingsService settings, IServiceProvider services) : IClauseEditor, ISubmitReadiness
 {
     private readonly AutOptions _o = options.Value;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
@@ -95,6 +95,15 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
     {
         var v = await versions.GetAsync(versionId, ct) ?? throw new NotFoundException();
         var d = await access.ViewableAsync(v.DocumentId, v, ct);
+        var variant = await db.Variants.AsNoTracking().FirstOrDefaultAsync(x => x.VersionId == v.Id && x.IsMaster, ct) ?? throw new NotFoundException("no_variant");
+        return [.. Checks(d, JsonNode.Parse(variant.ContentJson)!.AsObject()), .. await ExtraChecksAsync(v.Id, ct)];
+    }
+
+    /// <summary>The same checks without the viewer rule (M08 submission gate, which checks submit rights itself).</summary>
+    public async Task<IReadOnlyList<SubmitCheck>> ChecksAsync(Guid versionId, CancellationToken ct)
+    {
+        var v = await versions.GetAsync(versionId, ct) ?? throw new NotFoundException("version_not_found");
+        var d = await docs.GetAsync(v.DocumentId, ct) ?? throw new NotFoundException("document_not_found");
         var variant = await db.Variants.AsNoTracking().FirstOrDefaultAsync(x => x.VersionId == v.Id && x.IsMaster, ct) ?? throw new NotFoundException("no_variant");
         return [.. Checks(d, JsonNode.Parse(variant.ContentJson)!.AsObject()), .. await ExtraChecksAsync(v.Id, ct)];
     }

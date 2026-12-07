@@ -51,6 +51,12 @@ public interface ISubmitCheckProvider
     Task<IReadOnlyList<SubmitCheck>> GetChecksAsync(Guid versionId, CancellationToken ct);
 }
 
+/// <summary>The editor's pre-submit checks for a version (M08 submission gate). Trusts the caller: M08 checks submit rights first.</summary>
+public interface ISubmitReadiness
+{
+    Task<IReadOnlyList<SubmitCheck>> ChecksAsync(Guid versionId, CancellationToken ct);
+}
+
 public sealed record AttachmentInfo(Guid Id, Guid VersionId, Guid FileId, string Name, string? TitleEn, string? TitleAr, string Kind, long Size,
     string ContentType, string Status);
 

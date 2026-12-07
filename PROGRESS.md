@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M08 · Workflow & approvals — not started. Next: read prompts/M08-*.md and plan.
+Current: M08 · Workflow & approval — backend and seed done (steps 1–2), screens in progress (step 3).
 Updated: 2026-12-07
 
 ## Environment
@@ -35,6 +35,12 @@ Updated: 2026-12-07
 | M21 Mobile apps | todo | | | |
 | M22 AI assistant | todo | | | |
 | M23 Hardening & go-live | todo | | | |
+
+## M08 plan
+1. Backend `Epms.Modules.Workflow` (schema `wf`): templates + immutable versions (structured graph: steps, parallel all/any/quorum, conditions with yes/no lanes), selector matching, engine (plan of stages evaluated at start, step runs, tasks, decisions with hash check, idempotency, SoD at assignment/decision/delegation), submissions (blockers), delegations, admin reassign/cancel, comments with mentions, SLA sweep job (reminders −3 wd and due, escalation +N wd, idempotent marks), leaver handler, dev SLA hook, `IApprovalEngine`/`IApprovalReader`/`IApprovalInboxSource`.
+2. Seed: 5 templates (v3, 2, 1, 1, 2), Security Architecture group, in-flight instances (WT-2291 on AUP v4.0 at Legal review, WT-2288, WT-2295 + mock rows that have in-review versions), comments §3.5/§3.6, delegation u04→u35. Integration tests.
+3. Screens: workflows list, designer (DOM canvas, inspector, template settings, simulate, publish with errors), approvals inbox with KPIs, approval task (summary, redline, full text, comments, decision card, tracker, delegate modal), submit dialog in the editor, delegations section in profile.
+4. E2E + axe, demo capture, load check, QA report, tag.
 
 ## Decisions made during build
 - Nav visibility uses permission rules (`perm` + optional allowed scopes, `anyOf`, `allOf`) over the M01 seed keys. Checked against the mockup's role-based NAV for all 10 templates: no differences.

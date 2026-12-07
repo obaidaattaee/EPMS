@@ -40,7 +40,15 @@ public interface IUserDirectory
     Task<OrgPeopleCounts> CountsAsync(CancellationToken ct);
     /// <summary>Active users matching every non-empty part of the filter (dynamic groups, audiences).</summary>
     Task<IReadOnlyList<Guid>> MatchAsync(UserFilter filter, CancellationToken ct);
+    /// <summary>The tenant's roles (names for pickers such as workflow assignees). Configuration data, never used for checks (SDC-23).</summary>
+    Task<IReadOnlyList<RoleSummary>> ListRolesAsync(CancellationToken ct);
+    /// <summary>Active users who hold the role now (workflow "role" assignees resolve through this).</summary>
+    Task<IReadOnlyList<UserSummary>> ListByRoleAsync(Guid roleId, CancellationToken ct);
+    /// <summary>Active users whose effective permissions include the key, with the scopes they hold it in.</summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> ScopesByPermissionAsync(string permission, CancellationToken ct);
 }
+
+public sealed record RoleSummary(Guid Id, string Key, string NameEn, string NameAr);
 
 /// <summary>Employment types on user rows, as other modules filter by them (dynamic groups, audiences).</summary>
 public enum UserEmployment { Employee, Contractor, External }

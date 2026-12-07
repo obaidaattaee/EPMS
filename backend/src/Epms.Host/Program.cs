@@ -9,6 +9,7 @@ using Epms.Modules.Loc;
 using Epms.Modules.Notifications;
 using Epms.Modules.Sample;
 using Epms.Modules.Versions;
+using Epms.Modules.Workflow;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -16,7 +17,7 @@ using Serilog.Formatting.Compact;
 var command = args.FirstOrDefault(a => a is "migrate" or "seed");
 var builder = WebApplication.CreateBuilder(args.Where(a => a != command).ToArray());
 
-IReadOnlyList<IModule> modules = [new IamModule(), new AdmModule(), new LibModule(), new VersionsModule(), new AuthoringModule(), new LocModule(), new NotificationsModule(), new SampleModule()];
+IReadOnlyList<IModule> modules = [new IamModule(), new AdmModule(), new LibModule(), new VersionsModule(), new AuthoringModule(), new LocModule(), new NotificationsModule(), new WorkflowModule(), new SampleModule()];
 
 var role = (builder.Configuration["EPMS_ROLE"] ?? "all").ToLowerInvariant() switch
 {

@@ -57,6 +57,8 @@ public static class NotificationEventCatalog
         Add("workflow.decision_recorded", NotificationCategories.Approval, "stamp", "t-green", "M08", [.. Doc, "version", "decision", "actor.name"]);
         Add("workflow.info_requested", NotificationCategories.Approval, "message-circle", "t-violet", "M08", [.. Doc, "version", "actor.name"]);
         Add("workflow.returned", NotificationCategories.Approval, "undo-2", "t-amber", "M08", [.. Doc, "version", "actor.name"]);
+        Add("workflow.approved", NotificationCategories.Approval, "circle-check", "t-green", "M08", [.. Doc, "version"]);
+        Add("workflow.unassignable", NotificationCategories.Approval, "user-round-x", "t-red", "M08", [.. Doc, "version", "step"]);
         Add("document.published", NotificationCategories.Publication, "refresh-cw", "t-sky", "M09", [.. Doc, "version"]);
         Add("document.retired", NotificationCategories.Publication, "archive", "t-slate", "M09", [.. Doc, "version"]);
         Add("review.due", NotificationCategories.Review, "calendar-clock", "t-amber", "M13", [.. Doc, "due_date"]);

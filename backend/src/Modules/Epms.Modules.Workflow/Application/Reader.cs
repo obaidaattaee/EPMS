@@ -1,0 +1,34 @@
+using Epms.Modules.Workflow.Contracts;
+using Epms.Modules.Workflow.Domain;
+using Epms.Modules.Workflow.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace Epms.Modules.Workflow.Application;
+
+/// <summary><see cref="IApprovalReader"/> for other modules (no permission filter: callers apply their own rules).</summary>
+internal sealed class ApprovalReader(WfDbContext db) : IApprovalReader
+{
+    public async Task<ApprovalInstanceInfo?> LatestForSubjectAsync(string subjectKind, Guid subjectId, CancellationToken ct)
+    {
+        var i = await db.Instances.AsNoTracking().Where(x => x.SubjectKind == subjectKind && x.SubjectId == subjectId).OrderByDescending(x => x.StartedAt).FirstOrDefaultAsync(ct);
+        if (i is null) return null;
+        var runs = await db.StepRuns.AsNoTracking().Where(r => r.InstanceId == i.Id).ToDictionaryAsync(r => r.Id, ct);
+        var tasks = await db.Tasks.AsNoTracking().Where(t => t.InstanceId == i.Id).OrderBy(t => t.CreatedAt).ToListAsync(ct);
+        return new ApprovalInstanceInfo(i.Id, i.SubjectKind, i.SubjectId, i.Status, i.FastTrack, i.TemplateVersionId, i.StartedAt, i.EndedAt,
+            tasks.Select(t => Map(t, runs[t.StepRunId])).ToList());
+    }
+
+    public async Task<IReadOnlyList<ApprovalTaskInfo>> PendingForUserAsync(Guid userId, CancellationToken ct)
+    {
+        var rows = await (from t in db.Tasks.AsNoTracking()
+                          join i in db.Instances.AsNoTracking() on t.InstanceId equals i.Id
+                          join r in db.StepRuns.AsNoTracking() on t.StepRunId equals r.Id
+                          where t.AssigneeId == userId && t.Status == TaskStatuses.Open && i.Status == InstanceStatuses.Running
+                          orderby t.DueAt
+                          select new { t, r }).ToListAsync(ct);
+        return rows.Select(x => Map(x.t, x.r)).ToList();
+    }
+
+    private static ApprovalTaskInfo Map(WfTask t, StepRun r) =>
+        new(t.Id, t.Code, t.InstanceId, r.NameEn, r.NameAr, t.AssigneeId, t.DelegatedFrom, t.Status, t.DueAt, t.Decision, t.DecidedAt);
+}

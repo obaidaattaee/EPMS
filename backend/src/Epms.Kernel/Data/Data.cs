@@ -207,6 +207,12 @@ public interface IUnitOfWork
     bool InTransaction { get; }
 
     /// <summary>
+    /// Inside a transaction, writes every module's pending changes now (still uncommitted), so a later read in the same transaction sees them,
+    /// e.g. through another module's query service. Outside a transaction it does nothing.
+    /// </summary>
+    Task FlushAsync(CancellationToken ct);
+
+    /// <summary>
     /// Runs <paramref name="action"/> once the outermost transaction commits (dropped on rollback), or now when no transaction is open.
     /// Use it for side effects outside the database, such as enqueuing a job that reads the rows just written.
     /// </summary>
@@ -234,6 +240,13 @@ internal sealed class UnitOfWork(DbSession session, IEnumerable<IPreCommitHook> 
 
     public async Task ExecuteAsync(Func<CancellationToken, Task> work, CancellationToken ct = default) =>
         await ExecuteAsync<bool>(async c => { await work(c); return true; }, ct);
+
+    public async Task FlushAsync(CancellationToken ct)
+    {
+        if (!InTransaction) return;
+        foreach (var ctx in session.Contexts.Where(c => c.ChangeTracker.HasChanges()).ToList())
+            await ctx.SaveChangesAsync(ct);
+    }
 
     public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct = default)
     {

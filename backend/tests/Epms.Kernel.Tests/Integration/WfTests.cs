@@ -1,0 +1,338 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Npgsql;
+
+namespace Epms.Kernel.Tests.Integration;
+
+/// <summary>
+/// M08 integration on the Nour seed: the seeded approvals, submit → approve end to end (audit, hash, version approved), the submission gate,
+/// reject / return / request information, SoD at assignment, immutable decisions and template versions, idempotent decisions and SLA sweeps,
+/// templates (validation and publish), delegation rules, admin reassignment, and RLS.
+/// </summary>
+[Collection("epms")]
+public sealed class WfTests(EpmsFixture f)
+{
+    private const string Author = "u03", Faisal = "u04", Reem = "u05", Omar = "u06", Lina = "u07", Employee = "u01", Turki = "u12", Yousef = "u14",
+        Nawaf = "u20", Ibrahim = "u30";
+    private const string Wf = "/api/v1/wf";
+
+    private HttpClient C(string user) => f.Client(user: user);
+
+    private static async Task<JsonElement> Json(HttpResponseMessage r)
+    {
+        var text = await r.Content.ReadAsStringAsync();
+        Assert.True(r.IsSuccessStatusCode, $"{(int)r.StatusCode} {text}");
+        return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement;
+    }
+
+    private static async Task<JsonElement> Problem(HttpResponseMessage r, HttpStatusCode status)
+    {
+        var text = await r.Content.ReadAsStringAsync();
+        Assert.True(r.StatusCode == status, $"expected {(int)status}, got {(int)r.StatusCode} {text}");
+        return JsonDocument.Parse(text).RootElement;
+    }
+
+    private static string Code(JsonElement problem) => problem.GetProperty("code").GetString()!;
+
+    private Task<long> Count(string sql) => f.ScalarAsync(sql, f.Nour.Id, f.AppConnectionString);
+
+    private async Task<Guid> IdOfAsync(string emailPrefix)
+    {
+        await using var conn = new NpgsqlConnection(f.SuperConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand($"SELECT id FROM iam.\"user\" WHERE tenant_id = '{f.Nour.Id}' AND email LIKE '{emailPrefix}.%' LIMIT 1", conn);
+        return (Guid)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    private async Task<Guid> CategoryAsync(string key) =>
+        (await C(Author).GetFromJsonAsync<JsonElement>("/api/v1/lib/catalog")).GetProperty("categories").EnumerateArray()
+            .First(c => c.GetProperty("key").GetString() == key).GetProperty("id").GetGuid();
+
+    /// <summary>A new policy draft by <paramref name="author"/> in <paramref name="department"/> with the required metadata.</summary>
+    private async Task<(string Code, Guid DocumentId, Guid VersionId)> DraftAsync(string author, string department, string title, string risk = "medium")
+    {
+        var created = await Json(await C(author).PostAsJsonAsync("/api/v1/aut/drafts", new
+        {
+            typeCode = "POL", start = "template",
+            meta = new
+            {
+                titleEn = title, titleAr = "سياسة اختبار المسار", categoryId = await CategoryAsync("sec"), departmentCode = department, classification = "internal",
+                masterLanguage = "en", custom = new Dictionary<string, string> { ["risk_rating"] = risk, ["regulatory_reference"] = "NCA ECC 2-1" },
+            },
+        }));
+        return (created.GetProperty("code").GetString()!, created.GetProperty("documentId").GetGuid(), created.GetProperty("versionId").GetGuid());
+    }
+
+    private static object Submit(Guid versionId, string cls = "major", bool fastTrack = false, string? justification = null) => new
+    {
+        versionId, changeSummaryEn = "First issue of the policy.", changeSummaryAr = "الإصدار الأول من السياسة.", changeClass = cls,
+        effectiveDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30)), fastTrack, justification,
+    };
+
+    private async Task<JsonElement> SubmitAsync(string author, Guid versionId) => await Json(await C(author).PostAsJsonAsync($"{Wf}/submissions", Submit(versionId)));
+
+    /// <summary>The caller's open task on the instance.</summary>
+    private async Task<JsonElement> OpenTaskAsync(string user, Guid instanceId)
+    {
+        var mine = await Json(await C(user).GetAsync($"{Wf}/tasks/mine"));
+        return mine.GetProperty("items").EnumerateArray().Single(t => t.GetProperty("instanceId").GetGuid() == instanceId && t.GetProperty("mine").GetBoolean());
+    }
+
+    private async Task<JsonElement> DecideAsync(string user, Guid instanceId, string decision, string? comment = null)
+    {
+        var task = await OpenTaskAsync(user, instanceId);
+        return await Json(await C(user).PostAsJsonAsync($"{Wf}/tasks/{task.GetProperty("taskId").GetGuid()}/decision", new { decision, comment }));
+    }
+
+    private async Task<string> VersionStatusAsync(Guid versionId) =>
+        (await C(Omar).GetFromJsonAsync<JsonElement>($"/api/v1/ver/versions/{versionId}")).GetProperty("version").GetProperty("status").GetString()!;
+
+    [Fact]
+    public async Task Seeded_approvals_show_in_the_approvers_inbox_and_stay_hidden_from_others()
+    {
+        var mine = await Json(await C(Faisal).GetAsync($"{Wf}/tasks/mine"));
+        var codes = mine.GetProperty("items").EnumerateArray().Where(t => t.GetProperty("mine").GetBoolean()).Select(t => t.GetProperty("code").GetString()).ToList();
+        Assert.Contains("WT-2291", codes);
+        Assert.Contains("WT-2288", codes);
+        Assert.True(mine.GetProperty("kpis").GetProperty("overdue").GetInt32() >= 1);
+        Assert.True((await Json(await C(Faisal).GetAsync($"{Wf}/tasks/mine/count"))).GetProperty("count").GetInt32() >= 2);
+
+        var task = await Json(await C(Faisal).GetAsync($"{Wf}/tasks/WT-2291"));
+        Assert.True(task.GetProperty("canDecide").GetBoolean());
+        Assert.Equal("Legal review", task.GetProperty("stepNameEn").GetString());
+        Assert.Equal(2, task.GetProperty("stepNo").GetInt32());
+        Assert.Equal("POL-IT-0012", task.GetProperty("subject").GetProperty("displayId").GetString());
+        Assert.Equal(["c3-5", "c3-6"], task.GetProperty("comments").EnumerateArray().Select(c => c.GetProperty("clauseKey").GetString()).ToList());
+        Assert.Equal("approve", task.GetProperty("steps")[0].GetProperty("units")[0].GetProperty("tasks")[0].GetProperty("decision").GetString());
+
+        // Compliance (wf.review_approve "all") sees it read-only; the author can follow it; an employee gets 404.
+        var omar = await Json(await C(Omar).GetAsync($"{Wf}/tasks/WT-2291"));
+        Assert.False(omar.GetProperty("canDecide").GetBoolean());
+        Assert.True((await Json(await C(Author).GetAsync($"{Wf}/tasks/WT-2291"))).GetProperty("isAuthor").GetBoolean());
+        await Problem(await C(Employee).GetAsync($"{Wf}/tasks/WT-2291"), HttpStatusCode.NotFound);
+        await Problem(await C(Lina).PostAsJsonAsync($"{Wf}/tasks/{task.GetProperty("taskId").GetGuid()}/decision", new { decision = "approve" }), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Submit_then_every_step_approves_and_the_version_is_approved_with_an_immutable_trail()
+    {
+        var (code, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Happy Path Policy");
+        var preview = await Json(await C(Author).GetAsync($"{Wf}/submissions/preview?versionId={versionId}&changeClass=major"));
+        Assert.Equal("Policy — major change", preview.GetProperty("templateNameEn").GetString());
+
+        var started = await SubmitAsync(Author, versionId);
+        var instanceId = started.GetProperty("instanceId").GetGuid();
+        Assert.Equal("in_review", await VersionStatusAsync(versionId));
+        await Problem(await C(Author).PostAsJsonAsync($"{Wf}/submissions", Submit(versionId)), HttpStatusCode.Conflict);
+
+        // Unit head (OPS → Nawaf), Legal (Faisal), Compliance (Omar) and Security (Faisal or Yousef) in parallel, then Executive (Ibrahim).
+        await DecideAsync(Nawaf, instanceId, "approve");
+        var legal = await OpenTaskAsync(Faisal, instanceId);
+        await DecideAsync(Faisal, instanceId, "approve", "Fine from a legal view.");
+        // Same decision again on the same task: refused, nothing changes (no double counting).
+        await Problem(await C(Faisal).PostAsJsonAsync($"{Wf}/tasks/{legal.GetProperty("taskId").GetGuid()}/decision", new { decision = "approve" }), HttpStatusCode.Conflict);
+        await DecideAsync(Omar, instanceId, "approve");
+        await DecideAsync(Yousef, instanceId, "approve");
+        Assert.Equal("running", (await Json(await C(Ibrahim).GetAsync($"{Wf}/tasks/{(await OpenTaskAsync(Ibrahim, instanceId)).GetProperty("code").GetString()}"))).GetProperty("instanceStatus").GetString());
+        var last = await DecideAsync(Ibrahim, instanceId, "approve");
+        Assert.Equal("approved", last.GetProperty("instanceStatus").GetString());
+        Assert.Equal("approved", await VersionStatusAsync(versionId));
+
+        // Faisal's parallel security task was closed when Yousef approved the security branch (any of the group).
+        Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE instance_id = '{instanceId}' AND status = 'skipped' AND end_reason = 'unit_complete'"));
+        Assert.Equal(5, await Count($"SELECT count(*) FROM wf.task WHERE instance_id = '{instanceId}' AND decision = 'approve' AND version_hash IS NOT NULL"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.instance.started' AND object_id = '{instanceId}'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.instance.approved' AND object_id = '{instanceId}'"));
+        Assert.Equal(5, await Count($"SELECT count(*) FROM kernel.audit_event e JOIN wf.task t ON e.object_id = 'WT-' || t.number WHERE e.action = 'wf.task.decided' AND t.instance_id = '{instanceId}'"));
+
+        // Decided tasks can't be changed or removed, even by the application role.
+        await using var conn = new NpgsqlConnection(f.AppConnectionString);
+        await conn.OpenAsync();
+        await using (var set = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{f.Nour.Id}', false)", conn)) await set.ExecuteNonQueryAsync();
+        await using (var upd = new NpgsqlCommand($"UPDATE wf.task SET comment = 'changed' WHERE instance_id = '{instanceId}' AND decision IS NOT NULL", conn))
+            Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => upd.ExecuteNonQueryAsync())).SqlState);
+        await using (var del = new NpgsqlCommand($"DELETE FROM wf.task WHERE instance_id = '{instanceId}' AND decision IS NOT NULL", conn))
+            Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => del.ExecuteNonQueryAsync())).SqlState);
+        await using (var tv = new NpgsqlCommand("UPDATE wf.template_version SET name_en = 'x'", conn))
+            Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => tv.ExecuteNonQueryAsync())).SqlState);
+        Assert.StartsWith("POL-", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_submission_gate_lists_every_blocker_and_checks_fast_track_justification()
+    {
+        var (_, documentId, versionId) = await DraftAsync(Author, "OPS", "Workflow Gate Policy");
+        var r = await C(Author).PostAsJsonAsync($"{Wf}/submissions", new { versionId, changeClass = (string?)null, effectiveDate = (DateOnly?)null });
+        var problem = await Problem(r, HttpStatusCode.UnprocessableEntity);
+        Assert.Equal("submission_blocked", Code(problem));
+        var blockers = problem.GetProperty("errors").GetProperty("blockers").EnumerateArray().Select(b => b.GetString()).ToList();
+        Assert.Contains("effective_date_missing", blockers);
+        Assert.Contains("change_summary_missing", blockers);
+        Assert.Contains("change_class_missing", blockers);
+
+        var shortReason = await C(Author).PostAsJsonAsync($"{Wf}/submissions", Submit(versionId, fastTrack: true, justification: "urgent"));
+        Assert.Equal("justification_too_short", Code(await Problem(shortReason, HttpStatusCode.UnprocessableEntity)));
+        Assert.Equal("draft", await VersionStatusAsync(versionId));
+
+        // Someone who can't submit this document gets 403 or 404, never a started workflow.
+        var other = await C(Employee).PostAsJsonAsync($"{Wf}/submissions", Submit(versionId));
+        Assert.True(other.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound, $"{(int)other.StatusCode}");
+        Assert.Equal(0, await Count($"SELECT count(*) FROM wf.instance WHERE subject_id = '{versionId}'"));
+        Assert.NotEqual(Guid.Empty, documentId);
+    }
+
+    [Fact]
+    public async Task Reject_needs_a_comment_and_returns_the_version_to_draft()
+    {
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Reject Policy");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var task = await OpenTaskAsync(Nawaf, instanceId);
+        var noComment = await C(Nawaf).PostAsJsonAsync($"{Wf}/tasks/{task.GetProperty("taskId").GetGuid()}/decision", new { decision = "reject" });
+        Assert.Equal("comment_required", Code(await Problem(noComment, HttpStatusCode.UnprocessableEntity)));
+        var rejected = await DecideAsync(Nawaf, instanceId, "reject", "Out of scope for Operations.");
+        Assert.Equal("rejected", rejected.GetProperty("instanceStatus").GetString());
+        Assert.Equal("draft", await VersionStatusAsync(versionId));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.instance.rejected' AND object_id = '{instanceId}'"));
+    }
+
+    [Fact]
+    public async Task Return_restarts_from_the_first_step_on_resubmission()
+    {
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Return Policy");
+        var first = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        await DecideAsync(Nawaf, first, "approve");
+        var returned = await DecideAsync(Faisal, first, "return", "Please define the scope in 1.2.");
+        Assert.Equal("returned", returned.GetProperty("instanceStatus").GetString());
+        Assert.Equal("draft", await VersionStatusAsync(versionId));
+
+        var second = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        Assert.NotEqual(first, second);
+        // Policy — major change restarts from the first step: the unit head has it again.
+        var again = await OpenTaskAsync(Nawaf, second);
+        Assert.Equal("Unit head review", again.GetProperty("stepNameEn").GetString());
+        Assert.Equal(1, await Count($"SELECT count(*) FROM wf.instance WHERE id = '{second}' AND previous_instance_id = '{first}'"));
+    }
+
+    [Fact]
+    public async Task Request_information_pauses_the_workflow_until_the_author_replies()
+    {
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Info Policy");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var paused = await DecideAsync(Nawaf, instanceId, "info", "Which teams does this cover?");
+        Assert.Equal("info_requested", paused.GetProperty("instanceStatus").GetString());
+
+        await Problem(await C(Faisal).PostAsJsonAsync($"{Wf}/instances/{instanceId}/info-reply", new { body = "x" }), HttpStatusCode.Forbidden);
+        await Json(await C(Author).PostAsJsonAsync($"{Wf}/instances/{instanceId}/info-reply", new { body = "All Operations teams, including contractors." }));
+        // The reply creates a fresh task for the same person; the decided "info" task stays as it was.
+        var resumed = await OpenTaskAsync(Nawaf, instanceId);
+        Assert.Equal("Unit head review", resumed.GetProperty("stepNameEn").GetString());
+        Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE instance_id = '{instanceId}' AND decision = 'info'"));
+        var view = await Json(await C(Nawaf).GetAsync($"{Wf}/tasks/{resumed.GetProperty("code").GetString()}"));
+        Assert.Contains(view.GetProperty("comments").EnumerateArray(), c => c.GetProperty("body").GetString()!.Contains("contractors"));
+    }
+
+    [Fact]
+    public async Task SoD_removes_the_author_from_their_own_step_and_the_step_falls_back()
+    {
+        // Turki heads HR and writes this HR policy: he can't approve his own work, so the unit head step goes to the fallback (policy admins).
+        var (_, _, versionId) = await DraftAsync(Turki, "HR", "Workflow SoD Policy");
+        var instanceId = (await SubmitAsync(Turki, versionId)).GetProperty("instanceId").GetGuid();
+        Assert.Equal(0, await Count($"SELECT count(*) FROM wf.task t JOIN iam.\"user\" u ON u.id = t.assignee_id WHERE t.instance_id = '{instanceId}' AND u.email LIKE 'turki.%'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.sod.excluded' AND object_id = '{instanceId}'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.step.unassignable' AND object_id = '{instanceId}'"));
+        var reem = await OpenTaskAsync(Reem, instanceId);
+        Assert.Equal("Unit head review", reem.GetProperty("stepNameEn").GetString());
+    }
+
+    [Fact]
+    public async Task Sla_sweep_sends_each_milestone_once()
+    {
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow SLA Policy");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var task = await OpenTaskAsync(Nawaf, instanceId);
+        var code = task.GetProperty("code").GetString();
+        var first = await Json(await C(Reem).PostAsync($"{Wf}/dev/sla?task={code}&workingDays=5", null));
+        Assert.True(first.GetProperty("escalations").GetInt32() >= 1, first.ToString());
+        var marks = await Count($"SELECT count(*) FROM wf.sla_mark m JOIN wf.task t ON t.id = m.task_id WHERE 'WT-' || t.number = '{code}'");
+        Assert.True(marks >= 3);
+        var second = await Json(await C(Reem).PostAsync($"{Wf}/dev/sla", null));
+        Assert.Equal(marks, await Count($"SELECT count(*) FROM wf.sla_mark m JOIN wf.task t ON t.id = m.task_id WHERE 'WT-' || t.number = '{code}'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE 'WT-' || number = '{code}' AND escalation_level >= 1"));
+        Assert.True(second.GetProperty("checked").GetInt32() >= 1);
+    }
+
+    [Fact]
+    public async Task Templates_validate_before_publish_and_need_config_documents()
+    {
+        await Problem(await C(Employee).GetAsync($"{Wf}/templates"), HttpStatusCode.Forbidden);
+        var list = await Json(await C(Reem).GetAsync($"{Wf}/templates"));
+        Assert.Contains(list.EnumerateArray(), t => t.GetProperty("key").GetString() == "policy-major" && t.GetProperty("version").GetInt32() == 3);
+
+        var created = await Json(await C(Reem).PostAsJsonAsync($"{Wf}/templates", new { nameEn = "IT test route " + Guid.NewGuid().ToString("N")[..6], nameAr = "مسار اختبار" }));
+        var id = created.GetProperty("id").GetGuid();
+        var bad = new
+        {
+            nameEn = created.GetProperty("nameEn").GetString(), nameAr = "مسار اختبار", priority = 900,
+            graph = new { nodes = new object[] { new { id = "s1", kind = "step", nameEn = "Check", nameAr = "تحقق", slaDays = 0 } } },
+            selector = new { docTypes = new[] { "FRM" } }, restartFrom = "first", fastTrack = false,
+        };
+        await Json(await C(Reem).PutAsJsonAsync($"{Wf}/templates/{id}/draft", bad));
+        var problem = await Problem(await C(Reem).PostAsync($"{Wf}/templates/{id}/publish", null), HttpStatusCode.UnprocessableEntity);
+        Assert.Equal("graph_invalid", Code(problem));
+        var errors = problem.GetProperty("errors").GetProperty("s1").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("missing_assignee", errors);
+        Assert.Contains("sla_invalid", errors);
+
+        var good = new
+        {
+            bad.nameEn, bad.nameAr, bad.priority, bad.selector, bad.restartFrom, bad.fastTrack,
+            graph = new { nodes = new object[] { new { id = "s1", kind = "step", nameEn = "Check", nameAr = "تحقق", slaDays = 2, assignee = new { type = "head", unit = "document" } } } },
+        };
+        await Json(await C(Reem).PutAsJsonAsync($"{Wf}/templates/{id}/draft", good));
+        var published = await Json(await C(Reem).PostAsync($"{Wf}/templates/{id}/publish", null));
+        Assert.Equal(1, published.GetProperty("currentVersion").GetInt32());
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.template.published' AND object_id = '{created.GetProperty("key").GetString()}'"));
+    }
+
+    [Fact]
+    public async Task Delegations_refuse_overlaps_and_ineligible_delegates()
+    {
+        var start = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(40));
+        var sara = await C(Yousef).PostAsJsonAsync($"{Wf}/delegations", new { toUserId = await IdOfAsync("sara"), startsOn = start, endsOn = start.AddDays(3) });
+        Assert.Equal("delegate_ineligible", Code(await Problem(sara, HttpStatusCode.UnprocessableEntity)));
+
+        var ok = await Json(await C(Yousef).PostAsJsonAsync($"{Wf}/delegations", new { toUserId = await IdOfAsync("turki"), startsOn = start, endsOn = start.AddDays(3) }));
+        var overlap = await C(Yousef).PostAsJsonAsync($"{Wf}/delegations", new { toUserId = await IdOfAsync("nawaf"), startsOn = start.AddDays(2), endsOn = start.AddDays(5) });
+        Assert.Equal("delegation_overlap", Code(await Problem(overlap, HttpStatusCode.Conflict)));
+        var backwards = await C(Yousef).PostAsJsonAsync($"{Wf}/delegations", new { toUserId = await IdOfAsync("nawaf"), startsOn = start.AddDays(9), endsOn = start.AddDays(8) });
+        Assert.Equal("invalid_range", Code(await Problem(backwards, HttpStatusCode.UnprocessableEntity)));
+        Assert.Equal(HttpStatusCode.NoContent, (await C(Yousef).DeleteAsync($"{Wf}/delegations/{ok.GetProperty("id").GetGuid()}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_admins_reassign_and_only_to_eligible_people()
+    {
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Reassign Policy");
+        var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
+        var task = await OpenTaskAsync(Nawaf, instanceId);
+        var taskId = task.GetProperty("taskId").GetGuid();
+
+        await Problem(await C(Nawaf).PostAsJsonAsync($"{Wf}/tasks/{taskId}/reassign", new { toUserId = await IdOfAsync("faisal"), reason = "Away" }), HttpStatusCode.Forbidden);
+        var author = await C(Reem).PostAsJsonAsync($"{Wf}/tasks/{taskId}/reassign", new { toUserId = await IdOfAsync("noura"), reason = "Away" });
+        Assert.Equal("reassign_ineligible", Code(await Problem(author, HttpStatusCode.UnprocessableEntity)));
+        var moved = await Json(await C(Reem).PostAsJsonAsync($"{Wf}/tasks/{taskId}/reassign", new { toUserId = await IdOfAsync("faisal"), reason = "Nawaf is on leave" }));
+        Assert.NotEqual(taskId, moved.GetProperty("taskId").GetGuid());
+        Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE id = '{taskId}' AND status = 'reassigned'"));
+        await OpenTaskAsync(Faisal, instanceId);
+    }
+
+    [Fact]
+    public async Task Workflow_rows_are_tenant_isolated()
+    {
+        Assert.True(await Count("SELECT count(*) FROM wf.task") > 0);
+        Assert.Equal(0, await f.ScalarAsync("SELECT count(*) FROM wf.task", f.TestB.Id, f.AppConnectionString));
+        Assert.Equal(0, await f.ScalarAsync("SELECT count(*) FROM wf.template", f.TestB.Id, f.AppConnectionString));
+        await Problem(await f.Client(tenant: "test-b", user: Faisal).GetAsync($"{Wf}/tasks/WT-2291"), HttpStatusCode.NotFound);
+    }
+}

@@ -36,6 +36,8 @@ Every event also gets these placeholders: `user.first_name`, `user.name`, `tenan
 | workflow.decision_recorded | approval | yes | document.*, version, decision, actor.name | M08 |
 | workflow.info_requested | approval | yes | document.*, version, actor.name | M08 |
 | workflow.returned | approval | yes | document.*, version, actor.name | M08 |
+| workflow.approved | approval | yes | document.*, version | M08 (added in M08) |
+| workflow.unassignable | approval | yes | document.*, version, step | M08 (added in M08) |
 | document.published | publication | no | document.*, version | M09 |
 | document.retired | publication | no | document.*, version | M09 |
 | review.due | review | no | document.*, due_date | M13 |

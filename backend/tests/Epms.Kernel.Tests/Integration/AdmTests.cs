@@ -47,7 +47,7 @@ public sealed class AdmTests(EpmsFixture f)
         Assert.Equal(12, stats.GetProperty("units").GetInt32());
         Assert.Equal(4, stats.GetProperty("locations").GetInt32());
         Assert.Equal(6, stats.GetProperty("jobTitles").GetInt32());
-        Assert.Equal(5, stats.GetProperty("groups").GetInt32());
+        Assert.Equal(6, stats.GetProperty("groups").GetInt32()); // 5 from M02 + Security Architecture from the M08 seed
         var types = await c.GetFromJsonAsync<JsonElement>("/api/v1/adm/document-types");
         Assert.Equal(["POL", "STD", "PRC", "GDL", "FRM"], types.EnumerateArray().Select(t => t.GetProperty("code").GetString()));
         Assert.Equal("all_translations_current", types[0].GetProperty("publishRule").GetString());
