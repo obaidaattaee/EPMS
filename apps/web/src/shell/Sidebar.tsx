@@ -4,16 +4,28 @@ import { ShieldCheck, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { Avatar, IconButton, cn } from '@epms/ui';
 import { useDisplayName, useRoleNames, useSession } from '../lib/session';
+import { useApiQuery } from '@epms/api-client';
 import { pageKeyForPath, visibleNav } from './nav';
 import type { NavItem } from './nav-types';
+import { badgeText, useNavBadgePath } from './badges';
+
+/** Count badge of a nav item, polled every 60 s while its source is registered. */
+function NavBadge({ path, labelKey }: { path: string; labelKey: string }) {
+  const { t } = useTranslation();
+  const q = useApiQuery<{ count: number }>(['nav-badge', path], path, { refetchInterval: 60_000, staleTime: 30_000 });
+  const text = badgeText(q.data?.count);
+  return text ? <span className="badge" data-testid="nav-badge" aria-label={t('nav.badge', { count: q.data!.count, item: t(labelKey) })}>{text}</span> : null;
+}
 
 function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
   const { t } = useTranslation();
   const Icon = item.icon;
+  const badgePath = useNavBadgePath(item.badgeQuery);
   return (
     <Link to="/$page" params={{ page: item.id }} className={cn('nav-item', active && 'active')} aria-current={active ? 'page' : undefined} onClick={onNavigate} data-nav={item.id}>
       <Icon className="ic" aria-hidden />
       <span className="truncate">{t(item.labelKey)}</span>
+      {badgePath && <NavBadge path={badgePath} labelKey={item.labelKey} />}
     </Link>
   );
 }

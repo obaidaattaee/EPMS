@@ -339,8 +339,8 @@ html[lang="ar"] .tbl th { text-transform: none; letter-spacing: 0; font-size: 12
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---------- Tabs / section menu ---------- */
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); padding: 0 12px; overflow-x: auto; }
-.tab { padding: 12px 10px; font-weight: 600; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.tabs { display: flex; gap: 2px; box-shadow: inset 0 -1px 0 var(--border); padding: 0 12px; overflow-x: auto; overflow-y: hidden; }
+.tab { padding: 12px 10px; font-weight: 600; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
 .tab:hover { color: var(--text); }
 .tab.on { color: var(--brand-ink); border-color: var(--brand); }
 .tab .cnt { background: var(--surface-3); color: var(--muted); border-radius: 99px; font-size: 11px; padding: 0 7px; line-height: 18px; }

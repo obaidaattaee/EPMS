@@ -9,6 +9,7 @@ import { useDisplayName, useRoleNames, useSession } from '../../../lib/session';
 import { applyTheme, type ThemePref } from '../../../lib/theme';
 import { useAgo, useApiErrorToast, useBilingual } from '../lib';
 import type { SessionDto } from '../types';
+import { useProfileSections } from '../slots';
 
 export function ProfilePage() {
   const { t } = useTranslation();
@@ -18,6 +19,7 @@ export function ProfilePage() {
   const roleNames = useRoleNames();
   const qc = useQueryClient();
   const onError = useApiErrorToast();
+  const extraSections = useProfileSections();
   const ago = useAgo();
   const sessions = useApiQuery<SessionDto[]>(['me', 'sessions'], '/me/sessions');
   const [prefs, setPrefs] = useState<MePreferencesDto | null>(null);
@@ -112,6 +114,7 @@ export function ProfilePage() {
             </ul>
           )}
         </Card>
+        {extraSections.map((x) => <x.component key={x.id} />)}
       </div>
     </Page>
   );

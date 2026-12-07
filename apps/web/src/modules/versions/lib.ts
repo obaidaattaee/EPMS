@@ -7,8 +7,9 @@ export function useVersions(documentId: string | undefined) {
 }
 
 /** Clause-level compare of two versions (VER-03). Frozen pairs never change, so they're cached for the session. */
-export function useCompare(a: string | undefined, b: string | undefined, lang: 'en' | 'ar') {
-  return useApiQuery<VersionComparison>(['ver', 'compare', a ?? '', b ?? '', lang], `/ver/compare?a=${a}&b=${b}&lang=${lang}`, {
+export function useCompare(a: string | undefined, b: string | undefined, lang: 'en' | 'ar', path?: string) {
+  const url = path ? `${path}${path.includes('?') ? '&' : '?'}lang=${lang}` : `/ver/compare?a=${a}&b=${b}&lang=${lang}`;
+  return useApiQuery<VersionComparison>(['ver', 'compare', a ?? '', b ?? '', lang, path ?? ''], url, {
     enabled: !!a && !!b && a !== b,
     staleTime: 5 * 60_000,
     retry: (n, e) => e.status !== 404 && e.status !== 422 && n < 2,

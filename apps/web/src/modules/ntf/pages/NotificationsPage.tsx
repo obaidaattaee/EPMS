@@ -54,7 +54,7 @@ function InboxCard() {
   return (
     <Card data-testid="inbox">
       <div className="flex items-center border-b border-[var(--border)] pe-2">
-        <div className="flex-1 min-w-0 [&_.tabs]:border-b-0 [&_.tabs]:overflow-y-hidden">
+        <div className="flex-1 min-w-0 [&_.tabs]:shadow-none [&_.tabs]:overflow-y-hidden">
           <Tabs label={t('ntf.inbox')} value={filter} onChange={(id) => setFilter(id as InboxFilter)}
             items={(['all', 'unread', 'mentions'] as const).map((f) => ({ id: f, label: t(`ntf.f.${f}`), count: counts[f] }))} />
         </div>

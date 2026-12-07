@@ -17,10 +17,11 @@ import { autPages, EditorPage, NewDocumentPage } from './modules/authoring/route
 import { VersionsPage } from './modules/versions/routes';
 import { TranslatePage } from './modules/loc/routes';
 import { ntfPages } from './modules/ntf/routes';
+import { ApprovalPage, WorkflowDesignerPage, wfPages } from './modules/wf/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages };
 
 /** Pages outside the sidebar and the permission that opens them. */
 const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
@@ -105,6 +106,16 @@ const loginRoute = createRoute({
   },
   component: LoginPage,
 });
+// Approval task (M08 §7.4), by task code (WT-2291). The API answers 404 for tasks the caller may not see.
+const approvalRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/approvals/$taskId',
+  component: () => <Guard rule={anyOf(perm('wf.review_approve'), perm('exc.approve'), perm('audit.view'))}><Suspense fallback={<Loading />}><ApprovalPage /></Suspense></Guard>,
+});
+// Workflow designer (M08 §7.2).
+const workflowRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/workflows/$id',
+  component: () => <Guard rule={perm('config.documents')}><Suspense fallback={<Loading />}><WorkflowDesignerPage /></Suspense></Guard>,
+});
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
 function ModulePage() {
@@ -136,7 +147,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, documentRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, documentRoute, approvalRoute, workflowRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

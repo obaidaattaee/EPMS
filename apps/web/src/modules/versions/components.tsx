@@ -16,6 +16,7 @@ import type { ClauseDiff, DiffSummary, DiffToken, VersionComparison, VersionInfo
  *   - view: 'redline' | 'side'; changesOnly hides unchanged clauses (headings of changed sections stay).
  *   - labels: { a, b } column headings for the side-by-side view (e.g. "v3.1", "v4.0").
  *   - legend: shows the Inserted / Deleted legend above the body (M08 approval tab).
+ *   - path: fetch the same comparison from another endpoint (M08 reviewers read it through their task, without draft access).
  *   Insertions and deletions are never colour-only: <ins>/<del> with strike-through and a screen-reader prefix.
  * <DiffSummaryChips summary />                    "+1 added · 2 modified · 0 removed · 0 moved" from IVersionDiff.Summary.
  * <VersionTimeline items onPick? />               the compact list used by the document page tab.
@@ -144,11 +145,13 @@ export interface VersionCompareProps {
   legend?: boolean;
   /** Called with the result (e.g. to show summary chips elsewhere). */
   header?: (cmp: VersionComparison) => ReactNode;
+  /** Alternative endpoint returning the same comparison; `lang` is appended. */
+  path?: string;
 }
 
-export function VersionCompare({ a, b, lang, view, changesOnly, labels, legend, header }: VersionCompareProps) {
+export function VersionCompare({ a, b, lang, view, changesOnly, labels, legend, header, path }: VersionCompareProps) {
   const { t } = useTranslation();
-  const q = useCompare(a, b, lang);
+  const q = useCompare(a, b, lang, path);
   if (!a || !b || a === b) return <ScreenState kind="empty" title={t('ver.samePick')} />;
   if (q.isPending) return <div className="flex flex-col gap-3" data-testid="compare-loading"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-5/6" /></div>;
   if (q.error) return <ScreenState kind="error" traceId={q.error.traceId} onRetry={() => void q.refetch()} />;

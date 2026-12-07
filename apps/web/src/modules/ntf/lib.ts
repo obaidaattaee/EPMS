@@ -1,13 +1,13 @@
 import {
-  AlarmClock, Archive, Bell, CalendarClock, CircleX, FileCheck2, FileWarning, Hourglass, Megaphone, MessageCircle, PenLine, RefreshCw, Stamp, Undo2,
-  UserRoundCheck, type LucideIcon,
+  AlarmClock, Archive, Bell, CalendarClock, CircleCheck, CircleX, FileCheck2, FileWarning, Hourglass, Megaphone, MessageCircle, PenLine, RefreshCw, Stamp, Undo2,
+  UserRoundCheck, UserRoundX, type LucideIcon,
 } from 'lucide-react';
 
 /** Event icons (lucide names from the catalogue, M07 §11). */
 export const EVENT_ICONS: Record<string, LucideIcon> = {
   'pen-line': PenLine, 'alarm-clock': AlarmClock, stamp: Stamp, 'message-circle': MessageCircle, 'undo-2': Undo2, 'refresh-cw': RefreshCw, archive: Archive,
   'calendar-clock': CalendarClock, 'file-warning': FileWarning, 'file-check-2': FileCheck2, hourglass: Hourglass, megaphone: Megaphone, 'circle-x': CircleX,
-  'user-round-check': UserRoundCheck, bell: Bell,
+  'user-round-check': UserRoundCheck, 'circle-check': CircleCheck, 'user-round-x': UserRoundX, bell: Bell,
 };
 
 export const iconFor = (name: string): LucideIcon => EVENT_ICONS[name] ?? Bell;

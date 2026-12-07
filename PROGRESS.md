@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M08 · Workflow & approval — backend and seed done (steps 1–2), screens in progress (step 3).
+Current: M08 · Workflow & approval — backend, seed and screens done (steps 1–3); E2E, demo and QA next (step 4).
 Updated: 2026-12-07
 
 ## Environment
