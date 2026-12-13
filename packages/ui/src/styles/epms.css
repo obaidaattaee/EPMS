@@ -406,6 +406,15 @@ html[dir="rtl"] .secmenu a.on { box-shadow: inset -3px 0 0 var(--green-dark); }
 .heat .hl { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 13px); gap: 3px; }
 .cal i { width: 13px; height: 13px; border-radius: 3px; background: var(--surface-3); display: block; }
+.cal button { width: 13px; height: 13px; border-radius: 3px; background: var(--surface-3); display: block; padding: 0; border: 0; }
+.cal :is(button, i).l1 { background: var(--slate-ink); opacity: .45; }
+.cal :is(button, i).l2 { background: var(--green-mid); }
+.cal :is(button, i).l3 { background: var(--green-dark); }
+.cal :is(button, i).od { background: var(--danger); }
+.cal :is(button, i).past { background: transparent; }
+.cal button.has { cursor: pointer; }
+.cal button:focus-visible { outline: 2px solid var(--focus, var(--green-dark)); outline-offset: 1px; }
+.cal button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
 .funnel { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .funnel .fs { height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; color: #fff; font-weight: 600; font-size: 13px; transition: width .6s; min-width: 160px; }
 .risk { display: grid; grid-template-columns: 22px repeat(5, 1fr); gap: 4px; }

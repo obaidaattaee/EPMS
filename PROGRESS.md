@@ -1,6 +1,6 @@
 # EPMS build progress
-Current: M13 · start (M12 done and tagged).
-Updated: 2026-12-13
+Current: M14 · start (M13 done and tagged).
+Updated: 2026-12-14
 
 ## Environment
 - Prerequisites: ✅ except free disk (26 GB on C:, 60 GB recommended) — see qa/env-check.txt
@@ -24,7 +24,7 @@ Updated: 2026-12-13
 | M10 Attestation & campaigns | done | M10-done | qa/M10/qa-report.md | O1 quiz gate interim → M11, O2 heartbeats wait behind a 25k notification fan-out for ~90 s on the dev box (R-M10-1, sizing → M20/M23), O3 disciplinary webhook secret → secrets store (M20/M23), O4 att.spec needs a fresh seed |
 | M11 Training & quizzes | done | M11-done | qa/M11/qa-report.md | O1 2,000-submission burst p95 11.3 s on the per-tenant audit chain (R-M11-1, with R-M08-1 → NFR hardening), O2 AI question generation → M14/M22, LTI 1.3 → M20, O3 FAQ promotion caller → M12, O4 long question text cut off on a phone (Minor), O5 trn.spec needs a fresh seed |
 | M12 Employee portal | done | M12-done | qa/M12/qa-report.md | O1 bursts above ~250 simultaneous feeds → partial feeds on the dev pool (R-M12-1 → M20/M23), O2 AI assistant entry → M22, O3 review/exception task sources → M13/M14/M16, O4 human usability study per docs/usability/M12-protocol.md, O5 ?tab= ignored on the document page (Minor), O6 prt.spec needs a fresh seed |
-| M13 Review & lifecycle | todo | | | |
+| M13 Review & lifecycle | done | M13-done | qa/M13/qa-report.md | O1 first sweep after a bulk load of 5,000 documents in every tenant ≈ 11 min (R-M13-1 → M20/M23), O2 demo fast-forward is a per-cycle dev sweep (D-M13-6), O3 IReviewQuery/IRetentionQuery consumers arrive with M17–M19, O4 rev.spec needs a fresh seed |
 | M14 Exceptions & waivers | todo | | | |
 | M15 Frameworks & mapping | todo | | | |
 | M16 Violation reporting | todo | | | |
@@ -207,10 +207,18 @@ Updated: 2026-12-13
 - D-M12-8: "Ask the AI assistant" (task card and quick action) is shown only with the `ai.assistant` flag and `ai.qa`; it opens the assistant panel built in M22.
 - D-M12-9: The NFR-USA-01 two-minute check is automated for a scripted user (`prt.spec.ts → timed`); the human study follows `docs/usability/M12-protocol.md` and is not CI-gated.
 - D-M12-10: The M12 demo answers the POL-IT-0012 knowledge check by API (correct options read from the database) so the screenshots show reading and acknowledging; the quiz runner itself is covered by M11.
+- D-M13-1: New permissions `review.view` (all, own_docs), `review.record_any`, `review.remind`, `review.configure` (all, own_docs), `retention.legal_hold` and `retention.view`, added to the catalogue, the role templates and the SRS matrix. Policy Admin: view/record/remind/configure all; Compliance: review.view all + legal hold + retention view; Author: view and configure own docs; Auditor: review.view and retention.view.
+- D-M13-2: A document's owner always sees and records its review, whatever their role; `review.view:all` sees everything; without any review scope the API answers 404 (no existence leak). The Reviews menu item follows the mockup (authors and policy admins): it needs `review.record_any` or `review.configure`. Compliance and auditors read review data on the document page card and through the API.
+- D-M13-3: `rev.type_rule` holds the archive period (default 24 months, `ReviewDefaults`) and whether owners may override the frequency (seed: policies no, other types yes); the purge period is the document type's `retentionYears` × 12 (0 = never). Reminder offsets and the escalation day come from the M02 `review` reminder rule.
+- D-M13-4: Only a deactivation is a leaver (a suspension is not). A mover is `Iam.UserUpdated` with `orgUnit`. A leaver's documents go to the head of their own unit (or up the chain); a mover's go to the head of each document's department; no active head → `failed`, Policy Admins alerted, daily watchdog retry.
+- D-M13-5: Demo and test data: two long-archived documents (POL-LG-0009, PRC-FN-0003) for retention, an active HR labour-case hold and a released procurement hold. The demo leaver is u21 Dana (Compliance), because the seeded u13 owns no documents.
+- D-M13-6: The demo's "fast-forward 15 days" uses the dev-only `POST /reviews/dev/sweep?cycle=&days=`, which moves one cycle's due date back and runs both sweeps, instead of a global dev clock. Escalation falls back to every holder of `review.record_any` when no department head exists.
+- D-M13-7: A legal hold has one scope (document, document type, department or the whole tenant). "Items preserved" counts every unpurged version in scope. A purged version keeps its row, label and content hash (`purged_at`), so history and evidence still reference it.
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).
 
 ## Known risks
+- R-M13-1: The first review sweep after 5,000 documents appear at once (bulk import) takes 27 s per tenant (one transaction per document); 500 tenants doing it in the same hour ≈ 11 min at 20 parallel jobs. Daily sweeps take 1.9 s. Batch the transactions in M20/M23.
 - R-M12-1: Bursts above about 250 simultaneous My Tasks feeds exhaust the dev box's 50-connection app pool (one connection per task source); feeds come back partial, no errors. Spread over 60 s, 5,000 sessions give p95 15 ms. Server sizing in M20/M23.
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.

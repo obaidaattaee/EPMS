@@ -102,3 +102,20 @@ public sealed record SubmitCheck(string Key, bool Ok);
 [IntegrationEvent("Aut.AttachmentAdded")] public sealed record AttachmentAdded(Guid VersionId, Guid AttachmentId, Guid FileId) : IntegrationEvent;
 [IntegrationEvent("Aut.AttachmentRemoved")] public sealed record AttachmentRemoved(Guid VersionId, Guid AttachmentId, Guid FileId) : IntegrationEvent;
 [IntegrationEvent("Aut.ExportReady")] public sealed record ExportReady(Guid ExportId, Guid DocumentId, string Format, Guid FileId) : IntegrationEvent;
+
+/// <summary>M13: a review outcome of "minor" or "major" opens the next draft. Trusts the caller's permission check (Rev checks review rights).</summary>
+public interface IRevisionStarter
+{
+    /// <summary>Opens (or reuses) the draft of the next version and sets its change class. Returns the draft version id.</summary>
+    Task<Guid> StartRevisionAsync(Guid documentId, string changeClass, CancellationToken ct);
+}
+
+/// <summary>M13 retention: deletes the content (variants, clauses, comments, attachments) of a purged version. Its version row stays.</summary>
+public interface IContentPurger
+{
+    /// <summary>Returns the file ids that were attached to the version (the caller deletes them when nothing else uses them).</summary>
+    Task<IReadOnlyList<Guid>> PurgeContentAsync(Guid versionId, CancellationToken ct);
+    /// <summary>True when any remaining (unpurged) attachment points at the file.</summary>
+    Task<bool> FileInUseAsync(Guid fileId, CancellationToken ct);
+}
+

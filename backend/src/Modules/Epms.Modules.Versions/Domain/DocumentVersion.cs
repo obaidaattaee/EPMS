@@ -41,6 +41,7 @@ public sealed class DocumentVersion : ITenantOwned
     public DateTimeOffset? SupersededAt { get; set; }
     public DateTimeOffset? RetiredAt { get; set; }
     public DateTimeOffset? ArchivedAt { get; set; }
+    public DateTimeOffset? PurgedAt { get; set; }
 
     /// <summary>What people see: the reserved number once submitted, else the provisional draft label.</summary>
     public string DisplayLabel => Label is { } l && Status != VersionStatuses.Draft ? $"v{l}" : ProvisionalLabel;

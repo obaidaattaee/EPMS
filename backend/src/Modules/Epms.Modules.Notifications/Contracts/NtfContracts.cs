@@ -67,6 +67,10 @@ public static class NotificationEventCatalog
         Add("document.retired", NotificationCategories.Publication, "archive", "t-slate", "M09", [.. Doc, "version"]);
         Add("review.due", NotificationCategories.Review, "calendar-clock", "t-amber", "M13", [.. Doc, "due_date"]);
         Add("review.overdue", NotificationCategories.Review, "calendar-clock", "t-red", "M13", [.. Doc, "days_overdue"]);
+        Add("review.escalated", NotificationCategories.Review, "flag", "t-red", "M13", [.. Doc, "owner.name", "days_overdue"]);
+        Add("review.owner_assigned", NotificationCategories.Review, "user-round-check", "t-teal", "M13", [.. Doc, "previous_owner.name", "due_date"]);
+        Add("review.owner_released", NotificationCategories.Review, "user-round-check", "t-slate", "M13", [.. Doc, "new_owner.name"]);
+        Add("review.owner_unresolved", NotificationCategories.Review, "user-round-x", "t-red", "M13", [.. Doc, "previous_owner.name"]);
         Add("exception.submitted", NotificationCategories.Exception, "file-warning", "t-amber", "M14", [.. Doc, "exception.id", "requester.name"]);
         Add("exception.decided", NotificationCategories.Exception, "file-check-2", "t-green", "M14", [.. Doc, "exception.id", "decision"]);
         Add("exception.expiring", NotificationCategories.Exception, "hourglass", "t-amber", "M14", [.. Doc, "exception.id", "expires_on"]);

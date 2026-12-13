@@ -111,6 +111,14 @@ public interface IDocumentCatalogue
     Task<DocumentInfo?> GetForUserAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<DocumentInfo>> ListChildrenAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<DocumentRelationInfo>> GetRelationsAsync(Guid id, CancellationToken ct);
+    /// <summary>The few fields list screens need, for documents in the given statuses, optionally only one owner's (no visibility filter:
+    /// the caller applies its own scope). Reads only these columns, so it stays cheap for thousands of documents.</summary>
+    Task<IReadOnlyList<DocumentBrief>> ListBriefsAsync(IReadOnlyCollection<string> statuses, Guid? ownerId, CancellationToken ct);
+}
+
+public sealed record DocumentBrief(Guid Id, string Code, string TypeCode, string? TitleEn, string? TitleAr, Guid OwnerId, string DepartmentCode, string Status)
+{
+    public string Title(string lang) => (lang == "ar" ? TitleAr ?? TitleEn : TitleEn ?? TitleAr) ?? Code;
 }
 
 public sealed record CreateDocumentMeta(string TypeCode, string? TitleEn, string? TitleAr, Guid CategoryId, string DepartmentCode, Guid OwnerId,
@@ -142,6 +150,10 @@ public interface IDocumentLifecycle
     /// review date is computed from it and the review frequency (REV-01).
     /// </summary>
     Task SetVersionAsync(Guid documentId, string? versionLabel, Guid? publishedVersionId, CancellationToken ct, DateOnly? effectiveDate = null);
+    /// <summary>M13: the review schedule is owned by Rev; this mirrors it on the document for lists and search. System call, no permission check.</summary>
+    Task SetReviewScheduleAsync(Guid documentId, int frequencyMonths, DateOnly? nextReviewDate, CancellationToken ct);
+    /// <summary>M13 (REV-06, BR-12): ownership transfer by the system (leaver or mover). Audited as lib.document.owner_changed with the reason.</summary>
+    Task TransferOwnerAsync(Guid documentId, Guid ownerId, string reason, CancellationToken ct);
     /// <summary>The Documents list translation column (M06): missing / in_progress / outdated / current.</summary>
     Task SetTranslationStatusAsync(Guid documentId, string status, CancellationToken ct);
     /// <summary>

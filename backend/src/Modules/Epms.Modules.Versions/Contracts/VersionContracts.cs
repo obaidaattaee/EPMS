@@ -28,6 +28,8 @@ public sealed record DocumentVersionInfo(Guid Id, Guid DocumentId, string Status
     public DateTimeOffset? SupersededAt { get; init; }
     public DateTimeOffset? RetiredAt { get; init; }
     public DateTimeOffset? ArchivedAt { get; init; }
+    /// <summary>Retention purge (M13): the content is gone, this row is the tombstone (id, label, hashes, dates).</summary>
+    public DateTimeOffset? PurgedAt { get; init; }
     /// <summary>"v3.1" once submitted, else the provisional draft label.</summary>
     public string DisplayLabel => Label is { } l && Status != "draft" ? $"v{l}" : ProvisionalLabel;
 }
@@ -92,6 +94,8 @@ public interface IVersionLifecycle
     Task<DocumentVersionInfo> WithdrawAsync(Guid versionId, CancellationToken ct);
     Task<DocumentVersionInfo> MarkRetiredAsync(Guid versionId, CancellationToken ct);
     Task<DocumentVersionInfo> ArchiveAsync(Guid versionId, CancellationToken ct);
+    /// <summary>M13 retention: stamps an archived version as purged (its row stays as the tombstone). 409 unless archived.</summary>
+    Task<DocumentVersionInfo> MarkPurgedAsync(Guid versionId, CancellationToken ct);
 }
 
 public sealed record DiffToken(string Op, string Text);

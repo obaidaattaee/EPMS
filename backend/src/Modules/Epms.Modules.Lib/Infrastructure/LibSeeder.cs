@@ -53,6 +53,9 @@ internal static class LibSeeder
         ("POL-IT-0004", "Clean Desk Policy", "سياسة المكتب النظيف", "sec", "u03", "IT", "2.0", "retired", "internal", "2022-01-01", "", false, [], "current"),
         ("STD-IS-0002", "Encryption Standard", "معيار التشفير", "sec", "u19", "IT", "1.6", "published", "confidential", "2026-04-01", "2028-04-01", true, ["f1", "f3"], "current"),
         ("POL-LG-0001", "Records Retention Policy", "سياسة الاحتفاظ بالسجلات", "leg", "u04", "LEG", "1.0", "archived", "internal", "2019-01-01", "", false, [], "current"),
+        // M13 retention demo: archived long ago, past their purge periods (Policy 10 years, Procedure 7 years).
+        ("POL-LG-0009", "Paper Records Destruction Policy", "سياسة إتلاف السجلات الورقية", "leg", "u04", "LEG", "1.0", "archived", "internal", "2014-06-01", "", false, [], "current"),
+        ("PRC-FN-0003", "Manual Cheque Issuance Procedure", "إجراء إصدار الشيكات اليدوية", "fin", "u02", "FIN", "1.0", "archived", "internal", "2017-03-01", "", false, [], "current"),
         ("PRC-OP-0008", "Vendor Risk Assessment Procedure", "إجراء تقييم مخاطر الموردين", "ops", "u28", "RSK", "0.1", "draft", "internal", "", "", false, ["f1"], "missing"),
         ("POL-RK-0001", "Enterprise Risk Management Policy", "سياسة إدارة المخاطر المؤسسية", "ops", "u28", "RSK", "1.1", "published", "internal", "2026-01-10", "2027-01-10", true, ["f1"], "current"),
     ];

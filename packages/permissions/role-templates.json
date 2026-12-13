@@ -41,7 +41,13 @@
     "roles.manage",
     "sod.policy.manage",
     "security.manage",
-    "import.run"
+    "import.run",
+    "review.view",
+    "review.record_any",
+    "review.remind",
+    "review.configure",
+    "retention.legal_hold",
+    "retention.view"
   ],
   "templates": {
     "tenant_admin": {
@@ -73,7 +79,11 @@
       "rpt.view": "all",
       "evidence.export": "all",
       "config.documents": "all",
-      "import.run": "all"
+      "import.run": "all",
+      "review.view": "all",
+      "review.record_any": "all",
+      "review.remind": "all",
+      "review.configure": "all"
     },
     "compliance": {
       "self.service": "all",
@@ -94,7 +104,10 @@
       "rpt.view": "all",
       "evidence.export": "all",
       "audit.view": "all",
-      "audit.verify": "all"
+      "audit.verify": "all",
+      "review.view": "all",
+      "retention.legal_hold": "all",
+      "retention.view": "all"
     },
     "author": {
       "self.service": "all",
@@ -110,7 +123,9 @@
       "vio.report": "all",
       "ai.qa": "all",
       "ai.authoring": "own",
-      "rpt.view": "own_docs"
+      "rpt.view": "own_docs",
+      "review.view": "own_docs",
+      "review.configure": "own_docs"
     },
     "approver": {
       "self.service": "all",
@@ -154,7 +169,9 @@
       "rpt.view": "all",
       "evidence.export": "all",
       "audit.view": "all",
-      "audit.verify": "all"
+      "audit.verify": "all",
+      "review.view": "all",
+      "retention.view": "all"
     },
     "investigator": {
       "self.service": "all",

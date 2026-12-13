@@ -52,9 +52,14 @@ internal sealed class RetirementService(PubDbContext db, IUnitOfWork uow, IPermi
     public Task<RetireResult> RetireAsync(Guid documentId, string reason, DateOnly effectiveOn, CancellationToken ct) =>
         RetireAsync(documentId, reason, effectiveOn, null, ct);
 
-    public async Task<RetireResult> RetireAsync(Guid documentId, string reason, DateOnly effectiveOn, int? massConfirm, CancellationToken ct)
+    public Task<RetireResult> RetireForReviewAsync(Guid documentId, string reason, DateOnly effectiveOn, int? massConfirm, CancellationToken ct) =>
+        RetireAsync(documentId, reason, effectiveOn, massConfirm, ct, trusted: true);
+
+    public Task UndoRetireForReviewAsync(Guid retirementId, CancellationToken ct) => UndoRetireAsync(retirementId, ct, trusted: true);
+
+    public async Task<RetireResult> RetireAsync(Guid documentId, string reason, DateOnly effectiveOn, int? massConfirm, CancellationToken ct, bool trusted = false)
     {
-        permissions.Require(PubPermissions.PublishRetire);
+        if (!trusted) permissions.Require(PubPermissions.PublishRetire);
         if (string.IsNullOrWhiteSpace(reason)) throw new EpmsProblemException(422, "reason_missing");
         if (reason.Length > 1000) throw new EpmsProblemException(422, "reason_too_long");
         if (effectiveOn < calendar.Today) throw new EpmsProblemException(422, "effective_date_past");
@@ -86,9 +91,11 @@ internal sealed class RetirementService(PubDbContext db, IUnitOfWork uow, IPermi
         }, ct);
     }
 
-    public async Task UndoRetireAsync(Guid retirementId, CancellationToken ct)
+    public Task UndoRetireAsync(Guid retirementId, CancellationToken ct) => UndoRetireAsync(retirementId, ct, trusted: false);
+
+    private async Task UndoRetireAsync(Guid retirementId, CancellationToken ct, bool trusted)
     {
-        permissions.Require(PubPermissions.PublishRetire);
+        if (!trusted) permissions.Require(PubPermissions.PublishRetire);
         await uow.ExecuteAsync(async c =>
         {
             var r = await db.Retirements.FromSqlRaw("SELECT * FROM pub.retirement WHERE id = {0} FOR UPDATE", retirementId).FirstOrDefaultAsync(c)

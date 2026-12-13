@@ -1,0 +1,125 @@
+{
+  "dryRun": {
+    "runId": "01a270ef-c892-72c0-a64e-2db3f97d6004",
+    "dryRun": true,
+    "today": "2026-12-13",
+    "archived": 1,
+    "purged": 1,
+    "skipped": 1,
+    "actions": [
+      {
+        "versionId": "01a270ed-b039-74d7-bc0f-2228311b8ca0",
+        "documentId": "01a270ed-5807-7030-b77f-78610215835f",
+        "documentCode": "POL-IT-0004",
+        "versionLabel": "2.0",
+        "typeCode": "POL",
+        "action": "archive",
+        "holdIds": [],
+        "endedOn": "2022-01-01"
+      },
+      {
+        "versionId": "01a270ed-c001-74de-a19d-7dc1369ba958",
+        "documentId": "01a270ed-5807-76d6-bf43-45b27848b0d8",
+        "documentCode": "POL-LG-0009",
+        "versionLabel": "1.0",
+        "typeCode": "POL",
+        "action": "skipped_hold",
+        "holdIds": [
+          "01a270ef-c224-7c74-8f39-6ed4428b9494"
+        ],
+        "endedOn": "2014-06-01"
+      },
+      {
+        "versionId": "01a270ed-c3ee-79bc-9ac5-b504f66d5ec0",
+        "documentId": "01a270ed-5807-7f5f-bde4-78bfa99fdbd3",
+        "documentCode": "PRC-FN-0003",
+        "versionLabel": "1.0",
+        "typeCode": "PRC",
+        "action": "purge",
+        "holdIds": [],
+        "endedOn": "2017-03-01"
+      }
+    ]
+  },
+  "run": {
+    "runId": "01a270ef-c8b0-7949-838e-e2cb4efd4ebb",
+    "dryRun": false,
+    "today": "2026-12-13",
+    "archived": 1,
+    "purged": 1,
+    "skipped": 1,
+    "actions": [
+      {
+        "versionId": "01a270ed-b039-74d7-bc0f-2228311b8ca0",
+        "documentId": "01a270ed-5807-7030-b77f-78610215835f",
+        "documentCode": "POL-IT-0004",
+        "versionLabel": "2.0",
+        "typeCode": "POL",
+        "action": "archive",
+        "holdIds": [],
+        "endedOn": "2022-01-01"
+      },
+      {
+        "versionId": "01a270ed-c001-74de-a19d-7dc1369ba958",
+        "documentId": "01a270ed-5807-76d6-bf43-45b27848b0d8",
+        "documentCode": "POL-LG-0009",
+        "versionLabel": "1.0",
+        "typeCode": "POL",
+        "action": "skipped_hold",
+        "holdIds": [
+          "01a270ef-c224-7c74-8f39-6ed4428b9494"
+        ],
+        "endedOn": "2014-06-01"
+      },
+      {
+        "versionId": "01a270ed-c3ee-79bc-9ac5-b504f66d5ec0",
+        "documentId": "01a270ed-5807-7f5f-bde4-78bfa99fdbd3",
+        "documentCode": "PRC-FN-0003",
+        "versionLabel": "1.0",
+        "typeCode": "PRC",
+        "action": "purge",
+        "holdIds": [],
+        "endedOn": "2017-03-01"
+      }
+    ]
+  },
+  "log": {
+    "items": [
+      {
+        "id": "01a270ef-ca71-713a-bc48-7dbbf6512371",
+        "runId": "01a270ef-c8b0-7949-838e-e2cb4efd4ebb",
+        "versionId": "01a270ed-c3ee-79bc-9ac5-b504f66d5ec0",
+        "documentId": "01a270ed-5807-7f5f-bde4-78bfa99fdbd3",
+        "documentCode": "PRC-FN-0003",
+        "versionLabel": "1.0",
+        "action": "purge",
+        "holdIds": [],
+        "at": "2026-12-13T19:44:52.849247+00:00"
+      },
+      {
+        "id": "01a270ef-ca4f-7cd4-830e-d63f864f6065",
+        "runId": "01a270ef-c8b0-7949-838e-e2cb4efd4ebb",
+        "versionId": "01a270ed-c001-74de-a19d-7dc1369ba958",
+        "documentId": "01a270ed-5807-76d6-bf43-45b27848b0d8",
+        "documentCode": "POL-LG-0009",
+        "versionLabel": "1.0",
+        "action": "skipped_hold",
+        "holdIds": [
+          "01a270ef-c224-7c74-8f39-6ed4428b9494"
+        ],
+        "at": "2026-12-13T19:44:52.815771+00:00"
+      },
+      {
+        "id": "01a270ef-ca3a-7eef-bd43-ac91aee5fefe",
+        "runId": "01a270ef-c8b0-7949-838e-e2cb4efd4ebb",
+        "versionId": "01a270ed-b039-74d7-bc0f-2228311b8ca0",
+        "documentId": "01a270ed-5807-7030-b77f-78610215835f",
+        "documentCode": "POL-IT-0004",
+        "versionLabel": "2.0",
+        "action": "archive",
+        "holdIds": [],
+        "at": "2026-12-13T19:44:52.794345+00:00"
+      }
+    ]
+  }
+}

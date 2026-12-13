@@ -21,10 +21,11 @@ import { PartnerLibraryPage, PublicDocumentPage, PublishPage } from './modules/p
 import { CampaignPage, attPages } from './modules/att/routes';
 import { QuizBuilderPage } from './modules/trn/routes';
 import { OwnerQuestionsPage, TasksPage, ownerInboxRule, prtPages } from './modules/prt/routes';
+import { revPages } from './modules/rev/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -167,9 +168,11 @@ function ModulePage() {
 }
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/$page', component: ModulePage,
-  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string; cycle?: string; date?: string } => ({
     ...(typeof s.modal === 'string' ? { modal: s.modal } : {}), ...(typeof s.section === 'string' ? { section: s.section } : {}),
     ...(typeof s.tab === 'string' ? { tab: s.tab } : {}), ...(typeof s.doc === 'string' ? { doc: s.doc } : {}),
+    // M13 Reviews: the outcome modal's cycle and the calendar day (YYYY-MM-DD).
+    ...(typeof s.cycle === 'string' ? { cycle: s.cycle } : {}), ...(typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
   }),
 });
 

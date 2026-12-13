@@ -377,6 +377,13 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
 
     public Task<bool> ExistsAsync(Guid id, CancellationToken ct) => db.Documents.AnyAsync(d => d.Id == id, ct);
 
+    public async Task<IReadOnlyList<DocumentBrief>> ListBriefsAsync(IReadOnlyCollection<string> statuses, Guid? ownerId, CancellationToken ct)
+    {
+        var q = db.Documents.AsNoTracking().Where(d => statuses.Contains(d.Status));
+        if (ownerId is { } owner) q = q.Where(d => d.OwnerId == owner);
+        return await q.Select(d => new DocumentBrief(d.Id, d.Code, d.TypeCode, d.TitleEn, d.TitleAr, d.OwnerId, d.DepartmentCode, d.Status)).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<Guid>> ListIdsAsync(CancellationToken ct) => await db.Documents.AsNoTracking().OrderBy(d => d.Code).Select(d => d.Id).ToListAsync(ct);
 
     public async Task<DocumentInfo?> GetForUserAsync(Guid id, CancellationToken ct) => (await VisibleAsync([id], ct)).FirstOrDefault() is { } d ? Info(d) : null;
@@ -534,12 +541,12 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
         return await DetailAsync(id.ToString(), ct);
     }
 
-    private async Task ChangeOwnerAsync(Document d, Guid owner, CancellationToken ct)
+    private async Task ChangeOwnerAsync(Document d, Guid owner, CancellationToken ct, string? reason = null)
     {
         if (await users.GetAsync(owner, ct) is not { Status: "active" }) throw new ValidationFailedException(Err("ownerId", "unknown"));
         var from = d.OwnerId;
         d.OwnerId = owner; d.OwnerInactive = false; d.Version++; d.UpdatedAt = clock.UtcNow;
-        audit.Record("lib.document.owner_changed", "lib.document", d.Code, new { owner = from }, new { owner });
+        audit.Record("lib.document.owner_changed", "lib.document", d.Code, new { owner = from }, reason is null ? new { owner } : (object)new { owner, reason });
         outbox.Publish(new DocumentOwnerChanged(d.Id, d.Code, from, owner));
     }
 
@@ -650,6 +657,29 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
                 if (d.ReviewFrequencyMonths is > 0 and var months) d.NextReviewDate = eff.AddMonths(months);
             }
             d.Version++; d.UpdatedAt = clock.UtcNow;
+        }, ct);
+        await indexer.ReindexAsync(documentId, ct);
+    }
+
+    public async Task SetReviewScheduleAsync(Guid documentId, int frequencyMonths, DateOnly? nextReviewDate, CancellationToken ct)
+    {
+        var changed = await uow.ExecuteAsync(async c =>
+        {
+            var d = await db.Documents.FirstOrDefaultAsync(x => x.Id == documentId, c) ?? throw new NotFoundException("document_not_found");
+            if (d.ReviewFrequencyMonths == frequencyMonths && d.NextReviewDate == nextReviewDate) return false;
+            d.ReviewFrequencyMonths = frequencyMonths; d.NextReviewDate = nextReviewDate;
+            d.Version++; d.UpdatedAt = clock.UtcNow;
+            return true;
+        }, ct);
+        if (changed) await indexer.ReindexAsync(documentId, ct);
+    }
+
+    public async Task TransferOwnerAsync(Guid documentId, Guid ownerId, string reason, CancellationToken ct)
+    {
+        await uow.ExecuteAsync(async c =>
+        {
+            var d = await db.Documents.FirstOrDefaultAsync(x => x.Id == documentId, c) ?? throw new NotFoundException("document_not_found");
+            if (d.OwnerId != ownerId) await ChangeOwnerAsync(d, ownerId, c, reason);
         }, ct);
         await indexer.ReindexAsync(documentId, ct);
     }

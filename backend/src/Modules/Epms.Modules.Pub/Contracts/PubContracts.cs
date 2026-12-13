@@ -98,6 +98,12 @@ public interface IPublishing
     /// </summary>
     Task<RetireResult> RetireAsync(Guid documentId, string reason, DateOnly effectiveOn, CancellationToken ct);
     Task UndoRetireAsync(Guid retirementId, CancellationToken ct);
+    /// <summary>
+    /// M13 review outcome "Retire": the same retirement (undo window, BR-24 typed count) without the pub.publish_retire check, because the
+    /// review module checked that the caller owns the document or holds review.record_any.
+    /// </summary>
+    Task<RetireResult> RetireForReviewAsync(Guid documentId, string reason, DateOnly effectiveOn, int? massConfirm, CancellationToken ct);
+    Task UndoRetireForReviewAsync(Guid retirementId, CancellationToken ct);
 }
 
 // ── Integration events (docs/14; payload of Pub.VersionPublished is frozen for M10, M15, M20) ────────────────────────────

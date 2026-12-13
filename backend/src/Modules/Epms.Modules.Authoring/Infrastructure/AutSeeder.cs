@@ -109,7 +109,7 @@ internal static class AutSeeder
     [
         "POL-HR-0003", "POL-IS-0001", "STD-IS-0004", "PRC-IS-0007", "POL-PR-0002", "POL-FN-0005", "POL-LG-0004", "POL-HR-0008", "STD-IT-0010",
         "PRC-FN-0011", "GDL-IS-0003", "POL-HS-0001", "POL-LG-0006", "STD-PR-0002", "PRC-IT-0014", "POL-FN-0009", "PRC-HR-0012", "FRM-FN-0002",
-        "STD-IT-0011", "POL-OP-0003", "PRC-PR-0004", "POL-HR-0010", "GDL-HR-0002", "POL-IT-0004", "STD-IS-0002", "POL-LG-0001", "POL-RK-0001",
+        "STD-IT-0011", "POL-OP-0003", "PRC-PR-0004", "POL-HR-0010", "GDL-HR-0002", "POL-IT-0004", "STD-IS-0002", "POL-LG-0001", "POL-RK-0001", "POL-LG-0009", "PRC-FN-0003",
     ];
 
     private static readonly Dictionary<string, string> Emails = new()

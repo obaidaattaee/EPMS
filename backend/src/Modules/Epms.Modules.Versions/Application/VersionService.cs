@@ -33,7 +33,7 @@ internal sealed class VersionService(VerDbContext db, IUnitOfWork uow, IOutbox o
         WhatChangedConfirmed = v.WhatChangedConfirmedBy is not null, RestoredFromVersionId = v.RestoredFromVersionId,
         ContentHash = v.ContentHash is { } h ? VersionHash.Hex(h) : null, ApprovalRecordId = v.ApprovalRecordId, SubmitCount = v.SubmitCount,
         SubmittedAt = v.SubmittedAt, ApprovedAt = v.ApprovedAt, PublishedAt = v.PublishedAt, EffectiveDate = v.EffectiveDate,
-        SupersededAt = v.SupersededAt, RetiredAt = v.RetiredAt, ArchivedAt = v.ArchivedAt,
+        SupersededAt = v.SupersededAt, RetiredAt = v.RetiredAt, ArchivedAt = v.ArchivedAt, PurgedAt = v.PurgedAt,
     };
 
     // ── Queries ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -294,6 +294,20 @@ internal sealed class VersionService(VerDbContext db, IUnitOfWork uow, IOutbox o
 
     public async Task<DocumentVersionInfo> ArchiveAsync(Guid versionId, CancellationToken ct) =>
         await MoveAsync(versionId, VersionStatuses.Archived, v => v.ArchivedAt = clock.UtcNow, DocumentStatuses.Retired, DocumentStatuses.Archived, ct);
+
+    public async Task<DocumentVersionInfo> MarkPurgedAsync(Guid versionId, CancellationToken ct) =>
+        await uow.ExecuteAsync(async c =>
+        {
+            var v = await db.Versions.FirstOrDefaultAsync(x => x.Id == versionId, c) ?? throw new NotFoundException("version_not_found");
+            if (v.Status != VersionStatuses.Archived) throw new EpmsProblemException(409, "invalid_version_transition");
+            if (v.PurgedAt is null)
+            {
+                v.PurgedAt = clock.UtcNow;
+                var d = await docs.GetAsync(v.DocumentId, c);
+                audit.Record("ver.version.purged", "lib.document", d?.Code ?? v.DocumentId.ToString(), after: new { version = v.Id, label = v.Label });
+            }
+            return Map(v);
+        }, ct);
 
     private async Task<DocumentVersionInfo> MoveAsync(Guid versionId, string to, Action<DocumentVersion> stamp, string docFrom, string docTo, CancellationToken ct) =>
         await uow.ExecuteAsync(async c =>

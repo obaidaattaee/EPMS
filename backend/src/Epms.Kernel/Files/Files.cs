@@ -49,6 +49,8 @@ public interface IFileService
     Task<(Stream Content, string Name, string ContentType)> OpenReadAsync(Guid fileId, CancellationToken ct);
     /// <summary>Stores server-generated content (e.g. an import error file) directly as clean.</summary>
     Task<Guid> StoreGeneratedAsync(string ownerModule, string? ownerRef, string name, string contentType, byte[] content, CancellationToken ct);
+    /// <summary>Deletes the stored content and the file record (retention purge, M13). Callers check that nothing else uses the file. Audited.</summary>
+    Task DeleteAsync(Guid fileId, string reason, CancellationToken ct);
 }
 
 [IntegrationEvent("Kernel.FileScanned")]
@@ -327,6 +329,20 @@ internal sealed class FileService(
         var cipher = await store.GetAsync(StorageKey(tenant.TenantId, fileId), ct) ?? throw new NotFoundException();
         var plain = Crypto.Decrypt(await keyring.GetAsync(keyId, ct), cipher);
         return (new MemoryStream(plain), f.Name, f.ContentType);
+    }
+
+    public async Task DeleteAsync(Guid fileId, string reason, CancellationToken ct)
+    {
+        var tenantId = tenant.TenantId;
+        await uow.ExecuteAsync(async c =>
+        {
+            await using var cmd = new NpgsqlCommand("DELETE FROM kernel.file_object WHERE id = $1", session.Connection, session.Transaction);
+            cmd.Parameters.Add(new NpgsqlParameter { Value = fileId });
+            if (await cmd.ExecuteNonQueryAsync(c) > 0) audit.Record("file.deleted", "kernel.file", fileId.ToString(), after: new { reason });
+        }, ct);
+        // The objects go after the commit: a failed commit leaves the record pointing at intact content.
+        await store.DeleteAsync(StorageKey(tenantId, fileId), ct);
+        await store.DeleteAsync(QuarantineKey(tenantId, fileId), ct);
     }
 
     public async Task<Guid> StoreGeneratedAsync(string ownerModule, string? ownerRef, string name, string contentType, byte[] content, CancellationToken ct)

@@ -106,3 +106,15 @@ extensions:
     cells: ["Y", "Y", "–", "–", "–", "–", "–", "–", "–", "–"]
   - key: audit.verify           # M00 audit chain verify
     cells: ["–", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]
+  - key: review.view             # M13 (D-M13-1): Reviews list, calendar and history
+    cells: ["–", "Y", "Y", "Own docs", "–", "–", "–", "Y", "–", "–"]
+  - key: review.record_any
+    cells: ["–", "Y", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: review.remind
+    cells: ["–", "Y", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: review.configure
+    cells: ["–", "Y", "–", "Own docs", "–", "–", "–", "–", "–", "–"]
+  - key: retention.legal_hold     # M13: legal holds (REV-05)
+    cells: ["–", "–", "Y", "–", "–", "–", "–", "–", "–", "–"]
+  - key: retention.view
+    cells: ["–", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]

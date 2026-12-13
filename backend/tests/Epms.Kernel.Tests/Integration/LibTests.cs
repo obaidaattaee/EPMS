@@ -45,8 +45,9 @@ public sealed class LibTests(EpmsFixture f)
     public async Task Nour_library_is_seeded_and_scoped_per_persona()
     {
         var all = await GetAsync(PolicyAdmin, "/api/v1/lib/documents?view=documents&limit=100");
-        // The 30 seeded documents (tests in the shared fixture create documents titled "Publishing …" or "Test · …"; they are not part of the seed).
-        Assert.Equal(30, Seeded(all));
+        // The 32 seeded documents, two of them archived long ago for the M13 retention demo (tests in the shared fixture create documents titled
+        // "Publishing …" or "Test · …"; they are not part of the seed).
+        Assert.Equal(32, Seeded(all));
         var library = await GetAsync(Employee, "/api/v1/lib/documents?view=library&scope=all&limit=100");
         // 21 published (POL-FN-0009 hidden) + POL-HR-0008 under revision (readers keep the published version, SRS §6.3) + retired Clean Desk
         Assert.Equal(23, Seeded(library));

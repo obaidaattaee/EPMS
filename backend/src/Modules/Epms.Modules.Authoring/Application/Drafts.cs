@@ -90,10 +90,13 @@ internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess a
     /// A draft with the current content (same stable keys) and the attachments by reference; the document goes Under revision.
     /// A second press opens the existing draft: 409 draft_exists with its URL.
     /// </summary>
-    public async Task<DraftCreatedResult> NewVersionAsync(Guid documentId, CancellationToken ct)
+    public Task<DraftCreatedResult> NewVersionAsync(Guid documentId, CancellationToken ct) => NewVersionAsync(documentId, trusted: false, ct);
+
+    /// <summary><paramref name="trusted"/>: the caller checked its own permission (M13 review outcome), so the document is loaded as is.</summary>
+    internal async Task<DraftCreatedResult> NewVersionAsync(Guid documentId, bool trusted, CancellationToken ct)
     {
-        var d = await access.ViewableAsync(documentId, null, ct);
-        if (!access.CanManage(d)) throw new EpmsProblemException(403, "forbidden");
+        var d = trusted ? await docs.GetAsync(documentId, ct) ?? throw new NotFoundException("document_not_found") : await access.ViewableAsync(documentId, null, ct);
+        if (!trusted && !access.CanManage(d)) throw new EpmsProblemException(403, "forbidden");
         if (await versions.GetDraftAsync(d.Id, ct) is { } existing)
         {
             // A seeded draft can sit under a document that is still Published (D-M04-3): opening it starts the revision.
