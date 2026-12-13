@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M12 · Employee portal — built and tested (backend 903/903, web 86+5 unit, prt e2e 17/17, demo 20 screens, load p95 15 ms); left: full e2e run on a fresh seed, qa/M12/qa-report.md, tag M12-done. Open risk R-M12-1: bursts over ~250 simultaneous feeds exhaust the 50-connection pool (partial feeds, no errors).
+Current: M13 · start (M12 done and tagged).
 Updated: 2026-12-13
 
 ## Environment
@@ -23,7 +23,8 @@ Updated: 2026-12-13
 | M09 Publishing & distribution | done | M09-done | qa/M09/qa-report.md | O1 campaign link and quiz picker → M10, O2 acknowledge panel and 409 document_retired → M10, O3 Arabic scheduled chip repeats "الإصدار" with a v-label (cosmetic) |
 | M10 Attestation & campaigns | done | M10-done | qa/M10/qa-report.md | O1 quiz gate interim → M11, O2 heartbeats wait behind a 25k notification fan-out for ~90 s on the dev box (R-M10-1, sizing → M20/M23), O3 disciplinary webhook secret → secrets store (M20/M23), O4 att.spec needs a fresh seed |
 | M11 Training & quizzes | done | M11-done | qa/M11/qa-report.md | O1 2,000-submission burst p95 11.3 s on the per-tenant audit chain (R-M11-1, with R-M08-1 → NFR hardening), O2 AI question generation → M14/M22, LTI 1.3 → M20, O3 FAQ promotion caller → M12, O4 long question text cut off on a phone (Minor), O5 trn.spec needs a fresh seed |
-| M12 Employee portal | todo | | | |
+| M12 Employee portal | done | M12-done | qa/M12/qa-report.md | O1 bursts above ~250 simultaneous feeds → partial feeds on the dev pool (R-M12-1 → M20/M23), O2 AI assistant entry → M22, O3 review/exception task sources → M13/M14/M16, O4 human usability study per docs/usability/M12-protocol.md, O5 ?tab= ignored on the document page (Minor), O6 prt.spec needs a fresh seed |
+
 | M13 Review & lifecycle | todo | | | |
 | M14 Exceptions & waivers | todo | | | |
 | M15 Frameworks & mapping | todo | | | |
@@ -206,9 +207,11 @@ Updated: 2026-12-13
 - D-M12-7: `/requests` keeps its menu rule (`exc.request` or `vio.report`, per the mockup); My questions lives there as a tab and is reached from the `question.answered` notification.
 - D-M12-8: "Ask the AI assistant" (task card and quick action) is shown only with the `ai.assistant` flag and `ai.qa`; it opens the assistant panel built in M22.
 - D-M12-9: The NFR-USA-01 two-minute check is automated for a scripted user (`prt.spec.ts → timed`); the human study follows `docs/usability/M12-protocol.md` and is not CI-gated.
+- D-M12-10: The M12 demo answers the POL-IT-0012 knowledge check by API (correct options read from the database) so the screenshots show reading and acknowledging; the quiz runner itself is covered by M11.
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).
 
 ## Known risks
+- R-M12-1: Bursts above about 250 simultaneous My Tasks feeds exhaust the dev box's 50-connection app pool (one connection per task source); feeds come back partial, no errors. Spread over 60 s, 5,000 sessions give p95 15 ms. Server sizing in M20/M23.
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.

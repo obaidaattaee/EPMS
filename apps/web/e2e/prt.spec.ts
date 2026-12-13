@@ -142,24 +142,28 @@ test.describe('my tasks', () => {
 });
 
 test.describe('ask the owner', () => {
-  test('Sara asks about §3.3; Noura answers and promotes it; Sara sees the answer', async ({ browser }) => {
-    const text = `Does clause 3.3 cover encrypted drives? ${uniq()}`;
+  // Uses a document of its own so the seeded POL-IT-0012 FAQ that trn.spec counts stays as seeded.
+  test('Sara asks about a clause; Noura answers and promotes it; Sara sees the answer', async ({ browser, request }) => {
+    test.setTimeout(180_000);
+    const doc = await publishedToSara(request, `Portal Question Policy ${uniq()}`);
+    const text = `Does this clause cover encrypted drives? ${uniq()}`;
     const sara = await browser.newPage();
     await prime(sara, { user: 'u01' });
-    await open(sara, '/documents/POL-IT-0012');
+    await open(sara, `/documents/${doc.code}`);
     await sara.getByTestId('qa-ask').click();
     await sara.getByTestId('ask-submit').click();
     await expect(sara.getByTestId('ask-modal').getByRole('alert')).toBeVisible();
-    await sara.getByTestId('ask-clause').selectOption('c3-3');
+    const clause = sara.getByTestId('ask-clause');
+    await clause.selectOption((await clause.locator('option').nth(1).getAttribute('value'))!);
     await sara.getByTestId('ask-body').fill(text);
     await sara.getByTestId('ask-submit').click();
     await expect(sara.getByText('Question sent to the owner')).toBeVisible();
 
     const noura = await browser.newPage();
     await prime(noura, { user: 'u03' });
-    await open(noura, '/documents/POL-IT-0012');
+    await open(noura, `/documents/${doc.code}`);
     await noura.getByTestId('owner-questions-btn').click();
-    await expect(noura).toHaveURL(/\/documents\/questions\?document=POL-IT-0012/);
+    await expect(noura).toHaveURL(new RegExp(`/documents/questions\\?document=${doc.code}`));
     await noura.getByTestId('inbox-open-q').filter({ hasText: text }).click();
     const drawer = noura.getByTestId('answer-drawer');
     await expect(drawer.getByTestId('drawer-question')).toHaveText(text);

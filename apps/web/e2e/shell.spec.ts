@@ -35,7 +35,9 @@ test('employee sees exactly the employee menu; policy admin sees authoring and s
   await ready(page);
   const groups = () => page.locator('#sidebar [data-group]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.group));
   expect(await groups()).toEqual(['g.work', 'g.knowledge', 'g.me']);
-  await expect(page.locator('#sidebar [data-nav]')).toHaveText(['My Tasks', 'Policy Library', 'My Acknowledgments', 'My Requests']);
+  await expect(page.locator('#sidebar [data-nav] > span.truncate')).toHaveText(['My Tasks', 'Policy Library', 'My Acknowledgments', 'My Requests']);
+  // My Tasks carries the open-task count (M12).
+  await expect(page.locator('#sidebar [data-nav="tasks"]')).toHaveText(/^My Tasks\d+$/);
   await expect(page.getByRole('button', { name: 'Ask AI' })).toHaveCount(0);
   await page.getByTestId('avatar-menu').click();
   await page.locator('[data-identity="u05"]').click();
