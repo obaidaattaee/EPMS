@@ -84,6 +84,28 @@ public sealed class PubTests(EpmsFixture f)
     /// A new document whose first version is Approved with an approval record (the M08 path is covered by WfTests; here the version is walked by the
     /// seeding port), with an owner and a classification. Without <paramref name="reviewDate"/> it has neither a review date nor a frequency.
     /// </summary>
+    /// <summary>A one-question knowledge check on the version, so a publication can require it.</summary>
+    private async Task ReadyQuizAsync(Guid versionId)
+    {
+        var r = await C(Author).PutAsJsonAsync($"/api/v1/trn/versions/{versionId}/quiz", new
+        {
+            settings = new { passMark = 80, attemptsAllowed = 2, randomize = true, drawFromBank = false, drawCount = (int?)null },
+            questions = new[]
+            {
+                new
+                {
+                    id = (Guid?)null, type = "single", textEn = "May passwords be shared?", textAr = "هل يجوز مشاركة كلمات المرور؟", clauseKey = (string?)null, inBank = true,
+                    options = new[]
+                    {
+                        new { id = (Guid?)null, textEn = "No", textAr = "لا", isCorrect = true },
+                        new { id = (Guid?)null, textEn = "Yes", textAr = "نعم", isCorrect = false },
+                    },
+                },
+            },
+        });
+        Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
+    }
+
     private async Task<(string Code, Guid DocumentId, Guid VersionId)> ApprovedAsync(string title, string classification = "internal", string changeClass = "major",
         bool reviewDate = true)
     {
@@ -184,6 +206,7 @@ public sealed class PubTests(EpmsFixture f)
     public async Task Publish_now_supersedes_emits_one_event_writes_audit_and_materialises_the_audience()
     {
         var (code, docId, v1) = await ApprovedAsync("Publishing Happy Path Policy");
+        await ReadyQuizAsync(v1); // a required quiz must be ready (M11)
         var first = await Json(await C(Reem).PostAsJsonAsync($"{Pub}/publications", Body(v1, [Unit("FIN")], dueDays: 21, frequency: "every_n_months", months: 12,
             readProof: new { scrollToEnd = true, minReadingSeconds = 300, openAttachments = false }, quiz: true)));
         var firstId = first.GetProperty("publicationId").GetGuid();

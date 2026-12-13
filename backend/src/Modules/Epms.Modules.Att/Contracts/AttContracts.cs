@@ -51,15 +51,22 @@ public interface IAttestationEvidence
 }
 
 /// <summary>
-/// "Has user X passed the quiz for version V" (docs/14, owned by M11). M10 ships an interim implementation backed by att.quiz_result;
-/// M11 registers its own and the latest registration wins.
+/// "Has user X passed the quiz for version V" (docs/14, implemented by M11). A pass counts only for the version it was taken on (BR-21).
+/// M10 registers a fallback with no quizzes; M11 registers the real gate after it, and the latest registration wins.
 /// </summary>
 public interface IQuizGate
 {
     Task<QuizStatus> StatusAsync(Guid userId, Guid versionId, CancellationToken ct);
+    async Task<bool> HasPassedAsync(Guid userId, Guid versionId, CancellationToken ct) => (await StatusAsync(userId, versionId, ct)).Passed;
 }
 
-public sealed record QuizStatus(bool Passed, int? Score, int PassMark, Guid? AttemptId);
+/// <param name="Required">The version has a quiz ready to take.</param>
+/// <param name="AttemptsAllowed">Null = unlimited (extra attempts granted are included).</param>
+/// <param name="Score">The passing score, else the last score.</param>
+public sealed record QuizStatus(bool Passed, int? Score, int PassMark, Guid? AttemptId, bool Required = false, int AttemptsUsed = 0, int? AttemptsAllowed = null)
+{
+    public int? AttemptsLeft => AttemptsAllowed is { } a ? Math.Max(0, a - AttemptsUsed) : null;
+}
 
 // ── Integration events (docs/14) ─────────────────────────────────────────────────────────────────────────────────
 

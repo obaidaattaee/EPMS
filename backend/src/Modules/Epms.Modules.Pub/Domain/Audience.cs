@@ -92,7 +92,7 @@ public static class PublishGate
     public sealed record Facts(string VersionStatus, bool HasApprovalRecord, bool HasOwner, bool HasClassification, bool HasReviewDate,
         bool Scheduled, DateTimeOffset? EffectiveAt, DateTimeOffset Now, string ChangeClass, bool Silent, bool AttestationRequired,
         bool AttestationMandatory, int AudienceCount, IReadOnlyList<string> BlockingLanguages, bool DueDaysValid, bool FrequencyValid,
-        bool LiveForVersion);
+        bool LiveForVersion, bool QuizNotReady = false);
 
     public static IReadOnlyList<string> Blockers(Facts f)
     {
@@ -109,6 +109,7 @@ public static class PublishGate
         if (f.AttestationRequired && f.AudienceCount == 0) b.Add("audience_required");
         if (!f.DueDaysValid) b.Add("due_days_invalid");
         if (!f.FrequencyValid) b.Add("frequency_invalid");
+        if (f.AttestationRequired && f.QuizNotReady) b.Add("quiz_not_ready");
         b.AddRange(f.BlockingLanguages.Select(l => $"translation_not_current:{l}"));
         return b;
     }

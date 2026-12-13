@@ -20,6 +20,7 @@ import { ntfPages } from './modules/ntf/routes';
 import { ApprovalPage, WorkflowDesignerPage, wfPages } from './modules/wf/routes';
 import { PartnerLibraryPage, PublicDocumentPage, PublishPage } from './modules/pub/routes';
 import { CampaignPage, attPages } from './modules/att/routes';
+import { QuizBuilderPage } from './modules/trn/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
@@ -136,6 +137,12 @@ const campaignRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/campaigns/$id',
   component: () => <Guard rule={anyOf(perm('att.manage_campaigns'), perm('att.view_status', 'all'))}><Suspense fallback={<Loading />}><CampaignPage /></Suspense></Guard>,
 });
+// Quiz builder (M11 §7.1): the working version unless ?version=. The API answers 403 without edit rights.
+const quizRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/$code/quiz',
+  validateSearch: (s: Record<string, unknown>): { version?: string } => (typeof s.version === 'string' ? { version: s.version } : {}),
+  component: () => <Guard rule={perm('doc.edit')}><Suspense fallback={<Loading />}><QuizBuilderPage /></Suspense></Guard>,
+});
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
 function ModulePage() {
@@ -168,7 +175,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

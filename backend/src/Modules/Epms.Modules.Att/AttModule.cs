@@ -30,7 +30,7 @@ public sealed class AttModule : IModule
         services.AddScoped<AttNotifier>();
         services.AddScoped<Statements>();
         services.AddScoped<AttScope>();
-        services.AddScoped<IQuizGate, InterimQuizGate>();
+        services.AddScoped<IQuizGate, NoQuizGate>();
         services.AddScoped<AssignmentService>();
         services.AddScoped<AttestationService>();
         services.AddScoped<DisciplinaryService>();

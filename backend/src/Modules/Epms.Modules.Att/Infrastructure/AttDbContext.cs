@@ -16,7 +16,6 @@ public sealed class AttDbContext(DbContextOptions<AttDbContext> options, DbSessi
     public DbSet<DisciplinarySetting> DisciplinarySettings => Set<DisciplinarySetting>();
     public DbSet<DisciplinaryCase> DisciplinaryCases => Set<DisciplinaryCase>();
     public DbSet<StatementTemplate> Statements => Set<StatementTemplate>();
-    public DbSet<QuizResult> QuizResults => Set<QuizResult>();
 
     protected override void ConfigureModel(ModelBuilder b)
     {
@@ -39,6 +38,5 @@ public sealed class AttDbContext(DbContextOptions<AttDbContext> options, DbSessi
         b.Entity<DisciplinarySetting>(e => { e.ToTable("disciplinary_setting"); e.HasKey(x => new { x.TenantId, x.TypeCode }); e.Property(x => x.Version).IsConcurrencyToken(); });
         b.Entity<DisciplinaryCase>(e => { e.ToTable("disciplinary_case"); e.HasKey(x => x.Id); e.HasOne<Attestation>().WithMany().HasForeignKey(x => x.AttestationId); });
         b.Entity<StatementTemplate>(e => { e.ToTable("statement_template"); e.HasKey(x => new { x.TenantId, x.TypeCode }); });
-        b.Entity<QuizResult>(e => { e.ToTable("quiz_result"); e.HasKey(x => x.Id); });
     }
 }

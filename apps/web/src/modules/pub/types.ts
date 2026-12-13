@@ -27,7 +27,8 @@ export interface PublishDraft {
   timeZone: string; today: string; calendarDisplay: string;
   options: AudienceOptions;
   campaigns: { id: string; nameEn: string; nameAr: string | null }[];
-  quiz: { questions: number; passMark: number; attempts: number } | null;
+  /** The version's knowledge check (M11); attempts null = unlimited. */
+  quiz: { ready: boolean; questions: number; passMark: number; attempts: number | null } | null;
   channels: string[];
 }
 

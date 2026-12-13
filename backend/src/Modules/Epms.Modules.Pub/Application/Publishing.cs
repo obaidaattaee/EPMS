@@ -41,7 +41,7 @@ public sealed record PublishResponse(Guid PublicationId, string Status, int Audi
 internal sealed class PublishingService(PubDbContext db, IUnitOfWork uow, IPermissionService permissions, ICurrentUser me, IAuditWriter audit,
     IOutbox outbox, IJobScheduler jobs, ITenantContext tenant, IClock clock, ITenantCalendar calendar, IDocumentCatalogue docs,
     IDocumentTypeCatalogue types, IDocumentLifecycle docLifecycle, IVersionQueries versions, IVersionLifecycle lifecycle,
-    IVersionContentSource content, ILocalizationGate locGate, AudienceService audience, PubNotifier notify, IUserDirectory users, IOrgDirectory org)
+    IVersionContentSource content, ILocalizationGate locGate, AudienceService audience, PubNotifier notify, IUserDirectory users, IOrgDirectory org, IKnowledgeCheck knowledge)
 {
     private Guid? Me => Guid.TryParse(me.UserId, out var id) ? id : null;
 
@@ -83,7 +83,7 @@ internal sealed class PublishingService(PubDbContext db, IUnitOfWork uow, IPermi
             timeZone = calendar.TimeZone.Id, today = calendar.Today, calendarDisplay = cal.Display,
             options = await OptionsAsync(ct),
             campaigns = Array.Empty<object>(), // M10 lists active campaigns here
-            quiz = (object?)null,              // M11 links the knowledge check here
+            quiz = await knowledge.GetAsync(v.Id, ct) is { } kc ? new { kc.Ready, questions = kc.Questions, passMark = kc.PassMark, attempts = kc.Attempts } : null,
             channels = new[] { "email", "inapp" },
         };
     }
@@ -119,10 +119,11 @@ internal sealed class PublishingService(PubDbContext db, IUnitOfWork uow, IPermi
         var a = r.Attestation;
         var dueDays = a.DueDays ?? PublishGate.DefaultDueDays;
         var frequency = a.Frequency ?? AttestationFrequencies.EachMajor;
+        var quizNotReady = a.Required && a.QuizRequired && (await knowledge.GetAsync(v.Id, ct))?.Ready != true;
         var blockers = PublishGate.Blockers(new PublishGate.Facts(v.Status, v.ApprovalRecordId is not null, d.OwnerId != Guid.Empty,
             !string.IsNullOrEmpty(d.Classification), d.NextReviewDate is not null || d.ReviewFrequencyMonths is > 0, r.When == "scheduled", effectiveAt, now, v.ChangeClass ?? "major", r.Silent,
             a.Required, d.AttestationRequired, result.Members.Count, gate.Allowed ? [] : gate.BlockingLanguages, dueDays is >= 1 and <= 365,
-            AttestationFrequencies.All.Contains(frequency) && (frequency != AttestationFrequencies.EveryNMonths || a.FrequencyMonths is >= 1 and <= 60), live));
+            AttestationFrequencies.All.Contains(frequency) && (frequency != AttestationFrequencies.EveryNMonths || a.FrequencyMonths is >= 1 and <= 60), live, quizNotReady));
         var at = effectiveAt ?? now;
         var languages = (await content.GetLanguagesAsync(v.Id, ct)).DefaultIfEmpty(d.MasterLanguage).Distinct().ToList();
         return new Checked(v, d, new ValidationResult(blockers, result.Members.Count, PublishGate.NeedsMassConfirm(result.Members.Count),

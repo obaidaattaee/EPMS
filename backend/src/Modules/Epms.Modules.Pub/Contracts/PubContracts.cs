@@ -45,6 +45,15 @@ public sealed record PublicationInfo(Guid Id, Guid DocumentId, Guid VersionId, s
     int AudienceCount, bool Silent, AttestationSettings Attestation, bool MasterOnlyBanner, bool ExternalVisible, bool Public, bool Materialising,
     bool RetirementPending);
 
+/// <summary>The version's knowledge check as the publish wizard shows it (M11 fills it; M09 registers a fallback with none).</summary>
+public sealed record KnowledgeCheckInfo(bool Ready, int Questions, int PassMark, int? Attempts);
+
+/// <summary>Port implemented by M11: publishing with "quiz required" is refused until the quiz is ready (B4).</summary>
+public interface IKnowledgeCheck
+{
+    Task<KnowledgeCheckInfo?> GetAsync(Guid versionId, CancellationToken ct);
+}
+
 /// <summary>Publications, audience rule and attestation settings (docs/14; M10, M11, M12, M13, M17, M21).</summary>
 public interface IPublicationReader
 {

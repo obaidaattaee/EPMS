@@ -156,3 +156,9 @@ internal sealed class PublicationReader(PubDbContext db, IPermissionService perm
         };
     }
 }
+
+/// <summary>No quizzes until M11 registers its own <see cref="IKnowledgeCheck"/>.</summary>
+internal sealed class NoKnowledgeCheck : IKnowledgeCheck
+{
+    public Task<KnowledgeCheckInfo?> GetAsync(Guid versionId, CancellationToken ct) => Task.FromResult<KnowledgeCheckInfo?>(null);
+}

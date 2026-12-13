@@ -25,8 +25,8 @@ export function useMyAttestation(documentId: string, enabled = true) {
   });
 }
 
-/** The quiz (M11 `<QuizRunner>`): registered by the quiz module; on pass it calls onPassed. */
-export type QuizRunner = ComponentType<{ attestationId: string; documentId: string; onPassed: () => void; onClose: () => void }>;
+/** The knowledge check (M11 `<QuizModal>`): registered by the quiz module; renders its own modal and calls onPassed after a pass. */
+export type QuizRunner = ComponentType<{ open: boolean; onOpenChange: (open: boolean) => void; versionId: string; lang: 'en' | 'ar'; onPassed: () => void; onReview: () => void }>;
 let quizRunner: QuizRunner | null = null;
 export function registerQuizRunner(c: QuizRunner) { quizRunner = c; }
 
@@ -94,11 +94,14 @@ export function AcknowledgePanel({ detail }: { detail: DocumentDetail }) {
         onStale={() => { setModal(null); void q.refetch(); }} />
       <DeclineModal open={modal === 'decline'} onOpenChange={(o) => setModal(o ? 'decline' : null)} id={a.id}
         onDone={() => { setModal(null); void qc.invalidateQueries({ queryKey: ATT_KEY }); }} />
-      <Modal open={modal === 'quiz'} onOpenChange={(o) => setModal(o ? 'quiz' : null)} title={t('att.quiz.title')} closeLabel={t('hdr.close')} size="lg">
-        {Runner
-          ? <Runner attestationId={a.id} documentId={doc.id} onClose={() => setModal(null)} onPassed={() => { void q.refetch(); setModal('ack'); }} />
-          : <ScreenState kind="empty" title={t('att.quiz.unavailable')} description={t('att.quiz.unavailableD')} />}
-      </Modal>
+      {Runner
+        ? <Runner open={modal === 'quiz'} onOpenChange={(o) => setModal(o ? 'quiz' : null)} versionId={a.versionId} lang={lang}
+          onPassed={() => { void q.refetch().then(() => setModal('ack')); }} onReview={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
+        : (
+          <Modal open={modal === 'quiz'} onOpenChange={(o) => setModal(o ? 'quiz' : null)} title={t('att.quiz.title')} closeLabel={t('hdr.close')} size="lg">
+            <ScreenState kind="empty" title={t('att.quiz.unavailable')} description={t('att.quiz.unavailableD')} />
+          </Modal>
+        )}
     </Card>
   );
 }

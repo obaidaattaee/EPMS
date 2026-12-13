@@ -30,9 +30,9 @@ describe('heartbeat merge', () => {
     id: 'a1', status: 'assigned', versionLabel: 'v1.0', assignedAt: '', dueAt: '', daysLeft: 3, overdue: false,
     requirements: { scroll: true, minSeconds: 60, attachments: true, attachmentList: [{ id: 'f1', name: 'A.pdf', opened: false }, { id: 'f2', name: 'B.pdf', opened: false }] },
     progress: { scrollPct: 0, activeSeconds: 0, attachmentsOpened: 0, attachmentsTotal: 2 },
-    quiz: { required: false, passed: false, score: null, passMark: 80 },
+    quiz: { required: false, passed: false, score: null, passMark: 80, attemptsLeft: null, attemptsUsed: 0 },
     missing: ['scroll', 'time', 'attachments'], canAcknowledge: false,
-    statements: [{ language: 'en', text: 'I confirm…', hash: 'h' }], completedAt: null, language: null,
+    statements: [{ language: 'en', text: 'I confirm…', hash: 'h' }], completedAt: null, language: null, versionId: 'v1',
   };
 
   it('updates progress, status, gate and opened attachments, and keeps the rest', () => {

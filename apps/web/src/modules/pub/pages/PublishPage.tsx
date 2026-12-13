@@ -11,6 +11,8 @@ import {
   type ChartTheme,
 } from '@epms/ui';
 import { Page } from '../../../pages/system';
+import { useSession } from '../../../lib/session';
+import { perm } from '@epms/permissions';
 import { useBilingual, useApiErrorToast } from '../../iam/lib';
 import { useFmt } from '../../adm/components';
 import type { DocumentDetail } from '../../lib/types';
@@ -81,6 +83,8 @@ function Wizard({ d }: { d: PublishDraft }) {
   const [dynamic, setDynamic] = useState(d.previous?.dynamic ?? true);
   const [people, setPeople] = useState<Record<string, string>>({});
   const [required, setRequired] = useState(d.defaults.attestationRequired);
+  const [quizOn, setQuizOn] = useState(!!d.quiz?.ready);
+  const canEdit = useSession().can(perm('doc.edit'));
   const [dueDays, setDueDays] = useState(d.defaults.dueDays);
   const [frequency, setFrequency] = useState(d.defaults.frequency);
   const [months, setMonths] = useState(d.defaults.frequencyMonths);
@@ -114,7 +118,7 @@ function Wizard({ d }: { d: PublishDraft }) {
     audience: { rules: complete, dynamic },
     attestation: {
       required, dueDays, frequency, frequencyMonths: frequency === 'every_n_months' ? months : null,
-      readProof: { scrollToEnd: scroll, minReadingSeconds: reading ? minutes * 60 : null, openAttachments: attachments }, quizRequired: !!d.quiz && required,
+      readProof: { scrollToEnd: scroll, minReadingSeconds: reading ? minutes * 60 : null, openAttachments: attachments }, quizRequired: !!d.quiz && required && quizOn,
       campaignId: campaign || null,
     },
   });
@@ -257,12 +261,21 @@ function Wizard({ d }: { d: PublishDraft }) {
                       desc={d.defaults.attachments === 0 ? t('pub.w.noAttach') : t('pub.w.attachD', { count: d.defaults.attachments })} testId="proof-attach" />
                   </div>
                 </div>
-                <div className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]" data-testid="quiz-row">
+                <div className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] flex-wrap" data-testid="quiz-row" data-ready={d.quiz?.ready ?? false}>
                   <span className="tile sm t-violet"><ListChecks className="ic" aria-hidden /></span>
-                  <div className="flex-1">
-                    <div className="font-semibold text-[13px]">{t('pub.w.quiz')}</div>
-                    <div className="text-[12px] muted">{d.quiz ? t('pub.w.quizD', { q: d.quiz.questions, pass: d.quiz.passMark, attempts: d.quiz.attempts }) : t('pub.w.noQuiz')}</div>
+                  <div className="flex-1 min-w-[200px]">
+                    <div className="font-semibold text-[13px] flex items-center gap-2">{t('pub.w.quiz')}
+                      {d.quiz && !d.quiz.ready && <Chip tone="amber" data-testid="quiz-not-ready">{t('pub.w.quizNotReady')}</Chip>}</div>
+                    <div className="text-[12px] muted">{d.quiz
+                      ? t('pub.w.quizD', { q: d.quiz.questions, pass: d.quiz.passMark, attempts: d.quiz.attempts ?? t('pub.w.quizUnlimited') })
+                      : t('pub.w.noQuiz')}</div>
                   </div>
+                  {d.quiz && <Switch label={<span className="sr-only">{t('pub.w.quizRequire')}</span>} checked={quizOn} onChange={(e) => setQuizOn(e.target.checked)} data-testid="quiz-require" />}
+                  {canEdit && (
+                    <Link to="/documents/$code/quiz" params={{ code: d.document.code }} search={{ version: d.version.id }} className="btn btn-ghost btn-sm" data-testid="quiz-edit">
+                      {d.quiz ? t('pub.w.quizEdit') : t('pub.w.quizAdd')}
+                    </Link>
+                  )}
                 </div>
               </>
             )}

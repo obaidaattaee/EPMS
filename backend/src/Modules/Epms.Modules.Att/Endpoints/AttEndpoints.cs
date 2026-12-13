@@ -150,14 +150,9 @@ internal static class AttEndpoints
         att.MapPut("/disciplinary/{typeCode}", async (string typeCode, DisciplinarySettingRequest body, DisciplinaryService s, CancellationToken ct) =>
             Results.Ok(await s.SaveAsync(typeCode, body, ct))).WithName("SaveDisciplinarySetting");
 
-        // ── Development only: quiz pass until M11, and the sweep with a shifted clock (demo step 7) ──
+        // ── Development only: the sweep with a shifted clock (demo step 7) ──
         if (app.ServiceProvider.GetRequiredService<IHostEnvironment>().IsDevelopment())
         {
-            att.MapPost("/{id:guid}/dev/quiz-pass", async (Guid id, int? score, AttestationService s, CancellationToken ct) =>
-            {
-                await s.DevQuizPassAsync(id, score ?? 100, ct);
-                return Results.NoContent();
-            }).WithName("DevPassQuiz").ExcludeFromDescription();
             att.MapPost("/dev/sweep", async (Guid? attestation, int? days, AttDbContext db, IUnitOfWork uow, AttSweepJob job, CancellationToken ct) =>
             {
                 if (attestation is { } aid)

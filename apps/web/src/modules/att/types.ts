@@ -19,10 +19,10 @@ export interface AttestationPanel {
   id: string; status: AttStatus; versionLabel: string; assignedAt: string; dueAt: string; daysLeft: number; overdue: boolean;
   requirements: { scroll: boolean; minSeconds: number | null; attachments: boolean; attachmentList: { id: string; name: string; opened: boolean }[] };
   progress: { scrollPct: number; activeSeconds: number; attachmentsOpened: number; attachmentsTotal: number };
-  quiz: { required: boolean; passed: boolean; score: number | null; passMark: number };
+  quiz: { required: boolean; passed: boolean; score: number | null; passMark: number; attemptsLeft: number | null; attemptsUsed: number };
   missing: string[]; canAcknowledge: boolean;
   statements: { language: 'en' | 'ar'; text: string; hash: string }[];
-  completedAt: string | null; language: string | null;
+  completedAt: string | null; language: string | null; versionId: string;
 }
 
 export interface MyItem {

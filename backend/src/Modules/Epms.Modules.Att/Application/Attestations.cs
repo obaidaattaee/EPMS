@@ -26,11 +26,11 @@ public sealed record PanelRequirements(bool Scroll, int? MinSeconds, bool Attach
 public sealed record PanelProgress(int ScrollPct, int ActiveSeconds, int AttachmentsOpened, int AttachmentsTotal);
 /// <summary>A heartbeat's answer: only what changes while reading (the panel merges it), so a beat stays cheap under thousands of readers.</summary>
 public sealed record ProgressResult(string Status, PanelProgress Progress, IReadOnlyList<string> Missing, bool CanAcknowledge, IReadOnlyList<Guid> AttachmentsOpened);
-public sealed record PanelQuiz(bool Required, bool Passed, int? Score, int PassMark);
+public sealed record PanelQuiz(bool Required, bool Passed, int? Score, int PassMark, int? AttemptsLeft = null, int AttemptsUsed = 0);
 public sealed record PanelStatement(string Language, string Text, string Hash);
 public sealed record AttestationPanel(Guid Id, string Status, string VersionLabel, DateTimeOffset AssignedAt, DateTimeOffset DueAt, int DaysLeft, bool Overdue,
     PanelRequirements Requirements, PanelProgress Progress, PanelQuiz Quiz, IReadOnlyList<string> Missing, bool CanAcknowledge,
-    IReadOnlyList<PanelStatement> Statements, DateTimeOffset? CompletedAt, string? Language);
+    IReadOnlyList<PanelStatement> Statements, DateTimeOffset? CompletedAt, string? Language, Guid VersionId = default);
 
 public sealed record MyItem(Guid Id, string DocumentCode, string? TitleEn, string? TitleAr, string VersionLabel, string Status, DateTimeOffset AssignedAt,
     DateTimeOffset DueAt, int DaysLeft, DateTimeOffset? CompletedAt, string? Language, int? QuizScore, bool Offline, Guid? CampaignId, bool Late);
@@ -76,7 +76,7 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
         var (proof, quizRequired) = await SettingsAsync(a, ct);
         var progress = await db.Progress.AsNoTracking().FirstOrDefaultAsync(p => p.AttestationId == a.Id, ct);
         var attachments = proof?.OpenAttachments == true ? await AttachmentsAsync(a.DocumentId, ct) : [];
-        var q = quizRequired ? await quiz.StatusAsync(a.UserId, a.VersionId, ct) : new QuizStatus(false, null, InterimQuizGate.PassMark, null);
+        var q = quizRequired ? await quiz.StatusAsync(a.UserId, a.VersionId, ct) : new QuizStatus(false, null, 80, null);
         var gate = AttGate.Evaluate(proof, progress, attachments.Select(x => x.FileId).ToList(), quizRequired, q.Passed);
         var langs = d.Languages.Count > 0 ? d.Languages : [d.MasterLanguage];
         var texts = new List<PanelStatement>();
@@ -92,7 +92,7 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
                 proof?.OpenAttachments == true && attachments.Count > 0,
                 attachments.Select(x => new PanelAttachment(x.FileId, x.Name, opened.Contains(x.FileId))).ToList()),
             new PanelProgress(progress?.MaxScrollPct ?? 0, progress?.ActiveSeconds ?? 0, attachments.Count(x => opened.Contains(x.FileId)), attachments.Count),
-            new PanelQuiz(quizRequired, q.Passed, q.Score, q.PassMark), gate.Missing, a.IsOpen && gate.CanAcknowledge, texts, a.CompletedAt, a.Language);
+            new PanelQuiz(quizRequired, q.Passed, q.Score, q.PassMark, q.AttemptsLeft, q.AttemptsUsed), gate.Missing, a.IsOpen && gate.CanAcknowledge, texts, a.CompletedAt, a.Language, a.VersionId);
     }
 
     /// <summary>The read-proof and quiz settings of the request's publication (none for seeded or campaign rows without one).</summary>
@@ -264,17 +264,5 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
         var perMonth = months.Select(m => new MonthCount(m.ToString("yyyy-MM"), rows.Count(r => r.CompletedAt is { } c
             && AttDates.LocalDay(c, calendar.TimeZone) is var day && day.Year == m.Year && day.Month == m.Month))).ToList();
         return new MySummary(completed, open, overdue, AttFunnel.Pct(completed, completed + open), perMonth);
-    }
-
-    /// <summary>Development only (until M11): records a quiz pass for my request's version so the gate can be demonstrated.</summary>
-    public async Task DevQuizPassAsync(Guid id, int score, CancellationToken ct)
-    {
-        var a = await MineAsync(id, ct);
-        await uow.ExecuteAsync(async c =>
-        {
-            db.QuizResults.Add(new QuizResult { Id = Guid.CreateVersion7(), UserId = a.UserId, VersionId = a.VersionId, Score = Math.Clamp(score, 0, 100),
-                Passed = score >= InterimQuizGate.PassMark, TakenAt = clock.UtcNow });
-            await db.SaveChangesAsync(c);
-        }, ct);
     }
 }

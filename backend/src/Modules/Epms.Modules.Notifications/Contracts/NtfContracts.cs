@@ -53,6 +53,7 @@ public static class NotificationEventCatalog
         Add("attestation.overdue_escalation", NotificationCategories.Attestation, "alarm-clock", "t-red", "M10", [.. Doc, "employee.name", "days_overdue"]);
         Add("attestation.team_reminder", NotificationCategories.Attestation, "bell-ring", "t-amber", "M10", [.. Doc, "due_date", "note", "open_count"]);
         Add("attestation.declined", NotificationCategories.Attestation, "circle-x", "t-red", "M10", [.. Doc, "employee.name", "reason"]);
+        Add("quiz.failed_max_attempts", NotificationCategories.Attestation, "list-checks", "t-red", "M11", [.. Doc, "employee.name", "score", "attempts"]);
         Add("attestation.disciplinary", NotificationCategories.Attestation, "shield-alert", "t-red", "M10", [.. Doc, "employee.name"]);
         Add("workflow.task.assigned", NotificationCategories.Approval, "stamp", "t-amber", "M08", [.. Doc, "version", "step", "due_date"]);
         Add("workflow.task.reminder", NotificationCategories.Approval, "alarm-clock", "t-amber", "M08", [.. Doc, "version", "step", "due_date"]);

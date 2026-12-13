@@ -128,17 +128,6 @@ public sealed class StatementTemplate : ITenantOwned
     public string TextAr { get; set; } = "";
 }
 
-public sealed class QuizResult : ITenantOwned
-{
-    public Guid Id { get; set; }
-    public Guid TenantId { get; set; }
-    public Guid UserId { get; set; }
-    public Guid VersionId { get; set; }
-    public int Score { get; set; }
-    public bool Passed { get; set; }
-    public DateTimeOffset TakenAt { get; set; }
-}
-
 public static class AttStatuses
 {
     public const string Assigned = "assigned", InProgress = "in_progress", Completed = "completed", Declined = "declined", Overdue = "overdue",

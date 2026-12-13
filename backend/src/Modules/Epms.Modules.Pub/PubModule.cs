@@ -29,6 +29,7 @@ public sealed class PubModule : IModule
         services.AddScoped<IAudienceResolver>(sp => sp.GetRequiredService<AudienceService>());
         services.AddScoped<PubNotifier>();
         services.AddScoped<PublishingService>();
+        services.AddScoped<IKnowledgeCheck, NoKnowledgeCheck>(); // M11 registers the real one after this module
         services.AddScoped<RetirementService>();
         services.AddScoped<IPublishing>(sp => sp.GetRequiredService<RetirementService>());
         services.AddScoped<PublicationReader>();

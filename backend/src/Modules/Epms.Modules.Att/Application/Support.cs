@@ -63,17 +63,10 @@ internal sealed class Statements(AttDbContext db)
     }
 }
 
-/// <summary>Interim <see cref="IQuizGate"/> over att.quiz_result until M11 ships the quiz engine (pass mark 80%).</summary>
-internal sealed class InterimQuizGate(AttDbContext db) : IQuizGate
+/// <summary>No quizzes: the fallback until M11 registers its gate (nothing is ever passed, and nothing is required).</summary>
+internal sealed class NoQuizGate : IQuizGate
 {
-    public const int PassMark = 80;
-
-    public async Task<QuizStatus> StatusAsync(Guid userId, Guid versionId, CancellationToken ct)
-    {
-        var best = await db.QuizResults.AsNoTracking().Where(q => q.UserId == userId && q.VersionId == versionId)
-            .OrderByDescending(q => q.Passed).ThenByDescending(q => q.Score).FirstOrDefaultAsync(ct);
-        return new QuizStatus(best?.Passed == true, best?.Score, PassMark, best?.Id);
-    }
+    public Task<QuizStatus> StatusAsync(Guid userId, Guid versionId, CancellationToken ct) => Task.FromResult(new QuizStatus(false, null, 80, null));
 }
 
 /// <summary>HTML → PDF through Gotenberg (Chromium shapes Arabic correctly, NFR-LOC-01), with the brand fonts inlined.</summary>
