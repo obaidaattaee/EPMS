@@ -71,6 +71,9 @@ public interface IAudienceResolver
     Task<bool> ContainsAsync(Guid ruleId, Guid userId, CancellationToken ct);
     /// <summary>Total, per-line delta and breakdown by org unit. 422 restricted_requires_explicit for a Restricted document with other includes.</summary>
     Task<AudiencePreview> CountAsync(IReadOnlyList<AudienceLine> lines, string classification, CancellationToken ct);
+    /// <summary>Members of ad-hoc lines (M10 campaigns keep their own lines). Same checks as <see cref="CountAsync"/>.</summary>
+    Task<IReadOnlyList<Guid>> MembersAsync(IReadOnlyList<AudienceLine> lines, string classification, CancellationToken ct);
+    Task<bool> ContainsAsync(IReadOnlyList<AudienceLine> lines, Guid userId, CancellationToken ct);
 }
 
 public sealed record RetireResult(Guid RetirementId, DateTimeOffset UndoUntil, int AffectedPeople);

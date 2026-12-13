@@ -51,6 +51,9 @@ public static class NotificationEventCatalog
         Add("attestation.assigned", NotificationCategories.Attestation, "pen-line", "t-navy", "M10", [.. Doc, "due_date"]);
         Add("attestation.reminder", NotificationCategories.Attestation, "alarm-clock", "t-amber", "M10", [.. Doc, "due_date", "days_left"]);
         Add("attestation.overdue_escalation", NotificationCategories.Attestation, "alarm-clock", "t-red", "M10", [.. Doc, "employee.name", "days_overdue"]);
+        Add("attestation.team_reminder", NotificationCategories.Attestation, "bell-ring", "t-amber", "M10", [.. Doc, "due_date", "note", "open_count"]);
+        Add("attestation.declined", NotificationCategories.Attestation, "circle-x", "t-red", "M10", [.. Doc, "employee.name", "reason"]);
+        Add("attestation.disciplinary", NotificationCategories.Attestation, "shield-alert", "t-red", "M10", [.. Doc, "employee.name"]);
         Add("workflow.task.assigned", NotificationCategories.Approval, "stamp", "t-amber", "M08", [.. Doc, "version", "step", "due_date"]);
         Add("workflow.task.reminder", NotificationCategories.Approval, "alarm-clock", "t-amber", "M08", [.. Doc, "version", "step", "due_date"]);
         Add("workflow.task.escalated", NotificationCategories.Approval, "alarm-clock", "t-red", "M08", [.. Doc, "version", "step", "assignee.name"]);
@@ -69,6 +72,7 @@ public static class NotificationEventCatalog
         Add("exception.expired", NotificationCategories.Exception, "hourglass", "t-red", "M14", [.. Doc, "exception.id"]);
         Add("mention.created", NotificationCategories.Mention, "message-circle", "t-violet", "M04", [.. Doc, "actor.name", "clause.number"]);
         Add("campaign.launched", NotificationCategories.Attestation, "megaphone", "t-navy", "M11", ["campaign.name", "due_date", "document_count"]);
+        Add("campaign.escalation", NotificationCategories.Attestation, "circle-arrow-up", "t-red", "M10", ["campaign.name", "people_count", "names"]);
         Add("quiz.failed_max_attempts", NotificationCategories.Attestation, "circle-x", "t-red", "M12", [.. Doc, "employee.name"]);
         Add("owner.transferred", NotificationCategories.System, "user-round-check", "t-teal", "M03", [.. Doc, "previous_owner.name"]);
     }

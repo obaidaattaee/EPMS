@@ -47,6 +47,8 @@ internal static class PubSeeder
         await InForceAsync("POL-IT-0012", [everyone], 21);
         await InForceAsync("POL-IS-0001", [everyone, withOmar], 14);
         await InForceAsync("STD-IS-0004", [everyone, withOmar], 14);
+        // The documents of the seeded acknowledgment campaigns (M10): in force for everyone with the same read-proof, so Sara's pending items show progress.
+        foreach (var code in new[] { "POL-HR-0003", "POL-LG-0004", "POL-LG-0006", "POL-HR-0010", "POL-PR-0002" }) await InForceAsync(code, [everyone], 14);
 
         async Task InForceAsync(string code, IReadOnlyList<AudienceLine> lines, int dueDays)
         {

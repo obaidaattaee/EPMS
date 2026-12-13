@@ -19,10 +19,11 @@ import { TranslatePage } from './modules/loc/routes';
 import { ntfPages } from './modules/ntf/routes';
 import { ApprovalPage, WorkflowDesignerPage, wfPages } from './modules/wf/routes';
 import { PartnerLibraryPage, PublicDocumentPage, PublishPage } from './modules/pub/routes';
+import { CampaignPage, attPages } from './modules/att/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -130,6 +131,11 @@ const publicRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/public/$tenant/docs/$slug',
   component: () => <Suspense fallback={null}><PublicDocumentPage /></Suspense>,
 });
+// Campaign detail (M10 §7.4). The API answers 403 without att.manage_campaigns or att.view_status:all.
+const campaignRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/campaigns/$id',
+  component: () => <Guard rule={anyOf(perm('att.manage_campaigns'), perm('att.view_status', 'all'))}><Suspense fallback={<Loading />}><CampaignPage /></Suspense></Guard>,
+});
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
 function ModulePage() {
@@ -162,7 +168,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

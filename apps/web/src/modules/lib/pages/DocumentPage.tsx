@@ -1,3 +1,4 @@
+import { attachmentBadge, emitAttachmentOpened, setReadingLanguage } from '../reading';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -64,6 +65,7 @@ function DocumentLoaded({ d, uiLang }: { d: DocumentDetail; uiLang: 'en' | 'ar' 
     ...tabs.map((p) => ({ id: p.id, label: t(p.labelKey) })),
   ];
   const Extra = tabs.find((p) => p.id === tab)?.component;
+  useEffect(() => setReadingLanguage(doc.code, lang), [doc.code, lang]);
 
   return (
     <Page>
@@ -77,13 +79,14 @@ function DocumentLoaded({ d, uiLang }: { d: DocumentDetail; uiLang: 'en' | 'ar' 
           <div role="tabpanel" aria-label={tabItems.find((x) => x.id === tab)?.label as string} data-testid={`tab-${tab}`}>
             {tab === 'content' && <ContentTab code={doc.code} lang={lang} reader={reader} />}
             {tab === 'related' && <RelatedTab d={d} />}
-            {tab === 'attachments' && <AttachmentsTab code={doc.code} />}
+            {tab === 'attachments' && <AttachmentsTab code={doc.code} documentId={doc.id} />}
             {Extra && <Extra detail={d} />}
           </div>
         </Card>
         <aside className="flex flex-col gap-4 min-w-0" aria-label={t('lib.doc.metadata')}>
+          {side.filter((p) => p.bare).map((p) => { const C = p.component; return <C key={p.id} detail={d} />; })}
           <DetailsCard d={d} />
-          {side.map((p) => { const C = p.component; return <Card key={p.id} data-panel={p.id}><CardHeader title={t(p.labelKey)} /><div className="card-b"><C detail={d} /></div></Card>; })}
+          {side.filter((p) => !p.bare).map((p) => { const C = p.component; return <Card key={p.id} data-panel={p.id}><CardHeader title={t(p.labelKey)} /><div className="card-b"><C detail={d} /></div></Card>; })}
         </aside>
       </div>
     </Page>
@@ -260,13 +263,15 @@ function RelatedTab({ d }: { d: DocumentDetail }) {
   );
 }
 
-function AttachmentsTab({ code }: { code: string }) {
+function AttachmentsTab({ code, documentId }: { code: string; documentId: string }) {
+  const Badge = attachmentBadge();
   const { t } = useTranslation();
   const onError = useApiErrorToast();
   const content = useApiQuery<PublishedContent>(['lib', 'content', code], `/lib/documents/${encodeURIComponent(code)}/content`);
   const get = async (fileId: string) => {
     try {
       const f = await api.get<{ downloadUrl: string | null }>(`/lib/documents/${encodeURIComponent(code)}/attachments/${fileId}`);
+      emitAttachmentOpened(code, fileId);
       if (f.downloadUrl) window.location.assign(f.downloadUrl);
     } catch (e) { onError(e); }
   };
@@ -280,6 +285,7 @@ function AttachmentsTab({ code }: { code: string }) {
         <li key={a.fileId} className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)]">
           <span className="tile sm t-sky" aria-hidden><Paperclip className="ic" /></span>
           <span className="strong flex-1 min-w-0 truncate">{a.name}</span>
+          {Badge && <Badge documentId={documentId} fileId={a.fileId} />}
           <IconButton label={t('lib.doc.download', { name: a.name })} onClick={() => void get(a.fileId)}><Download /></IconButton>
         </li>
       ))}

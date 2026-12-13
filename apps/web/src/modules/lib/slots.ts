@@ -17,6 +17,8 @@ export interface DocumentPanel {
   /** Feature flag that must be on (flags from /me). */
   flag?: string;
   component: ComponentType<{ detail: DocumentDetail }>;
+  /** Side panels only: the component renders its own card (and nothing when it has nothing to show). */
+  bare?: boolean;
 }
 
 const panels = new Map<string, DocumentPanel>();

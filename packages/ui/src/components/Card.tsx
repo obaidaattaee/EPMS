@@ -37,7 +37,7 @@ export function Sparkline({ data, color = 'var(--brand)', height = 36, label }: 
   );
 }
 
-export interface KpiTileProps { label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: 'navy' | 'sky' | 'violet' | 'amber' | 'red' | 'green'; trend?: { dir: 'up' | 'down' | 'flat'; text: ReactNode }; spark?: readonly number[] }
+export interface KpiTileProps { label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: 'navy' | 'sky' | 'violet' | 'amber' | 'red' | 'green'; trend?: { dir: 'up' | 'down' | 'flat'; text: ReactNode; /** colour by meaning when up is bad news (e.g. overdue): defaults to the direction */ tone?: 'good' | 'bad' }; spark?: readonly number[] }
 export function KpiTile({ label, value, icon, tone = 'navy', trend, spark }: KpiTileProps) {
   const TrendIcon = trend?.dir === 'up' ? TrendingUp : trend?.dir === 'down' ? TrendingDown : Minus;
   return (
@@ -48,7 +48,7 @@ export function KpiTile({ label, value, icon, tone = 'navy', trend, spark }: Kpi
       </div>
       <div className="flex items-end gap-2">
         <span className="kpi-v num">{value}</span>
-        {trend && <span className={cn('trend', trend.dir)}><TrendIcon className="ic" aria-hidden />{trend.text}</span>}
+        {trend && <span className={cn('trend', trend.tone === 'bad' ? 'down' : trend.tone === 'good' ? 'up' : trend.dir)}><TrendIcon className="ic" aria-hidden />{trend.text}</span>}
       </div>
       {spark && <Sparkline data={spark} />}
     </Card>

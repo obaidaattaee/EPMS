@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileCog, Hash, PenLine, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
@@ -7,6 +7,7 @@ import { Button, Card, CardHeader, Checkbox, Chip, Field, IconButton, Input, Mod
 import { Page } from '../../../pages/system';
 import { useApiErrorToast, useBilingual } from '../../iam/lib';
 import { ConfirmModal, NameFields, useErrText } from '../components';
+import { docTypeSections } from '../slots';
 import { DynIcon, ICONS } from '../icons';
 import { etag, fieldErrorsOf } from '../lib';
 import type { DocumentTypeDto, MetadataFieldDto, PreviewIdDto, SaveDocumentTypeRequest, TemplateOptionsDto } from '../types';
@@ -121,6 +122,7 @@ function TypeModal({ type, types, templates, onClose, onSaved }: { type: Documen
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const extraSaves = useRef(new Map<string, () => Promise<void>>());
   const preview = useApiQuery<PreviewIdDto>(['adm', 'preview-id', type?.code], `/adm/document-types/${type?.code}/preview-id?dept=IT`, { enabled: !!type });
   const set = <K extends keyof SaveDocumentTypeRequest>(k: K, v: SaveDocumentTypeRequest[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -148,6 +150,7 @@ function TypeModal({ type, types, templates, onClose, onSaved }: { type: Documen
     try {
       const body = { ...form, nameEn: form.nameEn.trim(), nameAr: form.nameAr.trim() };
       if (type) await api.put(`/adm/document-types/${type.code}`, body, etag(type.version)); else await api.post('/adm/document-types', body);
+      for (const step of extraSaves.current.values()) await step();
       toast.success(t('adm.saved'));
       onSaved();
       onClose();
@@ -216,6 +219,9 @@ function TypeModal({ type, types, templates, onClose, onSaved }: { type: Documen
         <Switch label={t('adm.dt.priorSw')} checked={form.priorVersionsVisible} onChange={(e) => set('priorVersionsVisible', e.target.checked)} />
         <Switch label={t('adm.dt.hrSw')} checked={form.hrDisciplinaryLink} onChange={(e) => set('hrDisciplinaryLink', e.target.checked)} />
       </div>
+      {type && docTypeSections().map(({ id, component: C }) => (
+        <C key={id} typeCode={type.code} hrDisciplinaryLink={form.hrDisciplinaryLink} onRegister={(fn) => extraSaves.current.set(id, fn)} />
+      ))}
     </Modal>
   );
 }

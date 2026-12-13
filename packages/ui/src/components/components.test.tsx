@@ -89,6 +89,13 @@ describe('Cards and data viz', () => {
     expect(container.querySelector('svg.spark polyline')).toBeInTheDocument();
     expect(screen.getByText('Note').closest('.callout')).toBeInTheDocument();
   });
+  it('a trend where up is bad news is coloured by its meaning, the arrow still follows the direction', () => {
+    const { container } = render(<KpiTile label="Overdue" value="41" trend={{ dir: 'up', text: '+41', tone: 'bad' }} />);
+    const chip = container.querySelector('.trend')!;
+    expect(chip).toHaveClass('down');
+    expect(chip).not.toHaveClass('up');
+    expect(chip.querySelector('svg.lucide-trending-up')).toBeInTheDocument();
+  });
   it('sparkline needs two points', () => {
     const { container } = render(<Sparkline data={[1]} />);
     expect(container).toBeEmptyDOMElement();

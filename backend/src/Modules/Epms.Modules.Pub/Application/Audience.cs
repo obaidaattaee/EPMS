@@ -47,6 +47,9 @@ internal sealed class AudienceService(PubDbContext db, IUserDirectory users, IOr
         return AudienceEvaluator.Evaluate(lines, await PeopleAsync(ct), await ContextAsync(lines, ct));
     }
 
+    public async Task<IReadOnlyList<Guid>> MembersAsync(IReadOnlyList<AudienceLine> lines, string classification, CancellationToken ct) =>
+        (await EvaluateAsync(lines, classification, ct)).Members.ToList();
+
     public async Task<AudiencePreview> CountAsync(IReadOnlyList<AudienceLine> lines, string classification, CancellationToken ct)
     {
         var result = await EvaluateAsync(lines, classification, ct);

@@ -169,22 +169,39 @@ test.describe('templates and delivery log', () => {
 
   test('a signed bounce webhook shows as bounced in the filtered log with the banner; a forged one is refused', async ({ page, request }) => {
     const hessa = await userId(request, 'u11');
-    await raise(request, 'exception.expired', [hessa], { placeholders: { 'exception.id': 'EXC-0101' } });
-    type Log = { items: { id: string; eventKey: string; recipientName: string; status: string; error: string | null }[] };
-    let delivery: Log['items'][number] | undefined;
-    await expect.poll(async () => {
-      const log = await (await request.get('/api/v1/ntf/deliveries?event=exception.expired&status=sent', as('u05'))).json() as Log;
-      delivery = log.items.find((i) => i.recipientName === 'Hessa Al-Subaie');
-      return !!delivery;
-    }, { timeout: 60_000 }).toBe(true);
+    type Log = { items: { id: string; eventKey: string; recipientName: string; status: string; error: string | null }[]; bounceRate7d: number; bounceAlert: boolean };
+    const sign = (body: string) => `sha256=${createHmac('sha256', HOOK_SECRET).update(body).digest('hex')}`;
+    /** Raises exception.expired to Hessa, waits for the e-mail and returns its delivery (a fresh one each time). */
+    async function sentToHessa(seen: Set<string>) {
+      await raise(request, 'exception.expired', [hessa], { placeholders: { 'exception.id': 'EXC-0101' } });
+      let delivery: Log['items'][number] | undefined;
+      await expect.poll(async () => {
+        const log = await (await request.get('/api/v1/ntf/deliveries?event=exception.expired&status=sent', as('u05'))).json() as Log;
+        delivery = log.items.find((i) => i.recipientName === 'Hessa Al-Subaie' && !seen.has(i.id));
+        return !!delivery;
+      }, { timeout: 60_000 }).toBe(true);
+      seen.add(delivery!.id);
+      return delivery!;
+    }
+    const seen = new Set<string>();
+    const delivery = await sentToHessa(seen);
 
     const reason = `550 5.1.1 e2e ${uniq()}`;
-    const body = JSON.stringify({ type: 'bounced', messageId: `<${delivery!.id.replaceAll('-', '')}.nour@epms>`, reason });
+    const body = JSON.stringify({ type: 'bounced', messageId: `<${delivery.id.replaceAll('-', '')}.nour@epms>`, reason });
     const forged = await request.post(`${API}/hooks/ntf/mailpit`, { data: body, headers: { 'Content-Type': 'application/json', 'X-Epms-Signature': 'sha256=00' } });
     expect(forged.status()).toBe(401);
-    const sig = `sha256=${createHmac('sha256', HOOK_SECRET).update(body).digest('hex')}`;
-    const ok = await request.post(`${API}/hooks/ntf/mailpit`, { data: body, headers: { 'Content-Type': 'application/json', 'X-Epms-Signature': sig } });
+    const ok = await request.post(`${API}/hooks/ntf/mailpit`, { data: body, headers: { 'Content-Type': 'application/json', 'X-Epms-Signature': sign(body) } });
     expect(ok.status(), await ok.text()).toBe(200);
+
+    // Specs share the demo tenant, so the 7-day e-mail volume depends on what ran before. Bounce more real, signed deliveries until the
+    // rate the API reports is above 2 %; the banner must then show (the threshold itself is covered by the backend tests).
+    for (let i = 0; i < 20; i++) {
+      const state = await (await request.get('/api/v1/ntf/deliveries?status=bounced', as('u05'))).json() as Log;
+      if (state.bounceAlert) break;
+      const next = await sentToHessa(seen);
+      const more = JSON.stringify({ type: 'bounced', messageId: `<${next.id.replaceAll('-', '')}.nour@epms>`, reason: `550 5.1.1 e2e ${uniq()}` });
+      expect((await request.post(`${API}/hooks/ntf/mailpit`, { data: more, headers: { 'Content-Type': 'application/json', 'X-Epms-Signature': sign(more) } })).status()).toBe(200);
+    }
 
     await prime(page, { user: 'u05' });
     await open(page, '/templates?tab=deliveries');
