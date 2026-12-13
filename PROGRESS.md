@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M11 · Training & quizzes — start (M10 done and tagged).
+Current: M12 · Employee portal — start (M11 done and tagged).
 Updated: 2026-12-13
 
 ## Environment
@@ -22,7 +22,7 @@ Updated: 2026-12-13
 | M08 Workflow & approval | done | M08-done | qa/M08/qa-report.md | O1 free-form diagram (structured lanes), O2 approval dashboard → M17, O3 exception subject/tab → M14, O4 one-tap decisions → M20/M21 |
 | M09 Publishing & distribution | done | M09-done | qa/M09/qa-report.md | O1 campaign link and quiz picker → M10, O2 acknowledge panel and 409 document_retired → M10, O3 Arabic scheduled chip repeats "الإصدار" with a v-label (cosmetic) |
 | M10 Attestation & campaigns | done | M10-done | qa/M10/qa-report.md | O1 quiz gate interim → M11, O2 heartbeats wait behind a 25k notification fan-out for ~90 s on the dev box (R-M10-1, sizing → M20/M23), O3 disciplinary webhook secret → secrets store (M20/M23), O4 att.spec needs a fresh seed |
-| M11 Training & quizzes | todo | | | |
+| M11 Training & quizzes | done | M11-done | qa/M11/qa-report.md | O1 2,000-submission burst p95 11.3 s on the per-tenant audit chain (R-M11-1, with R-M08-1 → NFR hardening), O2 AI question generation → M14/M22, LTI 1.3 → M20, O3 FAQ promotion caller → M12, O4 long question text cut off on a phone (Minor), O5 trn.spec needs a fresh seed |
 | M12 Employee portal | todo | | | |
 | M13 Review & lifecycle | todo | | | |
 | M14 Exceptions & waivers | todo | | | |
@@ -182,7 +182,21 @@ Updated: 2026-12-13
 - D-M10-14: A heartbeat answers only what changes while reading (status, progress, missing gates, opened attachments); the client merges it into the panel. Settings come from `IPublicationReader.AttestationSettingsAsync` (one indexed read), not the full publication with its audience count.
 - D-M10-15: The tenant-by-host cache (30 s) refreshes an expired entry in one caller while the others keep the previous answer, so a burst never queues on the 10-connection resolver pool.
 - D-M10-16: The heartbeat load check is open loop (2,000 readers every 5 s = 3× the panel rate, sent to the API directly) and runs once the publish's notification fan-out has drained; that drain time is reported on its own. A KPI trend may carry a `tone` (good/bad) when an increase is bad news, such as overdue counts.
-
+- D-M11-1: A quiz can be edited while its version is draft, in review or approved (the spec says draft or under revision); this lets the seeded in-review v4.0 of POL-IT-0012 be edited. Publishing freezes it (`Pub.VersionPublished` handler plus `quiz_frozen`/`question_frozen` triggers). A locked quiz links to the newest working version.
+- D-M11-2: Quiz statistics are visible to the document owner and to holders of `rpt.view:all`; extra attempts are granted by the owner or holders of `pub.publish_retire:all`, with a 10–500 character reason (audited). The final-failure notice `quiz.failed_max_attempts` goes to the same granters, in each recipient's language.
+- D-M11-3: The correct answers are returned only after a pass or in a preview; a failed attempt shows the score only (no tenant setting yet).
+- D-M11-4: An unsubmitted attempt is reused on reload, so the draw never changes mid-attempt; one attempt per user × version is serialised with a transaction advisory lock. Submit is idempotent by Idempotency-Key.
+- D-M11-5: Pass rate in the statistics is per person (people who passed / people who tried); the average score is over all attempts.
+- D-M11-6: "Generate questions with AI" waits for the AI assistant (M14/M22); the AI drafts arrive through `IQuizDraftSink`/`ILearningDraftSink` and the seed holds two. Previews leave AI drafts out; a pending draft keeps the quiz from being ready.
+- D-M11-7: LTI 1.3 launch links wait for integrations (M20): only https URL links are accepted now (`lti_unavailable`). LMS completions are recorded with the `trn.completions.write` scope (permission check), keyed by link × user × external reference (201 new, 200 repeat).
+- D-M11-8: Copy-forward is an offer in the builder (`copyFrom`) when the new version has no questions and the version it is based on has a quiz; nothing is copied without the author's click.
+- D-M11-9: Publishing with the quiz required needs a ready quiz (`quiz_not_ready` blocker). The publish wizard turns the requirement on only when the quiz is ready and links to the builder of the version being published.
+- D-M11-10: The Summary & FAQ tab follows the reader's language toggle for its content only; the headings stay in the interface language. When Arabic content is missing the English is shown with a note.
+- D-M11-11: Trn integration tests create their documents in OPS with a "Test · " title so the seed checks (next IT code, library count) don't depend on the test order in the shared fixture.
+- D-M11-12: SDC-24: quiz questions (`trn.questions`) and LMS completions (`trn.lms_completions`) are importable. The commit runs as a background job with no signed-in user, so the question importer checks edit rights on every version in the file through `IImportAuthorizer` when the dry run and the commit are requested; the job then appends questions without a user check. Attempts, statistics and AI drafts are not imported: attempts are evidence produced by people taking the quiz, statistics are derived from them, and AI drafts come from the assistant.
+- D-M11-13: Learning aids stay editable after the version leaves draft (FAQ answers are added later too), so the learning panel follows the server: a 403 shows the forbidden state, anything else is editable.
+- D-M11-14: The 2,000-submission burst is above its p95 target because every submission appends to the per-tenant audit chain (D-M08-16); spread over 60 s the same load gives p95 24 ms. Recorded as open risk R-M11-1 for the NFR hardening pass, with R-M08-1.
+- D-M11-15: The seeded v4.0 of POL-IT-0012 stays in review with its outdated Arabic translation and unaccepted AI clause (the M05, M06 and M08 demos need them). The M11 demo capture cancels that review, brings the translation up to date, accepts the clause and resubmits by API before approving and publishing.
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).

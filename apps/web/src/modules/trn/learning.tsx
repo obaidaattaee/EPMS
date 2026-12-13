@@ -11,12 +11,11 @@ import { useReadingLanguage } from '../lib/reading';
 import type { DocumentDetail } from '../lib/types';
 import type { EditorPanelProps } from '../authoring/slots';
 import { TRN_KEY, useDocumentLearning, useLearningEditor } from './lib';
-import type { LearningEditor } from './types';
+import type { LearningEditor, LearningView } from './types';
 
 /** "Summary & FAQ" tab of the document page (M11 §7.3): content language follows the reader's toggle. */
 export function SummaryTab({ detail }: { detail: DocumentDetail }) {
   const { t, i18n } = useTranslation();
-  const fmt = useFmt();
   const doc = detail.document;
   const lang = useReadingLanguage(doc.code, i18n.language === 'ar' ? 'ar' : 'en');
   const q = useDocumentLearning(doc.id, lang, doc.status !== "draft");
@@ -26,6 +25,13 @@ export function SummaryTab({ detail }: { detail: DocumentDetail }) {
   if (!l || (!l.summary && !l.highlights && l.faqs.length === 0 && l.training.length === 0)) {
     return <div className="card-b"><ScreenState kind="empty" title={t('trn.l.emptyT')} description={t('trn.l.emptyD')} /></div>;
   }
+  return <LearningContent l={l} lang={lang} />;
+}
+
+/** The Summary & FAQ content: summary, key points, FAQ and training links in the reading language (exported for the design kit). */
+export function LearningContent({ l, lang }: { l: LearningView; lang: 'en' | 'ar' }) {
+  const { t } = useTranslation();
+  const fmt = useFmt();
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   return (
     <div className="card-b lg:!p-8 flex flex-col gap-5" data-testid="learning-tab" data-lang={lang}>
@@ -114,10 +120,12 @@ export function LearningPanel({ view }: EditorPanelProps) {
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (q.data) setForm(toForm(q.data)); }, [q.data]);
 
+  if (q.error) return <div className="card-b"><ScreenState kind={q.error.status === 403 ? 'forbidden' : 'error'} traceId={q.error.traceId} onRetry={() => void q.refetch()} /></div>;
   if (q.isPending || !form) return <div className="card-b flex flex-col gap-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>;
-  if (q.error) return <div className="card-b"><ScreenState kind="error" traceId={q.error.traceId} onRetry={() => void q.refetch()} /></div>;
   const e = q.data!;
-  const ro = !view.canEdit;
+  // The endpoint answers 403 to non-editors, and learning aids stay editable after the version leaves draft (FAQ answers are added later too),
+  // so the panel does not follow the editor's content lock.
+  const ro = false;
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f!, ...patch }));
   const err = (k: string) => (errors[k] ?? []).map((c) => t(`trn.err.${c.split(':')[0]}`, { lang: t('lang.ar') })).join(' ') || undefined;
 

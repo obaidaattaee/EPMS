@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClosedXML.Excel;
 using Epms.Kernel.Events;
 using Epms.Modules.Trn.Contracts;
 using Epms.Modules.Versions.Contracts;
@@ -497,5 +498,80 @@ public sealed class TrnTests(EpmsFixture f)
         await Expect(1, $"SELECT count(*) FROM kernel.audit_event WHERE action = 'trn.learning.accepted' AND object_id = '{draftId}'");
         // Readers never edit.
         await Problem(await C(Sara).PutAsJsonAsync($"{Trn}/versions/{next}/learning", new { }), HttpStatusCode.NotFound);
+    }
+
+    // ── Imports (SDC-24) ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private static byte[] Workbook(IEnumerable<string?[]> rows)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("data");
+        var r = 1;
+        foreach (var row in rows)
+        {
+            for (var col = 0; col < row.Length; col++) ws.Cell(r, col + 1).SetValue(row[col] ?? "");
+            r++;
+        }
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    private async Task<(string Id, JsonElement Dry)> DryRunAsync(HttpClient c, string importer, byte[] file)
+    {
+        var fileId = await FilePipelineTests.UploadAsync(f, c, "import.xlsx", file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        var job = await Json(await c.PostAsJsonAsync("/api/v1/kernel/imports", new { importerKey = importer, fileId }));
+        var id = job.GetProperty("id").GetString()!;
+        return (id, await Json(await c.PostAsync($"/api/v1/kernel/imports/{id}/dry-run", null)));
+    }
+
+    [Fact]
+    public async Task Questions_and_LMS_completions_are_importable_and_reruns_are_unchanged()
+    {
+        // Questions: two valid rows and one with a correct option that does not exist.
+        var (code, _, v1) = await ApprovedAsync("Question Import Policy");
+        var header = new[] { "Document ID *", "Version (blank: the working version)", "Type (single, multi, tf) *", "Question (English) *", "Question (Arabic)",
+            "Options (English, separated by |) *", "Options (Arabic, separated by |)", "Correct options (numbers, separated by ,) *", "Clause key" };
+        var rows = new List<string?[]>
+        {
+            header,
+            new string?[] { code, null, "single", "Where may Confidential files be stored?", "أين تُحفظ الملفات السرية؟", "Personal cloud|Approved storage", "سحابة شخصية|تخزين معتمد", "2", null },
+            new string?[] { code, null, "multi", "Which protect your account?", "ما الذي يحمي حسابك؟", "MFA|Long passphrase|Sharing", "المصادقة|عبارة طويلة|المشاركة", "1,2", null },
+            new string?[] { code, null, "single", "Broken row?", "صف معطوب؟", "A|B", "أ|ب", "5", null },
+        };
+        var noura = C(Noura);
+        var (id, dry) = await DryRunAsync(noura, "trn.questions", Workbook(rows));
+        Assert.Equal(2, dry.GetProperty("counts").GetProperty("create").GetInt32());
+        Assert.Equal(1, dry.GetProperty("counts").GetProperty("error").GetInt32());
+        Assert.Equal(HttpStatusCode.Accepted, (await noura.PostAsync($"/api/v1/kernel/imports/{id}/commit", null)).StatusCode);
+        await f.DrainJobsAsync();
+        var quiz = await Json(await noura.GetAsync($"{Trn}/versions/{v1}/quiz"));
+        Assert.Equal(2, quiz.GetProperty("questions").GetArrayLength());
+        Assert.True(quiz.GetProperty("ready").GetBoolean());
+        var (_, again) = await DryRunAsync(noura, "trn.questions", Workbook(rows.Take(3)));
+        Assert.Equal(2, again.GetProperty("counts").GetProperty("unchanged").GetInt32());
+        // An employee cannot run the question importer.
+        var employee = await C(Sara).GetFromJsonAsync<JsonElement>("/api/v1/kernel/importers");
+        Assert.DoesNotContain(employee.EnumerateArray(), i => i.GetProperty("key").GetString() == "trn.questions");
+
+        // LMS completions: needs the completions scope; a rerun is unchanged.
+        var docId = await DocIdAsync("POL-IS-0001");
+        var url = (await Json(await noura.GetAsync($"{Trn}/documents/{docId}/lms-links"))).GetProperty("items")[0].GetProperty("url").GetString();
+        var lmsRows = new List<string?[]>
+        {
+            new[] { "User e-mail *", "Document ID *", "Course address *", "Completed on *", "Score (0–100)", "LMS record ID *" },
+            new string?[] { "omar.alzahrani@nour.example", "POL-IS-0001", url, f.Clock.UtcNow.AddDays(-2).ToString("yyyy-MM-dd"), "77", "IMP-OMAR-1" },
+            new string?[] { "nobody@nour.example", "POL-IS-0001", url, f.Clock.UtcNow.AddDays(-2).ToString("yyyy-MM-dd"), "70", "IMP-X" },
+        };
+        var lms = C(Reem);
+        lms.DefaultRequestHeaders.Add("X-Dev-Permissions", TrnPermissions.CompletionsWrite);
+        var (lid, ldry) = await DryRunAsync(lms, "trn.lms_completions", Workbook(lmsRows));
+        Assert.Equal(1, ldry.GetProperty("counts").GetProperty("create").GetInt32());
+        Assert.Equal(1, ldry.GetProperty("counts").GetProperty("error").GetInt32()); // the unknown person
+        Assert.Equal(HttpStatusCode.Accepted, (await lms.PostAsync($"/api/v1/kernel/imports/{lid}/commit", null)).StatusCode);
+        await f.DrainJobsAsync();
+        Assert.Equal(1, await f.ScalarAsync("SELECT count(*) FROM trn.lms_completion WHERE external_ref = 'IMP-OMAR-1' AND source = 'import'", f.Nour.Id, f.AppConnectionString));
+        var (_, lagain) = await DryRunAsync(lms, "trn.lms_completions", Workbook(lmsRows.Take(2)));
+        Assert.Equal(1, lagain.GetProperty("counts").GetProperty("unchanged").GetInt32());
     }
 }

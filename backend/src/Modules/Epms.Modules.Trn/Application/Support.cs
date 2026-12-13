@@ -29,6 +29,16 @@ internal sealed class TrnAccess(ICurrentUser me, IPermissionService permissions,
     public static readonly IReadOnlySet<string> Editable = new HashSet<string> { "draft", "in_review", "approved" };
 
     public Guid Me => me.Id();
+    /// <summary>The signed-in user, or null in a background job (an import commit, authorised when it was requested).</summary>
+    public Guid? MeOrNull => me.IsAuthenticated ? me.Id() : null;
+
+    /// <summary>The version and its document without access checks, for work authorised earlier (import commits).</summary>
+    public async Task<(DocumentVersionInfo Version, DocumentInfo Document)> TrustedAsync(Guid versionId, CancellationToken ct)
+    {
+        var v = await versions.GetAsync(versionId, ct) ?? throw new NotFoundException("version_not_found");
+        var d = await docs.GetAsync(v.DocumentId, ct) ?? throw new NotFoundException("version_not_found");
+        return (v, d);
+    }
 
     public async Task<(DocumentVersionInfo Version, DocumentInfo Document)> VisibleAsync(Guid versionId, CancellationToken ct)
     {

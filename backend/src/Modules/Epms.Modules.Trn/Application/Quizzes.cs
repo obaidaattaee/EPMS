@@ -110,14 +110,14 @@ internal sealed class QuizBuilderService(TrnDbContext db, IUnitOfWork uow, TrnAc
         return await GetAsync(target.Id, lang, ct);
     }
 
-    private async Task<Quiz> EditableQuizAsync(DocumentVersionInfo v, CancellationToken ct, bool create = true)
+    private async Task<Quiz> EditableQuizAsync(DocumentVersionInfo v, CancellationToken ct, bool create = true, bool importing = false)
     {
         var z = await db.Quizzes.FirstOrDefaultAsync(q => q.VersionId == v.Id, ct);
         if (LockedReason(z, v) is not null) throw new EpmsProblemException(409, "quiz_locked");
         if (z is null)
         {
             if (!create) throw new NotFoundException("quiz_not_found");
-            z = new Quiz { Id = Guid.CreateVersion7(), VersionId = v.Id, DocumentId = v.DocumentId, UpdatedAt = clock.UtcNow, UpdatedBy = access.Me };
+            z = new Quiz { Id = Guid.CreateVersion7(), VersionId = v.Id, DocumentId = v.DocumentId, UpdatedAt = clock.UtcNow, UpdatedBy = importing ? access.MeOrNull : access.Me };
             db.Quizzes.Add(z);
         }
         return z;
@@ -126,6 +126,41 @@ internal sealed class QuizBuilderService(TrnDbContext db, IUnitOfWork uow, TrnAc
     private bool IsNew(Quiz z) => db.Entry(z).State == EntityState.Added;
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>Appends one question from an import (SDC-24). False when the quiz already has a question with the same English text.</summary>
+    /// <remarks>Runs in the import commit job: the importer checked edit rights on every version when the import was requested.</remarks>
+    internal async Task<bool> ImportQuestionAsync(Guid versionId, QuestionInput input, CancellationToken ct)
+    {
+        var (v, d) = await access.TrustedAsync(versionId, ct);
+        var requireAr = TrnAccess.RequiresArabic(d);
+        var errors = QuizRules.QuestionErrors([input], requireAr);
+        if (errors.Count > 0) throw new EpmsProblemException(422, "quiz_invalid", new Dictionary<string, string[]> { ["question"] = errors.Select(e => e.Code).ToArray() });
+        return await uow.ExecuteAsync(async c =>
+        {
+            var z = await EditableQuizAsync(v, c, importing: true);
+            var isNew = IsNew(z);
+            if (!isNew && await db.Questions.AnyAsync(q => q.QuizId == z.Id && q.TextEn == input.TextEn, c)) return false;
+            var order = isNew ? 0 : (await db.Questions.Where(q => q.QuizId == z.Id).MaxAsync(q => (int?)q.Order, c) ?? -1) + 1;
+            var q = new Question
+            {
+                Id = Guid.CreateVersion7(), QuizId = z.Id, Order = order, Type = input.Type, TextEn = input.TextEn, TextAr = input.TextAr, ClauseKey = input.ClauseKey,
+                InBank = input.InBank, Source = AidSources.Human,
+            };
+            db.Questions.Add(q);
+            for (var j = 0; j < input.Options.Count; j++)
+            {
+                var o = input.Options[j];
+                db.Options.Add(new QuestionOption { Id = Guid.CreateVersion7(), QuestionId = q.Id, Order = j, TextEn = o.TextEn, TextAr = o.TextAr, IsCorrect = o.IsCorrect });
+            }
+            await db.SaveChangesAsync(c);
+            var (ready, _, _) = Evaluate(z, await LoadAsync(db, z.Id, c), requireAr);
+            z.Status = ready ? QuizStatuses.Ready : QuizStatuses.Draft;
+            z.UpdatedAt = clock.UtcNow; z.UpdatedBy = access.MeOrNull ?? z.UpdatedBy;
+            await db.SaveChangesAsync(c);
+            audit.Record("trn.question.imported", "trn.quiz", z.Id.ToString(), null, new { document = d.Code, version = v.DisplayLabel, question = input.TextEn });
+            return true;
+        }, ct);
+    }
 
     public async Task<object> SaveAsync(Guid versionId, QuizSaveRequest r, string lang, CancellationToken ct)
     {

@@ -1,3 +1,4 @@
+using Epms.Kernel.Imports;
 using Epms.Kernel.Api;
 using Epms.Kernel.Data;
 using Epms.Kernel.Events;
@@ -32,6 +33,8 @@ public sealed class TrnModule : IModule
         services.AddScoped<QuizStatsService>();
         services.AddScoped<LearningService>();
         services.AddScoped<LmsService>();
+        services.AddScoped<IImporter, QuestionImporter>();
+        services.AddScoped<IImporter, LmsCompletionImporter>();
         services.AddScoped<IQuizGate, QuizGate>();
         services.AddScoped<IKnowledgeCheck, KnowledgeCheck>();
         services.AddScoped<IQuizDraftSink, QuizDraftSink>();

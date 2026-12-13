@@ -115,7 +115,10 @@ test.describe('quiz builder', () => {
     await page.getByTestId('quiz-pass').fill('90');
     await expect(page.getByTestId('quiz-pass')).toHaveAttribute('aria-valuetext', '90 percent');
     await page.getByTestId('quiz-attempts').selectOption('3');
+    // Save is also disabled while the request is in flight, so wait for the save itself before reloading.
+    const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/quiz') && r.ok());
     await page.getByTestId('quiz-save').click();
+    await saved;
     await expect(page.getByTestId('quiz-save')).toBeDisabled();
     await page.reload(); await ready(page);
     await expect(page.getByTestId('quiz-pass')).toHaveValue('90');

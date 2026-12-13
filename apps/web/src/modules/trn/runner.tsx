@@ -114,14 +114,15 @@ export function QuizModal({ open, onOpenChange, versionId, lang, preview = false
         {view.kind === 'error' && <ScreenState kind="error" traceId={view.error?.traceId} onRetry={() => setRound((n) => n + 1)} />}
         {view.kind === 'final' && <ScreenState kind="empty" title={t('trn.r.finalT')} description={t('trn.r.finalD')} />}
         {view.kind === 'passed' && <ScreenState kind="success" title={t('trn.r.alreadyT')} description={t('trn.r.alreadyD')} />}
-        {view.kind === 'questions' && <Questions attempt={view.attempt} answers={answers} setAnswers={setAnswers} />}
+        {view.kind === 'questions' && <QuizQuestions attempt={view.attempt} answers={answers} setAnswers={setAnswers} />}
         {view.kind === 'result' && <Result attempt={view.attempt} result={view.result} answers={answers} />}
       </div>
     </Modal>
   );
 }
 
-function Questions({ attempt, answers, setAnswers }: { attempt: AttemptStart; answers: Record<string, string[]>; setAnswers: (f: (a: Record<string, string[]>) => Record<string, string[]>) => void }) {
+/** The question list of the knowledge check (exported for the design kit). */
+export function QuizQuestions({ attempt, answers, setAnswers }: { attempt: AttemptStart; answers: Record<string, string[]>; setAnswers: (f: (a: Record<string, string[]>) => Record<string, string[]>) => void }) {
   const { t } = useTranslation();
   const fallback = attempt.questions.some((q) => q.fallback);
   return (

@@ -14,7 +14,7 @@ SRS: TRN-01…08, BR-21. Contracts (doc 14): it implements `IQuizGate` (M10) and
 
 - **Quiz** (`quiz`). One per version, with `pass_mark` (50–100 in steps of 5), `attempts_allowed` (1–10 or null for unlimited), `randomize`, `draw_from_bank`, `draw_count`, `status` (draft | ready) and `frozen`.
   - The quiz can be edited while its version is draft, in review or approved.
-  - Publishing the version freezes it (`Ver.VersionPublished` handler). The `quiz_frozen` and `question_frozen` triggers then refuse changes to the quiz, its questions and its options.
+  - Publishing the version freezes it (`Pub.VersionPublished` handler). The `quiz_frozen` and `question_frozen` triggers then refuse changes to the quiz, its questions and its options.
 - **Question** (`question`, `question_option`). English and Arabic text, `clause_key` (the stable clause key, so it survives renumbering) and `in_bank`. `source` is human or ai.
   - An AI draft (`source = ai`, `accepted_by` null) is not served and keeps the quiz from being ready until the author accepts or discards it.
 - **Attempt** (`attempt`). Records the served question ids, the option order, the answers, `correct_ids`, the score and whether it passed, plus `preview` for the editors' try-out.
@@ -42,6 +42,15 @@ SRS: TRN-01…08, BR-21. Contracts (doc 14): it implements `IQuizGate` (M10) and
 | LMS | `GET/POST /documents/{id}/lms-links`, `DELETE /documents/{id}/lms-links/{l}`, `POST /lms/completions` (scope `trn.completions.write`; 201 the first time, 200 on a repeat) |
 
 The answers are never sent with the questions. The review (correct options) is returned only after a pass or in a preview.
+
+## Imports (SDC-24)
+
+| Importer | Permission | Row | Natural key |
+|---|---|---|---|
+| `trn.questions` | `doc.edit`, plus edit rights on each version in the file (checked when the dry run and the commit are requested) | document, optional version (default: the working version), type, question EN/AR, options EN/AR separated by `\|`, correct option numbers, clause key | document, version and English text; a rerun is unchanged |
+| `trn.lms_completions` | `trn.completions.write` | e-mail, document, course address, completion date, score, LMS record ID | course, person and record ID, the same key as the API |
+
+Unknown documents, people and courses, and locked quizzes, are row errors in the dry run.
 
 ## Events and notifications
 

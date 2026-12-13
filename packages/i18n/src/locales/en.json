@@ -2937,5 +2937,20 @@
   "pub.w.quizEdit": "Edit quiz",
   "pub.w.quizAdd": "Add a quiz",
   "pub.blk.quiz_not_ready": "The required quiz is not ready",
-  "trn.b.arGlyph": "ع"
+  "trn.b.arGlyph": "ع",
+  "dk.learning": "Training & quizzes",
+  "dk.sample.quizQ1": "Where may you store Confidential files?",
+  "dk.sample.quizQ1o1": "Personal cloud",
+  "dk.sample.quizQ1o2": "USB stick",
+  "dk.sample.quizQ1o3": "Company-approved storage",
+  "dk.sample.quizQ2": "Which of these protect your account?",
+  "dk.sample.quizQ2o1": "Multi-factor authentication",
+  "dk.sample.quizQ2o2": "A long passphrase",
+  "dk.sample.quizQ2o3": "Sharing your password",
+  "dk.sample.summary": "Use company devices and data for work, protect your credentials and report a lost device within 2 hours.",
+  "dk.sample.hl1": "Never share passwords; use MFA.",
+  "dk.sample.hl2": "Report a lost device within 2 hours.",
+  "dk.sample.faqQ": "May I use ChatGPT for work?",
+  "dk.sample.faqA": "Only approved AI tools, never with Confidential data.",
+  "dk.sample.course": "Security awareness 101"
 }

@@ -2,7 +2,9 @@
 //   1. 2,000 concurrent attempt starts (questions served, randomised), p95 reported;
 //   2. 2,000 concurrent submissions (scored on the server, events + audit in the same transaction), p95 < 500 ms;
 //   3. scoring is right under load: everyone who answered correctly passed, everyone else failed, and nobody has two attempts.
-//   node qa/M11/load.mjs [count]   (dev stack running; Postgres in epms-postgres-1)
+//   node qa/M11/load.mjs [count] [spreadSeconds]   (dev stack running; Postgres in epms-postgres-1)
+// spreadSeconds 0 (default) fires every submission in the same instant (burst); a value spreads the submissions evenly over that many
+// seconds (open loop), e.g. 60 for 2,000 people submitting within a minute.
 // Setup: <count> synthetic active users in the org unit LOAD (e-mails at load.test). A new policy with a 5-question quiz is approved and
 // published to them with the quiz required. Synthetic users and every row that refers to them are removed at the end.
 import { execFileSync } from 'node:child_process';
@@ -10,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 const BASE = process.env.EPMS_E2E_URL ?? 'http://nour.localhost:5173';
 const API = process.env.EPMS_API_URL ?? 'http://nour.localhost:8080';
 const N = Number(process.argv[2] ?? 2000);
+const SPREAD = Number(process.argv[3] ?? 0);
 const APPROVERS = ['u20', 'u04', 'u06', 'u14', 'u30'];
 const sql = (q) => execFileSync('docker', ['exec', '-i', 'epms-postgres-1', 'psql', '-U', 'postgres', '-d', 'epms', '-At', '-q', '-c', q], { encoding: 'utf8' }).trim();
 async function call(method, path, user, body) {
@@ -103,6 +106,7 @@ try {
     if (!a) return;
     const good = i % 2 === 0;
     const answers = Object.fromEntries(a.questions.map((x) => [x.id, good ? x.options.filter((o) => correct.has(o.id)).map((o) => o.id) : [x.options.find((o) => !correct.has(o.id)).id]]));
+    if (SPREAD > 0) await new Promise((res) => setTimeout(res, (i / people.length) * SPREAD * 1000));
     const t = performance.now();
     const r = await fetch(`${API}/api/v1/trn/attempts/${a.attemptId}/submit`, { method: 'POST', headers: { ...headers(h), 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ answers }) });
     if (!r.ok) return fail('submit', r);
@@ -112,7 +116,7 @@ try {
     if (!good && !res.passed && res.score === 0 && res.attemptsLeft === 1) failedRight++;
   }));
   const p95 = pct(subTimes, 95);
-  console.log(`submit: ${subTimes.length} concurrent, p50 ${pct(subTimes, 50).toFixed(0)} ms, p95 ${p95.toFixed(0)} ms (target < 500 ms)`);
+  console.log(`submit: ${subTimes.length} ${SPREAD > 0 ? `spread over ${SPREAD} s (${Math.round(subTimes.length / SPREAD)}/s)` : 'concurrent'}, p50 ${pct(subTimes, 50).toFixed(0)} ms, p95 ${p95.toFixed(0)} ms (target < 500 ms)`);
   if (p95 >= 500) result = 'fail';
 
   // 3. Correctness under load.

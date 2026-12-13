@@ -246,9 +246,10 @@ internal sealed class LmsService(TrnDbContext db, IUnitOfWork uow, TrnAccess acc
     }
 
     /// <summary>Completion from the LMS (idempotent on link + person + external reference). Returns whether a new row was written.</summary>
-    public async Task<(bool Created, object Body)> CompleteAsync(LmsCompletionRequest r, CancellationToken ct)
+    public async Task<(bool Created, object Body)> CompleteAsync(LmsCompletionRequest r, CancellationToken ct, bool fromImport = false)
     {
-        permissions.Require(TrnPermissions.CompletionsWrite);
+        // The importer checks the same permission before it runs.
+        if (!fromImport) permissions.Require(TrnPermissions.CompletionsWrite);
         var errors = new Dictionary<string, string[]>();
         var reference = r.ExternalRef?.Trim() ?? "";
         if (reference.Length is < 1 or > 200) errors["externalRef"] = ["external_ref_required"];
@@ -266,7 +267,7 @@ internal sealed class LmsService(TrnDbContext db, IUnitOfWork uow, TrnAccess acc
         if (existing is not null) return (false, Body(existing));
         var row = new LmsCompletion
         {
-            Id = Guid.CreateVersion7(), LmsLinkId = link.Id, UserId = person.Id, CompletedAt = r.CompletedAt!.Value, Score = r.Score, ExternalRef = reference, Source = "api",
+            Id = Guid.CreateVersion7(), LmsLinkId = link.Id, UserId = person.Id, CompletedAt = r.CompletedAt!.Value, Score = r.Score, ExternalRef = reference, Source = fromImport ? "import" : "api",
         };
         var created = true;
         await uow.ExecuteAsync(async c =>
@@ -274,7 +275,7 @@ internal sealed class LmsService(TrnDbContext db, IUnitOfWork uow, TrnAccess acc
             // The unique key settles a race between two deliveries of the same completion.
             var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO trn.lms_completion (id, tenant_id, lms_link_id, user_id, completed_at, score, source, external_ref)
-                VALUES ({row.Id}, kernel.current_tenant(), {row.LmsLinkId}, {row.UserId}, {row.CompletedAt}, {row.Score}, 'api', {row.ExternalRef})
+                VALUES ({row.Id}, kernel.current_tenant(), {row.LmsLinkId}, {row.UserId}, {row.CompletedAt}, {row.Score}, {row.Source}, {row.ExternalRef})
                 ON CONFLICT (lms_link_id, user_id, external_ref) DO NOTHING
                 """, c);
             created = inserted == 1;

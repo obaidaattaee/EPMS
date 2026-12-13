@@ -9,6 +9,8 @@ import {
 } from '@epms/ui';
 import { registerModal, useModal } from '../shell/modals';
 import { Page } from './system';
+import { QuizQuestions } from '../modules/trn/runner';
+import { LearningContent } from '../modules/trn/learning';
 
 function ExampleModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
@@ -251,6 +253,10 @@ export function DesignKitPage() {
           </Card>
         </Section>
 
+        <Section id="learning" title={t('dk.learning')}>
+          <LearningSamples />
+        </Section>
+
         <Section id="misc" title={t('dk.misc')}>
           <Card className="p-5 flex flex-col gap-3">
             <Callout icon={<Info />}>{t('dk.sample.callout')}</Callout>
@@ -260,5 +266,33 @@ export function DesignKitPage() {
         </Section>
       </div>
     </Page>
+  );
+}
+
+/** M11: the knowledge-check question list and the Summary & FAQ content with sample data. */
+function LearningSamples() {
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'ar' ? 'ar' : 'en';
+  const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const attempt = useMemo(() => ({
+    attemptId: 'a', preview: true, language: lang, passMark: 80, attemptsUsed: 0, attemptsAllowed: 2, attemptsLeft: 2,
+    document: { code: 'POL-IT-0012', title: '' }, version: 'v3.1',
+    questions: [
+      { id: 'q1', type: 'single' as const, text: t('dk.sample.quizQ1'), fallback: false, options: [1, 2, 3].map((n) => ({ id: `q1o${n}`, text: t(`dk.sample.quizQ1o${n}`) })) },
+      { id: 'q2', type: 'multi' as const, text: t('dk.sample.quizQ2'), fallback: false, options: [1, 2, 3].map((n) => ({ id: `q2o${n}`, text: t(`dk.sample.quizQ2o${n}`) })) },
+    ],
+  }), [t, lang]);
+  const learning = useMemo(() => ({
+    versionId: 'v', language: lang, fallback: false,
+    summary: { text: t('dk.sample.summary'), source: 'human', ai: false },
+    highlights: { items: [t('dk.sample.hl1'), t('dk.sample.hl2')], source: 'ai', ai: true },
+    faqs: [{ id: 'f1', question: t('dk.sample.faqQ'), answer: t('dk.sample.faqA'), promoted: true }],
+    training: [{ id: 'c1', title: t('dk.sample.course'), url: '#', kind: 'url', requiredBeforeAck: true, completedAt: null }],
+  }), [t, lang]);
+  return (
+    <div className="grid lg:grid-cols-2 gap-4">
+      <Card className="p-5 flex flex-col gap-3"><QuizQuestions attempt={attempt} answers={answers} setAnswers={setAnswers} /></Card>
+      <Card><LearningContent l={learning} lang={lang} /></Card>
+    </div>
   );
 }

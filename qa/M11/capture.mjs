@@ -1,7 +1,8 @@
 // Runs the M11 demo script (prompt §10) in a real browser and saves screenshots into qa/M11/screens.
 //   node qa/M11/capture.mjs   (fresh seed; stack at http://nour.localhost:5173, API on :8080)
 // Substitutes (see PROGRESS.md D-M11): "Generate questions with AI" waits for M14/M22, so the two seeded AI drafts stand in for its output;
-// v4.0 of POL-IT-0012 is approved through its seeded review by API and published by Reem to the FIN department with the quiz required.
+// v4.0 of POL-IT-0012 is approved through its seeded review by API, its outdated Arabic translation is brought up to date by API (M06), and Reem
+// publishes it to the FIN department with the quiz required.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
@@ -92,6 +93,34 @@ await s.ctx.close();
 const lib = await ok(await api.get('/api/v1/lib/documents/POL-IT-0012', as('u03')), 'doc');
 const versions = await ok(await api.get(`/api/v1/ver/documents/${lib.document.id}/versions`, as('u03')), 'versions');
 const v4 = versions.items.map((i) => i.version).find((v) => v.status === 'in_review');
+// The seeded Arabic translation of v4.0 is outdated (D-M06-5) and the version is locked in review: Reem cancels the seeded review, Noura brings
+// the translation up to date (M06) and resubmits, and the approvers approve.
+const seeded = (await ok(await api.get('/api/v1/wf/tasks/mine', as('u04')), 'tasks')).items.find((t) => t.documentCode === 'POL-IT-0012');
+await ok(await api.post(`/api/v1/wf/instances/${seeded.instanceId}/cancel`, { ...as('u05'), data: { reason: 'Arabic translation must be updated before approval.' } }), 'cancel');
+for (let i = 0; i < 30; i++) {
+  const now = await ok(await api.get(`/api/v1/ver/documents/${lib.document.id}/versions`, as('u03')), 'versions');
+  if (now.items.some((x) => x.version.id === v4.id && x.version.status === 'draft')) break;
+  await new Promise((res) => setTimeout(res, 1000));
+}
+const grid = await ok(await api.get(`/api/v1/loc/versions/${v4.id}/translations/ar/grid`, as('u03')), 'grid');
+for (const r of grid.rows.filter((x) => x.state !== 'current')) {
+  if (r.state === 'untranslated') {
+    await ok(await api.put(`/api/v1/loc/translations/${grid.translationId}/clauses/${r.stableKey}`, { ...as('u03'), data: { text: 'استخدم أدوات الذكاء الاصطناعي المعتمدة فقط، ولا تُدخل فيها بيانات سرية.' } }), 'translate');
+    await ok(await api.post(`/api/v1/loc/translations/${grid.translationId}/clauses/${r.stableKey}/mark-updated`, as('u03')), 'mark-updated');
+  } else await ok(await api.post(`/api/v1/loc/translations/${grid.translationId}/clauses/${r.stableKey}/confirm`, as('u03')), 'confirm');
+}
+await ok(await api.post(`/api/v1/loc/translations/${grid.translationId}/mark-current`, as('u03')), 'mark-current');
+// The seeded §3.5 is still an AI suggestion (M05): Noura accepts it, which the submit checks require.
+const master = await api.get(`/api/v1/aut/versions/${v4.id}/variants/en`, as('u03'));
+const variant = await ok(master, 'variant');
+const accepted = [];
+const accept = (n) => { if (n && typeof n === 'object') { if (n.attrs?.aiSuggested) { n.attrs.aiSuggested = false; accepted.push(n.attrs.stableKey); } for (const c of n.content ?? []) accept(c); } };
+accept(variant.variant.content);
+await ok(await api.put(`/api/v1/aut/versions/${v4.id}/variants/en`, { headers: { ...as('u03').headers, 'If-Match': master.headers()['etag'] }, data: { content: variant.variant.content } }), 'accept');
+for (const k of accepted) await ok(await api.post(`/api/v1/aut/versions/${v4.id}/ai-decisions`, { ...as('u03'), data: { stableKey: k, decision: 'accepted' } }), 'ai-decision');
+const effectiveDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+await ok(await api.post('/api/v1/wf/submissions', { ...as('u03'), data: { versionId: v4.id, changeClass: 'major', effectiveDate,
+  changeSummaryEn: 'Adds the AI tools clause and tightens passwords and lost devices.', changeSummaryAr: 'يضيف بند أدوات الذكاء الاصطناعي ويشدد على كلمات المرور والأجهزة المفقودة.' } }), 'resubmit');
 for (let round = 0; round < 8; round++) {
   let decided = false;
   for (const user of APPROVERS) {
@@ -106,7 +135,14 @@ for (let round = 0; round < 8; round++) {
 }
 s = await session({ user: 'u05' });
 await s.go(`/documents/POL-IT-0012/publish`, 'publish-wizard');
-await s.page.getByTestId('quiz-row').scrollIntoViewIfNeeded().catch(() => {});
+try {
+  for (let i = 0; i < 3 && !(await s.page.getByTestId('quiz-row').isVisible()); i++) {
+    await s.page.getByRole('button', { name: 'Next' }).click({ timeout: 5000 });
+    await s.page.waitForTimeout(1500);
+  }
+  await s.page.getByTestId('quiz-row').scrollIntoViewIfNeeded({ timeout: 5000 });
+} catch (e) { console.log('wizard:', String(e).split('\n')[0]); }
+await s.shot('07-publish-wizard-quiz-row');
 await ok(await api.post('/api/v1/pub/publications', {
   ...as('u05'),
   data: {
@@ -123,10 +159,13 @@ for (let i = 0; i < 60; i++) {
 }
 s = await session({ user: 'u01' });
 await s.go('/documents/POL-IT-0012', 'ack-panel');
-await s.shot('07-sara-panel-quiz-required');
+// Sara's profile language is Arabic, so the document opens in Arabic; she switches reading to English for this walk-through.
+await s.page.getByTestId('read-en').click();
+await s.page.waitForTimeout(800);
+await s.shot('08-sara-panel-quiz-required');
 await s.page.getByTestId('take-quiz').click();
 await s.page.locator('[data-testid="quiz-modal"][data-view="questions"]').waitFor();
-await s.shot('08-runner-questions');
+await s.shot('09-runner-questions');
 const correctText = {
   'Can you share your password with your manager?': ['No, never'],
   'Where may you store Confidential files?': ['Company-approved storage'],
@@ -152,51 +191,51 @@ async function answerAll(wrongOn) {
 await answerAll('Where may you store Confidential files?');
 await s.page.getByTestId('quiz-submit').click();
 await s.page.getByTestId('quiz-result').waitFor();
-await s.shot('09-runner-failed-75');
+await s.shot('10-runner-failed-75');
 await s.page.getByTestId('quiz-retry').click();
 await s.page.locator('[data-testid="quiz-modal"][data-view="questions"]').waitFor();
 await answerAll(null);
 await s.page.getByTestId('quiz-submit').click();
 await s.page.locator('[data-testid="quiz-result"][data-passed="true"]').waitFor();
-await s.shot('10-runner-passed-100');
+await s.shot('11-runner-passed-100');
 await s.page.getByTestId('quiz-continue').click();
 await s.page.getByTestId('ack-modal').waitFor();
 await s.page.getByTestId('ack-agree').check();
 await s.page.getByTestId('ack-submit').click();
 await s.page.getByTestId('ack-done').waitFor();
-await s.shot('11-acknowledged');
+await s.shot('12-acknowledged');
 await s.page.getByRole('tab', { name: 'Summary & FAQ' }).click();
 await s.page.getByTestId('learning-tab').waitFor();
-await s.shot('12-summary-faq-tab', true);
+await s.shot('13-summary-faq-tab', true);
 await s.ctx.close();
 
 // 5. Noura: statistics on the published v4.0.
 s = await session({ user: 'u03' });
 await s.go(`/documents/POL-IT-0012/quiz?version=${v4.id}`, 'quiz-builder');
-await s.shot('13-builder-locked');
+await s.shot('14-builder-locked');
 await s.page.getByTestId('quiz-stats-open').click();
 await s.page.getByTestId('stat-attempts').waitFor();
-await s.shot('14-stats');
+await s.shot('15-stats');
 await s.ctx.close();
 
 // 6. Arabic + dark: builder and runner mirror.
 s = await session({ user: 'u03', lang: 'ar', theme: 'dark' });
 await s.go(`/documents/POL-IT-0012/quiz?version=${v4.id}`, 'quiz-card');
 await s.page.getByTestId('quiz-ar-toggle').first().click();
-await s.shot('15-ar-dark-builder');
+await s.shot('16-ar-dark-builder');
 await s.page.getByTestId('quiz-preview').click();
 await s.page.locator('[data-testid="quiz-modal"][data-view="questions"]').waitFor();
-await s.shot('16-ar-dark-runner');
+await s.shot('17-ar-dark-runner');
 await s.ctx.close();
 s = await session({ user: 'u01', lang: 'ar', theme: 'dark' });
 await s.go('/documents/POL-IT-0012', 'doc-content');
 await s.page.getByRole('tab', { name: 'الملخص والأسئلة الشائعة' }).click();
 await s.page.getByTestId('learning-tab').waitFor();
-await s.shot('17-ar-dark-summary', true);
+await s.shot('18-ar-dark-summary', true);
 await s.ctx.close();
 const m = await session({ user: 'u03', w: 375, h: 812 });
 await m.go('/documents/POL-IT-0012/quiz', 'quiz-builder');
-await m.shot('18-phone-builder', true);
+await m.shot('19-phone-builder', true);
 await m.ctx.close();
 
 await browser.close();

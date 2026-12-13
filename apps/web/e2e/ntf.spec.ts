@@ -168,6 +168,7 @@ test.describe('templates and delivery log', () => {
   });
 
   test('a signed bounce webhook shows as bounced in the filtered log with the banner; a forged one is refused', async ({ page, request }) => {
+    test.setTimeout(180_000);
     const hessa = await userId(request, 'u11');
     type Log = { items: { id: string; eventKey: string; recipientName: string; status: string; error: string | null }[]; bounceRate7d: number; bounceAlert: boolean };
     const sign = (body: string) => `sha256=${createHmac('sha256', HOOK_SECRET).update(body).digest('hex')}`;
@@ -195,7 +196,8 @@ test.describe('templates and delivery log', () => {
 
     // Specs share the demo tenant, so the 7-day e-mail volume depends on what ran before. Bounce more real, signed deliveries until the
     // rate the API reports is above 2 %; the banner must then show (the threshold itself is covered by the backend tests).
-    for (let i = 0; i < 20; i++) {
+    // A full suite run sends a few thousand e-mails, so this can take ~150 bounces; the cap only stops a runaway loop.
+    for (let i = 0; i < 300; i++) {
       const state = await (await request.get('/api/v1/ntf/deliveries?status=bounced', as('u05'))).json() as Log;
       if (state.bounceAlert) break;
       const next = await sentToHessa(seen);
