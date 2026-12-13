@@ -51,6 +51,15 @@ internal sealed class PublicationReader(PubDbContext db, IPermissionService perm
     public async Task<PublicationInfo?> GetAsync(Guid publicationId, CancellationToken ct) =>
         await MapAsync(await db.Publications.AsNoTracking().FirstOrDefaultAsync(p => p.Id == publicationId, ct), ct);
 
+    public async Task<AttestationSettings?> AttestationSettingsAsync(Guid publicationId, CancellationToken ct)
+    {
+        var p = await db.Publications.AsNoTracking().Where(x => x.Id == publicationId)
+            .Select(x => new { x.AttestationRequired, x.AttestationDueDays, x.Frequency, x.FrequencyMonths, x.ReadProof, x.QuizRequired, x.CampaignId })
+            .FirstOrDefaultAsync(ct);
+        return p is null ? null
+            : new AttestationSettings(p.AttestationRequired, p.AttestationDueDays, p.Frequency, p.FrequencyMonths, AudienceJson.ReadProof(p.ReadProof), p.QuizRequired, p.CampaignId);
+    }
+
     public async Task<PublicationInfo?> CurrentAsync(Guid documentId, string? language, CancellationToken ct)
     {
         var q = db.Publications.AsNoTracking().Where(p => p.DocumentId == documentId && p.Status == PublicationStatuses.Published);

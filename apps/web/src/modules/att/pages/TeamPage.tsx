@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellRing, CalendarClock, Flag, Search, UserCheck } from 'lucide-react';
+import { BellRing, CalendarClock, CircleAlert, Flag, Search, UserCheck } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
 import {
-  Button, Card, CardHeader, Chart, Checkbox, Chip, Field, IconButton, Input, KpiSkeleton, KpiTile, Modal, OverdueFlag, ProgressBar, Ring, ScreenState, Skeleton,
+  Button, Card, CardHeader, Chart, Checkbox, Chip, Field, IconButton, Input, KpiSkeleton, KpiTile, Modal, ProgressBar, Ring, ScreenState, Skeleton,
   TableSkeleton, Textarea, toast, type ChartTheme,
 } from '@epms/ui';
 import { useApiErrorToast, useBilingual } from '../../iam/lib';
@@ -131,7 +131,7 @@ function MemberRow({ m, checked, onToggle, onRemind }: { m: TeamMember; checked:
       </td>
       <td className="hidden md:table-cell min-w-[140px]"><div className="flex items-center gap-2"><div className="flex-1"><ProgressBar value={m.progressPct} tone={pctTone(m.progressPct)} label={name} /></div><span className="num text-[12.5px] font-semibold">{m.progressPct}%</span></div></td>
       <td data-testid="team-open">
-        {m.overdue > 0 ? <span className="inline-flex items-center gap-1"><OverdueFlag /><span className="text-[12.5px] c-danger font-semibold">{t('att.team.overdueN', { count: m.overdue })}</span></span>
+        {m.overdue > 0 ? <span className="flag"><CircleAlert className="ic" aria-hidden />{t('att.team.overdueN', { count: m.overdue })}</span>
           : m.open > 0 ? <Chip tone="amber">{t('att.team.openN', { count: m.open })}</Chip>
           : <Chip tone="green">{t('att.team.allDone')}</Chip>}
       </td>
@@ -146,7 +146,7 @@ function ByDocument({ v }: { v: TeamView }) {
   const L = useBilingual();
   const rows = useMemo(() => [...v.byDocument].sort((a, b) => a.pct - b.pct), [v.byDocument]);
   const option = (th: ChartTheme) => ({
-    grid: { left: 8, right: 36, top: 4, bottom: 4, containLabel: true },
+    grid: { [th.rtl ? 'left' : 'right']: 40, [th.rtl ? 'right' : 'left']: 8, top: 4, bottom: 4, containLabel: true },
     tooltip: { trigger: 'item', formatter: (p: { dataIndex: number }) => { const r = rows[p.dataIndex]; return r ? `${r.code} · ${L(r.titleEn, r.titleAr)}<br/>${r.pct}% (${r.completed}/${r.total})` : ''; } },
     xAxis: { type: 'value', max: 100, inverse: th.rtl, show: false },
     yAxis: { type: 'category', data: rows.map((r) => r.code), position: th.rtl ? 'right' : 'left', axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: th.text, fontFamily: 'ui-monospace, monospace', fontSize: 11 } },

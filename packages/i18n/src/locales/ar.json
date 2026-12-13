@@ -603,6 +603,7 @@
   "att.cp.meta_other": "{{docs}} وثائق · {{n}} شخص",
   "att.cp.meta_two": "{{docs}} وثائق · شخصان",
   "att.cp.meta_zero": "{{docs}} وثائق · لا أحد",
+  "att.cp.range": "{{from}} ← {{to}}",
   "att.cp.nameAr": "الاسم (بالعربية)",
   "att.cp.nameEn": "الاسم (بالإنجليزية)",
   "att.cp.new": "حملة جديدة",

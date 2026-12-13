@@ -54,6 +54,23 @@ public sealed class TenancyTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Expired_tenant_entry_is_refreshed_by_one_caller_while_the_rest_keep_the_previous_answer()
+    {
+        // A resolver whose database cannot be reached: every caller that queries fails, so failures count the reads.
+        await using var unreachable = NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Username=x;Password=x;Database=x;Timeout=1;Pooling=false");
+        var reader = new Epms.Kernel.Tenancy.TenantDirectoryReader(new Epms.Kernel.Tenancy.ResolverDataSource(unreachable));
+        const string slug = "stampede-probe";
+        Epms.Kernel.Tenancy.TenantDirectoryReader.SetCached(slug, f.Nour, DateTime.UtcNow.AddMinutes(-5));
+        var results = await Task.WhenAll(Enumerable.Range(0, 200).Select(async _ =>
+        {
+            try { return await reader.FindBySlugAsync(slug, default); }
+            catch (NpgsqlException) { return null; }
+        }));
+        Assert.Equal(1, results.Count(r => r is null));
+        Assert.Equal(199, results.Count(r => r?.Id == f.Nour.Id));
+    }
+
+    [Fact]
     public async Task Unknown_tenant_and_missing_tenant_are_rejected()
     {
         Assert.Equal(HttpStatusCode.NotFound, (await f.Client("nobody").GetAsync("/api/v1/kernel/flags")).StatusCode);

@@ -219,7 +219,7 @@ if (step(7)) {
 // 8. Arabic + dark on the four screens.
 if (step(8)) {
   for (const [user, url, probe, name] of [
-    ['u01', '/documents/POL-PR-0002', 'ack-panel', '17-ar-dark-panel'],
+    ['u01', '/documents/POL-HR-0003', 'ack-panel', '17-ar-dark-panel'],
     ['u01', '/acknowledgments', 'my-summary', '18-ar-dark-my-acknowledgments'],
     ['u02', '/team', 'team-row', '19-ar-dark-team'],
     ['u05', '/campaigns', 'cp-card', '20-ar-dark-campaigns'],

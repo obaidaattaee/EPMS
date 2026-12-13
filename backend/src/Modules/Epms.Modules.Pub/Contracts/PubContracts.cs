@@ -49,6 +49,8 @@ public sealed record PublicationInfo(Guid Id, Guid DocumentId, Guid VersionId, s
 public interface IPublicationReader
 {
     Task<PublicationInfo?> GetAsync(Guid publicationId, CancellationToken ct);
+    /// <summary>Only the attestation settings of a publication: one indexed read, for hot paths such as the reading heartbeat (no audience count).</summary>
+    Task<AttestationSettings?> AttestationSettingsAsync(Guid publicationId, CancellationToken ct);
     /// <summary>The publication in force for a document (and language, when given): status published.</summary>
     Task<PublicationInfo?> CurrentAsync(Guid documentId, string? language, CancellationToken ct);
     /// <summary>Active audience members of a publication.</summary>

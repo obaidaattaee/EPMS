@@ -1,6 +1,6 @@
 # EPMS build progress
-Current: M10 · Attestation & campaigns — start (M09 done and tagged).
-Updated: 2026-12-07
+Current: M11 · Training & quizzes — start (M10 done and tagged).
+Updated: 2026-12-13
 
 ## Environment
 - Prerequisites: ✅ except free disk (26 GB on C:, 60 GB recommended) — see qa/env-check.txt
@@ -21,7 +21,7 @@ Updated: 2026-12-07
 | M07 Notifications | done | M07-done | qa/M07/qa-report.md | O1 SSE stream (polling 60 s), O2 Teams/Slack/Push → M20/M21, O3 live DNS verifier, O4 caller-formatted dates in Arabic e-mails |
 | M08 Workflow & approval | done | M08-done | qa/M08/qa-report.md | O1 free-form diagram (structured lanes), O2 approval dashboard → M17, O3 exception subject/tab → M14, O4 one-tap decisions → M20/M21 |
 | M09 Publishing & distribution | done | M09-done | qa/M09/qa-report.md | O1 campaign link and quiz picker → M10, O2 acknowledge panel and 409 document_retired → M10, O3 Arabic scheduled chip repeats "الإصدار" with a v-label (cosmetic) |
-| M10 Attestation & campaigns | todo | | | |
+| M10 Attestation & campaigns | done | M10-done | qa/M10/qa-report.md | O1 quiz gate interim → M11, O2 heartbeats wait behind a 25k notification fan-out for ~90 s on the dev box (R-M10-1, sizing → M20/M23), O3 disciplinary webhook secret → secrets store (M20/M23), O4 att.spec needs a fresh seed |
 | M11 Training & quizzes | todo | | | |
 | M12 Employee portal | todo | | | |
 | M13 Review & lifecycle | todo | | | |
@@ -178,6 +178,10 @@ Updated: 2026-12-07
 - D-M10-10: The seed gives the documents of the demo campaigns (POL-HR-0003, POL-LG-0004, POL-LG-0006, POL-HR-0010, POL-PR-0002) a publication in force for everyone with read-proof (scroll + 3 min), so Sara's pending items show their progress rows. Department completion varies by a stable per-unit factor (0.7–1.25).
 - D-M10-11: The HR disciplinary webhook secret is stored in the tenant's `att.disciplinary_setting` row (RLS) and never returned by the API (only `hasSecret`). Moving it to the secrets store is open item O3 (M20/M23).
 - D-M10-12: E2E specs share the demo tenant. att.spec publishes to Sara alone and launches its campaign to a 3-person group, so it doesn't flood the 7-day e-mail volume; ntf.spec's bounce-banner test now adds signed bounces until the API reports > 2 % before it checks the banner.
+- D-M10-13: The seed writes each open request's past reminder history (milestones before today, sent 09:00 local), its overdue status and escalation level, so the first sweep after seeding only sends today's milestones.
+- D-M10-14: A heartbeat answers only what changes while reading (status, progress, missing gates, opened attachments); the client merges it into the panel. Settings come from `IPublicationReader.AttestationSettingsAsync` (one indexed read), not the full publication with its audience count.
+- D-M10-15: The tenant-by-host cache (30 s) refreshes an expired entry in one caller while the others keep the previous answer, so a burst never queues on the 10-connection resolver pool.
+- D-M10-16: The heartbeat load check is open loop (2,000 readers every 5 s = 3× the panel rate, sent to the API directly) and runs once the publish's notification fan-out has drained; that drain time is reported on its own. A KPI trend may carry a `tone` (good/bad) when an increase is bad news, such as overdue counts.
 
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).

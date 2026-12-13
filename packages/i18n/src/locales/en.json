@@ -599,6 +599,7 @@
   "att.cp.massWarn": "This campaign will reach {{n}} people.",
   "att.cp.meta_one": "{{docs}} documents · {{n}} person",
   "att.cp.meta_other": "{{docs}} documents · {{n}} people",
+  "att.cp.range": "{{from}} → {{to}}",
   "att.cp.nameAr": "Name (Arabic)",
   "att.cp.nameEn": "Name (English)",
   "att.cp.new": "New campaign",

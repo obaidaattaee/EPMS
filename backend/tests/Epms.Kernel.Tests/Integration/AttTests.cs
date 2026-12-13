@@ -275,6 +275,57 @@ public sealed class AttTests(EpmsFixture f)
         }
     }
 
+    // ── Joiners, leavers and retired documents ─────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task A_joiner_gets_the_rolling_campaign_and_a_leaver_or_a_retired_document_cancels_open_requests_but_keeps_them()
+    {
+        // US-08: HR provisions a new Finance employee; the rolling "New Joiner Essentials" campaign assigns its published documents.
+        var email = $"att.joiner.{Guid.NewGuid():N}@nour.example";
+        Guid joiner;
+        await using (var scope = await f.TenantScope(f.Nour))
+        {
+            var sp = scope.ServiceProvider;
+            joiner = await sp.GetRequiredService<Epms.Kernel.Data.IUnitOfWork>().ExecuteAsync(c => sp.GetRequiredService<Epms.Modules.Iam.Contracts.IUserProvisioning>().UpsertAsync(
+                new Epms.Modules.Iam.Contracts.ProvisionedUser(email, "Att Joiner", null, null, "FIN", "Finance", "المالية", null, "Accountant", null, "employee", "hr"), c)
+                .ContinueWith(t => t.Result.UserId, c), default);
+        }
+        await DispatchAsync();
+        var rolling = await GuidAsync("SELECT id FROM att.campaign WHERE kind = 'rolling' AND status = 'active' ORDER BY starts_on LIMIT 1");
+        var publishedItems = await Count($"SELECT count(*) FROM att.campaign_item i JOIN lib.document d ON d.id = i.document_id WHERE i.campaign_id = '{rolling}' AND d.status = 'published'");
+        Assert.True(publishedItems > 0);
+        await ExpectEventually(publishedItems, $"SELECT count(*) FROM att.attestation WHERE user_id = '{joiner}' AND campaign_id = '{rolling}' AND status IN ('assigned','in_progress','overdue')");
+        // Their due date is the campaign's onboarding window (14 working days, so at least 14 calendar days out).
+        await Expect(0, $"SELECT count(*) FROM att.attestation WHERE user_id = '{joiner}' AND campaign_id = '{rolling}' AND due_at < now() + interval '14 days'");
+
+        // US-15 leaver: every open request is cancelled with the reason and kept.
+        var rows = await Count($"SELECT count(*) FROM att.attestation WHERE user_id = '{joiner}'");
+        var open = await Count($"SELECT count(*) FROM att.attestation WHERE user_id = '{joiner}' AND status IN ('assigned','in_progress','overdue')");
+        Assert.True(open >= publishedItems);
+        await using (var scope = await f.TenantScope(f.Nour))
+        {
+            var sp = scope.ServiceProvider;
+            await sp.GetRequiredService<Epms.Kernel.Data.IUnitOfWork>().ExecuteAsync(c => sp.GetRequiredService<Epms.Modules.Iam.Contracts.IUserProvisioning>().DeactivateAsync(joiner, "left", c), default);
+        }
+        await DispatchAsync();
+        await ExpectEventually(open, $"SELECT count(*) FROM att.attestation WHERE user_id = '{joiner}' AND status = 'cancelled' AND cancel_reason = 'user_left' AND cancelled_at IS NOT NULL");
+        await Expect(rows, $"SELECT count(*) FROM att.attestation WHERE user_id = '{joiner}'");
+
+        // US-15 retired document: open requests are cancelled with the reason; completed ones stay completed.
+        var (_, docId, v1) = await ApprovedAsync("Attestation Retire Policy");
+        await PublishAsync(v1, [Unit("LEG")]);
+        await DispatchAsync();
+        var opened = await Count($"SELECT count(*) FROM att.attestation WHERE document_id = '{docId}' AND status IN ('assigned','in_progress','overdue')");
+        Assert.True(opened > 0);
+        await ExecSuperAsync($"UPDATE att.attestation SET status = 'completed', completed_at = now() WHERE id = (SELECT id FROM att.attestation WHERE document_id = '{docId}' ORDER BY id LIMIT 1)");
+        var retire = await Json(await C(Reem).PostAsJsonAsync($"/api/v1/pub/documents/{docId}/retire", new { reason = "Replaced by a newer policy" }));
+        (await C(Reem).PostAsync($"/api/v1/pub/dev/retirements/{retire.GetProperty("retirementId").GetGuid()}/expire", null)).EnsureSuccessStatusCode();
+        await DispatchAsync();
+        await ExpectEventually(opened - 1, $"SELECT count(*) FROM att.attestation WHERE document_id = '{docId}' AND status = 'cancelled' AND cancel_reason = 'document_retired'");
+        await Expect(1, $"SELECT count(*) FROM att.attestation WHERE document_id = '{docId}' AND status = 'completed'");
+        await Expect(0, $"SELECT count(*) FROM att.attestation WHERE document_id = '{docId}' AND status IN ('assigned','in_progress','overdue')");
+    }
+
     // ── Sweep ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -338,9 +389,10 @@ public sealed class AttTests(EpmsFixture f)
         Assert.Equal("validation_failed", Code(notEligible));
         Assert.Equal("document_not_eligible", notEligible.GetProperty("errors").GetProperty("documentIds")[0].GetString());
 
-        // Sara's POL-HR-0003 request is already chased by the seeded Code of Conduct campaign: nothing to assign, nothing created.
-        // (A person, not a unit: other tests add joiners to units, and joiners get requests outside any campaign.)
-        var coc = await DocIdAsync("POL-HR-0003");
+        // Sara's POL-LG-0004 request is already chased by the seeded Code of Conduct campaign: nothing to assign, nothing created.
+        // (A person, not a unit: other tests add joiners to units, and joiners get requests outside any campaign. Not POL-HR-0003:
+        // AutTests puts it under revision, which makes it ineligible.)
+        var coc = await DocIdAsync("POL-LG-0004");
         var saraOnly = new { mode = "include", attr = "user", values = new[] { (await UserIdAsync(SaraEmail)).ToString() } };
         var before = await Count("SELECT count(*) FROM att.campaign");
         Assert.Equal("campaign_nothing_to_assign", Code(await Problem(await C(Reem).PostAsJsonAsync($"{Att}/campaigns", new { nameEn = "Empty refresher", documentIds = new[] { coc }, audience = new[] { saraOnly }, kind = "fixed", dueOn = due }), (HttpStatusCode)422)));

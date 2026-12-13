@@ -64,7 +64,7 @@ export function CampaignPage() {
           <div className="text-[12px] font-bold uppercase tracking-wide" style={{ color: '#00ED64' }}>{t('att.cd.eyebrow')}</div>
           <h2 className="text-[26px] font-bold leading-tight mt-1" data-testid="cd-name">{name}</h2>
           <div className="text-[13px] opacity-80 mt-1">
-            {t('att.cp.meta', { docs: num(c.documents), n: num(c.people), count: c.people })} · {fmt.day(c.startsOn)} → {c.kind === 'rolling' ? t('att.cp.rolling') : c.dueOn ? fmt.day(c.dueOn) : '—'}
+            {t('att.cp.meta', { docs: num(c.documents), n: num(c.people), count: c.people })} · {t('att.cp.range', { from: fmt.day(c.startsOn), to: c.kind === 'rolling' ? t('att.cp.rolling') : c.dueOn ? fmt.day(c.dueOn) : '—' })}
           </div>
           <div className="flex flex-wrap gap-1.5 mt-3">
             {d.documents.map((x) => (

@@ -466,6 +466,8 @@ html[dir="rtl"] .ai-glow { box-shadow: inset -3px 0 0 var(--violet); }
 .fade-in { animation: fadein .35s ease both; }
 @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .chart-box { position: relative; width: 100%; }
+/* ECharts lays the SVG out itself (options mirror axes for RTL); inheriting rtl would anchor its text the other way and overlap legend items. */
+.chart-box svg { direction: ltr; }
 mark { background: #C3F0D2; color: #001E2B; border-radius: 3px; padding: 0 2px; }
 .dark mark { background: rgba(0, 237, 100, .25); color: inherit; }
 /* text on the green CTA must always be ink, never white */

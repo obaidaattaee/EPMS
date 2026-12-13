@@ -1,6 +1,20 @@
 /** API shapes of /api/v1/att (M10 §6). */
 export type AttStatus = 'assigned' | 'in_progress' | 'overdue' | 'completed' | 'declined' | 'cancelled';
 
+/** A heartbeat's answer (POST /att/{id}/progress): merged into the panel. */
+export interface ProgressResult {
+  status: AttStatus; progress: AttestationPanel['progress']; missing: string[]; canAcknowledge: boolean; attachmentsOpened: string[];
+}
+
+/** Applies a heartbeat answer to the panel the page already has. */
+export function mergeProgress(panel: AttestationPanel, r: ProgressResult): AttestationPanel {
+  const opened = new Set(r.attachmentsOpened);
+  return {
+    ...panel, status: r.status, progress: r.progress, missing: r.missing, canAcknowledge: r.canAcknowledge,
+    requirements: { ...panel.requirements, attachmentList: panel.requirements.attachmentList.map((x) => ({ ...x, opened: opened.has(x.id) })) },
+  };
+}
+
 export interface AttestationPanel {
   id: string; status: AttStatus; versionLabel: string; assignedAt: string; dueAt: string; daysLeft: number; overdue: boolean;
   requirements: { scroll: boolean; minSeconds: number | null; attachments: boolean; attachmentList: { id: string; name: string; opened: boolean }[] };

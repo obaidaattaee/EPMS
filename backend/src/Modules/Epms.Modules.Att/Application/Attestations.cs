@@ -24,6 +24,8 @@ public sealed record DeclineRequest(string? Reason);
 public sealed record PanelAttachment(Guid Id, string Name, bool Opened);
 public sealed record PanelRequirements(bool Scroll, int? MinSeconds, bool Attachments, IReadOnlyList<PanelAttachment> AttachmentList);
 public sealed record PanelProgress(int ScrollPct, int ActiveSeconds, int AttachmentsOpened, int AttachmentsTotal);
+/// <summary>A heartbeat's answer: only what changes while reading (the panel merges it), so a beat stays cheap under thousands of readers.</summary>
+public sealed record ProgressResult(string Status, PanelProgress Progress, IReadOnlyList<string> Missing, bool CanAcknowledge, IReadOnlyList<Guid> AttachmentsOpened);
 public sealed record PanelQuiz(bool Required, bool Passed, int? Score, int PassMark);
 public sealed record PanelStatement(string Language, string Text, string Hash);
 public sealed record AttestationPanel(Guid Id, string Status, string VersionLabel, DateTimeOffset AssignedAt, DateTimeOffset DueAt, int DaysLeft, bool Overdue,
@@ -96,10 +98,10 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
     /// <summary>The read-proof and quiz settings of the request's publication (none for seeded or campaign rows without one).</summary>
     private async Task<(ReadProof? Proof, bool Quiz)> SettingsAsync(Attestation a, CancellationToken ct)
     {
-        var p = a.PublicationId is { } pid ? await publications.GetAsync(pid, ct) : null;
+        var p = a.PublicationId is { } pid ? await publications.AttestationSettingsAsync(pid, ct) : null;
         if (p is null) return (null, false);
-        var r = p.Attestation.ReadProof;
-        return (r.ScrollToEnd || r.MinReadingSeconds is > 0 || r.OpenAttachments ? r : null, p.Attestation.QuizRequired);
+        var r = p.ReadProof;
+        return (r.ScrollToEnd || r.MinReadingSeconds is > 0 || r.OpenAttachments ? r : null, p.QuizRequired);
     }
 
     private async Task<IReadOnlyList<PublishedAttachment>> AttachmentsAsync(Guid documentId, CancellationToken ct) =>
@@ -123,39 +125,39 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
     }
 
     /// <summary>Heartbeat (ATT-03): scroll only grows, active seconds are capped by the time since the last beat, attachments are recorded once.</summary>
-    public async Task<AttestationPanel> ProgressAsync(Guid id, ProgressRequest body, CancellationToken ct)
+    public async Task<ProgressResult> ProgressAsync(Guid id, ProgressRequest body, CancellationToken ct)
     {
         permissions.Require(AttPermissions.Attest);
-        await uow.ExecuteAsync(async c =>
+        return await uow.ExecuteAsync(async c =>
         {
             var a = await MineAsync(id, c, track: true);
             if (!a.IsOpen) throw new EpmsProblemException(409, "attestation_closed");
             var now = clock.UtcNow;
+            var (proof, quizRequired) = await SettingsAsync(a, c);
+            // Attachments are looked up only when the publication asks for them, or to validate an "opened" claim.
+            IReadOnlyList<PublishedAttachment>? docAttachments = null;
+            async Task<IReadOnlyList<PublishedAttachment>> Attachments() => docAttachments ??= await AttachmentsAsync(a.DocumentId, c);
             var p = await db.Progress.FirstOrDefaultAsync(x => x.AttestationId == a.Id, c);
             if (p is null) { p = new ReadProgress { AttestationId = a.Id }; db.Progress.Add(p); }
             p.MaxScrollPct = Math.Max(p.MaxScrollPct, Math.Clamp(body.ScrollPct ?? 0, 0, 100));
             p.ActiveSeconds += AttGate.AcceptedSeconds(body.ActiveSecondsDelta ?? 0, p.LastHeartbeatAt, now);
-            if (body.AttachmentOpened is { } file && !p.AttachmentsOpened.Contains(file))
-            {
-                var known = (await AttachmentsAsync(a.DocumentId, c)).Any(x => x.FileId == file);
-                if (known) p.AttachmentsOpened = [.. p.AttachmentsOpened, file];
-            }
+            if (body.AttachmentOpened is { } file && !p.AttachmentsOpened.Contains(file) && (await Attachments()).Any(x => x.FileId == file))
+                p.AttachmentsOpened = [.. p.AttachmentsOpened, file];
             p.LastHeartbeatAt = now;
             if (a.OpenedAt is null) { a.OpenedAt = now; outbox.Publish(new AttOpened(a.Id, a.UserId, a.DocumentId)); }
             if (a.Status == AttStatuses.Assigned) a.Status = AttStatuses.InProgress;
-            if (a.ReadProofMetAt is null)
+            var required = proof?.OpenAttachments == true ? (await Attachments()).Select(x => x.FileId).ToList() : [];
+            var passed = quizRequired && (await quiz.StatusAsync(a.UserId, a.VersionId, c)).Passed;
+            var gate = AttGate.Evaluate(proof, p, required, quizRequired, passed);
+            if (a.ReadProofMetAt is null && gate.ReadProofMet)
             {
-                var (proof, _) = await SettingsAsync(a, c);
-                var attachments = proof?.OpenAttachments == true ? (await AttachmentsAsync(a.DocumentId, c)).Select(x => x.FileId).ToList() : [];
-                if (AttGate.Evaluate(proof, p, attachments, false, false).ReadProofMet)
-                {
-                    a.ReadProofMetAt = now;
-                    outbox.Publish(new AttReadProofMet(a.Id, a.UserId, a.DocumentId));
-                }
+                a.ReadProofMetAt = now;
+                outbox.Publish(new AttReadProofMet(a.Id, a.UserId, a.DocumentId));
             }
             await db.SaveChangesAsync(c);
+            return new ProgressResult(a.Status, new PanelProgress(p.MaxScrollPct, p.ActiveSeconds, required.Count(f => p.AttachmentsOpened.Contains(f)), required.Count),
+                gate.Missing, gate.CanAcknowledge, p.AttachmentsOpened);
         }, ct);
-        return await BuildPanelAsync(await MineAsync(id, ct), ct);
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ import { useApiErrorToast } from '../iam/lib';
 import type { DocumentDetail } from '../lib/types';
 import { onAttachmentOpened, useReadingLanguage } from '../lib/reading';
 import { ATT_KEY, DueLabel, mmss } from './lib';
-import type { AttestationPanel } from './types';
+import { mergeProgress, type AttestationPanel, type ProgressResult } from './types';
 
 /** Heartbeat period while the page is visible (ATT-03). The server caps each beat, so a faster client gains nothing. */
 const BEAT_SECONDS = 15;
@@ -47,7 +47,8 @@ export function AcknowledgePanel({ detail }: { detail: DocumentDetail }) {
   const open = !!a && ['assigned', 'in_progress', 'overdue'].includes(a.status);
 
   const setPanel = useCallback((p: AttestationPanel) => qc.setQueryData(panelKey(doc.id), p), [qc, doc.id]);
-  useReadProof(open ? a : null, doc.code, setPanel);
+  const applyBeat = useCallback((r: ProgressResult) => qc.setQueryData<AttestationPanel | null>(panelKey(doc.id), (cur) => (cur ? mergeProgress(cur, r) : cur)), [qc, doc.id]);
+  useReadProof(open ? a : null, doc.code, setPanel, applyBeat);
 
   if (!published) return null;
   if (q.isPending) return <Card className="xl:sticky xl:top-20"><div className="card-b"><Skeleton className="h-48 w-full" /></div></Card>;
@@ -139,9 +140,9 @@ function DoneCard() {
  * - heartbeat every 15 s, counted only while the tab is visible;
  * - the furthest point reached in the clause list ([data-testid="doc-content"]), sent with the next beat (at once when it reaches the end);
  * - attachment opens from the Attachments tab.
- * The server is the source of truth: every reply replaces the panel.
+ * The server is the source of truth: the open reply replaces the panel, each beat's reply is merged into it.
  */
-function useReadProof(a: AttestationPanel | null, code: string, setPanel: (p: AttestationPanel) => void) {
+function useReadProof(a: AttestationPanel | null, code: string, setPanel: (p: AttestationPanel) => void, applyBeat: (r: ProgressResult) => void) {
   const id = a?.id;
   const needsScroll = !!a?.requirements.scroll;
   const scrollSent = useRef(a?.progress.scrollPct ?? 0);
@@ -149,6 +150,8 @@ function useReadProof(a: AttestationPanel | null, code: string, setPanel: (p: At
   const opened = useRef(false);
   const latest = useRef(setPanel);
   latest.current = setPanel;
+  const beat = useRef(applyBeat);
+  beat.current = applyBeat;
 
   useEffect(() => {
     if (!id) return;
@@ -160,8 +163,8 @@ function useReadProof(a: AttestationPanel | null, code: string, setPanel: (p: At
     let stopped = false;
     const post = async (body: Record<string, unknown>) => {
       try {
-        const p = await api.post<AttestationPanel>(`/att/${id}/progress`, body);
-        if (!stopped && p) latest.current(p);
+        const r = await api.post<ProgressResult>(`/att/${id}/progress`, body);
+        if (!stopped && r) beat.current(r);
       } catch { /* a missed beat is retried by the next one */ }
     };
     if (!opened.current) {

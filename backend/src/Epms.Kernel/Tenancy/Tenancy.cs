@@ -48,12 +48,27 @@ internal sealed class TenantDirectoryReader(ResolverDataSource source) : ITenant
     private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(30);
     private const string Columns = "id, slug, name_en, name_ar, region, edition, status, time_zone, default_language";
 
+    private static readonly ConcurrentDictionary<string, byte> Refreshing = new();
+
+    /// <summary>
+    /// Every request resolves its tenant here, so an expired entry is refreshed by one caller while the others keep the previous answer
+    /// (a burst of thousands of requests must not all queue on the small resolver pool at once). A first lookup always reads.
+    /// </summary>
     public async Task<TenantInfo?> FindBySlugAsync(string slug, CancellationToken ct)
     {
         slug = slug.ToLowerInvariant();
-        if (Cache.TryGetValue(slug, out var hit) && DateTime.UtcNow - hit.At < Ttl) return hit.Tenant;
-        var list = await QueryAsync($"SELECT {Columns} FROM kernel.tenant WHERE slug = $1", ct, slug);
-        var tenant = list.FirstOrDefault();
+        if (Cache.TryGetValue(slug, out var hit))
+        {
+            if (DateTime.UtcNow - hit.At < Ttl || !Refreshing.TryAdd(slug, 0)) return hit.Tenant;
+            try { return await LoadAsync(slug, ct); }
+            finally { Refreshing.TryRemove(slug, out _); }
+        }
+        return await LoadAsync(slug, ct);
+    }
+
+    private async Task<TenantInfo?> LoadAsync(string slug, CancellationToken ct)
+    {
+        var tenant = (await QueryAsync($"SELECT {Columns} FROM kernel.tenant WHERE slug = $1", ct, slug)).FirstOrDefault();
         Cache[slug] = (tenant, DateTime.UtcNow);
         return tenant;
     }
@@ -64,7 +79,8 @@ internal sealed class TenantDirectoryReader(ResolverDataSource source) : ITenant
     public Task<IReadOnlyList<TenantInfo>> ListActiveAsync(CancellationToken ct) =>
         QueryAsync($"SELECT {Columns} FROM kernel.tenant WHERE status = 'active' ORDER BY slug", ct);
 
-    internal static void ClearCache() => Cache.Clear();
+    internal static void ClearCache() { Cache.Clear(); Refreshing.Clear(); }
+    internal static void SetCached(string slug, TenantInfo? tenant, DateTime at) => Cache[slug] = (tenant, at);
 
     private async Task<IReadOnlyList<TenantInfo>> QueryAsync(string sql, CancellationToken ct, params object[] args)
     {

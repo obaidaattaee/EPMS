@@ -18,7 +18,7 @@ SRS: ATT-01…12, BR-03, BR-07, BR-16, BR-21, PRT-07. Contracts (doc 14): `IAtte
   - A partial unique index allows one open request per user × version, so a redelivered event creates nothing.
   - On completion the row stores the language read, the exact statement text and its SHA-256, IP, user agent, quiz score, `late` and `retain_until` (+7 years).
   - The `attestation_immutable` trigger refuses updates and deletes of completed or declined rows for the application role.
-- **Read progress** (`read_progress`). Max scroll %, active seconds and opened attachments. Heartbeats are capped at 20 s each, and at the wall-clock time since the previous beat.
+- **Read progress** (`read_progress`). Max scroll %, active seconds and opened attachments. Heartbeats are capped at 20 s each, and at the wall-clock time since the previous beat. A heartbeat (`POST /att/{id}/progress`) answers only status, progress, missing gates and opened attachments (`ProgressResult`); the panel merges it. It reads the publication's attestation settings with one indexed query, so it stays cheap with thousands of readers (p95 106 ms at 400 beats/s).
 - **Reminder log** (`reminder_log`). One row per (request, kind, sequence): the key that makes the sweep idempotent.
 - **Campaign** (`campaign`, `campaign_item`). Fixed (one due date) or rolling (N days after joining). Launch attaches the existing open requests for those documents and creates the rest.
 - **Statement templates** (`statement_template`). Per document type and language, with `{title}`, `{version}` and `{date}` placeholders.
