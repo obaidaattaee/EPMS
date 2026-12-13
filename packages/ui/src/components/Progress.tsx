@@ -21,12 +21,12 @@ export function StackedBar({ segments, label }: { segments: readonly { value: nu
 }
 
 /** Circular gauge (SVG). Starts at 12 o'clock and runs clockwise in both directions (a dial, not text). */
-export function Ring({ value, size = 96, stroke = 10, color = 'var(--brand)', label, children }: { value: number; size?: number; stroke?: number; color?: string; label: string; children?: ReactNode }) {
+export function Ring({ value, size = 96, stroke = 10, color = 'var(--brand)', track = 'var(--surface-3)', label, children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; label: string; children?: ReactNode }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, value));
   return (
     <div className="ring-wrap" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${Math.round(v)}%`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-3)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
           strokeDasharray={`${(v / 100) * c} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </svg>

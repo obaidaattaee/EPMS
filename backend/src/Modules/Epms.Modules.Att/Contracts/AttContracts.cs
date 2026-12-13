@@ -19,6 +19,9 @@ public sealed record AttestationStatusRow(Guid AttestationId, Guid UserId, Guid 
 
 public sealed record AttestationRollup(int Assigned, int Completed, int Open, int Overdue, int Declined, int CompletionPct);
 
+/// <summary>A person's progress in one active campaign (M12 My campaigns).</summary>
+public sealed record UserCampaignProgress(Guid CampaignId, string NameEn, string? NameAr, int Done, int Total, DateTimeOffset? Due, bool Overdue);
+
 public sealed record CampaignSummary(Guid Id, string NameEn, string? NameAr, string Status, string Kind, int Documents, int People, DateOnly StartsOn,
     DateOnly? DueOn, int? RollingDays, AttestationRollup Rollup);
 
@@ -30,6 +33,14 @@ public interface IAttestationReader
     Task<AttestationRollup> RollupForDocumentAsync(Guid documentId, CancellationToken ct);
     Task<IReadOnlyDictionary<string, AttestationRollup>> RollupByOrgUnitAsync(CancellationToken ct);
     Task<IReadOnlyList<CampaignSummary>> CampaignsAsync(CancellationToken ct);
+    /// <summary>The user's latest request per document (cancelled ones left out): the My acknowledgment column, ring and "applicable to me".</summary>
+    Task<IReadOnlyList<AttestationStatusRow>> LatestPerDocumentForUserAsync(Guid userId, CancellationToken ct);
+    /// <summary>Requests the user completed since the given time (the "done this year" stat).</summary>
+    Task<int> CompletedSinceAsync(Guid userId, DateTimeOffset since, CancellationToken ct);
+    /// <summary>The user's progress in active campaigns that hold a request of theirs.</summary>
+    Task<IReadOnlyList<UserCampaignProgress>> CampaignsForUserAsync(Guid userId, CancellationToken ct);
+    /// <summary>Completion over the current requests of these people (the "team completion" stat).</summary>
+    Task<AttestationRollup> RollupForUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
 }
 
 public static class EvidenceScopes

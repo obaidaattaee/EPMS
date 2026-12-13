@@ -6,7 +6,6 @@ import { AppShell, BareShell } from './shell/AppShell';
 import { LoginPage, type LoginSearch } from './modules/iam/pages/LoginPage';
 import { itemForPage } from './shell/nav';
 import { useSession } from './lib/session';
-import { TasksPage } from './pages/TasksPage';
 import { ForbiddenPage, NotFoundPage, Page, PlaceholderPage, RouteErrorPage } from './pages/system';
 import { devTools } from './lib/env';
 import { iamPages } from './modules/iam/routes';
@@ -21,10 +20,11 @@ import { ApprovalPage, WorkflowDesignerPage, wfPages } from './modules/wf/routes
 import { PartnerLibraryPage, PublicDocumentPage, PublishPage } from './modules/pub/routes';
 import { CampaignPage, attPages } from './modules/att/routes';
 import { QuizBuilderPage } from './modules/trn/routes';
+import { OwnerQuestionsPage, TasksPage, ownerInboxRule, prtPages } from './modules/prt/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -61,7 +61,17 @@ const rootRoute = createRootRoute({
 });
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <Navigate to="/$page" params={{ page: 'tasks' }} replace /> });
-const tasksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/tasks', component: () => <Guard rule={perm('self.service')}><TasksPage /></Guard> });
+const tasksRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/tasks',
+  validateSearch: (s: Record<string, unknown>): { type?: string } => (typeof s.type === 'string' ? { type: s.type } : {}),
+  component: () => <Guard rule={perm('self.service')}><Suspense fallback={<Loading />}><TasksPage /></Suspense></Guard>,
+});
+// Owner inbox (M12 §7.2). Declared as its own path, so it wins over /documents/$code.
+const ownerQuestionsRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/documents/questions',
+  validateSearch: (s: Record<string, unknown>): { document?: string } => (typeof s.document === 'string' ? { document: s.document } : {}),
+  component: () => <Guard rule={ownerInboxRule}><Suspense fallback={<Loading />}><OwnerQuestionsPage /></Suspense></Guard>,
+});
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' ? [v] : []);
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/search',
@@ -157,9 +167,9 @@ function ModulePage() {
 }
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/$page', component: ModulePage,
-  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string } => ({
     ...(typeof s.modal === 'string' ? { modal: s.modal } : {}), ...(typeof s.section === 'string' ? { section: s.section } : {}),
-    ...(typeof s.tab === 'string' ? { tab: s.tab } : {}),
+    ...(typeof s.tab === 'string' ? { tab: s.tab } : {}), ...(typeof s.doc === 'string' ? { doc: s.doc } : {}),
   }),
 });
 
@@ -175,7 +185,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

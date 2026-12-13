@@ -126,6 +126,8 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
         var viewer = await viewers.CurrentAsync(ct);
         var rule = VisibilityRule.For(viewer);
         var library = q.View == "library";
+        // External users only ever get what applies to them (M12 §7.4, D-M03): the scope toggle is hidden for them and "all" is ignored.
+        if (viewer.IsExternal) q = q with { Scope = "mine" };
         if (q.Scope == "mine") rule = DocRule.All(rule, await applicability.BuildFilterAsync(viewer.UserId, ct));
 
         var where = new List<string>();
@@ -267,6 +269,9 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
         return d ?? throw new NotFoundException("document_not_found");
     }
 
+    /// <summary>A Confidential or Restricted read is audited again only after this long (M12 §5, AUD-01).</summary>
+    internal static readonly TimeSpan ReadAuditWindow = TimeSpan.FromMinutes(30);
+
     public async Task<DocumentDetail> DetailAsync(string idOrCode, CancellationToken ct)
     {
         RequireReader();
@@ -275,9 +280,15 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
         var now = clock.UtcNow;
         await uow.ExecuteAsync(async c =>
         {
-            // Confidential and Restricted reads are audited (AUD-01); Internal/Public reads only count as views.
+            // Confidential and Restricted reads are audited (AUD-01), once per person and document per 30 minutes (M12 §5): the last view
+            // time is the recent-view row written just below. Internal/Public reads only count as views.
             if (Classifications.ReadAudited(d.Classification))
-                audit.Record("doc.read", "lib.document", d.Code, after: new { classification = d.Classification, code = d.Code });
+            {
+                var last = await db.RecentViews.AsNoTracking().Where(r => r.UserId == me && r.DocumentId == d.Id).Select(r => (DateTimeOffset?)r.ViewedAt)
+                    .FirstOrDefaultAsync(c);
+                if (last is null || now - last.Value >= ReadAuditWindow)
+                    audit.Record("doc.read", "lib.document", d.Code, after: new { classification = d.Classification, code = d.Code });
+            }
             await db.Database.ExecuteSqlRawAsync("""
                 INSERT INTO lib.recent_view (tenant_id, user_id, document_id, viewed_at) VALUES (kernel.current_tenant(), @p0, @p1, @p2)
                 ON CONFLICT (tenant_id, user_id, document_id) DO UPDATE SET viewed_at = EXCLUDED.viewed_at

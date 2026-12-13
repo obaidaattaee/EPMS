@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bundleKeys, keysOf, permissionKeys, permissionsForBundles } from '@epms/permissions';
 import en from '@epms/i18n/locales/en.json';
-import { ALL_ITEMS, NAV, visibleNav } from './nav';
+import { ALL_ITEMS, NAV, pageKeyForPath, visibleNav } from './nav';
 
 /** Loads the mockup's role-based NAV (mockup/js/shell.js) without a browser: it is the reference the permission rules must reproduce. */
 function mockupNav(): { g: string; items: { id: string; roles: string[] }[] }[] {
@@ -65,5 +65,15 @@ describe('permission-driven navigation (M00-US-09, US-16)', () => {
     const roles = new Set(bundleKeys);
     const json = JSON.stringify(NAV, (_k, v: unknown) => (typeof v === 'function' ? undefined : v));
     for (const r of roles) expect(json).not.toContain(`"${r}"`);
+  });
+});
+
+describe('page key of a path', () => {
+  it('a document code belongs to the Library; fixed pages under /documents belong to Documents', () => {
+    expect(pageKeyForPath('/documents/POL-IT-0012')).toBe('document');
+    expect(pageKeyForPath('/documents/import')).toBe('documents');
+    expect(pageKeyForPath('/documents/questions')).toBe('documents');
+    expect(pageKeyForPath('/documents')).toBe('documents');
+    expect(pageKeyForPath('/tasks')).toBe('tasks');
   });
 });

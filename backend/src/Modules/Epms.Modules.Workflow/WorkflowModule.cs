@@ -34,6 +34,8 @@ public sealed class WorkflowModule : IModule
         services.AddScoped<TemplateService>();
         services.AddScoped<SubmissionService>();
         services.AddScoped<InboxService>();
+        services.AddScoped<Epms.Kernel.Tasks.ITaskSource, ApproveTaskSource>();
+        services.AddScoped<IDelegationReader, DelegationReader>();
         services.AddScoped<DelegationService>();
         services.AddScoped<SlaSweepJob>();
         services.AddScoped<LeaverHandler>();

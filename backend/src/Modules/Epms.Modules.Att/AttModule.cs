@@ -6,6 +6,7 @@ using Epms.Kernel.Modules;
 using Epms.Kernel.Tenancy;
 using Epms.Modules.Att.Application;
 using Epms.Modules.Att.Contracts;
+using Epms.Modules.Lib.Contracts;
 using Epms.Modules.Att.Endpoints;
 using Epms.Modules.Att.Infrastructure;
 using Epms.Modules.Iam.Contracts;
@@ -42,6 +43,8 @@ public sealed class AttModule : IModule
         services.AddScoped<OfflineService>();
         services.AddScoped<IImporter, OfflineImporter>();
         services.AddScoped<IAttestationReader, AttestationReader>();
+        services.AddScoped<Epms.Kernel.Tasks.ITaskSource, AttestTaskSource>();
+        services.AddScoped<IAssignedDocuments, AssignedDocuments>();
         services.AddScoped<AttSweepJob>();
         services.AddScoped<PublishedHandler>();
         services.AddScoped<MembershipHandler>();

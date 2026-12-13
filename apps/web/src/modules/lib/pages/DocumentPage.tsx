@@ -96,6 +96,7 @@ function DocumentLoaded({ d, uiLang }: { d: DocumentDetail; uiLang: 'en' | 'ar' 
 function DocumentHeader({ d, lang, onLang, reader }: { d: DocumentDetail; lang: 'en' | 'ar'; onLang: (l: 'en' | 'ar') => void; reader: ReaderLanguageState | null }) {
   const { t } = useTranslation();
   const actions = usePanels('action');
+  const flags = usePanels('flag');
   const fmt = useFmt();
   const lbl = useLabels();
   const doc = d.document;
@@ -117,6 +118,7 @@ function DocumentHeader({ d, lang, onLang, reader }: { d: DocumentDetail; lang: 
               <Tag>{lbl.type(doc.typeCode)}</Tag>
               {doc.versionLabel && <Tag><GitCommitHorizontal className="ic" aria-hidden />{t('lib.versionN', { v: doc.versionLabel })}</Tag>}
               {doc.overdue && <OverdueFlag />}
+              {flags.map((p) => { const F = p.component; return <F key={p.id} detail={d} />; })}
             </div>
             <h2 className="text-[22px] font-bold mt-2 leading-snug" lang={fallback ? (lang === 'ar' ? 'en' : 'ar') : lang} dir="auto">{title}</h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-[12.5px] text-2">

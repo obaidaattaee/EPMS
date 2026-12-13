@@ -44,6 +44,8 @@ public interface IVersionQueries
     Task<IReadOnlyList<DocumentVersionInfo>> ListAsync(Guid documentId, CancellationToken ct);
     /// <summary>Everyone who saved content of the version (frozen at submit), for segregation of duties (BR-02, WF-09).</summary>
     Task<IReadOnlyList<Guid>> GetEditorsAsync(Guid versionId, CancellationToken ct);
+    /// <summary>Every version in a status across documents, oldest change first (M12 "ready to publish"; no visibility filter).</summary>
+    Task<IReadOnlyList<DocumentVersionInfo>> ListByStatusAsync(string status, CancellationToken ct);
 }
 
 public sealed record ChangeInfo(string? ChangeClass, string? SummaryEn, string? SummaryAr, string? WhatChangedEn, string? WhatChangedAr,

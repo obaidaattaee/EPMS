@@ -74,7 +74,8 @@ public static class NotificationEventCatalog
         Add("mention.created", NotificationCategories.Mention, "message-circle", "t-violet", "M04", [.. Doc, "actor.name", "clause.number"]);
         Add("campaign.launched", NotificationCategories.Attestation, "megaphone", "t-navy", "M11", ["campaign.name", "due_date", "document_count"]);
         Add("campaign.escalation", NotificationCategories.Attestation, "circle-arrow-up", "t-red", "M10", ["campaign.name", "people_count", "names"]);
-        Add("quiz.failed_max_attempts", NotificationCategories.Attestation, "circle-x", "t-red", "M12", [.. Doc, "employee.name"]);
+        Add("question.asked", NotificationCategories.Mention, "message-circle-question", "t-violet", "M12", [.. Doc, "employee.name", "clause.number", "question"]);
+        Add("question.answered", NotificationCategories.Mention, "message-circle-reply", "t-green", "M12", [.. Doc, "actor.name"]);
         Add("owner.transferred", NotificationCategories.System, "user-round-check", "t-teal", "M03", [.. Doc, "previous_owner.name"]);
     }
 

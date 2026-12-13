@@ -35,6 +35,7 @@ public sealed class PubModule : IModule
         services.AddScoped<PublicationReader>();
         services.AddScoped<IPublicationReader>(sp => sp.GetRequiredService<PublicationReader>());
         services.AddScoped<IAudienceMembership, AudienceMembership>();
+        services.AddScoped<Epms.Kernel.Tasks.ITaskSource, PublishTaskSource>();
         services.AddScoped<PublicLinkService>();
         services.AddScoped<DynamicAudience>();
         services.AddScoped<GoLiveJob>();

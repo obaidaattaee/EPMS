@@ -105,6 +105,15 @@ public interface IApprovalInboxSource
     Task<IReadOnlyList<InboxRow>?> RowsForCurrentUserAsync(CancellationToken ct);
 }
 
+/// <summary>Active delegations on a day (M08 WF-11), for modules that let a delegate act for someone (M12: answering owner questions).</summary>
+public interface IDelegationReader
+{
+    /// <summary>People who delegated to this user and whose delegation covers the day.</summary>
+    Task<IReadOnlyList<Guid>> ActingForAsync(Guid delegateId, DateOnly day, CancellationToken ct);
+    /// <summary>People this user delegated to for the day.</summary>
+    Task<IReadOnlyList<Guid>> DelegatesOfAsync(Guid userId, DateOnly day, CancellationToken ct);
+}
+
 // ── Integration events (docs/14) ───────────────────────────────────────────────────────────────────────────────────
 
 [IntegrationEvent("Wf.InstanceStarted")]

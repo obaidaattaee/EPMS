@@ -120,6 +120,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<Epms.Modules.Iam.Application.IIdentityAdmin>(IdentityAdmin);
             s.RemoveAll<Epms.Modules.Notifications.Application.IEmailTransport>();
             s.AddSingleton<Epms.Modules.Notifications.Application.IEmailTransport>(Mail);
+            // M12: a controllable My Tasks source (slow / failing) for the partial-feed tests.
+            s.AddScoped<Epms.Kernel.Tasks.ITaskSource, ProbeTaskSource>();
         });
     }
 

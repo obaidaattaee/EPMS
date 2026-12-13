@@ -192,4 +192,35 @@ internal sealed class AttestationReader(AttDbContext db, IClock clock, IUserDire
         }
         return result;
     }
+
+    public async Task<IReadOnlyList<AttestationStatusRow>> LatestPerDocumentForUserAsync(Guid userId, CancellationToken ct) =>
+        (await db.Attestations.AsNoTracking().Where(a => a.UserId == userId && a.Status != AttStatuses.Cancelled).ToListAsync(ct))
+            .GroupBy(a => a.DocumentId).Select(g => Row(g.OrderByDescending(a => a.AssignedAt).First())).OrderBy(r => r.DueAt).ToList();
+
+    public Task<int> CompletedSinceAsync(Guid userId, DateTimeOffset since, CancellationToken ct) =>
+        db.Attestations.AsNoTracking().CountAsync(a => a.UserId == userId && a.Status == AttStatuses.Completed && a.CompletedAt >= since, ct);
+
+    public async Task<IReadOnlyList<UserCampaignProgress>> CampaignsForUserAsync(Guid userId, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var rows = await (from a in db.Attestations.AsNoTracking()
+                          join c in db.Campaigns.AsNoTracking() on a.CampaignId equals c.Id
+                          where a.UserId == userId && a.Status != AttStatuses.Cancelled && c.Status == CampaignStatuses.Active
+                          select new { c.Id, c.NameEn, c.NameAr, a.Status, a.DueAt }).ToListAsync(ct);
+        return rows.GroupBy(r => r.Id).Select(g =>
+        {
+            var open = g.Where(r => AttStatuses.IsOpen(r.Status)).ToList();
+            var due = open.Count > 0 ? open.Min(r => r.DueAt) : g.Max(r => r.DueAt);
+            return new UserCampaignProgress(g.Key, g.First().NameEn, g.First().NameAr, g.Count(r => r.Status == AttStatuses.Completed), g.Count(), due,
+                open.Any(r => r.DueAt < now));
+        }).OrderBy(p => p.Due).ToList();
+    }
+
+    public async Task<AttestationRollup> RollupForUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        if (userIds.Count == 0) return new AttestationRollup(0, 0, 0, 0, 0, 0);
+        var ids = userIds.ToArray();
+        return Rollup((await db.Attestations.AsNoTracking().Where(a => ids.Contains(a.UserId) && a.Status != AttStatuses.Cancelled)
+            .Select(a => new { a.Status, a.DueAt }).ToListAsync(ct)).Select(a => (a.Status, a.DueAt)).ToList());
+    }
 }

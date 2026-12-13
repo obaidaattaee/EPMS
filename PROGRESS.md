@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M12 · Employee portal — start (M11 done and tagged).
+Current: M12 · Employee portal — built and tested (backend 903/903, web 86+5 unit, prt e2e 17/17, demo 20 screens, load p95 15 ms); left: full e2e run on a fresh seed, qa/M12/qa-report.md, tag M12-done. Open risk R-M12-1: bursts over ~250 simultaneous feeds exhaust the 50-connection pool (partial feeds, no errors).
 Updated: 2026-12-13
 
 ## Environment
@@ -197,6 +197,15 @@ Updated: 2026-12-13
 - D-M11-13: Learning aids stay editable after the version leaves draft (FAQ answers are added later too), so the learning panel follows the server: a 403 shows the forbidden state, anything else is editable.
 - D-M11-14: The 2,000-submission burst is above its p95 target because every submission appends to the per-tenant audit chain (D-M08-16); spread over 60 s the same load gives p95 24 ms. Recorded as open risk R-M11-1 for the NFR hardening pass, with R-M08-1.
 - D-M11-15: The seeded v4.0 of POL-IT-0012 stays in review with its outdated Arabic translation and unaccepted AI clause (the M05, M06 and M08 demos need them). The M11 demo capture cancels that review, brings the translation up to date, accepts the clause and resubmits by API before approving and publishing.
+- D-M12-1: `ITaskSource` / `ITaskFeed` live in the Kernel (`Epms.Kernel.Tasks`) so that Att, Workflow and Pub implement them without depending on Prt. The feed runs each source in its own tenant scope as the system and passes a `TaskRequest` (caller id, effective permissions, language, time); a source that fails or passes `Portal:TaskSourceTimeoutMs` (300 ms) is left out and named in `partial`.
+- D-M12-2: The library list, search, favourites and recently viewed stay in Lib (M03); M12 adds "applicable to me = audience rules OR assigned an attestation" (`IAssignedDocuments`, by Att) and forces "applicable to me" for external people.
+- D-M12-3: The catalogue has no question permission, so owner questions are answered by the document owner, the owner's delegate for the day (M08 delegations) or holders of `pub.publish_retire`; promotion to the FAQ by the owner or `pub.publish_retire`. Anyone else gets 404.
+- D-M12-4: The Confidential/Restricted read audit (AUD-01) is throttled in Lib to one `doc.read` per person and document per 30 minutes, keyed on the last recently-viewed time.
+- D-M12-5: A question's language is read from its text (Arabic letters → ar), not from the reading toggle; the FAQ promotion form prefills the matching language.
+- D-M12-6: The document page gets a `flag` panel area (next to the overdue flag) for the "Overdue for you" chip; quick actions are a bare side panel.
+- D-M12-7: `/requests` keeps its menu rule (`exc.request` or `vio.report`, per the mockup); My questions lives there as a tab and is reached from the `question.answered` notification.
+- D-M12-8: "Ask the AI assistant" (task card and quick action) is shown only with the `ai.assistant` flag and `ai.qa`; it opens the assistant panel built in M22.
+- D-M12-9: The NFR-USA-01 two-minute check is automated for a scripted user (`prt.spec.ts → timed`); the human study follows `docs/usability/M12-protocol.md` and is not CI-gated.
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).

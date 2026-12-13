@@ -9,6 +9,7 @@ import { useFmt } from '../../adm/components';
 import { CategoryTile, ClassificationChip, DocLink, FavouriteButton, qs, useCatalog, useLabels } from '../lib';
 import { FilterSelect, SavedViewsMenu, Toolbar, useDebounced, type Filters } from '../components';
 import type { DocumentListItem } from '../types';
+import { AckStateChip, useAckStates } from '../../prt/lib';
 
 const FILTER_KEYS = ['type', 'dept', 'cls', 'framework', 'status'] as const;
 
@@ -33,6 +34,8 @@ export function LibraryPage() {
   const total = list.data?.pages[0]?.total ?? 0;
   const active = FILTER_KEYS.filter((k) => f[k]).length + (f.favourites === 'true' ? 1 : 0) + (f.effectiveFrom || f.effectiveTo ? 1 : 0);
   const cat = catalog.data;
+  // My acknowledgment column (M12 §7.3): the latest request per document, from the portal.
+  const acks = useAckStates();
 
   const open_ = (d: DocumentListItem) => void navigate({ to: '/documents/$code', params: { code: d.code } });
   const apply = (v: Filters) => { setQ(v.q ?? ''); setF({ scope: v.scope ?? 'mine', ...v }); };
@@ -82,13 +85,13 @@ export function LibraryPage() {
                 <thead><tr>
                   <th className="w-[44px]"><span className="sr-only">{t('lib.favourites')}</span></th><th>{t('lib.col.title')}</th><th className="hidden lg:table-cell">{t('lib.col.type')}</th>
                   <th className="hidden xl:table-cell">{t('lib.col.owner')}</th><th className="hidden lg:table-cell">{t('lib.col.version')}</th><th className="hidden lg:table-cell">{t('lib.col.effective')}</th>
-                  <th>{t('lib.col.classification')}</th><th>{t('lib.col.status')}</th><th className="hidden sm:table-cell">{t('lib.myAtt')}</th>
+                  <th>{t('lib.col.classification')}</th><th>{t('lib.col.status')}</th><th className="hidden sm:table-cell whitespace-normal min-w-[110px]">{t('lib.myAtt')}</th>
                 </tr></thead>
                 <tbody>
                   {rows.map((d) => (
                     <tr key={d.id} className="cursor-pointer" onClick={() => open_(d)} data-code={d.code}>
                       <td><FavouriteButton id={d.id} title={lbl.title(d)} on={d.favourite} /></td>
-                      <td className="max-w-[380px]">
+                      <td className="max-w-[260px] 2xl:max-w-[380px]">
                         <div className="flex items-center gap-3">
                           <CategoryTile category={d.category} size="sm" />
                           <div className="min-w-0">
@@ -98,12 +101,12 @@ export function LibraryPage() {
                         </div>
                       </td>
                       <td className="hidden lg:table-cell"><Tag>{lbl.type(d.typeCode)}</Tag></td>
-                      <td className="hidden xl:table-cell">{d.owner && <div className="flex items-center gap-2 min-w-0"><Avatar name={lbl.L(d.owner.nameEn, d.owner.nameAr)} seed={d.owner.id} size="sm" /><span className="truncate">{lbl.L(d.owner.nameEn, d.owner.nameAr)}</span></div>}</td>
+                      <td className="hidden xl:table-cell">{d.owner && <div className="flex items-center gap-2 min-w-0" title={lbl.L(d.owner.nameEn, d.owner.nameAr)}><Avatar name={lbl.L(d.owner.nameEn, d.owner.nameAr)} seed={d.owner.id} size="sm" /><span className="truncate hidden 2xl:inline">{lbl.L(d.owner.nameEn, d.owner.nameAr)}</span></div>}</td>
                       <td className="hidden lg:table-cell num">{d.versionLabel ? t('lib.versionN', { v: d.versionLabel }) : '—'}</td>
                       <td className="hidden lg:table-cell">{d.effectiveDate ? fmt.day(d.effectiveDate) : '—'}</td>
                       <td><ClassificationChip value={d.classification} /></td>
                       <td><StatusChip status={d.status} /></td>
-                      <td className="hidden sm:table-cell muted">—</td>
+                      <td className="hidden sm:table-cell"><AckStateChip state={acks.map.get(d.id)?.state} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -116,7 +119,7 @@ export function LibraryPage() {
                   <div className="min-w-0 flex-1">
                     <DocLink doc={d} className="strong block">{lbl.title(d)}</DocLink>
                     <div className="id mt-0.5">{d.code}</div>
-                    <div className="flex flex-wrap gap-1.5 mt-2"><StatusChip status={d.status} /><ClassificationChip value={d.classification} /></div>
+                    <div className="flex flex-wrap gap-1.5 mt-2"><StatusChip status={d.status} /><ClassificationChip value={d.classification} />{acks.map.get(d.id) && <AckStateChip state={acks.map.get(d.id)?.state} />}</div>
                   </div>
                   <FavouriteButton id={d.id} title={lbl.title(d)} on={d.favourite} />
                 </li>

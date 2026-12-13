@@ -25,8 +25,11 @@ export function visibleNav(perms: PermissionSet, flags: Readonly<Record<string, 
 /** The nav item that owns a path segment (directly or via `also`). */
 export const itemForPage = (page: string) => ALL_ITEMS.find((i) => i.id === page || i.also?.includes(page));
 
+/** Fixed pages under /documents that belong to Documents, not to a document code. */
+const DOCUMENT_PAGES = new Set(['import', 'questions']);
+
 /** The page key of a path: the first segment, except a document page (`/documents/{code}`), which belongs to the Library ("document"). */
 export function pageKeyForPath(pathname: string): string {
   const [, first = '', second = ''] = pathname.split('/');
-  return first === 'documents' && second && second !== 'import' ? 'document' : first;
+  return first === 'documents' && second && !DOCUMENT_PAGES.has(second) ? 'document' : first;
 }

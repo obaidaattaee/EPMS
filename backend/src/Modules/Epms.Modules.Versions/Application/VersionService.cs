@@ -47,6 +47,9 @@ internal sealed class VersionService(VerDbContext db, IUnitOfWork uow, IOutbox o
     public async Task<DocumentVersionInfo?> GetPublishedAsync(Guid documentId, CancellationToken ct) =>
         await db.Versions.AsNoTracking().FirstOrDefaultAsync(v => v.DocumentId == documentId && v.Status == VersionStatuses.Published, ct) is { } v ? Map(v) : null;
 
+    public async Task<IReadOnlyList<DocumentVersionInfo>> ListByStatusAsync(string status, CancellationToken ct) =>
+        (await db.Versions.AsNoTracking().Where(v => v.Status == status).OrderBy(v => v.ApprovedAt ?? v.CreatedAt).ToListAsync(ct)).Select(Map).ToList();
+
     public async Task<IReadOnlyList<DocumentVersionInfo>> ListAsync(Guid documentId, CancellationToken ct) =>
         (await db.Versions.AsNoTracking().Where(v => v.DocumentId == documentId).ToListAsync(ct))
             .OrderByDescending(v => v.Major ?? int.MaxValue).ThenByDescending(v => v.Minor ?? int.MaxValue).ThenByDescending(v => v.CreatedAt)

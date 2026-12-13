@@ -94,6 +94,9 @@ internal sealed class DocumentObjectSource(IDocumentCatalogue catalogue, IDocume
             "edit" => $"/documents/{code}/edit",
             "versions" => $"/documents/{code}/versions",
             "translate" => $"/documents/{code}/translate",
+            // M12: the owner's questions inbox and the asker's My questions.
+            "questions" => $"/documents/questions?document={code}",
+            "my-questions" => "/requests?section=questions",
             _ => $"/documents/{code}",
         };
     }

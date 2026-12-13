@@ -121,10 +121,19 @@ internal static class Assignments
 /// attestation (also while under revision: the published version stays in force), or whose department is the user's org unit
 /// or one of its ancestors.
 /// </summary>
-internal sealed class DefaultApplicabilityRule(IUserDirectory users, IOrgDirectory org, LibDbContext db, IEnumerable<IAudienceMembership> audiences)
-    : IApplicabilityRule
+internal sealed class DefaultApplicabilityRule(IUserDirectory users, IOrgDirectory org, LibDbContext db, IEnumerable<IAudienceMembership> audiences,
+    IEnumerable<IAssignedDocuments> assigned) : IApplicabilityRule
 {
     public async Task<DocRule> BuildFilterAsync(Guid userId, CancellationToken ct)
+    {
+        var rule = await AudienceRuleAsync(userId, ct);
+        // M12: a document with an attestation request for me applies to me, whatever the audience says now.
+        if (assigned.FirstOrDefault() is { } a && await a.ForUserAsync(userId, ct) is { Count: > 0 } ids)
+            rule = DocRule.Any(rule, DocRule.In(RuleFields.Id, [.. ids.Select(i => i.ToString())]));
+        return rule;
+    }
+
+    private async Task<DocRule> AudienceRuleAsync(Guid userId, CancellationToken ct)
     {
         var provisional = await ProvisionalAsync(userId, ct);
         if (audiences.FirstOrDefault() is not { } audience) return provisional;

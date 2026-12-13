@@ -1,5 +1,5 @@
 import {
-  AlarmClock, Archive, Bell, BellRing, CalendarClock, CircleArrowUp, CircleCheck, CircleX, FileCheck2, FileWarning, Hourglass, Megaphone, MessageCircle, PenLine, RefreshCw, ShieldAlert, Stamp, Undo2,
+  AlarmClock, Archive, Bell, BellRing, CalendarClock, CircleArrowUp, CircleCheck, CircleX, FileCheck2, FileWarning, Hourglass, Megaphone, MessageCircle, MessageCircleQuestion, MessageCircleReply, PenLine, RefreshCw, ShieldAlert, Stamp, Undo2,
   UserRoundCheck, UserRoundX, type LucideIcon,
 } from 'lucide-react';
 
@@ -9,6 +9,7 @@ export const EVENT_ICONS: Record<string, LucideIcon> = {
   'calendar-clock': CalendarClock, 'file-warning': FileWarning, 'file-check-2': FileCheck2, hourglass: Hourglass, megaphone: Megaphone, 'circle-x': CircleX,
   'user-round-check': UserRoundCheck, 'circle-check': CircleCheck, 'user-round-x': UserRoundX, bell: Bell,
   'bell-ring': BellRing, 'shield-alert': ShieldAlert, 'circle-arrow-up': CircleArrowUp,
+  'message-circle-question': MessageCircleQuestion, 'message-circle-reply': MessageCircleReply,
 };
 
 export const iconFor = (name: string): LucideIcon => EVENT_ICONS[name] ?? Bell;

@@ -195,6 +195,12 @@ public interface IAudienceMembership
     Task<AudienceMembershipView> ForUserAsync(Guid userId, CancellationToken ct);
 }
 
+/// <summary>Port implemented by M10: documents holding an attestation request for the user (open or completed) apply to them too (M12 §5, PRT-03).</summary>
+public interface IAssignedDocuments
+{
+    Task<IReadOnlyCollection<Guid>> ForUserAsync(Guid userId, CancellationToken ct);
+}
+
 // ── Published content (owned by M05; M03 registers a seed implementation behind a dev flag until then) ──────────────
 
 public sealed record PublishedClause(string StableKey, string Number, bool Heading, string? TextEn, string? TextAr);
