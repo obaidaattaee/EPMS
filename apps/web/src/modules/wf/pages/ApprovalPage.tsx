@@ -13,6 +13,7 @@ import { ClassChip, VersionCompare } from '../../versions/components';
 import { ApprovalTracker, FastTrackChip } from '../components';
 import { WF_KEY, mentionedIds, needsComment, slaInfo } from '../lib';
 import type { CommentView, ContentClause, Decision, Person, TaskView } from '../types';
+import { approvalContextPanels } from '../slots';
 
 type Tab = 'summary' | 'redline' | 'full' | 'comments';
 const DECISIONS: { k: Decision; icon: typeof CircleCheck; cls: string }[] = [
@@ -128,6 +129,7 @@ function Summary({ v, lang }: { v: TaskView; lang: 'en' | 'ar' }) {
           {summary && summary !== what && <p className="text-[13px] muted mt-2"><b>{t('wf.changeSummary')}:</b> {summary}</p>}
         </div>
       )}
+      {s.documentId && approvalContextPanels().map((p) => <p.component key={p.id} documentId={s.documentId!} />)}
       {s.diff && (
         <div className="grid sm:grid-cols-3 gap-3 mt-5" data-testid="diff-stats">
           <Stat n={s.diff.added} label={t('wf.stat.added', { count: s.diff.added })} cls="c-success" />

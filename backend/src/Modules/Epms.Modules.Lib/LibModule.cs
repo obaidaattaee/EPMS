@@ -29,6 +29,7 @@ public sealed class LibModule : IModule
         services.AddScoped<LibSearchIndex>();
         services.AddScoped<LibIndexer>();
         services.AddScoped<IDocumentIndexer>(sp => sp.GetRequiredService<LibIndexer>());
+        services.AddScoped<IDocumentControlTags, DocumentControlTags>();
         // M05 registers the real published content; until then the seed tables serve it (dev flag).
         services.AddScoped<ILegacyContentProvider, LegacyContentProvider>();
 

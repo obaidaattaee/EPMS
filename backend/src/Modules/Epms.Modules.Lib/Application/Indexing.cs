@@ -110,3 +110,15 @@ internal sealed class LibIndexer(LibDbContext db, LibSearchIndex index, IPublish
         return doc;
     }
 }
+
+/// <summary>Writes the framework and control tags M15 derives from mappings, then refreshes the search entry.</summary>
+internal sealed class DocumentControlTags(LibDbContext db, IDocumentIndexer indexer) : Contracts.IDocumentControlTags
+{
+    public async Task SetAsync(Guid documentId, IReadOnlyList<string> frameworkKeys, IReadOnlyList<string> controlCodes, CancellationToken ct)
+    {
+        var fw = frameworkKeys.Distinct().Order(StringComparer.Ordinal).ToList();
+        var ctl = controlCodes.Distinct().Order(StringComparer.Ordinal).ToList();
+        var n = await db.Documents.Where(d => d.Id == documentId).ExecuteUpdateAsync(s => s.SetProperty(d => d.FrameworkIds, fw).SetProperty(d => d.ControlIds, ctl), ct);
+        if (n > 0) await indexer.ReindexAsync(documentId, ct);
+    }
+}

@@ -4,7 +4,7 @@ using ClosedXML.Excel;
 namespace Epms.Kernel.Imports;
 
 /// <summary>Reads and writes XLSX/CSV as rows of strings.</summary>
-internal static class Tabular
+public static class Tabular
 {
     public static List<string?[]> Read(byte[] content, string name)
     {

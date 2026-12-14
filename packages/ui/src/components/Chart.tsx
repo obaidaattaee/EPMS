@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
-import { BarChart, GaugeChart, HeatmapChart, LineChart, PieChart } from 'echarts/charts';
-import { GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
+import { BarChart, GaugeChart, HeatmapChart, LineChart, PieChart, RadarChart } from 'echarts/charts';
+import { GridComponent, LegendComponent, RadarComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption } from 'echarts/core';
 
-echarts.use([LineChart, BarChart, PieChart, GaugeChart, HeatmapChart, GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, SVGRenderer]);
+echarts.use([LineChart, BarChart, PieChart, GaugeChart, HeatmapChart, RadarChart, GridComponent, RadarComponent, TooltipComponent, LegendComponent, VisualMapComponent, SVGRenderer]);
 
 /** Fixed chart palette (DESIGN.md "Chart palette"). */
 export const CHART_PALETTE = ['#00684A', '#016BF8', '#00A35C', '#7B3FF2', '#FA6E39', '#F06BB8', '#A8B3BC', '#3D4F9F'] as const;

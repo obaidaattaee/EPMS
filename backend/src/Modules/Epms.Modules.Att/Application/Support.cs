@@ -70,11 +70,13 @@ internal sealed class NoQuizGate : IQuizGate
 }
 
 /// <summary>HTML → PDF through Gotenberg (Chromium shapes Arabic correctly, NFR-LOC-01), with the brand fonts inlined.</summary>
-internal sealed class EvidencePdf(HttpClient http, IConfiguration config)
+internal sealed class EvidencePdf(HttpClient http, IConfiguration config) : Contracts.IPdfRenderer
 {
     private static readonly Lazy<string> Fonts = new(BuildFonts);
 
     public static string FontCss => Fonts.Value;
+
+    string Contracts.IPdfRenderer.FontCss => Fonts.Value;
 
     public async Task<byte[]> RenderAsync(string html, string footer, CancellationToken ct)
     {

@@ -101,3 +101,12 @@ public sealed record AttCancelled(IReadOnlyList<Guid> AttestationIds, string Rea
 public sealed record AttOfflineRecorded(Guid AttestationId, Guid UserId, Guid DocumentId, Guid VersionId, Guid EvidenceFileId) : IntegrationEvent;
 [IntegrationEvent("Att.DisciplinaryThresholdReached")]
 public sealed record AttDisciplinaryThresholdReached(Guid CaseId, Guid AttestationId, Guid UserId, Guid DocumentId, string Trigger, string Channel) : IntegrationEvent;
+
+/// <summary>HTML → A4 PDF through the document converter, with the embedded Figtree/Almarai fonts (shared by evidence exports: M10, M15).</summary>
+public interface IPdfRenderer
+{
+    /// <summary>@font-face rules to put in the page's style element.</summary>
+    string FontCss { get; }
+    /// <summary>503 pdf_unavailable when the converter is down.</summary>
+    Task<byte[]> RenderAsync(string html, string footer, CancellationToken ct);
+}

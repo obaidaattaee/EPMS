@@ -179,6 +179,19 @@ public interface IDocumentVisibility
     Task SetRestrictedAssignmentAsync(Guid documentId, IReadOnlyCollection<Guid> userIds, IReadOnlyCollection<Guid> groupIds, CancellationToken ct);
 }
 
+/// <summary>Port implemented by M15: the tenant's frameworks (filters, chips, the metadata form). Without it the catalogue lists none.</summary>
+public interface IFrameworkDirectory
+{
+    Task<IReadOnlyList<Application.FrameworkRef>> ListAsync(CancellationToken ct);
+}
+
+/// <summary>Framework and control tags derived from M15 mappings (LIB-02 "Related frameworks", LIB-06 control filter). Derived data: no
+/// optimistic-concurrency bump, no audit (the mapping change is audited by M15); the search entry is refreshed.</summary>
+public interface IDocumentControlTags
+{
+    Task SetAsync(Guid documentId, IReadOnlyList<string> frameworkKeys, IReadOnlyList<string> controlCodes, CancellationToken ct);
+}
+
 /// <summary>Re-index requests from modules that change what a document's search entry holds (content, translations, mappings).</summary>
 public interface IDocumentIndexer
 {

@@ -6,15 +6,15 @@ export function Card({ lift, className, ...rest }: HTMLAttributes<HTMLDivElement
   return <div className={cn('card', lift && 'lift', className)} {...rest} />;
 }
 
-export function CardHeader({ title, subtitle, icon, actions, count }: { title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; actions?: ReactNode; count?: ReactNode }) {
+export function CardHeader({ title, subtitle, icon, actions, count, tone = 't-navy' }: { title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; actions?: ReactNode; count?: ReactNode; tone?: string }) {
   return (
     <div className="card-h">
-      {icon && <span className="tile sm t-navy" aria-hidden><span className="ic">{icon}</span></span>}
-      <div className="min-w-0 flex-1">
+      {icon && <span className={`tile sm ${tone}`} aria-hidden><span className="ic">{icon}</span></span>}
+      <div className="min-w-[9rem] flex-1">
         <h3 className="card-title">{title}{count !== undefined && <span className="card-count">{count}</span>}</h3>
         {subtitle && <div className="card-sub">{subtitle}</div>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

@@ -14,17 +14,8 @@ public sealed record LibAbilities(bool ViewDrafts, bool Edit, bool Import, bool 
 
 /// <summary>Lookup lists for filters and forms in one call (types, categories, departments, frameworks, owners of visible documents).</summary>
 internal sealed class CatalogService(ITaxonomy taxonomy, IDocumentTypeCatalogue types, IOrgDirectory org, DocumentService documents,
-    Kernel.Security.IPermissionService permissions, Iam.Contracts.IUserDirectory users)
+    Kernel.Security.IPermissionService permissions, Iam.Contracts.IUserDirectory users, IEnumerable<Contracts.IFrameworkDirectory> frameworks)
 {
-    /// <summary>Framework names until M15 owns them (ids match the seed's framework_ids).</summary>
-    public static readonly FrameworkRef[] Frameworks =
-    [
-        new("f1", "CSCF", "Cybersecurity Controls Framework", "إطار ضوابط الأمن السيبراني"),
-        new("f2", "PDP", "Personal Data Protection", "حماية البيانات الشخصية"),
-        new("f3", "ITC", "IT Controls", "ضوابط تقنية المعلومات"),
-        new("f4", "QMS", "Quality Management System", "نظام إدارة الجودة"),
-    ];
-
     public async Task<LibCatalog> GetAsync(CancellationToken ct)
     {
         var t = (await types.ListAsync(false, ct)).Where(x => x.Active).Select(x => new TypeRef(x.Code, x.NameEn, x.NameAr, x.Icon)).ToList();
@@ -38,7 +29,8 @@ internal sealed class CatalogService(ITaxonomy taxonomy, IDocumentTypeCatalogue 
             owners = (await users.GetManyAsync(ids, ct)).OrderBy(u => u.NameEn)
                 .Select(u => new PersonRef(u.Id, u.NameEn, u.NameAr, u.Initials, u.AvatarColor, u.Status == "active")).ToList();
         }
-        return new LibCatalog(t, c, d, cls, Frameworks, owners, new LibAbilities(permissions.Has(LibPermissions.ViewDrafts), permissions.Has(LibPermissions.Edit),
+        var fw = frameworks.FirstOrDefault() is { } dir ? await dir.ListAsync(ct) : [];
+        return new LibCatalog(t, c, d, cls, fw, owners, new LibAbilities(permissions.Has(LibPermissions.ViewDrafts), permissions.Has(LibPermissions.Edit),
             permissions.Has(LibPermissions.ConfigDocuments), permissions.Has(LibPermissions.PublishRetire)));
     }
 }

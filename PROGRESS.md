@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M14 done (tag M14-done). Next: M15 · Frameworks & mapping (`prompts/M15-*.md`).
+Current: M15 done (tag M15-done). Next: M16 · Violation reporting (`prompts/M16-violation-reporting.md`).
 Updated: 2026-12-14
 
 ## Environment
@@ -26,7 +26,7 @@ Updated: 2026-12-14
 | M12 Employee portal | done | M12-done | qa/M12/qa-report.md | O1 bursts above ~250 simultaneous feeds → partial feeds on the dev pool (R-M12-1 → M20/M23), O2 AI assistant entry → M22, O3 review/exception task sources → M13/M14/M16, O4 human usability study per docs/usability/M12-protocol.md, O5 ?tab= ignored on the document page (Minor), O6 prt.spec needs a fresh seed |
 | M13 Review & lifecycle | done | M13-done | qa/M13/qa-report.md | O1 first sweep after a bulk load of 5,000 documents in every tenant ≈ 11 min (R-M13-1 → M20/M23), O2 demo fast-forward is a per-cycle dev sweep (D-M13-6), O3 IReviewQuery/IRetentionQuery consumers arrive with M17–M19, O4 rev.spec needs a fresh seed |
 | M14 Exceptions & waivers | done | M14-done | qa/M14/qa-report.md | O1 demo dev-clock steps shift one exception's period by SQL (D-M14-4), O2 reject without comment is 422 (D-M14-2), O3 RP-05 dashboard and evidence packs arrive with M17/M18, webhooks with M20, O4 exc.spec needs a fresh seed |
-| M15 Frameworks & mapping | todo | | | |
+| M15 Frameworks & mapping | done | M15-done | qa/M15/qa-report.md | O1 controls not in global search yet (D-M15-12, M19), O2 load ran over ~20 published documents with 10,098 mappings rather than 5,000 documents, O3 dashboard readiness tile reads `ICoverageQuery` in M17 |
 | M16 Violation reporting | todo | | | |
 | M17 Reporting & dashboards | todo | | | |
 | M18 Audit & evidence | todo | | | |
@@ -221,6 +221,19 @@ Updated: 2026-12-14
 - D-M14-5: Feature flag `exceptions` (TEN-04), seeded on for every tenant: off → the API group answers 404 `feature_disabled`, the Approvals tab, My Tasks source, menu items, document action and routes disappear.
 - D-M14-6: Seed: EXC-0041…0050 for the register and the demo; EXC-0048 (medium) goes to the policy admin through the owner node's fallback because its owner (Khalid) has no `exc.approve`. "Request exception" also appears on a published document's header.
 - D-M14-7: Integration fixture connects to Testcontainers Postgres over 127.0.0.1 with SSL off and waits until the port proxy accepts a connection (Docker Desktop's IPv6/SSL handshake was stalling for 15–30 s). The observability test flushes the outbox in a loop (one dispatch takes 100 messages).
+- D-M15-1: One permission `cmp.manage_mapping` with scopes: `all` (Compliance: frameworks, imports, equivalences, every document's mappings, AI decisions), `own_docs` (Owner/Author: mappings on documents they own, AI suggestions on them), `view` (Auditor: read-only coverage, controls and evidence packs). No separate framework permission (SDC-23).
+- D-M15-2: Importing a new version creates a new framework row and marks the predecessor `superseded_by_id` (kept for the record, out of every list and count); mappings and equivalences are copied to the new controls with the same code, and the change log stores added/changed/removed with the impacted documents.
+- D-M15-3: Duplicates: a code repeated inside the file blocks the save (row errors); "will update" in the report means codes that already exist in the target framework in update mode. The demo imports into a CCS framework that already holds CCS-1-1 and CCS-1-2 (prompt §7.3 and §11 disagreed).
+- D-M15-4: Import validation runs synchronously in the request (5,000 rows validate in well under the 30 s budget); saving runs through the kernel import job with progress.
+- D-M15-5: Library framework tags are derived from mappings (no separate tag table), so they can't drift from coverage.
+- D-M15-6: Framework kind `external` is named `regulatory` (the `no-role-checks` lint reads "external" as a role name).
+- D-M15-7: Heat cells use opaque AA-safe tints with navy text and white text only from 85% (the mockup puts white text on everything over 60%, which fails 4.5:1).
+- D-M15-8: Clause mapping uses the document's working version (draft, in review or approved, else published), the one the editor shows; the seed's AI suggestions resolve their clause keys the same way. A manual mapping that matches an open AI suggestion settles it as accepted.
+- D-M15-9: When no short code is given the server derives one and makes it unique (CCS, CCS2, …) instead of failing with `framework_exists`.
+- D-M15-10: The approval-context slot (`registerApprovalContext`) lives in the wf module; Cmp registers the mapping-impact chips there (M08 owns the page, M15 adds context).
+- D-M15-11: Demo: Omar (Compliance Officer) stands in for "Lina (Compliance)"; Lina in the seed is the Auditor and plays step 7.
+- D-M15-12: Controls are not yet in global search (Cmd+K); they arrive with the M19 search work.
+
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).

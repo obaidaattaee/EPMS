@@ -1,0 +1,6 @@
+Control code,Domain,Title (EN),Title (AR),Requirement text
+CCS-1-1,Identity,Single sign-on for cloud consoles,الدخول الموحد لواجهات السحابة,Use SSO for every cloud console.
+CCS-1-2,Identity,Privileged access reviews,,Review privileged cloud roles every quarter.
+CCS-2-1,Data,Encryption of cloud storage,تشفير التخزين السحابي,Encrypt all cloud storage at rest.
+CCS-2-1,Data,Duplicate row,صف مكرر,This code appears twice.
+,Data,Row without a code,صف بلا رمز,

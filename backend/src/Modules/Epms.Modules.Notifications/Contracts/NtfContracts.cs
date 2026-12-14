@@ -75,6 +75,7 @@ public static class NotificationEventCatalog
         Add("exception.decided", NotificationCategories.Exception, "file-check-2", "t-green", "M14", [.. Doc, "exception.id", "decision"]);
         Add("exception.expiring", NotificationCategories.Exception, "hourglass", "t-amber", "M14", [.. Doc, "exception.id", "expires_on"]);
         Add("exception.expired", NotificationCategories.Exception, "hourglass", "t-red", "M14", [.. Doc, "exception.id"]);
+        Add("framework.version_imported", NotificationCategories.Review, "landmark", "t-violet", "M15", [.. Doc, "framework.name", "framework.version", "change_count"]);
         Add("mention.created", NotificationCategories.Mention, "message-circle", "t-violet", "M04", [.. Doc, "actor.name", "clause.number"]);
         Add("campaign.launched", NotificationCategories.Attestation, "megaphone", "t-navy", "M11", ["campaign.name", "due_date", "document_count"]);
         Add("campaign.escalation", NotificationCategories.Attestation, "circle-arrow-up", "t-red", "M10", ["campaign.name", "people_count", "names"]);

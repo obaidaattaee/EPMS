@@ -290,6 +290,7 @@ internal sealed class TemplateService(NtfDbContext db, IUnitOfWork uow, IPermiss
             ["exception.id"] = "EXC-0044", ["requester.name"] = ar ? "فهد العتيبي" : "Fahad Al-Otaibi", ["expires_on"] = ar ? "31 ديسمبر 2026" : "31 Dec 2026",
             ["clause.number"] = "3.3", ["campaign.name"] = ar ? "الإقرار السنوي بمدونة السلوك 2026" : "Annual Code of Conduct 2026", ["document_count"] = "3",
             ["previous_owner.name"] = ar ? "سعد القرني" : "Saad Al-Qarni",
+            ["framework.name"] = ar ? "إطار ضوابط الأمن السيبراني" : "Cybersecurity Controls Framework", ["framework.version"] = "v2.0", ["change_count"] = "3",
         };
         return v.Where(kv => def.Placeholders.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
     }

@@ -174,7 +174,7 @@ html[lang="ar"] .page-title { letter-spacing: 0; font-weight: 600; }
 
 /* ---------- Cards (flat, hairline border, 12px) ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
-.card-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); min-height: 60px; }
+.card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); min-height: 60px; }
 .card-h.no-b { border-bottom: 0; padding-bottom: 4px; }
 .card-title { font-weight: 600; font-size: 16px; color: var(--text); display: flex; align-items: center; gap: 8px; }
 .card-sub { color: var(--muted); font-size: 12.5px; margin-top: 1px; }

@@ -23,10 +23,11 @@ import { QuizBuilderPage } from './modules/trn/routes';
 import { OwnerQuestionsPage, TasksPage, ownerInboxRule, prtPages } from './modules/prt/routes';
 import { revPages } from './modules/rev/routes';
 import { ExceptionPage, excPages } from './modules/exc/routes';
+import { ControlPage, FrameworkImportPage, FrameworkPage, cmpPages } from './modules/cmp/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -161,6 +162,27 @@ const exceptionRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/exceptions/$code',
   component: () => <Guard flag="exceptions" rule={anyOf(perm('exc.request'), perm('exc.approve'), perm('exc.view'), perm('doc.edit'))}><Suspense fallback={<Loading />}><ExceptionPage /></Suspense></Guard>,
 });
+// Frameworks & mapping (M15): the import wizard (?target=&mode=), a framework by id and a control by code. The API scopes the data (cmp.manage_mapping).
+const frameworkImportRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/frameworks/import',
+  validateSearch: (s: Record<string, unknown>): { target?: string; mode?: string } => ({
+    ...(typeof s.target === 'string' && /^[0-9a-f-]{36}$/i.test(s.target) ? { target: s.target } : {}),
+    ...(s.mode === 'update' || s.mode === 'version' ? { mode: s.mode } : {}),
+  }),
+  component: () => <Guard rule={perm('cmp.manage_mapping', 'all')}><Suspense fallback={<Loading />}><FrameworkImportPage /></Suspense></Guard>,
+});
+const frameworkRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/frameworks/$id',
+  validateSearch: (s: Record<string, unknown>): { tab?: string; domain?: string } => ({
+    ...(s.tab === 'domains' || s.tab === 'changes' ? { tab: s.tab } : {}),
+    ...(typeof s.domain === 'string' && /^[0-9a-f-]{36}$/i.test(s.domain) ? { domain: s.domain } : {}),
+  }),
+  component: () => <Guard rule={perm('cmp.manage_mapping', 'all', 'view')}><Suspense fallback={<Loading />}><FrameworkPage /></Suspense></Guard>,
+});
+const controlRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/controls/$code',
+  component: () => <Guard rule={perm('cmp.manage_mapping', 'all', 'view')}><Suspense fallback={<Loading />}><ControlPage /></Suspense></Guard>,
+});
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
 function ModulePage() {
@@ -197,7 +219,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, exceptionRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, exceptionRoute, frameworkImportRoute, frameworkRoute, controlRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

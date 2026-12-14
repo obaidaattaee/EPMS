@@ -7,7 +7,7 @@ export const complianceNav: NavGroup = {
     { id: 'analytics', icon: PieChart, labelKey: 'nav.analytics', permission: perm('rpt.view', 'all') },
     { id: 'exceptions', icon: FileWarning, labelKey: 'nav.exceptions', permission: perm('exc.view'), flag: 'exceptions', also: ['exception'] },
     { id: 'frameworks', icon: Landmark, labelKey: 'nav.frameworks', permission: perm('cmp.manage_mapping', 'all', 'view'), also: ['framework', 'framework-import'] },
-    { id: 'coverage', icon: Grid3x3, labelKey: 'nav.coverage', permission: perm('cmp.manage_mapping', 'all', 'view'), also: ['control'] },
+    { id: 'coverage', icon: Grid3x3, labelKey: 'nav.coverage', permission: perm('cmp.manage_mapping', 'all', 'view'), also: ['control', 'controls'] },
     { id: 'evidence', icon: PackageCheck, labelKey: 'nav.evidence', permission: perm('evidence.export', 'all') },
     { id: 'audit', icon: ScrollText, labelKey: 'nav.audit', permission: perm('audit.view') },
     { id: 'elevated-access', icon: KeySquare, labelKey: 'nav.elevated-access', permission: perm('audit.view') },

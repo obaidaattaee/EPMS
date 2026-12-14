@@ -1,0 +1,25 @@
+{
+  "catalog": {
+    "uuid": "5b0e7d4c-1b6a-4f0e-9a43-6f3c2d1e0a11",
+    "metadata": { "title": "Cloud Controls (sample)", "version": "2.0", "oscal-version": "1.1.2", "last-modified": "2026-11-01T00:00:00Z" },
+    "groups": [
+      {
+        "id": "ac", "title": "Access Control",
+        "controls": [
+          { "id": "ac-1", "title": "Access control policy",
+            "parts": [ { "id": "ac-1_smt", "name": "statement", "prose": "Develop an access control policy.",
+              "parts": [ { "id": "ac-1_smt.a", "name": "item", "prose": "Review it every year." } ] },
+              { "id": "ac-1_gdn", "name": "guidance", "prose": "Guidance is not imported." } ] },
+          { "id": "ac-2", "title": "Account management",
+            "props": [ { "name": "label", "value": "AC-2" } ],
+            "parts": [ { "id": "ac-2_smt", "name": "statement", "prose": "Manage system accounts." } ],
+            "controls": [
+              { "id": "ac-2.1", "title": "Automated account management", "props": [ { "name": "label", "value": "AC-2(1)" } ],
+                "parts": [ { "id": "ac-2.1_smt", "name": "statement", "prose": "Use automated tools." } ] } ] }
+        ]
+      },
+      { "id": "ir", "title": "Incident Response", "controls": [ { "id": "ir-1", "title": "Incident response policy" } ] }
+    ],
+    "controls": [ { "id": "gen-1", "title": "General control", "parts": [ { "id": "gen-1_smt", "name": "statement", "prose": "A loose control." } ] } ]
+  }
+}
