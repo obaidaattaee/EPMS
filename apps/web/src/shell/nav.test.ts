@@ -21,7 +21,7 @@ function mockupNav(): { g: string; items: { id: string; roles: string[] }[] }[] 
 }
 
 const MOCK = mockupNav();
-const flagsOn = { 'ai.assistant': true };
+const flagsOn = { 'ai.assistant': true, exceptions: true };
 const ids = (groups: ReturnType<typeof visibleNav>) => groups.map((g) => `${g.labelKey}: ${g.items.map((i) => i.id).join(', ')}`);
 const expectedFor = (role: string) => MOCK.map((g) => ({ g: g.g, items: g.items.filter((i) => i.roles.includes(role)).map((i) => i.id) }))
   .filter((g) => g.items.length).map((g) => `${g.g}: ${g.items.join(', ')}`);
@@ -36,6 +36,15 @@ describe('permission-driven navigation (M00-US-09, US-16)', () => {
     const visible = ids(visibleNav(permissionsForBundles([template]), flagsOn));
     expect(visible).toEqual(expectedFor(template));
     expect(visible).toMatchSnapshot();
+  });
+
+  it('the exceptions flag off hides the register and the rules (TEN-04)', () => {
+    const p = permissionsForBundles(['compliance', 'policy_admin']);
+    const on = ids(visibleNav(p, flagsOn)).join(' | ');
+    const off = ids(visibleNav(p, { 'ai.assistant': true })).join(' | ');
+    expect(on).toMatch(/exceptions/);
+    expect(on).toMatch(/exception-rules/);
+    expect(off).not.toMatch(/exceptions|exception-rules/);
   });
 
   it('employee: Work › My Tasks, Knowledge › Library (+ Assistant only with the flag), Me › Acknowledgments + Requests', () => {

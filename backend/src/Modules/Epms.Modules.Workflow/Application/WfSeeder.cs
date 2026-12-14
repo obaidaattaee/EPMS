@@ -57,6 +57,9 @@ internal static class WfSeeder
         var executive = Step("executive", "Executive approval", "الاعتماد التنفيذي", new(AssigneeTypes.Head, Unit: "EXE"), sla: 2, esc: 1);
         var ownerManager = Step("owner_manager", "Owner manager approval", "اعتماد مدير المالك", new(AssigneeTypes.Head, Unit: "owner"), sla: 3);
         var riskReview = Step("risk", "Risk review", "مراجعة المخاطر", new(AssigneeTypes.Head, Unit: "RSK"));
+        var excOwner = Step("document_owner", "Document owner", "مالك الوثيقة", new(AssigneeTypes.Owner), fallback: new(AssigneeTypes.Head, Unit: "document"));
+        var excCompliance = Step("compliance_officer", "Compliance officer", "مسؤول الالتزام", new(AssigneeTypes.Head, Unit: "CMP"), fallback: new(AssigneeTypes.Head, Unit: "EXE"));
+        var excCio = Step("cio", "CIO (high risk)", "مدير التقنية (مخاطر عالية)", new(AssigneeTypes.Head, Unit: "IT"), sla: 2, fallback: new(AssigneeTypes.Head, Unit: "EXE"));
         var parallel = new WfNode
         {
             Id = "compliance_security", Kind = NodeKinds.Parallel, NameEn = "Compliance and security", NameAr = "الالتزام والأمن", Rule = Rules.All,
@@ -79,8 +82,14 @@ internal static class WfSeeder
                 SubjectKinds.DocumentVersion, [new([ownerManager, complianceStep])]),
             ("fast-track", "Fast-track — regulatory", "المسار العاجل — متطلب تنظيمي", 10, new Selector(FastTrack: true), RestartFrom.First, true,
                 SubjectKinds.DocumentVersion, [new([unitHead with { SlaDays = 1, EscalateAfterDays = 1 }, legal with { SlaDays = 1, EscalateAfterDays = 1 }, executive with { SlaDays = 1 }])]),
+            // M14 routing (§11): low → owner; medium → owner + Compliance; high/critical → owner + Compliance + CIO. M14's routing rules pick
+            // the template by id; the selectors only document intent. The owner step falls back to the document's unit head (SoD, BR-09).
+            ("exception-low", "Exception — low risk", "الاستثناءات — مخاطر منخفضة", 60, new Selector(RiskMax: 4), RestartFrom.First, false, SubjectKinds.Exception,
+                [new([excOwner])]),
+            ("exception-medium", "Exception — medium risk", "الاستثناءات — مخاطر متوسطة", 55, new Selector(RiskMin: 5, RiskMax: 9), RestartFrom.First, false,
+                SubjectKinds.Exception, [new([excOwner, excCompliance])]),
             ("exception-high-risk", "Exception — high risk", "الاستثناءات — مخاطر عالية", 50, new Selector(RiskMin: 10), RestartFrom.First, false, SubjectKinds.Exception,
-                [new([ownerManager, complianceStep]), new([ownerManager, parallel with { Branches = [complianceStep, riskReview] }, executive])]),
+                [new([ownerManager, complianceStep]), new([excOwner, excCompliance, excCio])]),
         ];
 
         var reem = people["u05"];

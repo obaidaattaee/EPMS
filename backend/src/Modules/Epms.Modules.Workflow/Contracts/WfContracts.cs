@@ -13,6 +13,11 @@ public static class WfPermissions
     public const string AuditView = "audit.view";
     /// <summary>Manage anyone's delegations.</summary>
     public const string ConfigOrg = "config.org";
+    /// <summary>Exceptions are decided with exc.approve (M14), documents with wf.review_approve.</summary>
+    public const string ExceptionApprove = "exc.approve";
+
+    /// <summary>The permission an assignee needs to receive and decide tasks on this subject kind (SDC-23).</summary>
+    public static string ApproveFor(string subjectKind) => subjectKind == SubjectKinds.Exception ? ExceptionApprove : ReviewApprove;
 }
 
 public static class SubjectKinds
@@ -67,7 +72,13 @@ public interface IApprovalSubject
     Task OnAssignedAsync(Guid subjectId, IReadOnlyCollection<Guid> userIds, CancellationToken ct) => Task.CompletedTask;
 }
 
-public sealed record StartOptions(bool FastTrack = false, string? Justification = null, string? RestartFromNodeId = null, Guid? TemplateId = null);
+/// <param name="IndependentUnit">Appends an independent step (head of this unit) after the template's steps: M14 uses it when the only
+/// resolved approver would be the requester's direct manager (BR-09).</param>
+public sealed record StartOptions(bool FastTrack = false, string? Justification = null, string? RestartFromNodeId = null, Guid? TemplateId = null,
+    string? IndependentUnit = null);
+
+/// <summary>Who each step of a route would go to if the subject were submitted now (conditions evaluated, SoD and delegations applied).</summary>
+public sealed record RouteStepPreview(string NodeId, string NameEn, string NameAr, IReadOnlyList<Guid> People, bool Unassignable);
 public sealed record StartedInstance(Guid InstanceId, Guid TemplateVersionId, string TemplateName, IReadOnlyList<Guid> FirstAssignees);
 
 /// <summary>The approval engine (docs/14), generic over subject kinds: M04/M08 submission, M14 exceptions, M20/M21 one-tap decisions.</summary>
@@ -78,6 +89,11 @@ public interface IApprovalEngine
     /// <summary>Records the caller's decision on a task. 422 comment_required, 403 sod_violation, 409 subject_changed / already_decided.</summary>
     Task<DecisionResult> DecideAsync(Guid taskId, string decision, string? comment, CancellationToken ct);
     Task CancelAsync(Guid instanceId, string reason, CancellationToken ct);
+    /// <summary>The subject's own module ends its open instance (withdrawn, document retired): no permission check, the caller checked.
+    /// Does nothing when the instance already ended (redelivered events, SDC-07).</summary>
+    Task CancelForSubjectAsync(Guid instanceId, string reason, CancellationToken ct);
+    /// <summary>The route a subject would take with this template (or the selected one), without starting anything.</summary>
+    Task<IReadOnlyList<RouteStepPreview>> PreviewAsync(string subjectKind, Guid subjectId, Guid? templateId, CancellationToken ct, string? independentUnit = null);
 }
 
 public sealed record DecisionResult(Guid TaskId, string Decision, string InstanceStatus, bool SodDisabled);
@@ -92,7 +108,22 @@ public interface IApprovalReader
 {
     Task<ApprovalInstanceInfo?> LatestForSubjectAsync(string subjectKind, Guid subjectId, CancellationToken ct);
     Task<IReadOnlyList<ApprovalTaskInfo>> PendingForUserAsync(Guid userId, CancellationToken ct);
+    /// <summary>Every step of an instance in order (future steps included) with its tasks, for trackers (M14 approval route).</summary>
+    Task<IReadOnlyList<RouteStepInfo>> RouteAsync(Guid instanceId, CancellationToken ct);
+    /// <summary>Active templates of a subject kind with their step names (M14 routing rules).</summary>
+    Task<IReadOnlyList<ApprovalTemplateOption>> TemplatesAsync(string subjectKind, CancellationToken ct);
 }
+
+/// <summary>Seed and demo data only (other modules' seeders): records an approval at a past time without notifications or checks.</summary>
+public interface IApprovalSeeding
+{
+    /// <summary>Approves the user's open task on the instance as of <paramref name="at"/>; the next step activates as usual.</summary>
+    Task SeedApproveAsync(Guid instanceId, Guid userId, DateTimeOffset at, CancellationToken ct);
+}
+
+public sealed record RouteStepInfo(string NodeId, string NameEn, string NameAr, string Status, IReadOnlyList<ApprovalTaskInfo> Tasks);
+public sealed record ApprovalTemplateOption(Guid Id, string Key, string NameEn, string NameAr, IReadOnlyList<TemplateStepLabel> Steps);
+public sealed record TemplateStepLabel(string NameEn, string NameAr);
 
 public sealed record InboxRow(string Id, string Code, string TitleEn, string TitleAr, string? Subtitle, Guid? RequesterId, string? RiskLabel, DateTimeOffset? DueAt,
     string Link);

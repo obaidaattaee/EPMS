@@ -17,8 +17,9 @@ public static class Rules
 
 public static class AssigneeTypes
 {
-    public const string User = "user", Role = "role", Head = "head", Group = "group";
-    public static readonly string[] Values = [User, Role, Head, Group];
+    /// <summary><c>owner</c>: the subject's owner (the document owner; M14 exceptions).</summary>
+    public const string User = "user", Role = "role", Head = "head", Group = "group", Owner = "owner";
+    public static readonly string[] Values = [User, Role, Head, Group, Owner];
 }
 
 /// <summary>Who a step goes to. <c>head</c>: <see cref="Unit"/> is <c>document</c> (the document's department), <c>owner</c> (the owner's unit) or a unit code.</summary>
@@ -30,6 +31,7 @@ public sealed record AssigneeSpec(string Type, Guid? UserId = null, Guid? RoleId
         AssigneeTypes.Role => RoleId is not null,
         AssigneeTypes.Head => !string.IsNullOrWhiteSpace(Unit),
         AssigneeTypes.Group => GroupId is not null,
+        AssigneeTypes.Owner => true,
         _ => false,
     };
 }
@@ -237,14 +239,21 @@ public static class Planner
     /// The route for these facts: conditions pick their lane now (subject facts are frozen at submit), steps and parallel blocks become stages.
     /// Fast-track appends the executive step unless the template is itself a fast-track route (WF-08).
     /// </summary>
-    public static RoutePlan Plan(WfGraph g, SubjectFacts facts, WfNode? fastTrackExec)
+    public static RoutePlan Plan(WfGraph g, SubjectFacts facts, WfNode? fastTrackExec, WfNode? independent = null)
     {
         var stages = new List<PlannedStage>();
         var conditions = new List<PlannedCondition>();
         Add(g.Nodes, facts, stages, conditions);
         if (fastTrackExec is not null) stages.Add(new PlannedStage(fastTrackExec.Id, NodeKinds.Step, fastTrackExec.NameEn, fastTrackExec.NameAr, Rules.Any, null, [fastTrackExec]));
+        if (independent is not null) stages.Add(new PlannedStage(independent.Id, NodeKinds.Step, independent.NameEn, independent.NameAr, Rules.Any, null, [independent]));
         return new RoutePlan(stages, conditions);
     }
+
+    /// <summary>Step names in reading order of the top lane (conditions show both lanes' first steps as they come).</summary>
+    public static IReadOnlyList<TemplateStepLabel> Labels(WfGraph g) =>
+        g.All().Where(n => n.Kind is NodeKinds.Step or NodeKinds.Parallel && !IsBranch(g, n)).Select(n => new TemplateStepLabel(n.NameEn, n.NameAr)).ToList();
+
+    private static bool IsBranch(WfGraph g, WfNode n) => g.All().Any(p => p.Branches?.Contains(n) == true);
 
     private static void Add(IEnumerable<WfNode> nodes, SubjectFacts facts, List<PlannedStage> stages, List<PlannedCondition> conditions)
     {

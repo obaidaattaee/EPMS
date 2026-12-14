@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { BookPlus, CircleCheck, Inbox, MessageCircleQuestion, MessageCircleReply } from 'lucide-react';
+import { BookPlus, CircleCheck, FilePlus2, Inbox, MessageCircleQuestion, MessageCircleReply } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
@@ -9,6 +9,12 @@ import { useApiErrorToast, useBilingual } from '../../iam/lib';
 import { useFmt } from '../../adm/components';
 import { PRT_KEY } from '../lib';
 import type { Question, QuestionStatus } from '../types';
+import { perm } from '@epms/permissions';
+import { useSession } from '../../../lib/session';
+import { EXC_KEY } from '../../exc/lib';
+import { RequestModal } from '../../exc/RequestModal';
+import { RegisterTable } from '../../exc/RegisterTable';
+import type { ExcRow } from '../../exc/types';
 
 const STATUS_TONE: Record<QuestionStatus, ChipTone> = { open: 'amber', answered: 'green', closed: 'slate' };
 export function QuestionStatusChip({ status }: { status: QuestionStatus }) {
@@ -157,17 +163,40 @@ function AnswerDrawer({ q, onClose }: { q: Question; onClose: () => void }) {
 /** My requests (`/requests`): M12 adds "My questions"; exceptions (M14) and reports (M16) add their own sections. */
 export function RequestsPage() {
   const { t } = useTranslation();
-  const search = useSearch({ from: '/$page' });
+  const { can, flags } = useSession();
+  const search = useSearch({ from: '/$page' }) as { section?: string; modal?: string; doc?: string };
   const navigate = useNavigate();
-  const section = search.section ?? 'questions';
+  const mayRequest = can(perm('exc.request')) && !!flags.exceptions;
+  const section = search.section ?? (mayRequest ? 'exceptions' : 'questions');
+  const go = (patch: { section?: string; modal?: string; doc?: string }) =>
+    void navigate({ to: '/$page', params: { page: 'requests' }, search: { section, ...patch }, replace: true });
   return (
     <div className="page">
       <div className="page-h"><div><h2 className="page-title">{t('nav.requests')}</h2><p className="page-sub">{t('prt.requests.sub')}</p></div></div>
       <Card>
-        <Tabs label={t('nav.requests')} value={section} onChange={(v) => void navigate({ to: '/$page', params: { page: 'requests' }, search: { section: v } })}
-          items={[{ id: 'questions', label: t('prt.requests.questions') }]} />
-        <MyQuestions />
+        <Tabs label={t('nav.requests')} value={section} onChange={(v) => go({ section: v })}
+          items={[...(mayRequest ? [{ id: 'exceptions', label: t('exc.mine.tab'), testId: 'req-tab-exceptions' }] : []), { id: 'questions', label: t('prt.requests.questions'), testId: 'req-tab-questions' }]} />
+        {section === 'exceptions' && mayRequest ? <MyExceptions onNew={() => go({ section: 'exceptions', modal: 'add' })} /> : <MyQuestions />}
       </Card>
+      {mayRequest && search.modal === 'add' && <RequestModal open initialDoc={search.doc} onClose={() => go({ section: 'exceptions' })} />}
+    </div>
+  );
+}
+
+/** My exception requests (M14 §7.1): status and expiry of what I asked for, and the New request button. */
+function MyExceptions({ onNew }: { onNew: () => void }) {
+  const { t } = useTranslation();
+  const q = useApiQuery<{ items: ExcRow[] }>([...EXC_KEY, 'mine'], '/exceptions/mine');
+  return (
+    <div data-testid="my-exceptions">
+      <div className="flex items-center justify-between gap-3 px-5 py-3">
+        <div><div className="font-semibold">{t('exc.mine.title')}{q.data && <span className="card-count"> · {q.data.items.length}</span>}</div><div className="text-[12.5px] muted">{t('exc.mine.sub')}</div></div>
+        <Button variant="primary" size="sm" onClick={onNew} data-testid="exc-new"><FilePlus2 className="ic" aria-hidden />{t('exc.mine.new')}</Button>
+      </div>
+      {q.isPending ? <TableSkeleton rows={4} cols={5} />
+        : q.error ? <ScreenState kind="error" traceId={q.error.traceId} onRetry={() => void q.refetch()} />
+        : q.data.items.length === 0 ? <ScreenState kind="empty" title={t('exc.mine.empty')} description={t('exc.mine.emptyD')} />
+        : <RegisterTable rows={q.data.items} compact />}
     </div>
   );
 }

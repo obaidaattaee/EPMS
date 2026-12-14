@@ -29,6 +29,7 @@ public sealed class WorkflowModule : IModule
         services.AddScoped<WfNotifier>();
         services.AddScoped<ApprovalEngine>();
         services.AddScoped<IApprovalEngine>(sp => sp.GetRequiredService<ApprovalEngine>());
+        services.AddScoped<IApprovalSeeding>(sp => sp.GetRequiredService<ApprovalEngine>());
         services.AddScoped<IApprovalReader, ApprovalReader>();
         services.AddScoped<ITenantCalendarAccessor, TenantCalendarAccessor>();
         services.AddScoped<TemplateService>();
@@ -65,7 +66,7 @@ public sealed class WorkflowModule : IModule
         E("comment_required", "A comment is required to reject or return.", "التعليق مطلوب عند الرفض أو الإعادة.");
         E("comment_too_long", "The comment is too long.", "التعليق طويل جدًا.");
         E("not_assignee", "This task isn't assigned to you.", "هذه المهمة غير مسندة إليك.");
-        E("sod_violation", "You edited this version, so you can't approve it (segregation of duties).", "عدّلت هذا الإصدار، لذا لا يمكنك اعتماده (فصل المهام).");
+        E("sod_violation", "Segregation of duties: you can't approve something you wrote or requested, and a requester's manager can't approve it alone.", "فصل المهام: لا يمكنك اعتماد ما كتبته أو طلبته، ولا يعتمد مدير مقدّم الطلب وحده.");
         E("subject_changed", "The version changed after it was submitted. The decision wasn't recorded.", "تغيّر الإصدار بعد إرساله، ولم يُسجَّل القرار.");
         E("already_decided", "A decision is already recorded on this task.", "سُجّل قرار على هذه المهمة بالفعل.");
         E("task_closed", "This task is no longer open.", "لم تعد هذه المهمة مفتوحة.");

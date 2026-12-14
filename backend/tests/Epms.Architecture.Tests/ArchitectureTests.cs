@@ -115,6 +115,20 @@ public sealed class ArchitectureTests
         Assert.Matches(scheduler, Path.Combine("src", "Modules", "X", "ReminderPlanner.cs"));
     }
 
+    /// <summary>M14 DoD: exceptions route through M08 only, so the exc schema has no task tables of its own.</summary>
+    [Fact]
+    public void Exceptions_have_no_task_tables()
+    {
+        var root = FindRepoRoot();
+        var sql = Directory.EnumerateFiles(Path.Combine(root, "backend", "src", "Modules", "Epms.Modules.Exc", "Migrations"), "*.sql")
+            .Select(File.ReadAllText).ToList();
+        Assert.NotEmpty(sql);
+        var tables = sql.SelectMany(s => Regex.Matches(s, @"CREATE TABLE\s+exc\.(\w+)", RegexOptions.IgnoreCase)).Select(m => m.Groups[1].Value).ToList();
+        Assert.NotEmpty(tables);
+        Assert.DoesNotContain(tables, t => t.Contains("task", StringComparison.OrdinalIgnoreCase) || t.Contains("step", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("approval", StringComparison.OrdinalIgnoreCase));
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

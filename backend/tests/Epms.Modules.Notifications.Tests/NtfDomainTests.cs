@@ -207,7 +207,7 @@ public sealed class DeepLinkTests
     [InlineData("approval", "WT-2291", "/approvals/WT-2291")]
     [InlineData("attestation", "a 1", "/acknowledgments?item=a%201")]
     [InlineData("campaign", "C-7", "/campaigns/C-7")]
-    [InlineData("exception", "EXC-0044", "/requests?exception=EXC-0044")]
+    [InlineData("exception", "EXC-0044", "/exceptions/EXC-0044")]
     [InlineData("review", "R1", "/reviews?item=R1")]
     [InlineData("unknown", "x", "/tasks")]
     public void Default_paths_for_objects_without_a_source(string type, string id, string expected) =>

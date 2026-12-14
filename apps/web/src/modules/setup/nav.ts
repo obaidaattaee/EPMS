@@ -11,6 +11,6 @@ export const setupNav: NavGroup = {
     { id: 'reminders', icon: BellRing, labelKey: 'nav.reminders', permission: p },
     { id: 'templates', icon: Mail, labelKey: 'nav.templates', permission: p },
     { id: 'doc-templates', icon: LayoutTemplate, labelKey: 'nav.doc-templates', permission: p },
-    { id: 'exception-rules', icon: Route, labelKey: 'nav.exception-rules', permission: p },
+    { id: 'exception-rules', icon: Route, labelKey: 'nav.exception-rules', permission: p, flag: 'exceptions' },
   ],
 };

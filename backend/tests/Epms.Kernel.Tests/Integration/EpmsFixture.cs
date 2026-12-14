@@ -51,18 +51,47 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public CapturingMail Mail { get; } = new();
     public IReadOnlyDictionary<string, string?> Settings { get; private set; } = new Dictionary<string, string?>();
 
-    public string SuperConnectionString => _pg.GetConnectionString();
+    // The throwaway container has no TLS: skip the SSL request, which can stall through Docker Desktop's port proxy on Windows. "localhost"
+    // resolves to ::1 first, and that proxy can hang instead of refusing, so use IPv4 directly.
+    public string SuperConnectionString => new NpgsqlConnectionStringBuilder(_pg.GetConnectionString())
+    {
+        Host = V4(_pg.Hostname), SslMode = SslMode.Disable,
+    }.ConnectionString;
     public string AppConnectionString => Role("epms_app", "test-app");
     public string MigratorConnectionString => Role("epms_migrator", "test-migrator");
     public TenantInfo Nour { get; private set; } = null!;
     public TenantInfo TestB { get; private set; } = null!;
 
+    /// <summary>The container is ready inside Docker before Docker Desktop's port proxy forwards to it; wait until a real connection opens.</summary>
+    private async Task WaitForPortProxyAsync()
+    {
+        var cs = new NpgsqlConnectionStringBuilder(SuperConnectionString) { Timeout = 5, Pooling = false }.ConnectionString;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await using var c = new NpgsqlConnection(cs);
+                await c.OpenAsync();
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "epms-fixture.log"), $"{DateTime.Now:O} pg open after {attempt} attempts, {sw.ElapsedMilliseconds} ms\n");
+                return;
+            }
+            catch (NpgsqlException) when (sw.Elapsed < TimeSpan.FromMinutes(2))
+            {
+                await Task.Delay(500);
+            }
+        }
+    }
+
+    private static string V4(string hostOrConnection) => hostOrConnection.Replace("localhost", "127.0.0.1", StringComparison.Ordinal);
+
     private string Role(string user, string pw) =>
-        new NpgsqlConnectionStringBuilder(_pg.GetConnectionString()) { Username = user, Password = pw }.ConnectionString;
+        new NpgsqlConnectionStringBuilder(SuperConnectionString) { Username = user, Password = pw }.ConnectionString;
 
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_pg.StartAsync(), _redis.StartAsync(), _search.StartAsync(), _gotenberg.StartAsync());
+        await WaitForPortProxyAsync();
         Settings = new Dictionary<string, string?>
         {
             ["EPMS_ROLE"] = "api",
@@ -70,13 +99,13 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             ["ConnectionStrings:Resolver"] = Role("epms_resolver", "test-resolver"),
             ["ConnectionStrings:Migrator"] = MigratorConnectionString,
             ["ConnectionStrings:Admin"] = SuperConnectionString,
-            ["ConnectionStrings:Valkey"] = _redis.GetConnectionString(),
+            ["ConnectionStrings:Valkey"] = V4(_redis.GetConnectionString()),
             ["Epms:DevAuth"] = "true",
             ["Epms:Crypto:MasterKey"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 1)).ToArray()),
             ["Epms:Crypto:UrlSigningKey"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 7)).ToArray()),
             ["Epms:Files:PublicBaseUrl"] = "",
-            ["Epms:Search:Url"] = $"http://{_search.Hostname}:{_search.GetMappedPublicPort(9200)}",
-            ["Epms:Aut:GotenbergUrl"] = $"http://{_gotenberg.Hostname}:{_gotenberg.GetMappedPublicPort(3000)}",
+            ["Epms:Search:Url"] = $"http://{V4(_search.Hostname)}:{_search.GetMappedPublicPort(9200)}",
+            ["Epms:Aut:GotenbergUrl"] = $"http://{V4(_gotenberg.Hostname)}:{_gotenberg.GetMappedPublicPort(3000)}",
             ["Epms:Aut:CollabSecret"] = Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 3)).ToArray()),
             ["Epms:Aut:InternalKey"] = "test-internal-key",
             ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:1",

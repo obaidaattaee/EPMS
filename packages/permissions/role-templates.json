@@ -24,6 +24,9 @@
     "att.view_status",
     "exc.request",
     "exc.approve",
+    "exc.view",
+    "exc.manage",
+    "exc.revoke",
     "cmp.manage_mapping",
     "vio.report",
     "vio.manage_cases",
@@ -83,7 +86,9 @@
       "review.view": "all",
       "review.record_any": "all",
       "review.remind": "all",
-      "review.configure": "all"
+      "review.configure": "all",
+      "exc.view": "all",
+      "exc.manage": "all"
     },
     "compliance": {
       "self.service": "all",
@@ -107,7 +112,10 @@
       "audit.verify": "all",
       "review.view": "all",
       "retention.legal_hold": "all",
-      "retention.view": "all"
+      "retention.view": "all",
+      "exc.view": "all",
+      "exc.manage": "all",
+      "exc.revoke": "all"
     },
     "author": {
       "self.service": "all",
@@ -171,7 +179,8 @@
       "audit.view": "all",
       "audit.verify": "all",
       "review.view": "all",
-      "retention.view": "all"
+      "retention.view": "all",
+      "exc.view": "all"
     },
     "investigator": {
       "self.service": "all",

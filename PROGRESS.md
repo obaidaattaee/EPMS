@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M14 · start (M13 done and tagged).
+Current: M14 done (tag M14-done). Next: M15 · Frameworks & mapping (`prompts/M15-*.md`).
 Updated: 2026-12-14
 
 ## Environment
@@ -25,7 +25,7 @@ Updated: 2026-12-14
 | M11 Training & quizzes | done | M11-done | qa/M11/qa-report.md | O1 2,000-submission burst p95 11.3 s on the per-tenant audit chain (R-M11-1, with R-M08-1 → NFR hardening), O2 AI question generation → M14/M22, LTI 1.3 → M20, O3 FAQ promotion caller → M12, O4 long question text cut off on a phone (Minor), O5 trn.spec needs a fresh seed |
 | M12 Employee portal | done | M12-done | qa/M12/qa-report.md | O1 bursts above ~250 simultaneous feeds → partial feeds on the dev pool (R-M12-1 → M20/M23), O2 AI assistant entry → M22, O3 review/exception task sources → M13/M14/M16, O4 human usability study per docs/usability/M12-protocol.md, O5 ?tab= ignored on the document page (Minor), O6 prt.spec needs a fresh seed |
 | M13 Review & lifecycle | done | M13-done | qa/M13/qa-report.md | O1 first sweep after a bulk load of 5,000 documents in every tenant ≈ 11 min (R-M13-1 → M20/M23), O2 demo fast-forward is a per-cycle dev sweep (D-M13-6), O3 IReviewQuery/IRetentionQuery consumers arrive with M17–M19, O4 rev.spec needs a fresh seed |
-| M14 Exceptions & waivers | todo | | | |
+| M14 Exceptions & waivers | done | M14-done | qa/M14/qa-report.md | O1 demo dev-clock steps shift one exception's period by SQL (D-M14-4), O2 reject without comment is 422 (D-M14-2), O3 RP-05 dashboard and evidence packs arrive with M17/M18, webhooks with M20, O4 exc.spec needs a fresh seed |
 | M15 Frameworks & mapping | todo | | | |
 | M16 Violation reporting | todo | | | |
 | M17 Reporting & dashboards | todo | | | |
@@ -214,6 +214,13 @@ Updated: 2026-12-14
 - D-M13-5: Demo and test data: two long-archived documents (POL-LG-0009, PRC-FN-0003) for retention, an active HR labour-case hold and a released procurement hold. The demo leaver is u21 Dana (Compliance), because the seeded u13 owns no documents.
 - D-M13-6: The demo's "fast-forward 15 days" uses the dev-only `POST /reviews/dev/sweep?cycle=&days=`, which moves one cycle's due date back and runs both sweeps, instead of a global dev clock. Escalation falls back to every holder of `review.record_any` when no department head exists.
 - D-M13-7: A legal hold has one scope (document, document type, department or the whole tenant). "Items preserved" counts every unpurged version in scope. A purged version keeps its row, label and content hash (`purged_at`), so history and evidence still reference it.
+- D-M14-1: New permissions `exc.view` (register, KPIs, matrix, export, any detail), `exc.manage` (close any open exception) and `exc.revoke` (revoke an approved one), next to the existing `exc.request` and `exc.approve`; added to the catalogue, role templates and the SRS matrix. Policy Admin: request, view, manage; Compliance: all five; Author and Approver: request, approve; Manager and Employee: request; Auditor: view; Tenant Admin: none beyond the employee baseline. The Exceptions menu item needs `exc.view`; detail scope is requester, document owner, anyone on the route and `exc.view` (others get 404). Settings and routing rules need `config.documents`.
+- D-M14-2: Approval routing reuses M08 only. New assignee type `owner` (the document owner when they hold `exc.approve`, otherwise the node's fallback); M08 decides `approve` permission per subject kind (`exc.approve` for exceptions). Seed templates: low → owner; medium → owner → compliance; high/critical → owner → compliance → CIO. Reject without a comment returns M08's `422 comment_required` (the prompt says 400; M08's convention wins for every subject).
+- D-M14-3: BR-09: when the requester's manager would be the only approver, an "Independent review" step (head of Compliance, else the executive head) is appended at start; a conflicted decision is `403 sod_violation` and audited as `wf.decision.sod_refused` (written in its own unit of work so the refusal is kept).
+- D-M14-4: Expiry reminder days come from `exc.settings.expiry_reminder_days` (default [30]); the renewal window equals the reminder window; KPIs count "expiring" as within 30 days (`ExceptionPeriod.ExpiringKpiDays`). There is no global dev clock: the demo's "dev clock +5 months / past expiry" moves that one exception's start and expiry back by SQL, then runs the real sweep (`POST /exceptions/dev/sweep`; `?asOf=` exists for tests).
+- D-M14-5: Feature flag `exceptions` (TEN-04), seeded on for every tenant: off → the API group answers 404 `feature_disabled`, the Approvals tab, My Tasks source, menu items, document action and routes disappear.
+- D-M14-6: Seed: EXC-0041…0050 for the register and the demo; EXC-0048 (medium) goes to the policy admin through the owner node's fallback because its owner (Khalid) has no `exc.approve`. "Request exception" also appears on a published document's header.
+- D-M14-7: Integration fixture connects to Testcontainers Postgres over 127.0.0.1 with SSL off and waits until the port proxy accepts a connection (Docker Desktop's IPv6/SSL handshake was stalling for 15–30 s). The observability test flushes the outbox in a loop (one dispatch takes 100 messages).
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).

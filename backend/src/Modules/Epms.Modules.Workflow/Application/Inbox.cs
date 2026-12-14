@@ -134,7 +134,13 @@ internal sealed class InboxService(WfDbContext db, IUnitOfWork uow, ICurrentUser
             return Avg(pairs.Where(p => p.DecidedAt <= to && p.DecidedAt > to.AddDays(-28)));
         }).ToList();
         var mine = items.Where(i => i.Mine).ToList();
-        return new InboxKpis(mine.Count, mine.Count(i => i.DueAt is { } d && d >= now && d <= now.AddDays(2)), mine.Count(i => i.DueAt is { } d && d < now),
+        // "Pending decisions" includes other subject kinds' tasks (M14 exceptions).
+        var other = await (from t in db.Tasks.AsNoTracking()
+                           join i in db.Instances.AsNoTracking() on t.InstanceId equals i.Id
+                           where t.AssigneeId == actor && t.Status == TaskStatuses.Open && i.Status == InstanceStatuses.Running
+                                 && i.SubjectKind != SubjectKinds.DocumentVersion
+                           select t.Id).CountAsync(ct);
+        return new InboxKpis(mine.Count + other, mine.Count(i => i.DueAt is { } d && d >= now && d <= now.AddDays(2)), mine.Count(i => i.DueAt is { } d && d < now),
             Avg(pairs.Where(p => p.DecidedAt > now.AddDays(-90))), Avg(pairs.Where(p => p.DecidedAt <= now.AddDays(-90))), spark);
     }
 
@@ -186,7 +192,7 @@ internal sealed class InboxService(WfDbContext db, IUnitOfWork uow, ICurrentUser
         var decidable = mine && task.Status == TaskStatuses.Open && instance.Status == InstanceStatuses.Running;
         // Only the assignee of an open task is "blocked": an author merely following the route sees it read-only.
         var sodBlocked = decidable && sodOn && conflicted;
-        var canDecide = decidable && permissions.Has(WfPermissions.ReviewApprove) && !sodBlocked;
+        var canDecide = decidable && permissions.Has(WfPermissions.ApproveFor(instance.SubjectKind)) && !sodBlocked;
         var subject = await SubjectAsync(instance, ct);
         return new TaskView(task.Id, task.Code, task.Status, task.Decision, task.DueAt, people.GetValueOrDefault(task.AssigneeId),
             task.DelegatedFrom is { } df ? people.GetValueOrDefault(df) : null, mine, canDecide, !mine && !sodBlocked, sodBlocked, sodOn,

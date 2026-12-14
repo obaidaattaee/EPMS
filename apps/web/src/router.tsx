@@ -22,10 +22,11 @@ import { CampaignPage, attPages } from './modules/att/routes';
 import { QuizBuilderPage } from './modules/trn/routes';
 import { OwnerQuestionsPage, TasksPage, ownerInboxRule, prtPages } from './modules/prt/routes';
 import { revPages } from './modules/rev/routes';
+import { ExceptionPage, excPages } from './modules/exc/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -41,11 +42,12 @@ const EXTRA_PAGES: Record<string, { rule: Rule; titleKey: string }> = {
 const Loading = () => <Page><Card><ScreenState kind="loading" /></Card></Page>;
 
 /** Shows the forbidden state (not a redirect) when the permission is missing. The API enforces it independently. */
-function Guard({ rule, children }: { rule: Rule; children: React.ReactNode }) {
-  const { loading, error, can } = useSession();
+/** Permission gate (SDC-23); `flag` also requires a tenant feature flag (TEN-04), so a plan-gated screen is forbidden when it is off. */
+function Guard({ rule, flag, children }: { rule: Rule; flag?: string; children: React.ReactNode }) {
+  const { loading, error, can, flags } = useSession();
   if (loading) return <Page><Card><ScreenState kind="loading" /></Card></Page>;
   if (error) return <Page><Card className="mt-6 max-w-xl mx-auto"><ScreenState kind="error" traceId={error.traceId} onRetry={() => window.location.reload()} /></Card></Page>;
-  return can(rule) ? <>{children}</> : <ForbiddenPage />;
+  return can(rule) && (!flag || flags[flag]) ? <>{children}</> : <ForbiddenPage />;
 }
 
 /** The sign-in page and public documents have no sidebar or header. */
@@ -154,6 +156,11 @@ const quizRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): { version?: string } => (typeof s.version === 'string' ? { version: s.version } : {}),
   component: () => <Guard rule={perm('doc.edit')}><Suspense fallback={<Loading />}><QuizBuilderPage /></Suspense></Guard>,
 });
+// Exception detail (M14 §7.3), by code (EXC-0047). The API answers 404 for exceptions outside the caller's scope (SDC-05).
+const exceptionRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/exceptions/$code',
+  component: () => <Guard flag="exceptions" rule={anyOf(perm('exc.request'), perm('exc.approve'), perm('exc.view'), perm('doc.edit'))}><Suspense fallback={<Loading />}><ExceptionPage /></Suspense></Guard>,
+});
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
 function ModulePage() {
@@ -164,15 +171,17 @@ function ModulePage() {
   if (!item && !extra) return <NotFoundPage />;
   const rule = extra?.rule ?? item!.permission;
   const Screen = (me?.user?.isExternal ? EXTERNAL_PAGES[page] : undefined) ?? PAGES[page];
-  return <Guard rule={rule}>{Screen ? <Suspense fallback={<Loading />}><Screen /></Suspense> : <PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} />}</Guard>;
+  return <Guard rule={rule} flag={item?.flag}>{Screen ? <Suspense fallback={<Loading />}><Screen /></Suspense> : <PlaceholderPage titleKey={item?.labelKey ?? extra!.titleKey} />}</Guard>;
 }
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/$page', component: ModulePage,
-  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string; cycle?: string; date?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string; cycle?: string; date?: string; cell?: string; status?: string } => ({
     ...(typeof s.modal === 'string' ? { modal: s.modal } : {}), ...(typeof s.section === 'string' ? { section: s.section } : {}),
     ...(typeof s.tab === 'string' ? { tab: s.tab } : {}), ...(typeof s.doc === 'string' ? { doc: s.doc } : {}),
     // M13 Reviews: the outcome modal's cycle and the calendar day (YYYY-MM-DD).
     ...(typeof s.cycle === 'string' ? { cycle: s.cycle } : {}), ...(typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
+    // M14 register: the risk-matrix cell (likelihood-impact) and the status filter.
+    ...(typeof s.cell === 'string' && /^[1-5]-[1-5]$/.test(s.cell) ? { cell: s.cell } : {}), ...(typeof s.status === 'string' && /^[a-z,]{1,80}$/.test(s.status) ? { status: s.status } : {}),
   }),
 });
 
@@ -188,7 +197,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, exceptionRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

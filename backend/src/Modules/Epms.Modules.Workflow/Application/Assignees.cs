@@ -19,14 +19,21 @@ public sealed record Resolution(IReadOnlyList<ResolvedAssignee> Assignees, bool 
 /// </summary>
 internal sealed class AssigneeResolver(WfDbContext db, IUserDirectory users, IOrgDirectory org, ISeparationOfDuties sod)
 {
-    private IReadOnlyDictionary<Guid, IReadOnlySet<string>>? _approvers;
+    private readonly Dictionary<string, IReadOnlyDictionary<Guid, IReadOnlySet<string>>> _approvers = [];
     private bool? _sodOn;
 
     public async Task<bool> SodOnAsync(CancellationToken ct) => _sodOn ??= await sod.PolicyEnabledAsync(ct);
 
-    /// <summary>Active holders of wf.review_approve and their scopes (cached per scope).</summary>
-    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> ApproversAsync(CancellationToken ct) =>
-        _approvers ??= await users.ScopesByPermissionAsync(WfPermissions.ReviewApprove, ct);
+    /// <summary>Active holders of the subject kind's approval permission (wf.review_approve, exc.approve) and their scopes (cached per scope).</summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> ApproversAsync(string subjectKind, CancellationToken ct)
+    {
+        var permission = WfPermissions.ApproveFor(subjectKind);
+        if (!_approvers.TryGetValue(permission, out var found)) _approvers[permission] = found = await users.ScopesByPermissionAsync(permission, ct);
+        return found;
+    }
+
+    /// <summary>Document approvers (wf.review_approve).</summary>
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> ApproversAsync(CancellationToken ct) => ApproversAsync(SubjectKinds.DocumentVersion, ct);
 
     public async Task<IReadOnlyList<Guid>> PeopleOfAsync(AssigneeSpec spec, SubjectFacts facts, CancellationToken ct)
     {
@@ -48,6 +55,8 @@ internal sealed class AssigneeResolver(WfDbContext db, IUserDirectory users, IOr
                 return await org.HeadOfUnitAsync(unit, ct) is { } head ? [head] : [];
             case AssigneeTypes.Group when spec.GroupId is { } g:
                 return await org.GroupMembersAsync(g, ct);
+            case AssigneeTypes.Owner:
+                return facts.OwnerId is { } owner && (await users.GetAsync(owner, ct)) is { Status: "active" } ? [owner] : [];
             default:
                 return [];
         }
@@ -56,11 +65,11 @@ internal sealed class AssigneeResolver(WfDbContext db, IUserDirectory users, IOr
     public async Task<Resolution> ResolveAsync(WfNode unit, SubjectFacts facts, IReadOnlyCollection<Guid> conflicted, Guid templateId, DateOnly today, CancellationToken ct)
     {
         var removed = new List<Guid>();
-        var main = await FilterAsync(await PeopleOfAsync(unit.Assignee!, facts, ct), conflicted, templateId, today, removed, "node", ct);
+        var main = await FilterAsync(await PeopleOfAsync(unit.Assignee!, facts, ct), conflicted, templateId, today, removed, "node", facts.Kind, ct);
         if (main.Count > 0) return new Resolution(main, false, false, removed);
         if (unit.Fallback is { IsComplete: true } fb)
         {
-            var viaFallback = await FilterAsync(await PeopleOfAsync(fb, facts, ct), conflicted, templateId, today, removed, "fallback", ct);
+            var viaFallback = await FilterAsync(await PeopleOfAsync(fb, facts, ct), conflicted, templateId, today, removed, "fallback", facts.Kind, ct);
             if (viaFallback.Count > 0) return new Resolution(viaFallback, true, false, removed);
         }
         // Nobody eligible: the people who configure documents get it to reassign (never an author or editor while SoD is on).
@@ -71,9 +80,9 @@ internal sealed class AssigneeResolver(WfDbContext db, IUserDirectory users, IOr
     }
 
     private async Task<List<ResolvedAssignee>> FilterAsync(IReadOnlyList<Guid> people, IReadOnlyCollection<Guid> conflicted, Guid templateId, DateOnly today,
-        List<Guid> removed, string source, CancellationToken ct)
+        List<Guid> removed, string source, string subjectKind, CancellationToken ct)
     {
-        var approvers = await ApproversAsync(ct);
+        var approvers = await ApproversAsync(subjectKind, ct);
         var sodOn = await SodOnAsync(ct);
         var delegations = (await ActiveDelegationsAsync(people, today, ct)).Select(d => new DelegationRule(d.FromUser, d.ToUser, d.TemplateIds)).ToList();
         return AssigneeFilter.Apply(people, conflicted, approvers.Keys.ToHashSet(), delegations, sodOn, templateId, source, removed);
@@ -87,10 +96,10 @@ internal sealed class AssigneeResolver(WfDbContext db, IUserDirectory users, IOr
     }
 
     /// <summary>A person who may take over a task (reassign, ad-hoc delegation): active, an approver, and not an author/editor while SoD is on.</summary>
-    public async Task<bool> EligibleAsync(Guid userId, IReadOnlyCollection<Guid> conflicted, CancellationToken ct)
+    public async Task<bool> EligibleAsync(Guid userId, IReadOnlyCollection<Guid> conflicted, CancellationToken ct, string subjectKind = SubjectKinds.DocumentVersion)
     {
         if ((await users.GetAsync(userId, ct)) is not { Status: "active" }) return false;
-        if (!(await ApproversAsync(ct)).ContainsKey(userId)) return false;
+        if (!(await ApproversAsync(subjectKind, ct)).ContainsKey(userId)) return false;
         return !(await SodOnAsync(ct) && conflicted.Contains(userId));
     }
 }

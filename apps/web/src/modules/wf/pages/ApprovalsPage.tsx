@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { FileText, FileWarning, Flag, Gauge, Inbox, Search, Timer } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { useApiQuery } from '@epms/api-client';
@@ -11,6 +11,8 @@ import { ClassChip } from '../../versions/components';
 import { FastTrackChip, PersonLine, SlaLabel, StepProgress } from '../components';
 import { WF_KEY, byDue } from '../lib';
 import type { InboxResult } from '../types';
+import { useFmt } from '../../adm/components';
+import { RiskChip, parseRiskLabel, parseSubtitle } from '../../exc/lib';
 
 /** Approvals inbox (M08 §7.3): KPIs, Documents tab sorted by SLA, extra tabs from IApprovalInboxSource (M14 exceptions). */
 export function ApprovalsPage() {
@@ -22,8 +24,14 @@ export function ApprovalsPage() {
   const [needle, setNeedle] = useState('');
   const docsAllowed = can(perm('wf.review_approve'));
   const extraTabs = (q.data?.tabs ?? []).filter((x) => x.key !== 'documents');
-  const [tab, setTab] = useState<string | null>(null);
-  const current = tab ?? (docsAllowed ? 'documents' : extraTabs[0]?.key ?? 'documents');
+  // ?tab=exceptions (links from notifications and My Tasks); an unknown or unavailable tab falls back to the first one.
+  const search = useSearch({ from: '/$page' }) as { tab?: string };
+  const allowed = [...(docsAllowed ? ['documents'] : []), ...extraTabs.map((x) => x.key)];
+  const current = search.tab && allowed.includes(search.tab) ? search.tab : (docsAllowed ? 'documents' : extraTabs[0]?.key ?? 'documents');
+  const setTab = (v: string) => void navigate({ to: '/$page', params: { page: 'approvals' }, search: { tab: v }, replace: true });
+  // An extra tab's rows come from its IApprovalInboxSource only when asked for (`?kind=`), so the documents view stays cheap.
+  const isExtra = current !== 'documents';
+  const xq = useApiQuery<InboxResult>([...WF_KEY, 'mine', current], `/wf/tasks/mine?kind=${encodeURIComponent(current)}`, { enabled: isExtra });
 
   const rows = useMemo(() => {
     const n = needle.trim().toLowerCase();
@@ -61,9 +69,10 @@ export function ApprovalsPage() {
             <Input type="search" value={needle} onChange={(e) => setNeedle(e.target.value)} placeholder={t('wf.inbox.search')} aria-label={t('wf.inbox.search')} className="ps-9" data-testid="wf-search" />
           </div>
         </div>
-        {q.isPending ? <TableSkeleton rows={5} cols={5} /> : q.error ? <ScreenState kind="error" traceId={q.error.traceId} onRetry={() => void q.refetch()} /> : current !== 'documents' ? (
-          <ExtraTab rows={q.data.extra ?? []} />
-        ) : rows.length === 0 ? (
+        {isExtra ? (
+          xq.isPending ? <TableSkeleton rows={5} cols={5} /> : xq.error ? <ScreenState kind="error" traceId={xq.error.traceId} onRetry={() => void xq.refetch()} />
+            : <ExtraTab rows={(xq.data.extra ?? []).filter((r) => !needle.trim() || [r.code, r.titleEn ?? '', r.titleAr ?? ''].some((x) => x.toLowerCase().includes(needle.trim().toLowerCase())))} />
+        ) : q.isPending ? <TableSkeleton rows={5} cols={5} /> : q.error ? <ScreenState kind="error" traceId={q.error.traceId} onRetry={() => void q.refetch()} /> : rows.length === 0 ? (
           <ScreenState kind="empty" title={needle ? t('wf.inbox.noMatch') : t('wf.inbox.empty')} description={needle ? undefined : t('wf.inbox.emptyD')} />
         ) : (
           <div className="tbl-wrap">
@@ -99,6 +108,14 @@ export function ApprovalsPage() {
   );
 }
 
+/** `DOC §x|start|expiry` → "DOC §x · 1 Jan 2027 – 30 Jun 2027". */
+function ExtraSubtitle({ text }: { text: string | null }) {
+  const fmt = useFmt();
+  const p = parseSubtitle(text);
+  if (!p) return null;
+  return <div className="text-[11.5px] muted"><span dir="ltr">{p.doc}</span>{p.start && p.expiry && <> · {fmt.day(p.start)} – {fmt.day(p.expiry)}</>}</div>;
+}
+
 /** Rows from other modules' inbox sources (e.g. M14 exceptions): id, title, risk, due and a Decide link. */
 function ExtraTab({ rows }: { rows: InboxResult['extra'] & object }) {
   const { t } = useTranslation();
@@ -112,10 +129,10 @@ function ExtraTab({ rows }: { rows: InboxResult['extra'] & object }) {
           {rows.map((r) => (
             <tr key={r.id}>
               <td><span className="id" dir="ltr">{r.code}</span></td>
-              <td><div className="strong truncate max-w-[280px]">{L(r.titleEn, r.titleAr)}</div>{r.subtitle && <div className="text-[11.5px] muted">{r.subtitle}</div>}</td>
-              <td>{r.riskLabel && <Chip tone="red">{r.riskLabel}</Chip>}</td>
+              <td><div className="strong truncate max-w-[280px]" dir="auto">{L(r.titleEn, r.titleAr)}</div><ExtraSubtitle text={r.subtitle} /></td>
+              <td>{(() => { const risk = parseRiskLabel(r.riskLabel); return risk ? <RiskChip level={risk.level} score={risk.score} /> : r.riskLabel && <Chip tone="slate">{r.riskLabel}</Chip>; })()}</td>
               <td><SlaLabel dueAt={r.dueAt} /></td>
-              <td className="text-end"><a className="btn btn-secondary btn-sm" href={r.link}>{t('wf.decide')}</a></td>
+              <td className="text-end"><Link className="btn btn-secondary btn-sm" to={r.link} data-testid="extra-decide" data-code={r.code}>{t('wf.decide')}</Link></td>
             </tr>
           ))}
         </tbody>

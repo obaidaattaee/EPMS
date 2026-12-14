@@ -52,7 +52,7 @@ internal sealed class DeepLinkBuilder(ITenantContext tenant, IOptions<NtfOptions
         "approval" or "workflow_task" => $"/approvals/{Uri.EscapeDataString(obj.Id)}",
         "attestation" => $"/acknowledgments?item={Uri.EscapeDataString(obj.Id)}",
         "campaign" => $"/campaigns/{Uri.EscapeDataString(obj.Id)}",
-        "exception" => $"/requests?exception={Uri.EscapeDataString(obj.Id)}",
+        "exception" => $"/exceptions/{Uri.EscapeDataString(obj.Id)}",
         "review" => $"/reviews?item={Uri.EscapeDataString(obj.Id)}",
         _ => "/tasks",
     };

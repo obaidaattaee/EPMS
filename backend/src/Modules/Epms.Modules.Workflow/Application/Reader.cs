@@ -29,6 +29,28 @@ internal sealed class ApprovalReader(WfDbContext db) : IApprovalReader
         return rows.Select(x => Map(x.t, x.r)).ToList();
     }
 
+    public async Task<IReadOnlyList<RouteStepInfo>> RouteAsync(Guid instanceId, CancellationToken ct)
+    {
+        var runs = await db.StepRuns.AsNoTracking().Where(r => r.InstanceId == instanceId && r.Kind != NodeKinds.Condition).OrderBy(r => r.Seq).ToListAsync(ct);
+        var tasks = await db.Tasks.AsNoTracking().Where(t => t.InstanceId == instanceId).OrderBy(t => t.CreatedAt).ToListAsync(ct);
+        return runs.Select(r => new RouteStepInfo(r.NodeId, r.NameEn, r.NameAr, r.Status,
+            tasks.Where(t => t.StepRunId == r.Id).Select(t => Map(t, r)).ToList())).ToList();
+    }
+
+    public async Task<IReadOnlyList<ApprovalTemplateOption>> TemplatesAsync(string subjectKind, CancellationToken ct)
+    {
+        var templates = await db.Templates.AsNoTracking().Where(t => t.SubjectKind == subjectKind && t.Status == TemplateStatuses.Active)
+            .OrderBy(t => t.Priority).ThenBy(t => t.NameEn).ToListAsync(ct);
+        var ids = templates.Select(t => t.Id).ToList();
+        var versions = await db.TemplateVersions.AsNoTracking().Where(v => ids.Contains(v.TemplateId)).ToListAsync(ct);
+        return templates.Select(t =>
+        {
+            var v = versions.FirstOrDefault(x => x.TemplateId == t.Id && x.Version == t.CurrentVersion);
+            var steps = v is null ? [] : Planner.Labels(WfGraph.Parse(v.Graph));
+            return new ApprovalTemplateOption(t.Id, t.Key, t.NameEn, t.NameAr, steps);
+        }).ToList();
+    }
+
     private static ApprovalTaskInfo Map(WfTask t, StepRun r) =>
         new(t.Id, t.Code, t.InstanceId, r.NameEn, r.NameAr, t.AssigneeId, t.DelegatedFrom, t.Status, t.DueAt, t.Decision, t.DecidedAt);
 }

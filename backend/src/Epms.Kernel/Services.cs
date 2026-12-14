@@ -18,6 +18,8 @@ namespace Epms.Kernel.Flags
     {
         public const string Sample = "kernel.sample";
         public const string AiAssistant = "ai.assistant";
+        /// <summary>M14 exceptions (plan-gated, TEN-04): the whole module is hidden when off.</summary>
+        public const string Exceptions = "exceptions";
     }
 
     internal sealed class FeatureFlags(DbSession session, ITenantContext tenant) : IFeatureFlags

@@ -118,3 +118,9 @@ extensions:
     cells: ["–", "–", "Y", "–", "–", "–", "–", "–", "–", "–"]
   - key: retention.view
     cells: ["–", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]
+  - key: exc.view                 # M14 (D-M14-1): exception register, KPIs and matrix
+    cells: ["–", "Y", "Y", "–", "–", "–", "–", "Y", "–", "–"]
+  - key: exc.manage               # M14: close early, export, routing rules
+    cells: ["–", "Y", "Y", "–", "–", "–", "–", "–", "–", "–"]
+  - key: exc.revoke               # M14: revoke an approved exception
+    cells: ["–", "–", "Y", "–", "–", "–", "–", "–", "–", "–"]

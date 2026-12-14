@@ -24,13 +24,14 @@ public sealed class ObservabilityTests(EpmsFixture f)
         ActivitySource.AddActivityListener(listener);
 
         var dispatcher = ActivatorUtilities.CreateInstance<OutboxDispatcher>(f.Services);
-        await dispatcher.DispatchTenantAsync(f.Nour.Id, default); // flush earlier tests' messages
+        // Flush earlier tests' messages: one call dispatches at most a batch of 100, so loop until the backlog is empty.
+        while (await dispatcher.DispatchTenantAsync(f.Nour.Id, default) > 0) { }
         await f.DrainJobsAsync();
         spans.Clear();
 
         var res = await f.Client().PostAsJsonAsync("/api/v1/sample/items", new { code = "TRACE-1", name = "Traced" });
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
-        await dispatcher.DispatchTenantAsync(f.Nour.Id, default);
+        while (await dispatcher.DispatchTenantAsync(f.Nour.Id, default) > 0) { }
         await f.DrainJobsAsync();
 
         var http = Assert.Single(spans, a => a.Source.Name == "Microsoft.AspNetCore" && a.Kind == ActivityKind.Server

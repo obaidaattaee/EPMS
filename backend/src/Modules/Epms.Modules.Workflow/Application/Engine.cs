@@ -20,7 +20,7 @@ namespace Epms.Modules.Workflow.Application;
 /// </summary>
 internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerable<IApprovalSubject> subjects, AssigneeResolver resolver, ITenantCalendar calendar,
     IClock clock, ICurrentUser me, IPermissionService permissions, IAuditWriter audit, IOutbox outbox, WfNotifier notify, ISeparationOfDuties sod,
-    IUserDirectory users) : IApprovalEngine
+    IUserDirectory users) : IApprovalEngine, IApprovalSeeding
 {
     public const int MinJustification = 20;
 
@@ -47,7 +47,7 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
         var (template, tv) = await SelectAsync(kind, facts, options.FastTrack, options.TemplateId, ct) ?? throw new EpmsProblemException(422, "no_workflow_configured");
 
         await calendar.GetAsync(ct); // warms the calendar cache for the synchronous working-day maths below
-        var plan = Planner.Plan(WfGraph.Parse(tv.Graph), facts, options.FastTrack && !tv.FastTrack ? FastTrackExec(tv) : null);
+        var plan = Planner.Plan(WfGraph.Parse(tv.Graph), facts, options.FastTrack && !tv.FastTrack ? FastTrackExec(tv) : null, Independent(options.IndependentUnit));
         var now = clock.UtcNow;
         var instance = new Instance
         {
@@ -120,6 +120,35 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
         return match is null ? null : (match.t, match.v);
     }
 
+    /// <summary>The independent step M14 appends when the manager would approve alone (BR-09): the head of the unit, never the requester.</summary>
+    internal static WfNode? Independent(string? unit) => string.IsNullOrWhiteSpace(unit) ? null : new WfNode
+    {
+        Id = "independent_review", Kind = NodeKinds.Step, NameEn = "Independent review", NameAr = "مراجعة مستقلة",
+        Assignee = new AssigneeSpec(AssigneeTypes.Head, Unit: unit), Fallback = new AssigneeSpec(AssigneeTypes.Head, Unit: "EXE"), SlaDays = 3, EscalateAfterDays = 2,
+    };
+
+    public async Task<IReadOnlyList<RouteStepPreview>> PreviewAsync(string subjectKind, Guid subjectId, Guid? templateId, CancellationToken ct, string? independentUnit = null)
+    {
+        var facts = await Subject(subjectKind).GetFactsAsync(subjectId, ct) ?? throw new NotFoundException("subject_not_found");
+        var (template, tv) = await SelectAsync(subjectKind, facts, false, templateId, ct) ?? throw new EpmsProblemException(422, "no_workflow_configured");
+        await calendar.GetAsync(ct);
+        var plan = Planner.Plan(WfGraph.Parse(tv.Graph), facts, null, Independent(independentUnit));
+        var result = new List<RouteStepPreview>();
+        foreach (var stage in plan.Stages)
+        {
+            var people = new List<Guid>();
+            var unassignable = false;
+            foreach (var unit in stage.Units)
+            {
+                var res = await resolver.ResolveAsync(unit, facts, facts.ConflictedUserIds, template.Id, calendar.Today, ct);
+                people.AddRange(res.Assignees.Select(a => a.UserId));
+                unassignable |= res.Unassignable;
+            }
+            result.Add(new RouteStepPreview(stage.NodeId, stage.NameEn, stage.NameAr, people.Distinct().ToList(), unassignable));
+        }
+        return result;
+    }
+
     /// <summary>The executive step appended on fast-track (WF-08): the version's own node, else the executive office head.</summary>
     internal static WfNode FastTrackExec(TemplateVersion tv) =>
         tv.FastTrackExec is { Length: > 2 } json ? JsonSerializer.Deserialize<WfNode>(json, WfGraph.Json)! with { Id = "fast_track_exec" }
@@ -189,78 +218,113 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
         if (Decisions.NeedsComment(decision) && string.IsNullOrWhiteSpace(comment)) throw new EpmsProblemException(422, "comment_required");
         if (comment is { Length: > 4000 }) throw new EpmsProblemException(422, "comment_too_long");
         var actor = Me();
-        return await uow.ExecuteAsync(async c =>
+        try
         {
-            var instanceId = await db.Tasks.AsNoTracking().Where(t => t.Id == taskId).Select(t => (Guid?)t.InstanceId).FirstOrDefaultAsync(c)
-                ?? throw new NotFoundException("task_not_found");
-            var instance = await LockAsync(instanceId, c);
-            var task = await db.Tasks.FirstAsync(t => t.Id == taskId, c);
-            if (task.AssigneeId != actor) throw new ForbiddenException("not_assignee");
-            if (task.Decision is not null) throw new EpmsProblemException(409, "already_decided");
-            if (task.Status != TaskStatuses.Open) throw new EpmsProblemException(409, "task_closed");
-            if (instance.Status == InstanceStatuses.InfoRequested) throw new EpmsProblemException(409, "instance_paused");
-            if (instance.Status != InstanceStatuses.Running) throw new EpmsProblemException(409, "instance_closed");
-            // Permissions, not roles: deciding needs wf.review_approve now, whoever was assigned (SDC-23).
-            if (!permissions.Has(WfPermissions.ReviewApprove)) throw new ForbiddenException();
-            // SoD (BR-02, WF-09): M01 decides and audits; when the policy is off the decision is flagged.
-            var check = await sod.CheckCanApproveAsync(actor, instance.ConflictedUsers, c);
-            if (!check.Allowed) throw new ForbiddenException("sod_violation");
-            var sodDisabled = instance.ConflictedUsers.Contains(actor);
-            var subject = Subject(instance.SubjectKind);
-            if (await subject.CurrentHashAsync(instance.SubjectId, c) != instance.SubjectHash) throw new EpmsProblemException(409, "subject_changed");
-
-            var now = clock.UtcNow;
-            task.Status = TaskStatuses.Decided;
-            task.Decision = decision;
-            task.Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
-            task.DecidedAt = now;
-            task.DecidedBy = actor;
-            task.DecidedRole = me is CurrentUser cu && cu.RoleLabels.Count > 0 ? string.Join(", ", cu.RoleLabels) : string.Join(", ", me.RoleIds);
-            task.VersionHash = instance.SubjectHash;
-            task.SodDisabled = sodDisabled;
-            audit.Record("wf.task.decided", "wf.task", task.Code, null, new
+            return await uow.ExecuteAsync(async c =>
             {
-                instance = instance.Id, decision, hash = task.VersionHash, sodDisabled, role = task.DecidedRole, comment = task.Comment is not null,
-            });
-            outbox.Publish(new TaskDecided(task.Id, instance.Id, decision, actor, sodDisabled));
+                var instanceId = await db.Tasks.AsNoTracking().Where(t => t.Id == taskId).Select(t => (Guid?)t.InstanceId).FirstOrDefaultAsync(c)
+                    ?? throw new NotFoundException("task_not_found");
+                var instance = await LockAsync(instanceId, c);
+                var task = await db.Tasks.FirstAsync(t => t.Id == taskId, c);
+                // A conflicted user (author, editor, exception requester) acting on someone else's task is a SoD attempt, not a mix-up.
+                if (task.AssigneeId != actor && instance.ConflictedUsers.Contains(actor) && await sod.PolicyEnabledAsync(c))
+                    throw new ForbiddenException("sod_violation");
+                if (task.AssigneeId != actor) throw new ForbiddenException("not_assignee");
+                if (task.Decision is not null) throw new EpmsProblemException(409, "already_decided");
+                if (task.Status != TaskStatuses.Open) throw new EpmsProblemException(409, "task_closed");
+                if (instance.Status == InstanceStatuses.InfoRequested) throw new EpmsProblemException(409, "instance_paused");
+                if (instance.Status != InstanceStatuses.Running) throw new EpmsProblemException(409, "instance_closed");
+                // Permissions, not roles: deciding needs the subject kind's approval permission now, whoever was assigned (SDC-23).
+                if (!permissions.Has(WfPermissions.ApproveFor(instance.SubjectKind))) throw new ForbiddenException();
+                // SoD (BR-02, BR-09, WF-09): M01 decides and audits; when the policy is off the decision is flagged.
+                SodCheck check;
+                var sodDisabled = instance.ConflictedUsers.Contains(actor);
+                if (instance.SubjectKind == SubjectKinds.Exception && instance.ConflictedUsers.Length > 0)
+                {
+                    // The requester's direct manager may decide only when someone else is in the chain (an earlier or later step).
+                    var others = await db.Tasks.AnyAsync(t => t.InstanceId == instance.Id && t.AssigneeId != actor
+                            && t.Status != TaskStatuses.Cancelled && t.Status != TaskStatuses.Skipped, c)
+                        || await db.StepRuns.AnyAsync(r => r.InstanceId == instance.Id && r.Kind != NodeKinds.Condition && r.Status == StepStatuses.Pending, c);
+                    check = await sod.CheckCanApproveExceptionAsync(actor, instance.ConflictedUsers[0], others, c);
+                    if (check.Allowed && !await sod.PolicyEnabledAsync(c))
+                        sodDisabled = sodDisabled || (await users.GetAsync(instance.ConflictedUsers[0], c))?.ManagerId == actor;
+                }
+                else check = await sod.CheckCanApproveAsync(actor, instance.ConflictedUsers, c);
+                if (!check.Allowed) throw new ForbiddenException("sod_violation");
+                var subject = Subject(instance.SubjectKind);
+                if (await subject.CurrentHashAsync(instance.SubjectId, c) != instance.SubjectHash) throw new EpmsProblemException(409, "subject_changed");
 
-            var facts = await subject.GetFactsAsync(instance.SubjectId, c) ?? throw new NotFoundException("subject_not_found");
-            var run = await db.StepRuns.FirstAsync(r => r.Id == task.StepRunId, c);
-            var (actorEn, actorAr) = (await notify.NameAsync(actor, "en", c), await notify.NameAsync(actor, "ar", c));
-            Dictionary<string, string> Who(string l) => new() { ["actor.name"] = l == "ar" ? actorAr : actorEn, ["decision"] = WfNotifier.DecisionWord(decision, l) };
-            var author = instance.StartedBy;
+                var now = clock.UtcNow;
+                task.Status = TaskStatuses.Decided;
+                task.Decision = decision;
+                task.Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+                task.DecidedAt = now;
+                task.DecidedBy = actor;
+                task.DecidedRole = me is CurrentUser cu && cu.RoleLabels.Count > 0 ? string.Join(", ", cu.RoleLabels) : string.Join(", ", me.RoleIds);
+                task.VersionHash = instance.SubjectHash;
+                task.SodDisabled = sodDisabled;
+                audit.Record("wf.task.decided", "wf.task", task.Code, null, new
+                {
+                    instance = instance.Id, decision, hash = task.VersionHash, sodDisabled, role = task.DecidedRole, comment = task.Comment is not null,
+                });
+                outbox.Publish(new TaskDecided(task.Id, instance.Id, decision, actor, sodDisabled));
 
-            switch (decision)
+                var facts = await subject.GetFactsAsync(instance.SubjectId, c) ?? throw new NotFoundException("subject_not_found");
+                var run = await db.StepRuns.FirstAsync(r => r.Id == task.StepRunId, c);
+                var (actorEn, actorAr) = (await notify.NameAsync(actor, "en", c), await notify.NameAsync(actor, "ar", c));
+                Dictionary<string, string> Who(string l) => new() { ["actor.name"] = l == "ar" ? actorAr : actorEn, ["decision"] = WfNotifier.DecisionWord(decision, l) };
+                var author = instance.StartedBy;
+
+                switch (decision)
+                {
+                    case Decisions.Reject:
+                        await CloseAsync(instance, InstanceStatuses.Rejected, "rejected", c);
+                        outbox.Publish(new InstanceRejected(instance.Id, instance.SubjectKind, instance.SubjectId));
+                        await notify.RaiseAsync("workflow.decision_recorded", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
+                        break;
+                    case Decisions.Return:
+                        var restart = await RestartNodeAsync(instance, run, c);
+                        await CloseAsync(instance, InstanceStatuses.Returned, "returned", c);
+                        instance.EndReason = restart;
+                        outbox.Publish(new InstanceReturned(instance.Id, instance.SubjectKind, instance.SubjectId, restart));
+                        await notify.RaiseAsync("workflow.returned", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
+                        break;
+                    case Decisions.Info:
+                        instance.Status = InstanceStatuses.InfoRequested;
+                        run.Status = StepStatuses.Paused;
+                        run.PausedAt = now;
+                        outbox.Publish(new InfoRequested(task.Id, instance.Id));
+                        await notify.RaiseAsync("workflow.info_requested", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
+                        break;
+                    default:
+                        await notify.RaiseAsync("workflow.decision_recorded", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
+                        await AdvanceAsync(instance, run, facts, c);
+                        break;
+                }
+                return new DecisionResult(task.Id, decision, instance.Status, sodDisabled);
+            }, ct);
+        }
+        catch (ForbiddenException e) when (e.Code == "sod_violation" && !uow.InTransaction)
+        {
+            // The refused attempt is audited in its own transaction (the decision's was rolled back), BR-09.
+            await uow.ExecuteAsync(_ =>
             {
-                case Decisions.Reject:
-                    await CloseAsync(instance, InstanceStatuses.Rejected, "rejected", c);
-                    outbox.Publish(new InstanceRejected(instance.Id, instance.SubjectKind, instance.SubjectId));
-                    await notify.RaiseAsync("workflow.decision_recorded", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
-                    break;
-                case Decisions.Return:
-                    var restart = await RestartNodeAsync(instance, run, c);
-                    await CloseAsync(instance, InstanceStatuses.Returned, "returned", c);
-                    instance.EndReason = restart;
-                    outbox.Publish(new InstanceReturned(instance.Id, instance.SubjectKind, instance.SubjectId, restart));
-                    await notify.RaiseAsync("workflow.returned", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
-                    break;
-                case Decisions.Info:
-                    instance.Status = InstanceStatuses.InfoRequested;
-                    run.Status = StepStatuses.Paused;
-                    run.PausedAt = now;
-                    outbox.Publish(new InfoRequested(task.Id, instance.Id));
-                    await notify.RaiseAsync("workflow.info_requested", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
-                    break;
-                default:
-                    await notify.RaiseAsync("workflow.decision_recorded", [author], facts, task.Code, Who, $"task:{task.Id:N}:decided", c);
-                    await AdvanceAsync(instance, run, facts, c);
-                    break;
-            }
-            return new DecisionResult(task.Id, decision, instance.Status, sodDisabled);
-        }, ct);
+                audit.Record("wf.decision.sod_refused", "wf.task", taskId.ToString(), null, new { actor, decision });
+                return Task.CompletedTask;
+            }, ct);
+            throw;
+        }
     }
 
     /// <summary>Seed only: records an approval by a named person at a past time (no caller checks) and advances the instance.</summary>
+    async Task IApprovalSeeding.SeedApproveAsync(Guid instanceId, Guid userId, DateTimeOffset at, CancellationToken ct)
+    {
+        await db.SaveChangesAsync(ct); // the instance was just started in this transaction
+        var task = await db.Tasks.FirstAsync(t => t.InstanceId == instanceId && t.AssigneeId == userId && t.Status == TaskStatuses.Open, ct);
+        await SeedApproveAsync(task.Id, userId, at, null, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
     internal async Task SeedApproveAsync(Guid taskId, Guid actor, DateTimeOffset at, string? comment, CancellationToken ct)
     {
         var task = await db.Tasks.FirstAsync(t => t.Id == taskId, ct);
@@ -410,6 +474,13 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
         return uow.ExecuteAsync(c => CancelCoreAsync(instanceId, reason.Trim(), MeOrNull(), c), ct);
     }
 
+    public Task CancelForSubjectAsync(Guid instanceId, string reason, CancellationToken ct) =>
+        uow.ExecuteAsync(async c =>
+        {
+            var instance = await LockAsync(instanceId, c);
+            if (InstanceStatuses.IsOpen(instance.Status)) await CancelCoreAsync(instanceId, reason, MeOrNull(), c);
+        }, ct);
+
     /// <summary>Cancel without the permission check (admin endpoint after its check, and the subject_changed safety net).</summary>
     internal async Task CancelCoreAsync(Guid instanceId, string reason, Guid? actor, CancellationToken ct)
     {
@@ -427,7 +498,7 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
         return uow.ExecuteAsync(async c =>
         {
             var (instance, task) = await OpenTaskAsync(taskId, c);
-            if (toUserId == task.AssigneeId || !await resolver.EligibleAsync(toUserId, instance.ConflictedUsers, c))
+            if (toUserId == task.AssigneeId || !await resolver.EligibleAsync(toUserId, instance.ConflictedUsers, c, instance.SubjectKind))
                 throw new EpmsProblemException(422, "reassign_ineligible");
             var next = await MoveTaskAsync(instance, task, toUserId, "reassign", null, "reassigned", c);
             db.AdminActions.Add(new AdminAction
@@ -447,7 +518,7 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
         {
             var (instance, task) = await OpenTaskAsync(taskId, c);
             if (task.AssigneeId != actor) throw new ForbiddenException("not_assignee");
-            if (toUserId == actor || !await resolver.EligibleAsync(toUserId, instance.ConflictedUsers, c)) throw new EpmsProblemException(422, "delegate_ineligible");
+            if (toUserId == actor || !await resolver.EligibleAsync(toUserId, instance.ConflictedUsers, c, instance.SubjectKind)) throw new EpmsProblemException(422, "delegate_ineligible");
             var next = await MoveTaskAsync(instance, task, toUserId, "delegation", actor, "delegated", c);
             audit.Record("wf.task.delegated", "wf.task", task.Code, new { assignee = actor }, new { assignee = toUserId, task = next.Code, note = note?.Trim() });
             return next;
@@ -510,7 +581,7 @@ internal sealed class ApprovalEngine(WfDbContext db, IUnitOfWork uow, IEnumerabl
     {
         if (unit.Fallback is { IsComplete: true } fb)
             foreach (var p in await resolver.PeopleOfAsync(fb, facts, ct))
-                if (p != leaver && await resolver.EligibleAsync(p, instance.ConflictedUsers, ct)) return p;
+                if (p != leaver && await resolver.EligibleAsync(p, instance.ConflictedUsers, ct, instance.SubjectKind)) return p;
         var sodOn = await resolver.SodOnAsync(ct);
         return (await users.ListByPermissionAsync(WfPermissions.ConfigDocuments, ct)).Select(u => u.Id)
             .FirstOrDefault(id => id != leaver && !(sodOn && instance.ConflictedUsers.Contains(id))) is { } admin && admin != Guid.Empty ? admin : null;
