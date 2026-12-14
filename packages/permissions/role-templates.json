@@ -30,6 +30,8 @@
     "cmp.manage_mapping",
     "vio.report",
     "vio.manage_cases",
+    "vio.assign_cases",
+    "vio.configure",
     "ai.qa",
     "ai.authoring",
     "rpt.view",
@@ -186,6 +188,8 @@
       "self.service": "all",
       "att.attest": "aud",
       "vio.manage_cases": "asg",
+      "vio.assign_cases": "all",
+      "vio.configure": "all",
       "ai.qa": "all",
       "rpt.view": "cases"
     },

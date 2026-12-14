@@ -54,6 +54,8 @@ internal sealed class DeepLinkBuilder(ITenantContext tenant, IOptions<NtfOptions
         "campaign" => $"/campaigns/{Uri.EscapeDataString(obj.Id)}",
         "exception" => $"/exceptions/{Uri.EscapeDataString(obj.Id)}",
         "review" => $"/reviews?item={Uri.EscapeDataString(obj.Id)}",
+        "violation_case" => $"/cases/{Uri.EscapeDataString(obj.Id)}",
+        "violation_report" => "/requests?section=reports",
         _ => "/tasks",
     };
 }

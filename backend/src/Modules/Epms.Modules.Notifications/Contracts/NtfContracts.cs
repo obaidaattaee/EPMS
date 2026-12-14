@@ -81,6 +81,11 @@ public static class NotificationEventCatalog
         Add("campaign.escalation", NotificationCategories.Attestation, "circle-arrow-up", "t-red", "M10", ["campaign.name", "people_count", "names"]);
         Add("question.asked", NotificationCategories.Mention, "message-circle-question", "t-violet", "M12", [.. Doc, "employee.name", "clause.number", "question"]);
         Add("question.answered", NotificationCategories.Mention, "message-circle-reply", "t-green", "M12", [.. Doc, "actor.name"]);
+        // M16 speak-up: content-free by design (SDC-13) — a case reference only, never the category, description, document or reporter.
+        Add("violation.received", NotificationCategories.System, "siren", "t-red", "M16", ["case.ref", "case.hint"]);
+        Add("violation.assigned", NotificationCategories.System, "siren", "t-violet", "M16", ["case.ref"]);
+        Add("violation.reporter_message", NotificationCategories.System, "message-circle", "t-violet", "M16", ["case.ref"]);
+        Add("violation.status_changed", NotificationCategories.System, "siren", "t-slate", "M16", ["case.key"]);
         Add("owner.transferred", NotificationCategories.System, "user-round-check", "t-teal", "M03", [.. Doc, "previous_owner.name"]);
     }
 

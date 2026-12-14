@@ -21,7 +21,7 @@ function mockupNav(): { g: string; items: { id: string; roles: string[] }[] }[] 
 }
 
 const MOCK = mockupNav();
-const flagsOn = { 'ai.assistant': true, exceptions: true };
+const flagsOn = { 'ai.assistant': true, exceptions: true, violations: true };
 const ids = (groups: ReturnType<typeof visibleNav>) => groups.map((g) => `${g.labelKey}: ${g.items.map((i) => i.id).join(', ')}`);
 const expectedFor = (role: string) => MOCK.map((g) => ({ g: g.g, items: g.items.filter((i) => i.roles.includes(role)).map((i) => i.id) }))
   .filter((g) => g.items.length).map((g) => `${g.g}: ${g.items.join(', ')}`);

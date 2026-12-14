@@ -65,6 +65,7 @@ public static class KernelSetup
         services.AddScoped<IPermissionService, PermissionService>();
 
         // Audit & outbox (both are pre-commit hooks of the unit of work)
+        services.AddScoped<PrivacyScope>();
         services.AddScoped<AuditWriter>();
         services.AddScoped<IAuditWriter>(sp => sp.GetRequiredService<AuditWriter>());
         services.AddScoped<IPreCommitHook>(sp => sp.GetRequiredService<AuditWriter>());
@@ -166,15 +167,17 @@ public static class KernelSetup
         return b.Build();
     }
 
-    /// <summary>Middleware order: errors → dev identity → identity sources (BFF session) → tenant (ARC-01) → principal → guards (IP, CSRF) → rate limit → idempotency.</summary>
+    /// <summary>Middleware order: errors → dev identity → identity sources (BFF session) → tenant (ARC-01) → principal → guards (IP, CSRF) → privacy (private paths drop IP/UA) → rate limit → idempotency.</summary>
     public static WebApplication UseEpmsKernel(this WebApplication app)
     {
         app.UseExceptionHandler();
+        app.UseMiddleware<IdentitylessIngressMiddleware>();
         app.UseMiddleware<DevAuthMiddleware>();
         app.UseMiddleware<IdentitySourceMiddleware>();
         app.UseMiddleware<TenantResolutionMiddleware>();
         app.UseMiddleware<PrincipalMiddleware>();
         app.UseMiddleware<RequestGuardMiddleware>();
+        app.UseMiddleware<PrivacyMiddleware>();
         app.UseMiddleware<RateLimitMiddleware>();
         app.UseMiddleware<IdempotencyMiddleware>();
 

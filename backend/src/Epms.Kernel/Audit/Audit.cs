@@ -46,7 +46,7 @@ internal sealed record PendingAudit(
     string? Before, string? After, IPAddress? Ip, string? UserAgent, string? TraceId, DateTimeOffset At);
 
 internal sealed class AuditWriter(
-    DbSession session, ITenantContext tenant, ICurrentUser user, IClock clock, IHttpContextAccessor http)
+    DbSession session, ITenantContext tenant, ICurrentUser user, IClock clock, IHttpContextAccessor http, PrivacyScope privacy)
     : IAuditWriter, IPreCommitHook, IRollbackAware
 {
     private readonly List<PendingAudit> _pending = [];
@@ -58,11 +58,13 @@ internal sealed class AuditWriter(
             throw new InvalidOperationException("Audit events must be recorded inside a unit of work (same transaction).");
         _ = tenant.TenantId; // fail closed
         var ctx = http.HttpContext;
+        // Anonymous requests (M16 speak-up): no actor, no IP, no user agent — nothing that could identify the reporter.
+        var anon = privacy.Anonymous;
         _pending.Add(new PendingAudit(
-            Guid.CreateVersion7(), user.UserId, ActorTypeName(user.ActorType), action, objectType, objectId,
+            Guid.CreateVersion7(), anon ? null : user.UserId, anon ? "anonymous" : ActorTypeName(user.ActorType), action, objectType, objectId,
             AuditHasher.CanonicalJson(before), AuditHasher.CanonicalJson(after),
-            ctx?.Connection.RemoteIpAddress is { } ip ? (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip) : null,
-            ctx?.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua[..Math.Min(ua.Length, 512)] : null,
+            !anon && ctx?.Connection.RemoteIpAddress is { } ip ? (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip) : null,
+            !anon && ctx?.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua[..Math.Min(ua.Length, 512)] : null,
             Activity.Current?.TraceId.ToString(),
             AuditHasher.TruncateToMicros(clock.UtcNow)));
     }

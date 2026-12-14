@@ -85,7 +85,7 @@ internal static class HostCommands
             var session = sp.GetRequiredService<DbSession>();
             var conn = await session.OpenAsync(ct);
             // Flags: kernel.sample (dev) and exceptions (in every plan by default) on, the rest off.
-            foreach (var (key, on) in new[] { (KernelFlags.Sample, true), (KernelFlags.AiAssistant, false), (KernelFlags.Exceptions, true), ("ai.mapping", true) })
+            foreach (var (key, on) in new[] { (KernelFlags.Sample, true), (KernelFlags.AiAssistant, false), (KernelFlags.Exceptions, true), ("ai.mapping", true), ("violations", true) })
             {
                 await using var cmd = new NpgsqlCommand("""
                     INSERT INTO kernel.feature_flag (tenant_id, key, enabled, source) VALUES ($1, $2, $3, 'override')

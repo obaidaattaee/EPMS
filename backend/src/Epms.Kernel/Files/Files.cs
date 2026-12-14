@@ -215,7 +215,7 @@ public sealed class UrlSigner(IOptions<KernelOptions> options, IClock clock)
 
 internal sealed class FileService(
     DbSession session, IUnitOfWork uow, ITenantContext tenant, ICurrentUser user, IObjectStore store,
-    ITenantKeyring keyring, UrlSigner signer, IJobScheduler jobs, IAuditWriter audit, IOptions<KernelOptions> options)
+    ITenantKeyring keyring, UrlSigner signer, IJobScheduler jobs, IAuditWriter audit, IOptions<KernelOptions> options, PrivacyScope privacy)
     : IFileService
 {
     private static readonly HashSet<string> BlockedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -252,7 +252,7 @@ internal sealed class FileService(
             cmd.Parameters.Add(new NpgsqlParameter { Value = string.IsNullOrWhiteSpace(r.ContentType) ? "application/octet-stream" : r.ContentType });
             cmd.Parameters.Add(new NpgsqlParameter { Value = r.Size });
             cmd.Parameters.Add(new NpgsqlParameter { Value = StorageKey(tenantId, id) });
-            cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)user.UserId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
+            cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)(privacy.Anonymous ? null : user.UserId) ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
             await cmd.ExecuteNonQueryAsync(c);
             audit.Record(AuditAction.FileUploaded, "file", id.ToString(), after: new { r.OwnerModule, r.OwnerRef, r.Size });
         }, ct);
@@ -367,7 +367,7 @@ internal sealed class FileService(
             cmd.Parameters.Add(new NpgsqlParameter { Value = SHA256.HashData(content) });
             cmd.Parameters.Add(new NpgsqlParameter { Value = StorageKey(tenantId, id) });
             cmd.Parameters.Add(new NpgsqlParameter { Value = keyId });
-            cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)user.UserId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
+            cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)(privacy.Anonymous ? null : user.UserId) ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
             await cmd.ExecuteNonQueryAsync(c);
         }, ct);
         return id;

@@ -20,8 +20,8 @@ export const REAL_SIGN_IN = '';
 /** Codes from a 401 on /me that the sign-in page explains. */
 const SESSION_END_CODES = new Set(['session_expired', 'signed_out_elsewhere', 'account_inactive']);
 const onLoginPage = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/login');
-/** Public documents (PUB-07) are read without a session: no /me call and no sign-in redirect. */
-export const onPublicPage = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/public/');
+/** Public documents (PUB-07) and the speak-up pages (M16) are read without a session: no /me call and no sign-in redirect. */
+export const onPublicPage = () => typeof window !== 'undefined' && /^\/(public|speak-up)\//.test(window.location.pathname);
 
 /** Where a signed-out visitor goes: the sign-in page, keeping the page they asked for. */
 export function loginRedirectUrl(code: string | undefined, here: string): string {

@@ -92,6 +92,10 @@ matrix:
 extensions:
   - key: self.service           # every signed-in user: My Tasks, Profile, Notifications
     cells: ["Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y"]
+  - key: vio.assign_cases       # split out of vio.manage_cases (M16): who may add people to a case team
+    cells: ["–", "–", "–", "–", "–", "–", "–", "–", "Y", "–"]
+  - key: vio.configure          # M16 speak-up settings (categories, intake team, anonymity, ITSM fields)
+    cells: ["–", "–", "–", "–", "–", "–", "–", "–", "Y", "–"]
   - key: users.manage           # split out of config.org (M01 §5.3)
     cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
   - key: users.import

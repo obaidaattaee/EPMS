@@ -129,6 +129,18 @@ public sealed class ArchitectureTests
             || t.Contains("approval", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// M16 DoD: violation reports never reach search. The vio module implements no indexer or search source, and its code never names the
+    /// search kernel, so report text cannot leak into an index that other users query.
+    /// </summary>
+    [Fact]
+    public void Violations_are_never_indexed_for_search()
+    {
+        var vio = typeof(Epms.Modules.Vio.VioModule).Assembly;
+        Assert.DoesNotContain(vio.GetTypes(), t => typeof(Epms.Kernel.Search.ISearchIndexer).IsAssignableFrom(t) && !t.IsInterface);
+        Assert.True(Types.InAssembly(vio).ShouldNot().HaveDependencyOnAny("Epms.Kernel.Search", "Epms.Modules.Lib.Contracts.IDocumentIndexer").GetResult().IsSuccessful);
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

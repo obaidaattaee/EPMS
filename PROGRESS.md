@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M15 done (tag M15-done). Next: M16 · Violation reporting (`prompts/M16-violation-reporting.md`).
+Current: M16 done (tag M16-done). Next: M17 · Reporting and dashboards (`prompts/M17-reporting-and-dashboards.md`).
 Updated: 2026-12-14
 
 ## Environment
@@ -27,7 +27,7 @@ Updated: 2026-12-14
 | M13 Review & lifecycle | done | M13-done | qa/M13/qa-report.md | O1 first sweep after a bulk load of 5,000 documents in every tenant ≈ 11 min (R-M13-1 → M20/M23), O2 demo fast-forward is a per-cycle dev sweep (D-M13-6), O3 IReviewQuery/IRetentionQuery consumers arrive with M17–M19, O4 rev.spec needs a fresh seed |
 | M14 Exceptions & waivers | done | M14-done | qa/M14/qa-report.md | O1 demo dev-clock steps shift one exception's period by SQL (D-M14-4), O2 reject without comment is 422 (D-M14-2), O3 RP-05 dashboard and evidence packs arrive with M17/M18, webhooks with M20, O4 exc.spec needs a fresh seed |
 | M15 Frameworks & mapping | done | M15-done | qa/M15/qa-report.md | O1 controls not in global search yet (D-M15-12, M19), O2 load ran over ~20 published documents with 10,098 mappings rather than 5,000 documents, O3 dashboard readiness tile reads `ICoverageQuery` in M17 |
-| M16 Violation reporting | todo | | | |
+| M16 Violation reporting | done | M16-done | qa/M16/qa-report.md | O1 OWASP ZAP baseline not run locally (R-M16-1, CI in M23), O2 EXIF stripping of reporter uploads (R-M16-2), O3 Violation trends chart reads `IViolationStats` in M17, O4 ITSM push with M20 connectors |
 | M17 Reporting & dashboards | todo | | | |
 | M18 Audit & evidence | todo | | | |
 | M19 Operator console & subscriptions | todo | | | |
@@ -233,12 +233,28 @@ Updated: 2026-12-14
 - D-M15-10: The approval-context slot (`registerApprovalContext`) lives in the wf module; Cmp registers the mapping-impact chips there (M08 owns the page, M15 adds context).
 - D-M15-11: Demo: Omar (Compliance Officer) stands in for "Lina (Compliance)"; Lina in the seed is the Auditor and plays step 7.
 - D-M15-12: Controls are not yet in global search (Cmd+K); they arrive with the M19 search work.
+- D-M16-1: Case visibility is case-team membership enforced by Postgres RLS (transaction-local `app.vio_user`, `app.vio_cases`, `app.vio_case`, `app.vio_mode`), not by permission scope: `vio.manage_cases` opens the screens, the database decides which rows exist. A mis-granted permission sees nothing.
+- D-M16-2: Case keys are `VC-XXXX-XXXX` (8 symbols of a 32-symbol alphabet without look-alikes, 40 bits) instead of the prompt's `VC-XXXX-NN` (30 bits); the seeded mock keys keep the short form and still verify. Stored as Argon2id (m=19 MiB, t=2, p=1) plus an HMAC lookup under a secret derived from the tenant key; at most one Argon2 derivation per CPU core runs at a time.
+- D-M16-3: Staff see a reference `CASE-nnnn` (per tenant); anonymous keys show only as `VC-····-{last 2}` to the team, named keys in full.
+- D-M16-4: Idempotency storage is skipped on the private paths (`/violations/reports`, `/violations/uploads`, `/public/speak-up/*`): a stored response would keep the case key.
+- D-M16-5: Anonymous requests run in a privacy scope: audit `actor_type='anonymous'` with no actor, IP or user agent (DB CHECK), files without `created_by`, the IP replaced by a keyed fingerprint used only for rate limiting, and trace tags scrubbed. Audit `at` stays precise (the case's `opened_at` is rounded to the hour).
+- D-M16-6: `IViolationStats.ByMonthAsync` is not k-bucketed (a bare monthly total carries no attribute of anyone); category and document breakdowns merge buckets under 3 into "other".
+- D-M16-7: Two permissions added beside the SRS rows: `vio.assign_cases` (add/remove case-team members) and `vio.configure` (speak-up settings), both on the investigator template; `config.org` also opens the settings (the mockup shows them to the tenant admin) but never case content.
+- D-M16-8: The case-team role is `lead`/`member` (not "investigator", which is an IAM role name, SDC-23).
+- D-M16-9: Demo: Majed (u08, investigator and intake lead) stands in for "Khalid (Investigator)"; Omar (u06) stands in for "Lina (Compliance)". The 25 historic closed cases (trend data) have no case team, so nobody can open them.
+- D-M16-10: ITSM push (VIO-05) is a contract (`ICaseExportService`) and the field choice in settings; the button appears once M20 registers a connector (`422 itsm_not_configured` until then).
+- D-M16-12: Case-team RLS calls the session helpers through scalar sub-selects (`vio.team_cases()`, migration `0002_vio_rls_initplan.sql`) so Postgres evaluates them once per query, not once per row; threads are ordered by message id (UUIDv7) because anonymous times are rounded to the hour.
+- D-M16-11: Names in API responses (categories, documents) follow the screen's language (`Accept-Language`), not the user's saved preference, so a mixed session never shows Arabic options on an English screen.
 
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).
 
 ## Known risks
+- R-M16-1: OWASP ZAP baseline on `/speak-up/*` not run locally (no ZAP image, disk); add it to the CI security job (M23).
+- R-M16-2: Reporter uploads keep EXIF / document metadata, which can identify the reporter; strip it in the file pipeline.
+- R-M16-3: Reverse-proxy and WAF access logs must exclude the speak-up paths (deployment guide, M23).
+- R-M16-4: Reporters behind one NAT share the per-client wrong-key limit (5 per 15 min).
 - R-M13-1: The first review sweep after 5,000 documents appear at once (bulk import) takes 27 s per tenant (one transaction per document); 500 tenants doing it in the same hour ≈ 11 min at 20 parallel jobs. Daily sweeps take 1.9 s. Batch the transactions in M20/M23.
 - R-M12-1: Bursts above about 250 simultaneous My Tasks feeds exhaust the dev box's 50-connection app pool (one connection per task source); feeds come back partial, no errors. Spread over 60 s, 5,000 sessions give p95 15 ms. Server sizing in M20/M23.
 - Low disk space (about 8 GB free after pulling Gotenberg in M04). Keycloak, Tika and OTel-LGTM images are not pulled locally; the CI `stack` job covers them. Prune with `docker builder prune -f` after image builds.

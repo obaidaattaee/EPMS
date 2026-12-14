@@ -1,0 +1,6 @@
+case key: VC-9H5V-WNPE
+db case: CASE-0032 reporter_id=NULL key_clear=NULL opened_at=2026-12-14 13:00:00+00
+db audit: case.created actor_type=anonymous actor_id=NULL ip=NULL
+public page hosts: nour.localhost:5173
+stats (u06): 200 {"byCategory":[{"key":"acceptable_use","labelEn":"Acceptable use","labelAr":"الاستخدام المقبول","count":8},{"key":"conflict_of_interest","labelEn":"Conflict of interest","labelAr":"تعارض مصالح","count":8},{"key":"data_misuse","labelEn":"Data misuse","labelAr":"إساءة استخدام البيانات","count":7},{"key":"harassment","labelEn":"Harassment","labelAr":"تحرش","count":4},{"key":"gifts_hospitality","labelEn":"Gifts & hospitality","labelAr":"الهدايا والضيافة","count":3},{"key":"other","labelEn":"Other","labelAr":"أخرى","count":2}],"byMonth":[{"month":"2026-01","count":2},{"month":"2026-02","count":1},{
+my reports list the key: 0

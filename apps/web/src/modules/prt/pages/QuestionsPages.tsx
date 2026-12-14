@@ -15,6 +15,8 @@ import { EXC_KEY } from '../../exc/lib';
 import { RequestModal } from '../../exc/RequestModal';
 import { RegisterTable } from '../../exc/RegisterTable';
 import type { ExcRow } from '../../exc/types';
+import { MyReports } from '../../vio/MyReports';
+import { ReportModal } from '../../vio/ReportModal';
 
 const STATUS_TONE: Record<QuestionStatus, ChipTone> = { open: 'amber', answered: 'green', closed: 'slate' };
 export function QuestionStatusChip({ status }: { status: QuestionStatus }) {
@@ -167,18 +169,26 @@ export function RequestsPage() {
   const search = useSearch({ from: '/$page' }) as { section?: string; modal?: string; doc?: string };
   const navigate = useNavigate();
   const mayRequest = can(perm('exc.request')) && !!flags.exceptions;
-  const section = search.section ?? (mayRequest ? 'exceptions' : 'questions');
+  const mayReport = can(perm('vio.report')) && !!flags.violations;
+  const section = search.section ?? (mayRequest ? 'exceptions' : mayReport ? 'reports' : 'questions');
   const go = (patch: { section?: string; modal?: string; doc?: string }) =>
     void navigate({ to: '/$page', params: { page: 'requests' }, search: { section, ...patch }, replace: true });
+  const tabs = [
+    ...(mayRequest ? [{ id: 'exceptions', label: t('exc.mine.tab'), testId: 'req-tab-exceptions' }] : []),
+    ...(mayReport ? [{ id: 'reports', label: t('vio.mine.tab'), testId: 'req-tab-reports' }] : []),
+    { id: 'questions', label: t('prt.requests.questions'), testId: 'req-tab-questions' },
+  ];
   return (
     <div className="page">
       <div className="page-h"><div><h2 className="page-title">{t('nav.requests')}</h2><p className="page-sub">{t('prt.requests.sub')}</p></div></div>
       <Card>
-        <Tabs label={t('nav.requests')} value={section} onChange={(v) => go({ section: v })}
-          items={[...(mayRequest ? [{ id: 'exceptions', label: t('exc.mine.tab'), testId: 'req-tab-exceptions' }] : []), { id: 'questions', label: t('prt.requests.questions'), testId: 'req-tab-questions' }]} />
-        {section === 'exceptions' && mayRequest ? <MyExceptions onNew={() => go({ section: 'exceptions', modal: 'add' })} /> : <MyQuestions />}
+        <Tabs label={t('nav.requests')} value={section} onChange={(v) => go({ section: v })} items={tabs} />
+        {section === 'exceptions' && mayRequest ? <MyExceptions onNew={() => go({ section: 'exceptions', modal: 'add' })} />
+          : section === 'reports' && mayReport ? <MyReports onNew={() => go({ section: 'reports', modal: 'report' })} />
+          : <MyQuestions />}
       </Card>
       {mayRequest && search.modal === 'add' && <RequestModal open initialDoc={search.doc} onClose={() => go({ section: 'exceptions' })} />}
+      {mayReport && search.modal === 'report' && <ReportModal open initialDoc={search.doc} onClose={() => go({ section: 'reports' })} />}
     </div>
   );
 }

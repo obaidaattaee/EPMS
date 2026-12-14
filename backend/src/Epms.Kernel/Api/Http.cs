@@ -134,7 +134,8 @@ internal sealed class RateLimitMiddleware(RequestDelegate next, IOptions<KernelO
         var limit = options.Value.RateLimitPerMinute;
         var now = DateTimeOffset.UtcNow;
         var window = now.ToUnixTimeSeconds() / 60;
-        var client = user.UserId ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon";
+        // Private paths (speak-up) have no IP any more: they count by a keyed fingerprint of it.
+        var client = ctx.Items[PrivatePaths.FingerprintItem] as string ?? user.UserId ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon";
         var key = $"t:{tenant.TenantId}:rl:{client}:{window}";
         long count;
         try
@@ -172,7 +173,8 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext ctx, ITenantContext tenant, DbSession session)
     {
         var key = ctx.Request.Headers["Idempotency-Key"].ToString();
-        if (!HttpMethods.IsPost(ctx.Request.Method) || string.IsNullOrWhiteSpace(key) || !tenant.HasTenant)
+        // Private paths (speak-up) never go through the store: a stored response would keep the reporter's case key in clear for a day.
+        if (!HttpMethods.IsPost(ctx.Request.Method) || string.IsNullOrWhiteSpace(key) || !tenant.HasTenant || PrivatePaths.Match(ctx.Request.Path))
         {
             await next(ctx);
             return;

@@ -24,10 +24,11 @@ import { OwnerQuestionsPage, TasksPage, ownerInboxRule, prtPages } from './modul
 import { revPages } from './modules/rev/routes';
 import { ExceptionPage, excPages } from './modules/exc/routes';
 import { ControlPage, FrameworkImportPage, FrameworkPage, cmpPages } from './modules/cmp/routes';
+import { CasePage, FollowUpPage, PublicReportPage, vioPages } from './modules/vio/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages, ...vioPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -51,9 +52,9 @@ function Guard({ rule, flag, children }: { rule: Rule; flag?: string; children: 
   return can(rule) && (!flag || flags[flag]) ? <>{children}</> : <ForbiddenPage />;
 }
 
-/** The sign-in page and public documents have no sidebar or header. */
+/** The sign-in page, public documents and the public speak-up pages have no sidebar or header. */
 function RootLayout() {
-  const bare = useRouterState({ select: (st) => st.location.pathname.startsWith('/login') || st.location.pathname.startsWith('/public/') });
+  const bare = useRouterState({ select: (st) => st.location.pathname.startsWith('/login') || st.location.pathname.startsWith('/public/') || st.location.pathname.startsWith('/speak-up/') });
   return bare ? <BareShell><Outlet /></BareShell> : <AppShell><Outlet /></AppShell>;
 }
 
@@ -146,6 +147,20 @@ const publicRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/public/$tenant/docs/$slug',
   component: () => <Suspense fallback={null}><PublicDocumentPage /></Suspense>,
 });
+// Public speak-up pages (M16 §7.3): no sign-in, no identity; the API answers a neutral 404 when the tenant has the module off.
+const speakUpFollowRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/speak-up/follow-up',
+  component: () => <Suspense fallback={null}><FollowUpPage /></Suspense>,
+});
+const speakUpReportRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/speak-up/report',
+  component: () => <Suspense fallback={null}><PublicReportPage /></Suspense>,
+});
+// Case workspace (M16 §7.5). The API answers 404 to anyone outside the case team, whatever their permissions.
+const caseRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/cases/$ref',
+  component: () => <Guard rule={perm('vio.manage_cases')} flag="violations"><Suspense fallback={<Loading />}><CasePage /></Suspense></Guard>,
+});
 // Campaign detail (M10 §7.4). The API answers 403 without att.manage_campaigns or att.view_status:all.
 const campaignRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/campaigns/$id',
@@ -219,7 +234,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, exceptionRoute, frameworkImportRoute, frameworkRoute, controlRoute, workflowRoute, publicRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, exceptionRoute, frameworkImportRoute, frameworkRoute, controlRoute, workflowRoute, publicRoute, speakUpFollowRoute, speakUpReportRoute, caseRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

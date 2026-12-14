@@ -44,7 +44,13 @@ internal static class HostSetup
             .ConfigureResource(r => r.AddService("epms-" + role.ToString().ToLowerInvariant()))
             .WithTracing(t => t
                 .AddSource("Epms.Outbox", "Epms.Jobs", "Npgsql")
-                .AddAspNetCoreInstrumentation(o => o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health"))
+                .AddAspNetCoreInstrumentation(o =>
+                {
+                    o.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health");
+                    // Private paths (speak-up, SDC-22): no client address or user agent on the span.
+                    o.EnrichWithHttpRequest = (a, req) => { if (Epms.Kernel.Security.PrivatePaths.Match(req.Path)) Epms.Kernel.Security.PrivatePaths.ScrubActivity(a); };
+                    o.EnrichWithHttpResponse = (a, res) => { if (Epms.Kernel.Security.PrivatePaths.Match(res.HttpContext.Request.Path)) Epms.Kernel.Security.PrivatePaths.ScrubActivity(a); };
+                })
                 .AddHttpClientInstrumentation()
                 .AddNpgsql()
                 .AddOtlpExporter())

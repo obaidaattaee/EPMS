@@ -846,6 +846,7 @@
    },
    "manager": "u04",
    "roles": [
+    "investigator",
     "employee"
    ],
    "source": "sso",
