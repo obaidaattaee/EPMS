@@ -80,3 +80,15 @@ D-M18-1 … D-M18-12 in `PROGRESS.md`.
 | O7 | Existing tenants get the five new permission keys on a fresh seed or role reset (as M17) |
 | O9 | Long combined integration runs on the shared 6 GB Docker starve OpenSearch / Gotenberg (search-index `LibTests`, the pack PDF); classes pass when run on their own — CI with more memory should run the full suite |
 | O8 | SIEM chip shows "not connected" until M20 uses `IAuditExportCursor` |
+
+## 7. Post-tag security fixes
+
+After `M18-done`, the security review raised three findings. All are fixed in `e48ad02` (the tag is unchanged), and each has a test:
+
+| # | Severity | Finding | Fix | Test |
+|---|---|---|---|---|
+| S1 | High | The legacy audit importer was gated on `audit.verify`, resolved legacy e-mails to EPMS users and accepted any time | New break-glass permission `audit.import`, granted by no template (no upgrade entry needed); legacy actor kept as a payload label, actor type `system`, no user id; action and object type prefixed `legacy.` ("legacy" family in the explorer); times later than now refused at dry run and commit; importing user on every row (`imported_by`) and in `audit.legacy_imported`; rows appended after the chain head, so the chain still verifies | `Legacy_audit_import_is_break_glass_labelled_appended_and_never_resolves_people` |
+| S2 | Medium | The auditor read log matched case-sensitive path prefixes | Decided after routing from the matched endpoint (GET, `/api/v1` route pattern, `ReadAuditMetadata` marker); explorer first page and drawer record their own events, cursor pages are logged, the banner poll is skipped | `Auditor_reads_are_logged_whatever_the_path_casing_and_on_later_explorer_pages` (`/API/V1/AUDIT/STATUS`, `/Api/V1/Lib/...`, cursor page) |
+| S3 | Medium | `epms-verify` accepted duplicate or unsafe entry names | Duplicates (case-insensitive, `./` and backslash normalised), absolute names, `.`/`..` segments and backslashes are refused before anything is trusted | `Epms_verify_rejects_duplicate_and_unsafe_entry_names` (crafted ZIPs) |
+
+Retest on `HEAD` plus the fix: `Epms.Modules.Aud.Tests` 36 / 36, `Epms.Architecture.Tests` 10 / 10, `AudTests` + `ImportPipelineTests` + `IamTests` 35 / 35.
