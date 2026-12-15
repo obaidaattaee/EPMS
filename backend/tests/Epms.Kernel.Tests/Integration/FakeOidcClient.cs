@@ -18,8 +18,8 @@ public sealed class FakeOidcClient(IHttpClientFactory http, IOptions<OidcOptions
     public List<string> Revoked { get; } = [];
 
     public override Task<string> AuthorizeUrlAsync(string redirectUri, string state, string nonce, string challenge, string? idpHint,
-        string? loginHint, string? uiLocale, CancellationToken ct) =>
-        Task.FromResult($"https://idp.test/auth?state={state}&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_challenge={challenge}&kc_idp_hint={idpHint}&ui_locales={uiLocale}");
+        string? loginHint, string? uiLocale, CancellationToken ct, string? prompt = null) =>
+        Task.FromResult($"https://idp.test/auth?state={state}&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_challenge={challenge}&kc_idp_hint={idpHint}&ui_locales={uiLocale}&login_hint={Uri.EscapeDataString(loginHint ?? "")}&prompt={prompt}");
 
     public override Task<TokenSet> ExchangeAsync(string code, string redirectUri, string verifier, CancellationToken ct) =>
         code == "bad" ? throw new OidcException("idp_error") : Task.FromResult(new TokenSet(code, "access", "refresh-" + code[..Math.Min(8, code.Length)]));
@@ -38,5 +38,5 @@ public sealed class FakeOidcClient(IHttpClientFactory http, IOptions<OidcOptions
     }
 
     public override Task<string?> EndSessionUrlAsync(string? idTokenHint, string postLogoutRedirect, CancellationToken ct) =>
-        Task.FromResult<string?>($"https://idp.test/logout?post_logout_redirect_uri={Uri.EscapeDataString(postLogoutRedirect)}");
+        Task.FromResult<string?>($"https://idp.test/logout?{(idTokenHint is null ? "client_id=epms" : "id_token_hint=x")}&post_logout_redirect_uri={Uri.EscapeDataString(postLogoutRedirect)}");
 }

@@ -75,13 +75,14 @@ public class OidcClient(IHttpClientFactory http, IOptions<OidcOptions> options)
     public static string RandomToken() => Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(24));
 
     public virtual async Task<string> AuthorizeUrlAsync(string redirectUri, string state, string nonce, string challenge, string? idpHint,
-        string? loginHint, string? uiLocale, CancellationToken ct)
+        string? loginHint, string? uiLocale, CancellationToken ct, string? prompt = null)
     {
         var q = new Dictionary<string, string?>
         {
             ["client_id"] = Options.ClientId, ["response_type"] = "code", ["scope"] = Options.Scope, ["redirect_uri"] = redirectUri,
             ["state"] = state, ["nonce"] = nonce, ["code_challenge"] = challenge, ["code_challenge_method"] = "S256",
             ["kc_idp_hint"] = idpHint, ["login_hint"] = loginHint, ["ui_locales"] = uiLocale,
+            ["prompt"] = prompt,
         };
         var query = string.Join('&', q.Where(kv => !string.IsNullOrEmpty(kv.Value)).Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value!)}"));
         return $"{await EndpointAsync("authorization_endpoint", ct)}?{query}";

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api, configureApi, useApiQuery, type ApiError, type MeDto } from '@epms/api-client';
 import { evaluate, type PermissionSet, type Rule } from '@epms/permissions';
 import { applyLang, i18n, useTranslation } from '@epms/i18n';
+import { toast } from '@epms/ui';
 import { devTools } from './env';
 import { applyTheme, type ThemePref } from './theme';
 import { LandingPage } from '../pages/LandingPage';
@@ -31,6 +32,28 @@ export function loginRedirectUrl(code: string | undefined, here: string): string
   if (here && here !== '/' && !here.startsWith('/login')) p.set('returnUrl', here);
   const qs = p.toString();
   return `/login${qs ? `?${qs}` : ''}`;
+}
+
+const SIGNED_OUT = '/login?signedOut=1';
+
+/**
+ * Asks the server to end the session (FS-M01-5). A failed call (API restarting, network) is retried; if it still fails the
+ * result is null: the session may still be alive on the server, so the person must not be told they are signed out.
+ */
+export async function requestSignOut(
+  post: () => Promise<{ logoutUrl?: string } | undefined>,
+  attempts = 3,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<string | null> {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const r = await post();
+      return r?.logoutUrl || SIGNED_OUT;
+    } catch {
+      if (i < attempts - 1) await wait(1000 * (i + 1));
+    }
+  }
+  return null;
 }
 
 export interface Session {
@@ -94,11 +117,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    let target = '/login?signedOut=1';
-    try {
-      const r = await api.post<{ logoutUrl: string }>('/bff/logout');
-      if (r?.logoutUrl) target = r.logoutUrl;
-    } catch { /* already signed out */ }
+    const target = await requestSignOut(() => api.post<{ logoutUrl: string }>('/bff/logout'));
+    if (target === null) { toast.error(i18n.t('hdr.signoutFailed')); return; }
     if (devTools) write(USER_KEY, REAL_SIGN_IN);
     sessionStorage.removeItem(PREFS_APPLIED_KEY);
     qc.clear();

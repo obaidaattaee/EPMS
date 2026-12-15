@@ -29,7 +29,9 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
     IUserProvisioning provisioning, IUnitOfWork uow, IAuditWriter audit, IamCache cache, TemplateData templates, IClock clock,
     ILogger<BffService> log)
 {
-    private sealed record LoginState(Guid TenantId, string ReturnUrl, string Verifier, string Nonce);
+    /// <summary>A pending sign-in. <c>LoginHint</c> is the e-mail typed on the sign-in page; <c>Reauth</c> marks a retry that
+    /// forced the IdP to ask for credentials again (prompt=login).</summary>
+    private sealed record LoginState(Guid TenantId, string ReturnUrl, string Verifier, string Nonce, string? LoginHint = null, bool Reauth = false);
     private static string StateKey(string state) => $"bff:login:{state}";
 
     public async Task<LoginOptionsDto> OptionsAsync(CancellationToken ct)
@@ -41,7 +43,10 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
         return new LoginOptionsDto(t.Slug, t.NameEn, t.NameAr, t.Region, oidc.Options.Enabled, idps, local);
     }
 
-    public async Task<string> BeginAsync(HttpContext http, string? returnUrl, string? idp, string? loginHint, CancellationToken ct, string? uiLang = null)
+    public Task<string> BeginAsync(HttpContext http, string? returnUrl, string? idp, string? loginHint, CancellationToken ct, string? uiLang = null) =>
+        BeginAsync(http, returnUrl, idp, loginHint, reauth: false, uiLang, ct);
+
+    private async Task<string> BeginAsync(HttpContext http, string? returnUrl, string? idp, string? loginHint, bool reauth, string? uiLang, CancellationToken ct)
     {
         if (!oidc.Options.Enabled) throw new EpmsProblemException(503, "sso_not_configured");
         string? hint = null;
@@ -55,10 +60,11 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
         var nonce = OidcClient.RandomToken();
         var (verifier, challenge) = OidcClient.Pkce();
         await redis.GetDatabase().StringSetAsync(StateKey(state),
-            JsonSerializer.Serialize(new LoginState(tenant.TenantId, SafeReturnUrl(returnUrl), verifier, nonce)), TimeSpan.FromMinutes(10));
+            JsonSerializer.Serialize(new LoginState(tenant.TenantId, SafeReturnUrl(returnUrl), verifier, nonce,
+                string.IsNullOrWhiteSpace(loginHint) ? null : loginHint.Trim(), reauth)), TimeSpan.FromMinutes(10));
         // The language picked in the app wins over the browser's Accept-Language, so Keycloak continues in the same language.
         var lang = uiLang is "en" or "ar" ? uiLang : RequestLanguage.Of(http);
-        return await oidc.AuthorizeUrlAsync(CallbackUri(http), state, nonce, challenge, hint, loginHint, lang, ct);
+        return await oidc.AuthorizeUrlAsync(CallbackUri(http), state, nonce, challenge, hint, loginHint, lang, ct, reauth ? "login" : null);
     }
 
     /// <summary>Completes the login. Returns where to send the browser and, on success, the new session.</summary>
@@ -82,6 +88,16 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
         {
             log.LogWarning("OIDC callback failed: {Code} {Detail}", e.Code, e.Message);
             return (Fail(e.Code), null);
+        }
+
+        // FS-M01-5: the IdP may silently reuse its own sign-in for someone else (an IdP session that outlived a failed app
+        // sign-out). When the person typed an e-mail and the IdP answered for a different account, never open that session:
+        // start again and make the IdP ask for credentials (prompt=login). A retry accepts whoever then signs in.
+        if (!st.Reauth && st.LoginHint is { } typed && typed.Contains('@') && !string.IsNullOrWhiteSpace(id.Email)
+            && !string.Equals(typed, id.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            log.LogInformation("IdP answered for another account than the one typed; asking for credentials again");
+            return (await BeginAsync(http, st.ReturnUrl, null, typed, reauth: true, null, ct), null);
         }
 
         var slug = tenant.Tenant!.Slug;
@@ -110,18 +126,40 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
         }, ct);
         await cache.BumpAsync(ct);
 
+        // Session rotation: a session this browser already had (any user) ends before the new one starts, so a sign-in
+        // never inherits or leaves behind an earlier session.
+        if (http.Items[BffIdentitySource.SessionItem] is BffSession previous) await sessions.EndAsync(previous.Id, ct);
+
         var method = id.IdentityProvider is null ? "local" : "sso";
         var (session, _) = await sessions.StartAsync(user.Id, method, id.IdentityProvider, ip, http.Request.Headers.UserAgent.ToString(),
             tokens.IdToken, ct, tokens.RefreshToken);
         return (st.ReturnUrl, session);
     }
 
+    /// <summary>
+    /// Ends the app session first (that is what authenticates the browser), then best-effort revokes the refresh token and
+    /// builds the IdP end-session URL. A browser whose app session already ended (expired, signed out elsewhere) still has the
+    /// IdP session ended (client_id hint), so a sign-out never leaves an IdP session behind that a later sign-in would silently
+    /// reuse (FS-M01-5). Without any session cookie (dev identities) there is nothing to end.
+    /// </summary>
     public async Task<string?> LogoutAsync(HttpContext http, BffSession? s, CancellationToken ct)
     {
-        if (s is null) return null;
-        await sessions.EndAsync(s.Id, ct);
-        await oidc.RevokeAsync(s.RefreshToken, ct);
-        return oidc.Options.Enabled ? await oidc.EndSessionUrlAsync(s.IdToken, $"{http.Request.Scheme}://{http.Request.Host}/login?signedOut=1", ct) : null;
+        if (s is not null)
+        {
+            await sessions.EndAsync(s.Id, ct);
+            await oidc.RevokeAsync(s.RefreshToken, ct);
+        }
+        else if (string.IsNullOrEmpty(http.Request.Cookies[oidc.Options.CookieName])) return null;
+        if (!oidc.Options.Enabled) return null;
+        try
+        {
+            return await oidc.EndSessionUrlAsync(s?.IdToken, $"{http.Request.Scheme}://{http.Request.Host}/login?signedOut=1", ct);
+        }
+        catch (Exception e) when (e is HttpRequestException or OidcException or TaskCanceledException)
+        {
+            log.LogWarning("IdP end-session URL unavailable at sign-out: {Message}", e.Message);
+            return null;
+        }
     }
 
     private async Task<User?> FindOrProvisionAsync(OidcIdentity id, CancellationToken ct)

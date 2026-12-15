@@ -133,6 +133,9 @@ public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis
 
     public async Task EndAsync(Guid sessionId, CancellationToken ct)
     {
+        // The Valkey key is what authenticates the cookie: drop it first, so a failure recording the sign-out below
+        // still leaves the browser signed out.
+        await redis.GetDatabase().KeyDeleteAsync(Key(sessionId));
         var now = clock.UtcNow;
         await uow.ExecuteAsync(async c =>
         {
@@ -141,7 +144,6 @@ public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis
             (row.RevokedAt, row.RevokedBy, row.RevokeReason) = (now, row.UserId.ToString(), "logout");
             audit.Record("auth.logout", "iam.session", row.Id.ToString(), after: new { row.UserId });
         }, ct);
-        await redis.GetDatabase().KeyDeleteAsync(Key(sessionId));
     }
 
     private static string? Truncate(string? s, int max) => s is null ? null : s.Length <= max ? s : s[..max];

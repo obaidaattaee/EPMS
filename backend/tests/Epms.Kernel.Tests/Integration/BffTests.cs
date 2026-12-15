@@ -97,6 +97,60 @@ public sealed class BffTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Sign_in_replaces_the_session_the_browser_already_had()
+    {
+        // FS-M01-5: a sign-out that never reached the server leaves the old cookie; the next sign-in must end that session.
+        var (_, reem) = await LoginAsync(FakeOidcClient.Code("kc-u05", "reem.aldosari@nour.example", "nour"));
+        var c = WithCookie(reem!);
+        var start = await c.GetAsync("/bff/login?returnUrl=%2F");
+        var state = HttpUtility.ParseQueryString(start.Headers.Location!.Query)["state"];
+        var cb = await c.GetAsync($"/bff/callback?code={FakeOidcClient.Code("kc-u03", "noura.alharbi@nour.example", "nour")}&state={state}");
+        var noura = cb.Headers.GetValues("Set-Cookie").First(x => x.StartsWith("epms_sid=", StringComparison.Ordinal)).Split(';')[0];
+        Assert.NotEqual(reem, noura);
+
+        var old = await WithCookie(reem!).GetAsync("/api/v1/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, old.StatusCode);
+        var me = await WithCookie(noura).GetFromJsonAsync<JsonElement>("/api/v1/me");
+        Assert.Equal("Noura Al-Harbi", me.GetProperty("displayName").GetString());
+    }
+
+    [Fact]
+    public async Task Idp_answering_for_another_account_than_the_typed_email_forces_a_fresh_sign_in()
+    {
+        // FS-M01-5: Keycloak still had Reem's sign-in and ignored the typed e-mail; the BFF must not open Reem's session.
+        var c = Anon();
+        var start = await c.GetAsync("/bff/login?returnUrl=%2Ftasks&loginHint=noura.alharbi%40nour.example");
+        var q = HttpUtility.ParseQueryString(start.Headers.Location!.Query);
+        Assert.True(string.IsNullOrEmpty(q["prompt"]));
+        var cb = await c.GetAsync($"/bff/callback?code={FakeOidcClient.Code("kc-u05", "reem.aldosari@nour.example", "nour")}&state={q["state"]}");
+        Assert.Equal(HttpStatusCode.Redirect, cb.StatusCode);
+        Assert.False(cb.Headers.TryGetValues("Set-Cookie", out var none) && none.Any(x => x.StartsWith("epms_sid=", StringComparison.Ordinal)));
+        var retry = HttpUtility.ParseQueryString(cb.Headers.Location!.Query);
+        Assert.StartsWith("https://idp.test/auth", cb.Headers.Location!.OriginalString);
+        Assert.Equal("login", retry["prompt"]);
+        Assert.Equal("noura.alharbi@nour.example", retry["login_hint"]);
+
+        // The IdP now asked for credentials; whoever signs in is accepted.
+        var cb2 = await c.GetAsync($"/bff/callback?code={FakeOidcClient.Code("kc-u03", "noura.alharbi@nour.example", "nour")}&state={retry["state"]}");
+        Assert.Equal("/tasks", cb2.Headers.Location!.OriginalString);
+        var cookie = cb2.Headers.GetValues("Set-Cookie").First(x => x.StartsWith("epms_sid=", StringComparison.Ordinal)).Split(';')[0];
+        var me = await WithCookie(cookie).GetFromJsonAsync<JsonElement>("/api/v1/me");
+        Assert.Equal("Noura Al-Harbi", me.GetProperty("displayName").GetString());
+    }
+
+    [Fact]
+    public async Task Logout_after_the_app_session_ended_still_ends_the_idp_session()
+    {
+        // A cookie whose session is already gone (expired, ended elsewhere): the IdP session is ended too.
+        var res = await WithCookie($"epms_sid={Guid.NewGuid()}").PostAsync("/bff/logout", null);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.StartsWith("https://idp.test/logout?client_id=", (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("logoutUrl").GetString());
+        // No session cookie at all (dev identities): nothing to end, straight to the sign-in page.
+        var none = await Anon().PostAsync("/bff/logout", null);
+        Assert.Equal("/login?signedOut=1", (await none.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("logoutUrl").GetString());
+    }
+
+    [Fact]
     public async Task Fourth_session_signs_out_the_oldest_device()
     {
         var code = FakeOidcClient.Code("kc-u03", "noura.alharbi@nour.example", "nour");
