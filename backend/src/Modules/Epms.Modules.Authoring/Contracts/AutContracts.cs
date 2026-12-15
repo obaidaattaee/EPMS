@@ -138,15 +138,16 @@ public interface IFrameworkTemplateSource
 }
 
 /// <summary>
-/// M08 → M04 (G-M04-2): whether a person holds an open approval task (or its delegation) on a version under review. Reviewers may read the
-/// version and comment inline; they never edit it. Without M08 nobody does.
+/// M08 → M04 (G-M04-2): whether a person holds an open approval task on a version under review. The assignee may read the version and comment
+/// inline (never edit it, never resolve others' threads). With <c>includeDelegators</c>, someone who delegated the task also counts — for reading
+/// only: once delegated, the delegate comments, not the delegator. Without M08 nobody does.
 /// </summary>
 public interface IVersionReviewers
 {
-    Task<bool> IsOpenReviewerAsync(Guid versionId, Guid userId, CancellationToken ct);
+    Task<bool> IsOpenReviewerAsync(Guid versionId, Guid userId, bool includeDelegators, CancellationToken ct);
 }
 
 internal sealed class NoVersionReviewers : IVersionReviewers
 {
-    public Task<bool> IsOpenReviewerAsync(Guid versionId, Guid userId, CancellationToken ct) => Task.FromResult(false);
+    public Task<bool> IsOpenReviewerAsync(Guid versionId, Guid userId, bool includeDelegators, CancellationToken ct) => Task.FromResult(false);
 }

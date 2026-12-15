@@ -133,6 +133,20 @@ public sealed class WfTests(EpmsFixture f)
             // The author sees the reviewer's thread.
             Assert.Contains((await Json(await C(Author).GetAsync($"{Aut}/variants/{variantId}/threads"))).EnumerateArray(),
                 t => t.GetProperty("id").GetGuid() == thread.GetProperty("id").GetGuid());
+            // Resolving: a reviewer resolves and reopens the threads they started, never anyone else's (the author's seeded thread here).
+            var mine = thread.GetProperty("id").GetGuid();
+            Assert.Equal("resolved", (await Json(await C(Faisal).PutAsJsonAsync($"{Aut}/threads/{mine}/resolved", new { resolved = true }))).GetProperty("status").GetString());
+            Assert.Equal("open", (await Json(await C(Faisal).PutAsJsonAsync($"{Aut}/threads/{mine}/resolved", new { resolved = false }))).GetProperty("status").GetString());
+            // A thread the author started (the version is locked for everyone's edits, so it is written directly).
+            var author = (await C(Author).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
+            var other = Guid.NewGuid();
+            await f.ScalarAsync($"INSERT INTO aut.comment_thread (id, tenant_id, variant_id, clause_key, status, created_by, created_at) VALUES ('{other}', '{f.Nour.Id}', '{variantId}', '{clauseKey}', 'open', '{author}', now())");
+            try
+            {
+                Assert.Equal("version_locked", Code(await Problem(await C(Faisal).PutAsJsonAsync($"{Aut}/threads/{other}/resolved", new { resolved = true }), HttpStatusCode.Conflict)));
+                Assert.Equal(1, await Count($"SELECT count(*) FROM aut.comment_thread WHERE id = '{other}' AND status = 'open'"));
+            }
+            finally { await f.ScalarAsync($"DELETE FROM aut.comment_thread WHERE id = '{other}'"); }
         }
         finally
         {

@@ -5,6 +5,7 @@ import { useTranslation } from '@epms/i18n';
 import { api, ApiError, useApiQuery } from '@epms/api-client';
 import { Avatar, Button, Checkbox, Chip, Drawer, Field, IconButton, Input, Select, Skeleton, Textarea, toast, cn } from '@epms/ui';
 import { useAgo, useApiErrorToast, useBilingual } from '../../iam/lib';
+import { useSession } from '../../../lib/session';
 import { FileRejectedError, etag, uploadScanned } from '../../adm/lib';
 import { useCatalog, useLabels } from '../../lib/lib';
 import type { Classification } from '../../lib/types';
@@ -106,6 +107,7 @@ export function CommentsPanel({ view, draft, onDraftSaved, onDraftCancel, onJump
   onJump: (t: ThreadDto) => void; notifyOthers: () => void; refreshKey: number;
 }) {
   const { t } = useTranslation();
+  const myId = useSession().me?.userId;
   const L = useBilingual();
   const ago = useAgo();
   const onError = useApiErrorToast();
@@ -150,20 +152,22 @@ export function CommentsPanel({ view, draft, onDraftSaved, onDraftCancel, onJump
       {!threads.isPending && !open.length && !draft && (
         <div className="text-center py-6 text-[13px] muted"><MessageSquare className="ic block mx-auto mb-2" aria-hidden />{t('aut.cm.empty')}</div>
       )}
-      {open.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canComment ?? view.canEdit} L={L} ago={ago} />)}
+      {open.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canComment ?? view.canEdit} canResolve={view.canEdit || th.createdBy?.id === myId} L={L} ago={ago} />)}
       {resolved.length > 0 && (
         <button type="button" className="text-[12.5px] c-brand font-semibold text-start" aria-expanded={showResolved} onClick={() => setShowResolved((v) => !v)}>
           {t(showResolved ? 'aut.cm.hideResolved' : 'aut.cm.showResolved', { n: resolved.length })}
         </button>
       )}
-      {showResolved && resolved.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canComment ?? view.canEdit} L={L} ago={ago} />)}
+      {showResolved && resolved.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canComment ?? view.canEdit} canResolve={view.canEdit || th.createdBy?.id === myId} L={L} ago={ago} />)}
       {!draft && (view.canComment ?? view.canEdit) && <p className="text-[12px] muted">{t('aut.cm.howTo')}</p>}
     </div>
   );
 }
 
-function Thread({ th, onJump, onChanged, canComment, L, ago }: {
+function Thread({ th, onJump, onChanged, canComment, canResolve, L, ago }: {
   th: ThreadDto; onJump: (t: ThreadDto) => void; onChanged: () => Promise<void>; canComment: boolean;
+  /** Editors resolve any thread; a reviewer only the threads they started (G-M04-2). */
+  canResolve: boolean;
   L: ReturnType<typeof useBilingual>; ago: ReturnType<typeof useAgo>;
 }) {
   const { t } = useTranslation();
@@ -218,9 +222,9 @@ function Thread({ th, onJump, onChanged, canComment, L, ago }: {
           ) : (
             <div className="flex gap-1">
               {th.status === 'open' && <Button variant="ghost" size="sm" onClick={() => setReplying(true)}>{t('aut.cm.reply')}</Button>}
-              {th.status === 'open'
+              {canResolve && (th.status === 'open'
                 ? <Button variant="ghost" size="sm" icon={<Check />} onClick={() => void resolve(true)} data-testid="resolve">{t('aut.cm.resolve')}</Button>
-                : <Button variant="ghost" size="sm" icon={<RotateCcw />} onClick={() => void resolve(false)}>{t('aut.cm.reopen')}</Button>}
+                : <Button variant="ghost" size="sm" icon={<RotateCcw />} onClick={() => void resolve(false)}>{t('aut.cm.reopen')}</Button>)}
             </div>
           )}
         </div>

@@ -35,7 +35,7 @@ internal sealed class AutAccess(ICurrentUser me, IPermissionService permissions,
     {
         if (v?.CanBeEditedBy(Me) ?? false) return true;
         if (await docs.GetForUserAsync(d.Id, ct) is null) return false;
-        if (v is { IsDraft: false } && await reviewers.IsOpenReviewerAsync(v.Id, Me, ct)) return true;
+        if (v is { IsDraft: false } && await reviewers.IsOpenReviewerAsync(v.Id, Me, includeDelegators: true, ct)) return true;
         if (v is null) return true;
         return permissions.HasAnyScope(LibPermissions.ViewDrafts, Scope.All)
             || (permissions.HasAnyScope(LibPermissions.ViewDrafts, Scope.Own, Scope.OwnDocs) && d.OwnerId == Me)
@@ -49,9 +49,9 @@ internal sealed class AutAccess(ICurrentUser me, IPermissionService permissions,
         return await CanViewAsync(d, v, ct) ? d : throw new NotFoundException("document_not_found");
     }
 
-    /// <summary>Inline comments: whoever may edit the draft, and reviewers with an open task on a version in review (G-M04-2).</summary>
+    /// <summary>New threads and replies: whoever may edit the draft, and the assignee of an open task on a version in review (G-M04-2).</summary>
     public async Task<bool> CanCommentAsync(DocumentInfo d, DocumentVersionInfo v, CancellationToken ct) =>
-        CanEdit(d, v) || (!v.IsDraft && d.Status is not (DocumentStatuses.Retired or DocumentStatuses.Archived) && await reviewers.IsOpenReviewerAsync(v.Id, Me, ct));
+        CanEdit(d, v) || (!v.IsDraft && d.Status is not (DocumentStatuses.Retired or DocumentStatuses.Archived) && await reviewers.IsOpenReviewerAsync(v.Id, Me, includeDelegators: false, ct));
 
     public async Task<DocumentInfo> CommentableAsync(Guid documentId, DocumentVersionInfo v, CancellationToken ct)
     {

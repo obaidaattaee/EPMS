@@ -30,7 +30,7 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
 
     public async Task<IReadOnlyList<ThreadDto>> ListAsync(Guid variantId, CancellationToken ct)
     {
-        var (variant, _, _) = await LoadAsync(variantId, false, ct);
+        var (variant, _, _) = await LoadAsync(variantId, Gate.Read, ct);
         var threads = await db.Threads.AsNoTracking().Where(t => t.VariantId == variant.Id).OrderBy(t => t.CreatedAt).ToListAsync(ct);
         var ids = threads.Select(t => t.Id).ToList();
         var comments = await db.Comments.AsNoTracking().Where(c => ids.Contains(c.ThreadId)).OrderBy(c => c.CreatedAt).ToListAsync(ct);
@@ -53,7 +53,7 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
 
     public async Task<ThreadDto> CreateThreadAsync(Guid variantId, NewThreadRequest r, CancellationToken ct)
     {
-        var (variant, d, _) = await LoadAsync(variantId, true, ct);
+        var (variant, d, _) = await LoadAsync(variantId, Gate.Comment, ct);
         var body = Body(r.Body);
         if (string.IsNullOrWhiteSpace(r.ClauseKey) || !await db.Clauses.AnyAsync(c => c.VariantId == variant.Id && c.StableKey == r.ClauseKey, ct))
             throw new ValidationFailedException(new Dictionary<string, string[]> { ["clauseKey"] = ["unknown"] });
@@ -75,7 +75,7 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
     public async Task<ThreadDto> ReplyAsync(Guid threadId, CommentRequest r, CancellationToken ct)
     {
         var thread = await db.Threads.AsNoTracking().FirstOrDefaultAsync(t => t.Id == threadId, ct) ?? throw new NotFoundException();
-        var (variant, d, _) = await LoadAsync(thread.VariantId, true, ct);
+        var (variant, d, _) = await LoadAsync(thread.VariantId, Gate.Comment, ct);
         var comment = new Comment { Id = Guid.CreateVersion7(), ThreadId = thread.Id, AuthorId = access.Me, Body = Body(r.Body), CreatedAt = clock.UtcNow };
         await uow.ExecuteAsync(async c =>
         {
@@ -88,7 +88,8 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
     public async Task<ThreadDto> ResolveAsync(Guid threadId, bool resolved, CancellationToken ct)
     {
         var thread = await db.Threads.AsNoTracking().FirstOrDefaultAsync(t => t.Id == threadId, ct) ?? throw new NotFoundException();
-        await LoadAsync(thread.VariantId, true, ct);
+        // Resolving is the editors' call; a reviewer may only resolve or reopen the threads they started themselves.
+        await LoadAsync(thread.VariantId, thread.CreatedBy == access.Me ? Gate.Comment : Gate.Edit, ct);
         await uow.ExecuteAsync(async c =>
         {
             var t = await db.Threads.FirstAsync(x => x.Id == threadId, c);
@@ -130,7 +131,7 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
     {
         var comment = await db.Comments.AsNoTracking().FirstOrDefaultAsync(c => c.Id == commentId, ct) ?? throw new NotFoundException();
         var thread = await db.Threads.AsNoTracking().FirstAsync(t => t.Id == comment.ThreadId, ct);
-        await LoadAsync(thread.VariantId, false, ct);
+        await LoadAsync(thread.VariantId, Gate.Read, ct);
         return (comment, thread);
     }
 
@@ -156,12 +157,20 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
         return b;
     }
 
-    /// <summary>Read: anyone who can see the document. Write: whoever may edit the draft, and reviewers with an open M08 task on the version.</summary>
-    private async Task<(ContentVariant, DocumentInfo, DocumentVersionInfo)> LoadAsync(Guid variantId, bool write, CancellationToken ct)
+    private enum Gate { Read, Comment, Edit }
+
+    /// <summary>Read: anyone who can see the document. Comment (new thread, reply): editors of the draft and the assignee of an open M08 task on
+    /// the version. Edit (resolve others' threads): editors of the draft only.</summary>
+    private async Task<(ContentVariant, DocumentInfo, DocumentVersionInfo)> LoadAsync(Guid variantId, Gate gate, CancellationToken ct)
     {
         var variant = await db.Variants.AsNoTracking().FirstOrDefaultAsync(v => v.Id == variantId, ct) ?? throw new NotFoundException("no_variant");
         var v = await versions.GetAsync(variant.VersionId, ct) ?? throw new NotFoundException();
-        var d = write ? await access.CommentableAsync(variant.DocumentId, v, ct) : await access.ViewableAsync(variant.DocumentId, v, ct);
+        var d = gate switch
+        {
+            Gate.Edit => await access.EditableAsync(variant.DocumentId, v, ct),
+            Gate.Comment => await access.CommentableAsync(variant.DocumentId, v, ct),
+            _ => await access.ViewableAsync(variant.DocumentId, v, ct),
+        };
         return (variant, d, v);
     }
 }
