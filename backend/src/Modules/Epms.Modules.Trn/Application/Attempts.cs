@@ -315,3 +315,11 @@ internal sealed class QuizDraftSink(TrnDbContext db, IUnitOfWork uow, IClock clo
         return ids;
     }
 }
+
+/// <summary>ITrainingGate (G-M11-1): LMS links of the document marked "required before acknowledgment" that the person has no completion for.</summary>
+internal sealed class TrainingGate(TrnDbContext db) : Epms.Modules.Att.Contracts.ITrainingGate
+{
+    public Task<int> OutstandingAsync(Guid userId, Guid documentId, CancellationToken ct) =>
+        db.LmsLinks.AsNoTracking().Where(l => l.DocumentId == documentId && l.RequiredBeforeAck)
+            .CountAsync(l => !db.LmsCompletions.Any(c => c.LmsLinkId == l.Id && c.UserId == userId), ct);
+}

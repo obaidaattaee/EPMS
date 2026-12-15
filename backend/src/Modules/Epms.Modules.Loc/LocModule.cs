@@ -32,6 +32,7 @@ public sealed class LocModule : IModule
         services.AddScoped<ISubmitCheckProvider, TranslationSubmitChecks>();
         services.AddScoped<Epms.Kernel.Imports.IImporter, TranslationImporter>();
         services.AddScoped<MasterChangeHandler>();
+        services.AddScoped<DocumentDeletedHandler>();
         services.AddScoped<LocSyncJob>();
     }
 
@@ -53,6 +54,7 @@ public sealed class LocModule : IModule
         registry.AddHandler(typeof(ContentSaved), typeof(MasterChangeHandler));
         registry.AddHandler(typeof(ClauseStructureChanged), typeof(MasterChangeHandler));
         registry.AddHandler(typeof(VersionCreated), typeof(MasterChangeHandler));
+        registry.AddHandler(typeof(Epms.Modules.Lib.Contracts.DocumentDeleted), typeof(DocumentDeletedHandler));
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app) => LocEndpoints.Map(app);

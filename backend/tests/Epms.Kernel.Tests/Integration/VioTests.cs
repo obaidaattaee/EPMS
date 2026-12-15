@@ -143,7 +143,9 @@ public sealed class VioTests(EpmsFixture f)
     public async Task Report_validation_and_permission()
     {
         var bad = await Problem(await C(Sara).SendAsync(Post($"{Api}/reports", new { anonymous = true, categoryId = (string?)null, description = "" })), HttpStatusCode.BadRequest);
-        Assert.True(bad.GetProperty("errors").TryGetProperty("description", out _));
+        // Field errors are codes the page translates (G-M16-2), never English sentences.
+        Assert.Equal("description_required", bad.GetProperty("errors").GetProperty("description")[0].GetString());
+        Assert.Equal("category_required", bad.GetProperty("errors").GetProperty("categoryId")[0].GetString());
         // The auditor has no vio.report.
         await Problem(await C(Lina).SendAsync(Post($"{Api}/reports", new { anonymous = true, categoryId = await CategoryAsync(), description = "x" })), HttpStatusCode.Forbidden);
         // Case screens need vio.manage_cases.

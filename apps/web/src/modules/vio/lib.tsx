@@ -93,7 +93,9 @@ async function appFetch<T>(path: string, method: 'GET' | 'POST', body?: unknown)
 
 /** Problem details from the public API (same shape as the app's). */
 export class PublicApiError extends Error {
-  constructor(readonly status: number, readonly code: string | undefined, message: string) { super(message); this.name = 'PublicApiError'; }
+  constructor(readonly status: number, readonly code: string | undefined, message: string, readonly fieldErrors: Record<string, string[]> = {}) {
+    super(message); this.name = 'PublicApiError';
+  }
 }
 
 const csrfCookie = () => document.cookie.split('; ').find((c) => c.startsWith('epms_speakup_csrf='))?.split('=')[1] ?? '';
@@ -108,9 +110,9 @@ export async function publicFetch<T>(path: string, method: 'GET' | 'POST' | 'DEL
   if (method !== 'GET') headers['X-SpeakUp-CSRF'] = csrfCookie();
   const res = await fetch(path, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) {
-    let p: { code?: string; title?: string } = {};
+    let p: { code?: string; title?: string; errors?: Record<string, string[]> } = {};
     try { p = (await res.json()) as typeof p; } catch { /* no body */ }
-    throw new PublicApiError(res.status, p.code, p.title ?? `HTTP ${res.status}`);
+    throw new PublicApiError(res.status, p.code, p.title ?? `HTTP ${res.status}`, p.errors ?? {});
   }
   const text = res.status === 204 ? '' : await res.text();
   return (text ? JSON.parse(text) : undefined) as T;

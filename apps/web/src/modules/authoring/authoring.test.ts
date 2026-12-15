@@ -83,3 +83,12 @@ describe('moving clauses', () => {
     e.destroy();
   });
 });
+
+describe('second language in Edit details (G-M06-1)', () => {
+  it('keeps the master first and adds or removes the other language', async () => {
+    const { withSecondLanguage } = await import('./lib');
+    expect(withSecondLanguage('en', true)).toEqual(['en', 'ar']);
+    expect(withSecondLanguage('ar', true)).toEqual(['ar', 'en']);
+    expect(withSecondLanguage('en', false)).toEqual(['en']);
+  });
+});

@@ -329,3 +329,32 @@ internal sealed class DigestJob(NtfDbContext db, IUnitOfWork uow, IUserDirectory
         return sent;
     }
 }
+
+/// <summary>
+/// Delivery log retention (M07 §5, G-M07-1): delivery rows older than 13 months are deleted daily, in batches, except rows still queued.
+/// The in-app notifications themselves are kept (the inbox is the user's record); only the per-channel attempts expire.
+/// </summary>
+internal sealed class DeliveryRetentionJob(NtfDbContext db, IUnitOfWork uow, IClock clock, ILogger<DeliveryRetentionJob> logger) : ITenantJob
+{
+    public const int RetentionMonths = 13;
+    private const int Batch = 5_000;
+
+    public async Task RunAsync(TenantJobContext context, CancellationToken ct) => await PurgeAsync(ct);
+
+    public async Task<int> PurgeAsync(CancellationToken ct)
+    {
+        var cutoff = clock.UtcNow.AddMonths(-RetentionMonths);
+        var total = 0;
+        while (true)
+        {
+            var deleted = await uow.ExecuteAsync(c => db.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM ntf.delivery WHERE id IN (
+                    SELECT id FROM ntf.delivery WHERE created_at < {cutoff} AND status <> 'queued' ORDER BY created_at LIMIT {Batch})
+                """, c), ct);
+            total += deleted;
+            if (deleted < Batch) break;
+        }
+        if (total > 0) logger.LogInformation("Deleted {Count} notification deliveries older than {Months} months", total, RetentionMonths);
+        return total;
+    }
+}

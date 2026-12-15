@@ -258,6 +258,15 @@ public interface IDraftContentProvider
     Task<PublishedContent?> GetAsync(Guid documentId, CancellationToken ct);
 }
 
+/// <summary>
+/// Plain text of Word and PDF files for search (LIB-05; M04 implements it with OpenXML and PdfPig). Empty when the file can't be read; scanned
+/// images without a text layer stay unsearchable until OCR (M23).
+/// </summary>
+public interface IAttachmentTextExtractor
+{
+    string Extract(string name, byte[] content);
+}
+
 // ── Integration events ───────────────────────────────────────────────────────────────────────────────────────────
 
 [IntegrationEvent("Lib.DocumentCreated")] public sealed record DocumentCreated(Guid DocumentId, string Code, string TypeCode, Guid OwnerId) : IntegrationEvent;

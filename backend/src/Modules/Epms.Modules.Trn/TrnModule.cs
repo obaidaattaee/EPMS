@@ -38,6 +38,7 @@ public sealed class TrnModule : IModule
         services.AddScoped<IImporter, LearningAidImporter>();
         services.AddScoped<IQuizGate, QuizGate>();
         services.AddScoped<IKnowledgeCheck, KnowledgeCheck>();
+        services.AddScoped<Epms.Modules.Att.Contracts.ITrainingGate, TrainingGate>();
         services.AddScoped<IQuizDraftSink, QuizDraftSink>();
         services.AddScoped<ILearningDraftSink, LearningDraftSink>();
         services.AddScoped<IFaqWriter, FaqWriter>();

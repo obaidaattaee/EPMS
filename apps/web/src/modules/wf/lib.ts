@@ -1,4 +1,4 @@
-import type { Decision, GraphError, NodeKind, Rule, Selector, TrackerStep, WfGraph, WfNode } from './types';
+import type { Decision, EscalationSpec, GraphError, NodeKind, Rule, Selector, TrackerStep, WfGraph, WfNode } from './types';
 
 /** Query keys of the workflow module (invalidated together after a decision). */
 export const WF_KEY = ['wf'] as const;
@@ -160,4 +160,25 @@ export function segments(stepNo: number, stepCount: number): ('done' | 'cur' | '
 export function mentionedIds(body: string, people: readonly { id: string; names: readonly string[] }[]): string[] {
   const lower = body.toLowerCase();
   return people.filter((p) => p.names.some((n) => n && lower.includes(`@${n.toLowerCase()}`))).map((p) => p.id);
+}
+
+/** Escalation edits in the designer (G-M08-2): the target type, a named chain (one person per level, at most 5) and "reassign on escalation". */
+export type EscalationEdit =
+  | { kind: 'type'; type: EscalationSpec['type'] } | { kind: 'role'; roleId: string | null }
+  | { kind: 'addLevel'; userId: string } | { kind: 'setLevel'; index: number; userId: string } | { kind: 'removeLevel'; index: number }
+  | { kind: 'reassign'; on: boolean };
+
+export const MAX_ESCALATION_LEVELS = 5;
+
+export function editEscalation(current: EscalationSpec | null | undefined, e: EscalationEdit): EscalationSpec {
+  const base: EscalationSpec = { type: 'line_manager', roleId: null, chain: null, reassign: false, ...current };
+  const chain = base.chain ?? [];
+  switch (e.kind) {
+    case 'type': return { ...base, type: e.type };
+    case 'role': return { ...base, type: 'role', roleId: e.roleId };
+    case 'addLevel': return chain.length >= MAX_ESCALATION_LEVELS || chain.includes(e.userId) ? base : { ...base, type: 'chain', chain: [...chain, e.userId] };
+    case 'setLevel': return { ...base, chain: chain.map((x, i) => (i === e.index ? e.userId : x)) };
+    case 'removeLevel': return { ...base, chain: chain.filter((_, i) => i !== e.index) };
+    case 'reassign': return { ...base, reassign: e.on };
+  }
 }

@@ -92,3 +92,12 @@ export function quizErrors(err: unknown): { settings: string[]; byIndex: Record<
   }
   return { settings: err.fieldErrors.settings ?? [], byIndex };
 }
+
+/** Moves one item of a list (the quiz builder's question order, G-M11-2); out-of-range moves return the list unchanged. */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [...list];
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item!);
+  return next;
+}

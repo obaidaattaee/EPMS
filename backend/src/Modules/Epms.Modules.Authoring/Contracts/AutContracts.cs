@@ -119,3 +119,20 @@ public interface IContentPurger
     Task<bool> FileInUseAsync(Guid fileId, CancellationToken ct);
 }
 
+
+public sealed record FrameworkOutlineControl(Guid Id, string Code, string? TitleEn, string? TitleAr);
+public sealed record FrameworkOutlineDomain(string Code, string? NameEn, string? NameAr, IReadOnlyList<FrameworkOutlineControl> Controls);
+public sealed record FrameworkOutline(string Key, string Short, string? NameEn, string? NameAr, IReadOnlyList<FrameworkOutlineDomain> Domains);
+public sealed record FrameworkClauseLink(Guid ControlId, string ClauseStableKey, string ClauseNumber);
+
+/// <summary>
+/// "From a framework template" in the new-document wizard (AUT-09; M15 implements it). The outline gives one section per domain and one clause per
+/// active control; once the draft exists, each clause is mapped to its control as partial coverage when the author may map the document.
+/// </summary>
+public interface IFrameworkTemplateSource
+{
+    /// <summary>The current version of the framework with this key (as the wizard lists them), optionally one domain; null when unknown.</summary>
+    Task<FrameworkOutline?> OutlineAsync(string frameworkKey, string? domainCode, CancellationToken ct);
+    /// <summary>Maps each clause to its control (coverage "partial"); returns how many were mapped (0 when the caller may not map).</summary>
+    Task<int> MapDraftAsync(Guid documentId, IReadOnlyList<FrameworkClauseLink> links, CancellationToken ct);
+}

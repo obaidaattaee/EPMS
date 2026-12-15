@@ -110,6 +110,7 @@ internal sealed class DraftContentProvider(AutDbContext db, IVersionQueries vers
         }).ToList();
         var attachments = variants.Where(v => v.SourceFileId is not null && !string.IsNullOrEmpty(v.SourceText))
             .Select(v => new PublishedAttachment(v.SourceFileId!.Value, $"source.{v.Language}", v.SourceText!)).ToList();
+        attachments.AddRange(await AttachmentTexts.OfVersionAsync(db, draft.Id, ct));
         return new PublishedContent(documentId, draft.ProvisionalLabel, clauses, attachments);
     }
 }
@@ -140,7 +141,7 @@ internal static class ContentCopy
                 db.Attachments.Add(new Attachment
                 {
                     Id = Guid.CreateVersion7(), VersionId = toVersionId, FileId = a.FileId, TitleEn = a.TitleEn, TitleAr = a.TitleAr, Kind = a.Kind,
-                    Sort = a.Sort, AddedBy = a.AddedBy, AddedAt = clock.UtcNow,
+                    Sort = a.Sort, AddedBy = a.AddedBy, AddedAt = clock.UtcNow, FileName = a.FileName, ExtractedText = a.ExtractedText,
                 });
         }, ct);
     }

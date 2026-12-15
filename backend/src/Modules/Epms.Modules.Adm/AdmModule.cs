@@ -27,6 +27,7 @@ public sealed class AdmModule : IModule
         services.AddDbContext<AdmDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
 
         services.AddScoped<ConfigHistory>();
+        services.AddScoped<IConfigHistoryRecorder>(sp => sp.GetRequiredService<ConfigHistory>());
         services.AddScoped<OrgHandlers>();
         services.AddScoped<DocSetupHandlers>();
         services.AddScoped<TimeRuleHandlers>();

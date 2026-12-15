@@ -33,6 +33,7 @@ public sealed class AttModule : IModule
         services.AddScoped<Statements>();
         services.AddScoped<AttScope>();
         services.AddScoped<IQuizGate, NoQuizGate>();
+        services.AddScoped<ITrainingGate, NoTrainingGate>(); // M11 registers the real one after this module
         services.AddScoped<AssignmentService>();
         services.AddScoped<AttestationService>();
         services.AddScoped<DisciplinaryService>();
@@ -62,6 +63,7 @@ public sealed class AttModule : IModule
         E("attestation_closed", "This acknowledgment is already closed.", "هذا الإقرار مغلق بالفعل.");
         E("read_proof_not_met", "Complete the reading steps before acknowledging.", "أكمل خطوات القراءة قبل الإقرار.");
         E("quiz_not_passed", "Pass the quiz before acknowledging.", "اجتز الاختبار قبل الإقرار.");
+        E("training_not_completed", "Complete the required training before acknowledging.", "أكمل التدريب المطلوب قبل الإقرار.");
         E("document_retired", "This document has been retired and can't be acknowledged.", "أُوقف العمل بهذه الوثيقة ولا يمكن الإقرار بها.");
         E("version_superseded", "A newer version is in force. Reload to read it.", "يوجد إصدار أحدث ساري المفعول. أعد التحميل لقراءته.");
         E("statement_changed", "The statement changed. Reload and read it again.", "تغيّر نص الإقرار. أعد التحميل واقرأه مجددًا.");

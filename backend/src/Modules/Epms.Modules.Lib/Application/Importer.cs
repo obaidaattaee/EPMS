@@ -25,7 +25,8 @@ public sealed record LibImportOptions(Guid? ZipFileId);
 /// documents with new codes; the natural key makes a re-run idempotent.
 /// </summary>
 internal sealed class DocumentImporter(LibDbContext db, IUserDirectory users, ITaxonomy taxonomy, IDocumentTypeCatalogue types, IOrgDirectory org,
-    IMetadataSchema schema, IDocumentCodeGenerator codes, IFileService files, ImportContext context, IAuditWriter audit, IOutbox outbox, IClock clock)
+    IMetadataSchema schema, IDocumentCodeGenerator codes, IFileService files, ImportContext context, IAuditWriter audit, IOutbox outbox, IClock clock,
+    IEnumerable<IAttachmentTextExtractor> extractors)
     : IImporter, IImportBatchRules
 {
     public const string ImporterKey = "lib.documents";
@@ -227,7 +228,7 @@ internal sealed class DocumentImporter(LibDbContext db, IUserDirectory users, IT
                 if (zip.TryGetValue(file, out var bytes))
                 {
                     var fileId = await files.StoreGeneratedAsync("lib", d.Id.ToString(), file, ContentType(file), bytes, ct);
-                    db.AttachmentTexts.Add(new AttachmentText { DocumentId = d.Id, FileId = fileId, Name = file, Text = ExtractText(file, bytes), ExtractedAt = now });
+                    db.AttachmentTexts.Add(new AttachmentText { DocumentId = d.Id, FileId = fileId, Name = file, Text = ExtractText(file, bytes, extractors.LastOrDefault()), ExtractedAt = now });
                 }
             }
             await db.SaveChangesAsync(ct);
@@ -266,7 +267,15 @@ internal sealed class DocumentImporter(LibDbContext db, IUserDirectory users, IT
         _ => "application/octet-stream",
     };
 
-    /// <summary>Plain-text sources are indexed directly; Word/PDF text extraction (Tika + OCR) is pending (D-M03-3).</summary>
-    internal static string ExtractText(string name, byte[] bytes) =>
-        Path.GetExtension(name).ToLowerInvariant() is ".txt" or ".md" ? Encoding.UTF8.GetString(bytes) : "";
+    /// <summary>
+    /// Plain-text sources are indexed directly, Word and PDF through the M04 extractor (LIB-05). Scanned PDFs without a text layer need OCR,
+    /// which arrives with the Tika image in M23 (D-M03-3).
+    /// </summary>
+    internal static string ExtractText(string name, byte[] bytes, IAttachmentTextExtractor? extractor = null) =>
+        Path.GetExtension(name).ToLowerInvariant() switch
+        {
+            ".txt" or ".md" => Encoding.UTF8.GetString(bytes),
+            ".docx" or ".pdf" when extractor is not null => extractor.Extract(name, bytes),
+            _ => "",
+        };
 }

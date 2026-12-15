@@ -172,7 +172,7 @@ public sealed class ImportIssueTests
     }
 
     private static List<RowError> Validate(ImportRow r) =>
-        new DocumentImporter(null!, null!, null!, null!, null!, null!, null!, null!, new ImportContext(), null!, null!, null!).Validate(r).ToList();
+        new DocumentImporter(null!, null!, null!, null!, null!, null!, null!, null!, new ImportContext(), null!, null!, null!, []).Validate(r).ToList();
 
     [Fact]
     public void A_complete_row_has_no_issues() => Assert.Empty(Validate(Valid()));
@@ -221,8 +221,8 @@ public sealed class ImportIssueTests
 
     [Fact]
     public void Natural_key_ignores_case_and_spaces() =>
-        Assert.Equal(new DocumentImporter(null!, null!, null!, null!, null!, null!, null!, null!, new ImportContext(), null!, null!, null!).NaturalKey(Valid()),
-            new DocumentImporter(null!, null!, null!, null!, null!, null!, null!, null!, new ImportContext(), null!, null!, null!)
+        Assert.Equal(new DocumentImporter(null!, null!, null!, null!, null!, null!, null!, null!, new ImportContext(), null!, null!, null!, []).NaturalKey(Valid()),
+            new DocumentImporter(null!, null!, null!, null!, null!, null!, null!, null!, new ImportContext(), null!, null!, null!, [])
                 .NaturalKey(Valid(("title_en", "  travel POLICY "), ("type", "pol"), ("department", "fin"))));
 
     [Fact]
@@ -239,6 +239,20 @@ public sealed class ImportIssueTests
     [InlineData("policy.docx", "binary", "")]
     public void Plain_text_sources_are_indexed(string name, string content, string expected) =>
         Assert.Equal(expected, DocumentImporter.ExtractText(name, System.Text.Encoding.UTF8.GetBytes(content)));
+
+    private sealed class StubExtractor : Epms.Modules.Lib.Contracts.IAttachmentTextExtractor
+    {
+        public string Extract(string name, byte[] content) => $"extracted from {name}";
+    }
+
+    /// <summary>G-M03-1: Word and PDF files of a bulk import are text-indexed through the M04 extractor; other binaries stay unindexed.</summary>
+    [Theory]
+    [InlineData("policy.docx", "extracted from policy.docx")]
+    [InlineData("scan.PDF", "extracted from scan.PDF")]
+    [InlineData("notes.md", "plain")]
+    [InlineData("diagram.png", "")]
+    public void Word_and_pdf_sources_go_through_the_extractor(string name, string expected) =>
+        Assert.Equal(expected, DocumentImporter.ExtractText(name, System.Text.Encoding.UTF8.GetBytes("plain"), new StubExtractor()));
 }
 
 public sealed class SearchParsingTests

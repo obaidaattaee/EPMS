@@ -3,13 +3,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, CircleCheck, CircleX, FileSpreadsheet, FileText, FileImage, File as FileIcon, MessageSquare, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, ApiError, useApiQuery } from '@epms/api-client';
-import { Avatar, Button, Chip, Drawer, Field, IconButton, Input, Select, Skeleton, Textarea, toast, cn } from '@epms/ui';
+import { Avatar, Button, Checkbox, Chip, Drawer, Field, IconButton, Input, Select, Skeleton, Textarea, toast, cn } from '@epms/ui';
 import { useAgo, useApiErrorToast, useBilingual } from '../../iam/lib';
 import { FileRejectedError, etag, uploadScanned } from '../../adm/lib';
 import { useCatalog, useLabels } from '../../lib/lib';
 import type { Classification } from '../../lib/types';
 import { PeoplePicker, usePeopleSearch } from '../components';
-import { fileSize, mentionParts } from '../lib';
+import { fileSize, mentionParts, withSecondLanguage } from '../lib';
 import type { AttachmentDto, EditorView, PersonRef, ThreadDto } from '../types';
 
 // ── Comments (AUT-05) ─────────────────────────────────────────────────────────────────────────────────────────
@@ -379,14 +379,16 @@ function EditDetails({ view, onClose, onSaved }: { view: EditorView; onClose: ()
   const catalog = useCatalog();
   const onError = useApiErrorToast();
   const d = view.document;
-  const [f, setF] = useState({ titleEn: d.titleEn ?? '', titleAr: d.titleAr ?? '', categoryId: d.categoryId, classification: d.classification, review: d.reviewFrequencyMonths ? String(d.reviewFrequencyMonths) : '', ownerId: d.owner?.id ?? null, ownerLabel: d.owner ? L(d.owner.nameEn, d.owner.nameAr) : '' });
+  const other = d.masterLanguage === 'en' ? 'ar' : 'en';
+  const [f, setF] = useState({ titleEn: d.titleEn ?? '', titleAr: d.titleAr ?? '', categoryId: d.categoryId, classification: d.classification, review: d.reviewFrequencyMonths ? String(d.reviewFrequencyMonths) : '', ownerId: d.owner?.id ?? null, ownerLabel: d.owner ? L(d.owner.nameEn, d.owner.nameAr) : '',
+    second: (d.languages ?? []).includes(other) });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
       await api.patch(`/lib/documents/${d.id}`, {
         titleEn: f.titleEn.trim() || null, titleAr: f.titleAr.trim() || null, categoryId: f.categoryId, classification: f.classification,
-        reviewFrequencyMonths: f.review ? Number(f.review) : null, ownerId: f.ownerId,
+        reviewFrequencyMonths: f.review ? Number(f.review) : null, ownerId: f.ownerId, languages: withSecondLanguage(d.masterLanguage, f.second),
       }, etag(d.version));
       toast.success(t('aut.det.saved'));
       onSaved();
@@ -403,6 +405,7 @@ function EditDetails({ view, onClose, onSaved }: { view: EditorView; onClose: ()
         <Field label={t('aut.new.category')}>{(id) => <Select id={id} value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })} options={(catalog.data?.categories ?? []).map((c) => ({ value: c.id, label: L(c.nameEn, c.nameAr) }))} />}</Field>
         <Field label={t('aut.new.owner')}>{(id) => <PeoplePicker id={id} value={f.ownerId} valueLabel={f.ownerLabel} onChange={(v, label) => setF({ ...f, ownerId: v, ownerLabel: label })} />}</Field>
         <Field label={t('aut.new.classification')}>{(id) => <Select id={id} value={f.classification} onChange={(e) => setF({ ...f, classification: e.target.value as Classification })} options={(['public', 'internal', 'confidential', 'restricted'] as const).map((c) => ({ value: c, label: t(`lib.cls.${c}`) }))} />}</Field>
+        <Checkbox label={t('aut.det.secondLanguage', { lang: t(`loc.lang.${other}`) })} checked={f.second} onChange={(e) => setF({ ...f, second: e.target.checked })} data-testid="det-second-language" />
         <Field label={t('aut.new.reviewFreq')}>{(id) => <Select id={id} value={f.review} onChange={(e) => setF({ ...f, review: e.target.value })} options={[{ value: '', label: t('aut.det.typeDefault') }, ...[6, 12, 24, 36].map((n) => ({ value: String(n), label: t('aut.new.reviewEvery', { n }) }))]} />}</Field>
       </div>
     </Drawer>

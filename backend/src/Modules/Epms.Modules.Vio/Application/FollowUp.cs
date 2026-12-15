@@ -184,7 +184,7 @@ internal sealed class FollowUpService(VioDbContext db, VioScope scope, CaseCiphe
         var id = session.Require(ctx, tenant.TenantId, mutation: true);
         var text = body.Body?.Trim() ?? "";
         if (text.Length == 0 || text.Length > 5000)
-            throw new ValidationFailedException(new Dictionary<string, string[]> { ["body"] = ["Write a message (up to 5,000 characters)."] });
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["body"] = ["message_invalid"] });
         return scope.AsCaseAsync(id, async c =>
         {
             var x = await db.Cases.FirstOrDefaultAsync(k => k.Id == id, c) ?? throw new EpmsProblemException(401, "speakup_session_expired");
@@ -204,7 +204,7 @@ internal sealed class FollowUpService(VioDbContext db, VioScope scope, CaseCiphe
         privacy.MakeAnonymous();
         var id = session.Require(ctx, tenant.TenantId, mutation: true);
         var ids = (body.FileIds ?? []).Distinct().ToList();
-        if (ids.Count is 0 or > 10) throw new ValidationFailedException(new Dictionary<string, string[]> { ["fileIds"] = ["Attach 1 to 10 files."] });
+        if (ids.Count is 0 or > 10) throw new ValidationFailedException(new Dictionary<string, string[]> { ["fileIds"] = ["files_count"] });
         await reports.CheckUploadsAsync(ids, ct);
         await scope.AsCaseAsync(id, async c =>
         {

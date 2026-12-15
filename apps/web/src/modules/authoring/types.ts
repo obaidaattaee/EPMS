@@ -9,6 +9,8 @@ export interface EditorDocument {
   id: string; code: string; typeCode: string; titleEn: string | null; titleAr: string | null; status: LifecycleStatus; classification: Classification;
   masterLanguage: 'en' | 'ar'; owner: PersonRef | null; departmentCode: string; categoryId: string; reviewFrequencyMonths: number | null;
   effectiveDate: string | null; frameworkIds: string[]; custom: Record<string, unknown>; currentVersionLabel: string | null; version: number;
+  /** Languages the document is maintained in (master first); a second one is added in Edit details (G-M06-1). */
+  languages?: ('en' | 'ar')[] | null;
 }
 export interface EditorVersion {
   id: string; label: string; status: string; basedOnLabel: string | null; author: PersonRef | null; coAuthors: PersonRef[]; editors: string[]; lastSavedAt: string | null;
@@ -34,6 +36,13 @@ export interface DraftMeta {
 export type StartMode = 'template' | 'upload' | 'clone' | 'framework' | 'ai';
 export interface CreateDraftRequest {
   typeCode: string; meta: DraftMeta; start: StartMode; sourceFileId?: string | null; cloneOfDocumentId?: string | null; copyAttachments?: boolean; aiPrompt?: string | null;
+  /** "From a framework template": the framework key, or "key/domain" for one domain. */
+  frameworkTemplateId?: string | null;
+}
+/** GET /aut/framework-templates/{key}: the domains a framework template would create (AUT-09). */
+export interface FrameworkTemplateDto {
+  key: string; short: string; nameEn: string | null; nameAr: string | null; controls: number; maxControls: number;
+  domains: { code: string; nameEn: string | null; nameAr: string | null; controls: number }[];
 }
 export interface DraftCreated { documentId: string; code: string; versionId: string }
 

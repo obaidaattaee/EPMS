@@ -8,7 +8,7 @@ using UglyToad.PdfPig;
 namespace Epms.Modules.Authoring.Infrastructure;
 
 /// <summary>Plain text of Word (OpenXML) and PDF (PdfPig) files for search; DOCX → HTML with Mammoth for "Convert to editable".</summary>
-internal sealed class TextExtractor : ITextExtractor
+internal sealed class TextExtractor : ITextExtractor, Epms.Modules.Lib.Contracts.IAttachmentTextExtractor
 {
     private const int MaxChars = 1_000_000;
 

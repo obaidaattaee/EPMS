@@ -44,6 +44,7 @@ public sealed class CmpModule : IModule
         services.AddScoped<IImporter, FrameworkImporter>();
         services.AddScoped<IImporter, MappingImporter>();
         services.AddScoped<IImporter, EquivalenceImporter>();
+        services.AddScoped<Epms.Modules.Authoring.Contracts.IFrameworkTemplateSource, FrameworkTemplateSource>();
         services.AddScoped<PublicationEffects>();
         services.AddScoped<CoverageSnapshotJob>();
     }

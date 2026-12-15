@@ -220,6 +220,17 @@ public interface IConfigUsageCounter
     Task<ConfigUsage> CountAsync(CancellationToken ct);
 }
 
+/// <summary>
+/// ADM-10 for configuration that other modules own (workflow templates): a read-only entry in the configuration history, recorded in the
+/// caller's unit of work. The owning module keeps its own versions; rollback happens there, not from the history.
+/// </summary>
+public interface IConfigHistoryRecorder
+{
+    /// <summary>The "Workflow" area of the configuration history (config.org).</summary>
+    public const string WorkflowArea = "workflow";
+    Task RecordAsync(string area, string objectKey, object snapshot, string summaryEn, string summaryAr, CancellationToken ct);
+}
+
 // ── Integration events ───────────────────────────────────────────────────────────────────────────────────────
 
 [IntegrationEvent("Adm.OrgUnitChanged")] public sealed record OrgUnitChanged(Guid UnitId, string Code, string Change) : IntegrationEvent;

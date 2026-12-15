@@ -21,6 +21,7 @@ public sealed class VersionsModule : IModule
 
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
+        services.AddScoped<Application.DocumentDeletedHandler>();
         RegisterErrors();
         services.AddDbContext<VerDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
         services.AddScoped<VerAccess>();
@@ -56,7 +57,8 @@ public sealed class VersionsModule : IModule
         ErrorCatalog.Register("immutable_version", "Approved and published versions can't be changed.", "لا يمكن تعديل الإصدارات المعتمدة أو المنشورة.");
     }
 
-    public void RegisterEvents(EventRegistry registry) { }
+    public void RegisterEvents(EventRegistry registry) =>
+        registry.AddHandler(typeof(Epms.Modules.Lib.Contracts.DocumentDeleted), typeof(Application.DocumentDeletedHandler));
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

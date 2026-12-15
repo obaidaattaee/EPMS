@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  allNodes, byDue, daysUntil, errorsByNode, errorsFromProblem, findNode, insertNode, mentionedIds, needsComment, newNode, nextId, removeNode, ruleLabel, segments,
-  selectorTags, slaInfo, trackerState, updateNode,
-} from './lib';
+import { allNodes, byDue, daysUntil, errorsByNode, errorsFromProblem, findNode, insertNode, mentionedIds, needsComment, newNode, nextId, removeNode, ruleLabel, segments, selectorTags, slaInfo, trackerState, updateNode, editEscalation, MAX_ESCALATION_LEVELS } from './lib';
 import type { TrackerStep, WfGraph } from './types';
 
 const NAMES = { step: ['Step', 'خطوة'] as [string, string], parallel: ['Parallel', 'متوازي'] as [string, string], condition: ['Condition?', 'شرط؟'] as [string, string] };
@@ -86,5 +83,26 @@ describe('labels', () => {
   });
   it('finds mentioned people', () => {
     expect(mentionedIds('@Noura please check 3.6', [{ id: 'u3', names: ['Noura', 'Noura Al-Harbi'] }, { id: 'u4', names: ['Faisal'] }])).toEqual(['u3']);
+  });
+});
+
+describe('escalation editing in the designer (G-M08-2)', () => {
+  it('switches to a named chain, keeps levels in order and moves the task when "reassign" is on', () => {
+    let e = editEscalation(null, { kind: 'type', type: 'chain' });
+    e = editEscalation(e, { kind: 'addLevel', userId: 'u1' });
+    e = editEscalation(e, { kind: 'addLevel', userId: 'u2' });
+    e = editEscalation(e, { kind: 'reassign', on: true });
+    expect(e).toEqual({ type: 'chain', roleId: null, chain: ['u1', 'u2'], reassign: true });
+    expect(editEscalation(e, { kind: 'setLevel', index: 0, userId: 'u3' }).chain).toEqual(['u3', 'u2']);
+    expect(editEscalation(e, { kind: 'removeLevel', index: 0 }).chain).toEqual(['u2']);
+  });
+  it('ignores a duplicate person and stops at the level limit; changing the type keeps the other settings', () => {
+    let e = editEscalation(null, { kind: 'addLevel', userId: 'a' });
+    e = editEscalation(e, { kind: 'addLevel', userId: 'a' });
+    expect(e.chain).toEqual(['a']);
+    for (const u of ['b', 'c', 'd', 'e', 'f']) e = editEscalation(e, { kind: 'addLevel', userId: u });
+    expect(e.chain).toHaveLength(MAX_ESCALATION_LEVELS);
+    const role = editEscalation({ ...e, reassign: true }, { kind: 'role', roleId: 'r1' });
+    expect(role).toMatchObject({ type: 'role', roleId: 'r1', reassign: true });
   });
 });

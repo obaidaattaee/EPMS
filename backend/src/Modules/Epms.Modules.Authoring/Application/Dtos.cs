@@ -8,7 +8,7 @@ public sealed record PersonRef(Guid Id, string NameEn, string? NameAr, string In
 
 public sealed record EditorDocument(Guid Id, string Code, string TypeCode, string? TitleEn, string? TitleAr, string Status, string Classification,
     string MasterLanguage, PersonRef? Owner, string DepartmentCode, Guid CategoryId, int? ReviewFrequencyMonths, DateOnly? EffectiveDate,
-    IReadOnlyList<string> FrameworkIds, JsonObject Custom, string? CurrentVersionLabel, long Version);
+    IReadOnlyList<string> FrameworkIds, JsonObject Custom, string? CurrentVersionLabel, long Version, IReadOnlyList<string>? Languages = null);
 
 public sealed record EditorVersion(Guid Id, string Label, string Status, string? BasedOnLabel, PersonRef? Author, IReadOnlyList<PersonRef> CoAuthors,
     IReadOnlyList<Guid> Editors, DateTimeOffset? LastSavedAt);

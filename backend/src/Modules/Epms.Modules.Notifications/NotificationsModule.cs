@@ -45,6 +45,7 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<SendDeliveriesJob>();
         services.AddScoped<FanOutChunkJob>();
         services.AddScoped<DigestJob>();
+        services.AddScoped<DeliveryRetentionJob>();
         services.AddScoped<InboxService>();
         services.AddScoped<PreferenceService>();
         services.AddScoped<TemplateService>();
@@ -74,7 +75,9 @@ public sealed class NotificationsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         NtfEndpoints.Map(app);
-        app.ServiceProvider.GetRequiredService<IJobScheduler>().RecurringPerTenant<DigestJob>("ntf.digest", "0 * * * *");
+        var jobs = app.ServiceProvider.GetRequiredService<IJobScheduler>();
+        jobs.RecurringPerTenant<DigestJob>("ntf.digest", "0 * * * *");
+        jobs.RecurringPerTenant<DeliveryRetentionJob>("ntf.delivery-retention", "35 3 * * *");
     }
 
     public Task SeedAsync(IServiceProvider services, TenantInfo tenant, CancellationToken ct) => NtfSeeder.SeedAsync(services, tenant, ct);

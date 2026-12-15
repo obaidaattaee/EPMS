@@ -40,7 +40,7 @@ public sealed record MonthCount(string Month, int Count);
 /// <summary>My acknowledgments and the acknowledge panel actions (ATT-02..05, PRT-07). Every query is limited to the caller's own rows.</summary>
 internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurrentUser me, IPermissionService permissions, IClock clock,
     ITenantCalendar calendar, IAuditWriter audit, IOutbox outbox, IDocumentCatalogue docs, IVersionQueries versions, IPublicationReader publications,
-    IPublishedContentProvider content, IQuizGate quiz, Statements statements, IUserDirectory users, AttNotifier notify, DisciplinaryService disciplinary,
+    IPublishedContentProvider content, IQuizGate quiz, ITrainingGate training, Statements statements, IUserDirectory users, AttNotifier notify, DisciplinaryService disciplinary,
     IDocumentTypeCatalogue types)
 {
     public const int MinDeclineReason = 10, MaxDeclineReason = 2000;
@@ -78,6 +78,7 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
         var attachments = proof?.OpenAttachments == true ? await AttachmentsAsync(a.DocumentId, ct) : [];
         var q = quizRequired ? await quiz.StatusAsync(a.UserId, a.VersionId, ct) : new QuizStatus(false, null, 80, null);
         var gate = AttGate.Evaluate(proof, progress, attachments.Select(x => x.FileId).ToList(), quizRequired, q.Passed);
+        var trainingOpen = a.IsOpen && await training.OutstandingAsync(a.UserId, a.DocumentId, ct) > 0;
         var langs = d.Languages.Count > 0 ? d.Languages : [d.MasterLanguage];
         var texts = new List<PanelStatement>();
         foreach (var l in langs.Where(l => l is "en" or "ar").Distinct())
@@ -92,8 +93,12 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
                 proof?.OpenAttachments == true && attachments.Count > 0,
                 attachments.Select(x => new PanelAttachment(x.FileId, x.Name, opened.Contains(x.FileId))).ToList()),
             new PanelProgress(progress?.MaxScrollPct ?? 0, progress?.ActiveSeconds ?? 0, attachments.Count(x => opened.Contains(x.FileId)), attachments.Count),
-            new PanelQuiz(quizRequired, q.Passed, q.Score, q.PassMark, q.AttemptsLeft, q.AttemptsUsed), gate.Missing, a.IsOpen && gate.CanAcknowledge, texts, a.CompletedAt, a.Language, a.VersionId);
+            new PanelQuiz(quizRequired, q.Passed, q.Score, q.PassMark, q.AttemptsLeft, q.AttemptsUsed), WithTraining(gate.Missing, trainingOpen),
+            a.IsOpen && gate.CanAcknowledge && !trainingOpen, texts, a.CompletedAt, a.Language, a.VersionId);
     }
+
+    /// <summary>The panel's "still to do" list: read-proof items, then required training (TRN-03) when some is outstanding.</summary>
+    internal static IReadOnlyList<string> WithTraining(IReadOnlyList<string> missing, bool trainingOpen) => trainingOpen ? [.. missing, "training"] : missing;
 
     /// <summary>The read-proof and quiz settings of the request's publication (none for seeded or campaign rows without one).</summary>
     private async Task<(ReadProof? Proof, bool Quiz)> SettingsAsync(Attestation a, CancellationToken ct)
@@ -155,8 +160,9 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
                 outbox.Publish(new AttReadProofMet(a.Id, a.UserId, a.DocumentId));
             }
             await db.SaveChangesAsync(c);
+            var trainingOpen = await training.OutstandingAsync(a.UserId, a.DocumentId, c) > 0;
             return new ProgressResult(a.Status, new PanelProgress(p.MaxScrollPct, p.ActiveSeconds, required.Count(f => p.AttachmentsOpened.Contains(f)), required.Count),
-                gate.Missing, gate.CanAcknowledge, p.AttachmentsOpened);
+                WithTraining(gate.Missing, trainingOpen), gate.CanAcknowledge && !trainingOpen, p.AttachmentsOpened);
         }, ct);
     }
 
@@ -177,6 +183,8 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
             if (d.Status == "retired" || !await publications.AcceptsNewAssignmentsAsync(d.Id, c)) throw new EpmsProblemException(409, "document_retired");
             var current = await versions.GetPublishedAsync(d.Id, c);
             if (current is not null && current.Id != a.VersionId) throw new EpmsProblemException(409, "version_superseded");
+            // TRN-03: training the document requires comes first (it is done outside EPMS, so it can't be part of the reading steps).
+            if (await training.OutstandingAsync(a.UserId, a.DocumentId, c) > 0) throw new EpmsProblemException(422, "training_not_completed");
             var (proof, quizRequired) = await SettingsAsync(a, c);
             var progress = await db.Progress.AsNoTracking().FirstOrDefaultAsync(p => p.AttestationId == a.Id, c);
             var attachments = proof?.OpenAttachments == true ? (await AttachmentsAsync(d.Id, c)).Select(x => x.FileId).ToList() : [];

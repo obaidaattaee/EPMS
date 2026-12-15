@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json;
 using Epms.Kernel.Api;
 using Epms.Kernel.Audit;
@@ -43,7 +44,7 @@ public sealed record AssigneeOptions(IReadOnlyList<RoleSummary> Roles, IReadOnly
 internal sealed class TemplateService(WfDbContext db, IUnitOfWork uow, IPermissionService permissions, IAuditWriter audit, IOutbox outbox, IClock clock,
     ICurrentUser me, IUserDirectory users, IOrgDirectory org, IMetadataSchema metadata, IDocumentTypeCatalogue types, ISeparationOfDuties sod,
     AssigneeResolver resolver, IDocumentCatalogue docs, IEnumerable<IApprovalSubject> subjects, ITenantCalendar calendar,
-    Epms.Modules.Versions.Contracts.IVersionQueries versions)
+    Epms.Modules.Versions.Contracts.IVersionQueries versions, IEnumerable<IConfigHistoryRecorder> history)
 {
     private void Require() => permissions.Require(WfPermissions.ConfigDocuments);
     private Guid? Me() => Guid.TryParse(me.UserId, out var id) ? id : null;
@@ -199,6 +200,12 @@ internal sealed class TemplateService(WfDbContext db, IUnitOfWork uow, IPermissi
             t.UpdatedAt = v.PublishedAt; t.UpdatedBy = Me();
             audit.Record("wf.template.published", "wf.template", t.Key, null, new { version = v.Version, inFlightOnPrevious = draft.InFlightOnCurrent });
             outbox.Publish(new TemplateChanged(t.Id, v.Id, v.Version));
+            // ADM-10 (G-M02-2): the published version shows in the configuration history; the template's own versions stay the source of truth.
+            if (history.LastOrDefault() is { } h)
+                await h.RecordAsync(IConfigHistoryRecorder.WorkflowArea, t.Key, new
+                {
+                    t.Key, v.NameEn, v.NameAr, v.Version, graph = JsonNode.Parse(v.Graph), selector = JsonNode.Parse(v.Selector), v.RestartFrom, v.FastTrack,
+                }, $"Workflow {v.NameEn} v{v.Version} published", $"نُشر سير العمل {v.NameAr} الإصدار {v.Version}", c);
         }, ct);
         return await GetDraftAsync(id, ct);
     }

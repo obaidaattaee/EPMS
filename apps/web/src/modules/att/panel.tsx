@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, CircleCheck, CircleX, ListChecks, Paperclip, Scroll, ShieldCheck, Timer } from 'lucide-react';
+import { BadgeCheck, CircleCheck, CircleX, GraduationCap, ListChecks, Paperclip, Scroll, ShieldCheck, Timer } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { ApiError, api } from '@epms/api-client';
 import { Button, Card, Checkbox, Chip, Field, Modal, ScreenState, Skeleton, Textarea, cn, toast } from '@epms/ui';
@@ -81,6 +81,12 @@ export function AcknowledgePanel({ detail }: { detail: DocumentDetail }) {
           <div className="flex items-center gap-2 text-[12.5px] p-2.5 rounded-xl bg-[var(--surface-2)]" data-testid="rp-quiz">
             <ListChecks className="ic c-violet" aria-hidden /><span>{t('att.p.quiz', { mark: a.quiz.passMark })}</span>
             <Chip tone={a.quiz.passed ? 'green' : 'grey'} dot={false} className="ms-auto">{a.quiz.passed ? t('att.p.passed') : t('att.p.pending')}</Chip>
+          </div>
+        )}
+        {a.missing.includes('training') && (
+          <div className="flex items-center gap-2 text-[12.5px] p-2.5 rounded-xl bg-[var(--surface-2)]" data-testid="rp-training">
+            <GraduationCap className="ic c-amber" aria-hidden /><span>{t('att.p.training')}</span>
+            <Chip tone="grey" dot={false} className="ms-auto">{t('att.p.pending')}</Chip>
           </div>
         )}
         <Button variant="primary" size="lg" className="w-full" disabled={!readyToAck} icon={takeQuiz ? <ListChecks /> : <BadgeCheck />} onClick={() => setModal(takeQuiz ? 'quiz' : 'ack')} data-testid={takeQuiz ? 'take-quiz' : 'ack-open'}>
@@ -228,7 +234,7 @@ function AckModal({ open, onOpenChange, a, code, lang, onDone, onStale }: {
       onDone();
     } catch (e) {
       onError(e);
-      if (e instanceof ApiError && ['statement_changed', 'version_superseded', 'read_proof_not_met', 'quiz_not_passed'].includes(e.code ?? '')) onStale();
+      if (e instanceof ApiError && ['statement_changed', 'version_superseded', 'read_proof_not_met', 'quiz_not_passed', 'training_not_completed'].includes(e.code ?? '')) onStale();
     } finally { setBusy(false); }
   };
   return (

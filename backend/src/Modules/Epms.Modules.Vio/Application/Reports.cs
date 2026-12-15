@@ -65,24 +65,24 @@ internal sealed class ReportService(VioDbContext db, VioScope scope, CaseCipher 
 
         var errors = new Dictionary<string, string[]>();
         var description = input.Description?.Trim() ?? "";
-        if (description.Length == 0) errors["description"] = ["Describe what happened."];
-        else if (description.Length > 10_000) errors["description"] = ["Keep the description under 10,000 characters."];
+        if (description.Length == 0) errors["description"] = ["description_required"];
+        else if (description.Length > 10_000) errors["description"] = ["description_too_long"];
         Category? category = null;
-        if (input.CategoryId is not { } catId) errors["categoryId"] = ["Choose a category."];
+        if (input.CategoryId is not { } catId) errors["categoryId"] = ["category_required"];
         else
         {
             category = await scope.AsSystemAsync(c => db.Categories.AsNoTracking().FirstOrDefaultAsync(x => x.Id == catId && x.Active, c), ct);
-            if (category is null) errors["categoryId"] = ["Choose a category."];
+            if (category is null) errors["categoryId"] = ["category_required"];
         }
         DocumentInfo? doc = null;
         if (input.DocumentId is not null || !string.IsNullOrWhiteSpace(input.DocumentCode))
         {
             doc = input.DocumentId is { } did ? await documents.GetAsync(did, ct) : await documents.GetByCodeAsync(input.DocumentCode!.Trim(), ct);
             if (doc is null || !DocumentStatuses.PublishedSide.Contains(doc.Status) || doc.Status == DocumentStatuses.Retired
-                || doc.Classification == Classifications.Restricted) errors["documentId"] = ["Choose a published policy."];
+                || doc.Classification == Classifications.Restricted) errors["documentId"] = ["document_invalid"];
         }
         var fileIds = (input.EvidenceFileIds ?? []).Distinct().ToList();
-        if (fileIds.Count > 10) errors["evidenceFileIds"] = ["Attach up to 10 files."];
+        if (fileIds.Count > 10) errors["evidenceFileIds"] = ["files_count"];
         if (errors.Count > 0) throw new ValidationFailedException(errors);
         await CheckUploadsAsync(fileIds, ct);
 
@@ -127,7 +127,7 @@ internal sealed class ReportService(VioDbContext db, VioScope scope, CaseCipher 
         {
             var f = await files.GetAsync(id, ct);
             if (f is null || f.OwnerModule != owner || f.OwnerRef is not null || used)
-                throw new ValidationFailedException(new Dictionary<string, string[]> { ["evidenceFileIds"] = ["An attachment wasn't found."] });
+                throw new ValidationFailedException(new Dictionary<string, string[]> { ["evidenceFileIds"] = ["file_not_found"] });
             if (f.Status == "rejected") throw new EpmsProblemException(422, "evidence_rejected");
             if (f.Status != "clean") throw new EpmsProblemException(409, "evidence_not_ready");
         }

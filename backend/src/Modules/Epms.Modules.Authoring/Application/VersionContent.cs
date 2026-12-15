@@ -48,7 +48,10 @@ internal sealed class VersionContentSource(AutDbContext db, IUnitOfWork uow, ICl
         ContentCopy.CopyAsync(db, uow, clock, fromVersionId, toVersionId, documentId, ct);
 
     public async Task<IReadOnlyList<PublishedAttachment>> GetSourceTextsAsync(Guid versionId, CancellationToken ct) =>
-        (await db.Variants.AsNoTracking().Where(v => v.VersionId == versionId && v.SourceFileId != null && v.SourceText != null)
-            .OrderBy(v => v.Language).ToListAsync(ct))
-        .Select(v => new PublishedAttachment(v.SourceFileId!.Value, $"source.{v.Language}", v.SourceText!)).ToList();
+        [
+            .. (await db.Variants.AsNoTracking().Where(v => v.VersionId == versionId && v.SourceFileId != null && v.SourceText != null)
+                .OrderBy(v => v.Language).ToListAsync(ct))
+                .Select(v => new PublishedAttachment(v.SourceFileId!.Value, $"source.{v.Language}", v.SourceText!)),
+            .. await AttachmentTexts.OfVersionAsync(db, versionId, ct),
+        ];
 }

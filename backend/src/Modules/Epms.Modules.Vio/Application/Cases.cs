@@ -165,7 +165,7 @@ internal sealed class CaseService(VioDbContext db, VioScope scope, VioAccess acc
             if (x.Status == CaseStatus.Investigating && CaseStatus.IsClosed(to) && string.IsNullOrEmpty(finding))
                 throw new EpmsProblemException(400, "finding_required");
             if ((reason?.Length ?? 0) > 5000 || (finding?.Length ?? 0) > 10_000)
-                throw new ValidationFailedException(new Dictionary<string, string[]> { ["finding"] = ["Keep it under 10,000 characters."] });
+                throw new ValidationFailedException(new Dictionary<string, string[]> { ["finding"] = ["text_too_long"] });
 
             var now = clock.UtcNow;
             var from = x.Status;
@@ -206,7 +206,7 @@ internal sealed class CaseService(VioDbContext db, VioScope scope, VioAccess acc
             var x = await FindAsync(reference, c);
             if (!(access.CanAssign || x.InvestigatorId == me)) throw new EpmsProblemException(403, "case_action_not_allowed");
             if (body.Severity is not null && !Severity.All.Contains(body.Severity))
-                throw new ValidationFailedException(new Dictionary<string, string[]> { ["severity"] = ["Choose low, medium, high or critical."] });
+                throw new ValidationFailedException(new Dictionary<string, string[]> { ["severity"] = ["severity_invalid"] });
             var before = x.Severity;
             x.Severity = body.Severity;
             x.Version++;
@@ -223,7 +223,7 @@ internal sealed class CaseService(VioDbContext db, VioScope scope, VioAccess acc
         return scope.AsUserAsync(me, async c =>
         {
             var x = await FindAsync(reference, c);
-            if (body.UserId is not { } uid) throw new ValidationFailedException(new Dictionary<string, string[]> { ["userId"] = ["Choose a person."] });
+            if (body.UserId is not { } uid) throw new ValidationFailedException(new Dictionary<string, string[]> { ["userId"] = ["person_required"] });
             var role = body.Role == CaseRoles.Lead ? CaseRoles.Lead : CaseRoles.Member;
             var holders = await users.ScopesByPermissionAsync(VioPermissions.ManageCases, c);
             if (!holders.ContainsKey(uid)) throw new EpmsProblemException(422, "member_not_investigator");
@@ -293,7 +293,7 @@ internal sealed class CaseService(VioDbContext db, VioScope scope, VioAccess acc
     {
         access.RequireManage();
         var ids = (body.FileIds ?? []).Distinct().ToList();
-        if (ids.Count is 0 or > 10) throw new ValidationFailedException(new Dictionary<string, string[]> { ["fileIds"] = ["Attach 1 to 10 files."] });
+        if (ids.Count is 0 or > 10) throw new ValidationFailedException(new Dictionary<string, string[]> { ["fileIds"] = ["files_count"] });
         await reports.CheckUploadsAsync(ids, ct, VioUploads.Team);
         await scope.AsUserAsync(access.Me, async c =>
         {
@@ -346,8 +346,8 @@ internal sealed class CaseService(VioDbContext db, VioScope scope, VioAccess acc
     private static string Text(string? body, int max)
     {
         var t = body?.Trim() ?? "";
-        if (t.Length == 0) throw new ValidationFailedException(new Dictionary<string, string[]> { ["body"] = ["Write a message."] });
-        if (t.Length > max) throw new ValidationFailedException(new Dictionary<string, string[]> { ["body"] = [$"Keep it under {max:N0} characters."] });
+        if (t.Length == 0) throw new ValidationFailedException(new Dictionary<string, string[]> { ["body"] = ["message_required"] });
+        if (t.Length > max) throw new ValidationFailedException(new Dictionary<string, string[]> { ["body"] = ["text_too_long"] });
         return t;
     }
 }

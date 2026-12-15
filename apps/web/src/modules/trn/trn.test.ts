@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@epms/api-client';
-import { blankQuestion, markCorrect, quizErrors, retype, toSaveRequest } from './lib';
+import { blankQuestion, markCorrect, moveItem, quizErrors, retype, toSaveRequest } from './lib';
 import type { BuilderQuestion } from './types';
 
 const tf = { trueEn: 'True', falseEn: 'False', trueAr: 'صح', falseAr: 'خطأ' };
@@ -51,5 +51,16 @@ describe('quiz builder helpers', () => {
     expect(quizErrors(err)).toEqual({ settings: ['pass_mark_invalid'], byIndex: { 2: ['text_required'] } });
     expect(quizErrors(new ApiError(409, { code: 'quiz_locked' }))).toBeNull();
     expect(quizErrors(new Error('x'))).toBeNull();
+  });
+});
+
+describe('question order (G-M11-2)', () => {
+  it('moves a question up or down and the saved order follows the list', () => {
+    expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b']);
+    expect(moveItem(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
+  });
+  it('ignores moves past either end', () => {
+    expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
+    expect(moveItem(['a', 'b'], 1, 2)).toEqual(['a', 'b']);
   });
 });

@@ -66,8 +66,9 @@ export function ReportForm({ isPublic, initialDoc, forceAnonymous, onCancel, onD
       const r = isPublic ? await publicFetch<Receipt>(`${base}/reports`, 'POST', body, i18n.language) : await api.post<Receipt>('/violations/reports', body);
       onDone(r);
     } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.fieldErrors).length > 0)
-        setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v[0] ?? ''])));
+      // The server sends codes per field (G-M16-2); they are shown in the page language, on the public page too.
+      if ((err instanceof ApiError || err instanceof PublicApiError) && Object.keys(err.fieldErrors).length > 0)
+        setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, t(`vio.err.${v[0] ?? 'invalid'}`, { defaultValue: t('vio.err.invalid') })])));
       else setFailure(err instanceof ApiError || err instanceof PublicApiError ? err.message : t('dk.toastErr'));
     } finally {
       setBusy(false);

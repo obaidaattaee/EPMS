@@ -155,6 +155,54 @@ internal static class TemplateDocuments
             new JsonObject { ["type"] = "clause", ["attrs"] = new JsonObject { ["stableKey"] = newKey(), ["dir"] = "auto", ["aiSuggested"] = false } }),
     };
 
+    /// <summary>
+    /// AUT-09: appends one section per framework domain with a clause per control (its code and title as the starting text, the author rewrites
+    /// it as policy). <paramref name="replaceBlank"/> drops the generic "Statements" section of a type without a template. Returns clause key → control.
+    /// </summary>
+    public static Dictionary<string, Guid> AppendFramework(JsonObject doc, FrameworkOutline outline, string lang, Func<string> newKey, bool replaceBlank)
+    {
+        var content = doc["content"]!.AsArray();
+        if (replaceBlank) content.Clear();
+        var map = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        var used = new HashSet<string>(content.Select(n => n?["attrs"]?["key"]?.GetValue<string>() ?? ""), StringComparer.Ordinal);
+        foreach (var d in outline.Domains)
+        {
+            var baseKey = "fw_" + new string((d.Code ?? "").ToLowerInvariant().Select(ch => char.IsAsciiLetterOrDigit(ch) ? ch : '_').ToArray()).Trim('_');
+            if (baseKey.Length > 36) baseKey = baseKey[..36];
+            var key = baseKey;
+            for (var i = 2; !used.Add(key); i++) key = $"{baseKey}_{i}";
+            var name = (lang == "ar" ? d.NameAr ?? d.NameEn : d.NameEn ?? d.NameAr) ?? d.Code;
+            var children = new JsonArray(new JsonObject
+            {
+                ["type"] = "heading", ["attrs"] = new JsonObject { ["level"] = 1 },
+                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = name }),
+            });
+            foreach (var c in d.Controls)
+            {
+                var clauseKey = newKey();
+                map[clauseKey] = c.Id;
+                var title = (lang == "ar" ? c.TitleAr ?? c.TitleEn : c.TitleEn ?? c.TitleAr) ?? "";
+                children.Add(new JsonObject
+                {
+                    ["type"] = "clause", ["attrs"] = new JsonObject { ["stableKey"] = clauseKey, ["dir"] = "auto", ["aiSuggested"] = false },
+                    ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = title.Length > 0 ? $"{c.Code} — {title}" : c.Code }),
+                });
+            }
+            content.Add(new JsonObject
+            {
+                ["type"] = "section",
+                ["attrs"] = new JsonObject
+                {
+                    ["key"] = key, ["mandatory"] = false, ["stableKey"] = newKey(),
+                    ["guidanceEn"] = $"Rewrite each clause as the rule your organization follows to meet this {outline.Short} control.",
+                    ["guidanceAr"] = $"أعد صياغة كل بند كقاعدة تتبعها مؤسستك لتلبية ضابط {outline.Short} هذا.",
+                },
+                ["content"] = children,
+            });
+        }
+        return map;
+    }
+
     /// <summary>A blank document when a type has no template: one "Statements" section.</summary>
     public static JsonObject Blank(string lang, Func<string> newKey) =>
         Build(new TemplateInfo(Guid.Empty, "", "", "", 0, [new TemplateSectionInfo("statements", "Statements", "البنود", null, null, false, 0)]), lang, newKey);

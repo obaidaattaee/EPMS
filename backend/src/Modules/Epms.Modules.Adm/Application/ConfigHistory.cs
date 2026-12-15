@@ -33,8 +33,12 @@ public interface IConfigRestorer
 /// (they depend on this class, so they can't be constructor dependencies).
 /// </summary>
 public sealed class ConfigHistory(AdmDbContext db, ICurrentUser me, IClock clock, IOutbox outbox, IAuditWriter audit, IPermissionService permissions,
-    IUnitOfWork uow, IServiceProvider services)
+    IUnitOfWork uow, IServiceProvider services) : IConfigHistoryRecorder
 {
+    Task IConfigHistoryRecorder.RecordAsync(string area, string objectKey, object snapshot, string summaryEn, string summaryAr, CancellationToken ct) =>
+        ConfigAreas.All.Contains(area) ? RecordExternalAsync(area, objectKey, snapshot, summaryEn, summaryAr, ct)
+            : throw new ArgumentOutOfRangeException(nameof(area), area, "Unknown configuration area");
+
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>Records a version of one object. Call inside the unit of work that makes the change.</summary>

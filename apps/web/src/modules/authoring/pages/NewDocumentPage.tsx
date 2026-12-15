@@ -14,7 +14,8 @@ import { useCatalog } from '../../lib/lib';
 import type { Classification, Suggestion } from '../../lib/types';
 import { PeoplePicker } from '../components';
 import { fileSize, store } from '../lib';
-import type { AutSettings, CreateDraftRequest, DraftCreated, StartMode, TemplateInfo } from '../types';
+import type { AutSettings, CreateDraftRequest, DraftCreated, FrameworkTemplateDto, StartMode, TemplateInfo } from '../types';
+import type { FrameworkRef } from '../../lib/types';
 
 const KEY = 'aut.wizard';
 const CLASSES: Classification[] = ['public', 'internal', 'confidential', 'restricted'];
@@ -25,6 +26,7 @@ interface WizardState {
   titleEn: string; titleAr: string; categoryId: string; departmentCode: string; ownerId: string | null; ownerLabel: string;
   classification: Classification; master: 'en' | 'ar'; reviewMonths: string; frameworkIds: string[]; custom: Record<string, unknown>;
   start: StartMode; file: { id: string; name: string; size: number } | null; cloneId: string | null; cloneLabel: string; copyAttachments: boolean; aiPrompt: string;
+  frameworkKey?: string; frameworkDomain?: string;
 }
 
 const initial = (ownerId: string | null, ownerLabel: string, dept: string): WizardState => ({
@@ -71,7 +73,8 @@ export function NewDocumentPage() {
     }
     return { ...e, ...serverErrors };
   }, [f, typeFields, t, serverErrors]);
-  const startError = f.start === 'upload' && !f.file ? t('aut.new.err.file') : f.start === 'clone' && !f.cloneId ? t('aut.new.err.clone') : null;
+  const startError = f.start === 'upload' && !f.file ? t('aut.new.err.file') : f.start === 'clone' && !f.cloneId ? t('aut.new.err.clone')
+    : f.start === 'framework' && !f.frameworkKey ? t('aut.new.err.framework') : null;
 
   const focusFirstInvalid = () => setTimeout(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(), 0);
 
@@ -93,6 +96,7 @@ export function NewDocumentPage() {
       },
       sourceFileId: f.start === 'upload' ? f.file?.id ?? null : null,
       cloneOfDocumentId: f.start === 'clone' ? f.cloneId : null, copyAttachments: f.start === 'clone' && f.copyAttachments,
+      frameworkTemplateId: f.start === 'framework' && f.frameworkKey ? (f.frameworkDomain ? `${f.frameworkKey}/${f.frameworkDomain}` : f.frameworkKey) : null,
     };
     try {
       const r = await api.post<DraftCreated>('/aut/drafts', body);
@@ -104,7 +108,7 @@ export function NewDocumentPage() {
       if (fe) {
         const mapped = Object.fromEntries(Object.entries(fe).map(([k, v]) => [k.replace(/^meta\./, ''), t(`aut.new.err.${v}`, { defaultValue: t('aut.new.err.invalid') })]));
         setServerErrors(mapped);
-        if (Object.keys(mapped).some((k) => !['sourceFileId', 'cloneOfDocumentId', 'start'].includes(k))) { set({ step: 1 }); setTried(true); focusFirstInvalid(); }
+        if (Object.keys(mapped).some((k) => !['sourceFileId', 'cloneOfDocumentId', 'start', 'frameworkTemplateId'].includes(k))) { set({ step: 1 }); setTried(true); focusFirstInvalid(); }
         else onError(e);
       } else if (e instanceof ApiError && e.status === 409) {
         toast.error(e.message || t('dk.toastErr'), { undo: { label: t('aut.retry'), onUndo: () => void create() } });
@@ -231,7 +235,7 @@ export function NewDocumentPage() {
           )}
 
           {f.step === 2 && (
-            <StartStep f={f} set={set} maxMb={settings.data?.maxAttachmentMb ?? 50} error={tried ? startError : null} />
+            <StartStep f={f} set={set} maxMb={settings.data?.maxAttachmentMb ?? 50} error={tried ? startError : null} frameworks={catalog.data?.frameworks ?? []} />
           )}
 
           <div className="sticky-bar">
@@ -278,15 +282,17 @@ function CustomField({ field, value, onChange, error }: { field: MetadataFieldDt
   );
 }
 
-const SOURCES: { k: StartMode; icon: React.ReactNode; tone: string; disabled?: 'm15' | 'm22' }[] = [
+const SOURCES: { k: StartMode; icon: React.ReactNode; tone: string; disabled?: 'm22' }[] = [
   { k: 'template', icon: <FilePlus2 />, tone: 't-navy' },
   { k: 'upload', icon: <FileUp />, tone: 't-sky' },
   { k: 'clone', icon: <Copy />, tone: 't-teal' },
-  { k: 'framework', icon: <Landmark />, tone: 't-gold', disabled: 'm15' },
+  { k: 'framework', icon: <Landmark />, tone: 't-gold' },
   { k: 'ai', icon: <Sparkles />, tone: 't-violet', disabled: 'm22' },
 ];
 
-function StartStep({ f, set, maxMb, error }: { f: WizardState; set: (p: Partial<WizardState>) => void; maxMb: number; error: string | null }) {
+function StartStep({ f, set, maxMb, error, frameworks }: {
+  f: WizardState; set: (p: Partial<WizardState>) => void; maxMb: number; error: string | null; frameworks: FrameworkRef[];
+}) {
   const { t, i18n } = useTranslation();
   const L = useBilingual();
   const [uploading, setUploading] = useState(false);
@@ -294,6 +300,9 @@ function StartStep({ f, set, maxMb, error }: { f: WizardState; set: (p: Partial<
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const docs = useApiQuery<Suggestion[]>(['lib', 'suggest', q], `/lib/search/suggest?q=${encodeURIComponent(q)}`, { enabled: f.start === 'clone' && q.trim().length > 0 });
+  const outline = useApiQuery<FrameworkTemplateDto>(['aut', 'framework-template', f.frameworkKey], `/aut/framework-templates/${encodeURIComponent(f.frameworkKey ?? '')}`,
+    { enabled: f.start === 'framework' && !!f.frameworkKey });
+  const tooLarge = !!outline.data && !f.frameworkDomain && outline.data.controls > outline.data.maxControls;
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -314,16 +323,18 @@ function StartStep({ f, set, maxMb, error }: { f: WizardState; set: (p: Partial<
       <p className="muted text-[13px] mb-4">{t('aut.new.sourceD')}</p>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3" role="radiogroup" aria-label={t('aut.new.source')}>
         {SOURCES.map((s) => {
+          // M15 enabled: the framework option needs at least one framework to start from.
+          const disabled = s.k === 'framework' ? (frameworks.length ? undefined : 'noFrameworks') : s.disabled;
           const card = (
-            <button key={s.k} type="button" role="radio" aria-checked={f.start === s.k} disabled={!!s.disabled} aria-disabled={!!s.disabled || undefined}
-              className={cn('option-card text-start w-full', f.start === s.k && 'on', s.disabled && 'opacity-60 cursor-not-allowed')} onClick={() => !s.disabled && set({ start: s.k })} data-start={s.k}>
+            <button key={s.k} type="button" role="radio" aria-checked={f.start === s.k} disabled={!!disabled} aria-disabled={!!disabled || undefined}
+              className={cn('option-card text-start w-full', f.start === s.k && 'on', disabled && 'opacity-60 cursor-not-allowed')} onClick={() => !disabled && set({ start: s.k })} data-start={s.k}>
               <span className={cn('tile', s.tone)} aria-hidden>{s.icon}</span>
               <span className="block font-bold mt-3">{t(`aut.new.src.${s.k}`)}</span>
               <span className="block text-[12.5px] muted mt-1">{t(`aut.new.src.${s.k}D`)}</span>
               {s.k === 'ai' && <span className="mt-2 inline-flex"><AiLabel>{t('aut.ai.generated')}</AiLabel></span>}
             </button>
           );
-          return s.disabled ? <Tooltip key={s.k} content={t(`aut.new.soon.${s.disabled}`)}><span className="block">{card}</span></Tooltip> : card;
+          return disabled ? <Tooltip key={s.k} content={t(`aut.new.soon.${disabled}`)}><span className="block">{card}</span></Tooltip> : card;
         })}
       </div>
 
@@ -358,6 +369,25 @@ function StartStep({ f, set, maxMb, error }: { f: WizardState; set: (p: Partial<
               placeholder={t('aut.new.clonePick')} searchPlaceholder={t('aut.new.cloneSearch')} emptyText={q ? t('aut.new.cloneNone') : t('aut.new.cloneType')} />}
           </Field>
           <Checkbox label={t('aut.new.copyAttachments')} checked={f.copyAttachments} onChange={(e) => set({ copyAttachments: e.target.checked })} />
+        </div>
+      )}
+
+      {f.start === 'framework' && (
+        <div className="mt-4 grid sm:grid-cols-2 gap-4 items-start" data-testid="framework-template">
+          <Field label={t('aut.new.frameworkPick')} required error={error ?? undefined}>
+            {(id, d) => <Select id={id} aria-describedby={d} value={f.frameworkKey ?? ''} invalid={!!error} data-testid="framework-pick"
+              onChange={(e) => set({ frameworkKey: e.target.value, frameworkDomain: '' })}
+              options={[{ value: '', label: t('aut.new.frameworkChoose') }, ...frameworks.map((x) => ({ value: x.id, label: `${x.code} · ${L(x.nameEn, x.nameAr)}` }))]} />}
+          </Field>
+          {outline.data && (
+            <Field label={t('aut.new.frameworkDomain')} error={tooLarge ? t('aut.new.err.frameworkLarge', { n: outline.data.maxControls }) : undefined}>
+              {(id, d) => <Select id={id} aria-describedby={d} value={f.frameworkDomain ?? ''} invalid={tooLarge} data-testid="framework-domain"
+                onChange={(e) => set({ frameworkDomain: e.target.value })}
+                options={[{ value: '', label: t('aut.new.frameworkAll', { n: outline.data!.controls }) },
+                  ...outline.data!.domains.map((x) => ({ value: x.code, label: t('aut.new.frameworkDomainOpt', { name: L(x.nameEn, x.nameAr) || x.code, n: x.controls }) }))]} />}
+            </Field>
+          )}
+          <p className="text-[12.5px] muted sm:col-span-2">{t('aut.new.frameworkHelp')}</p>
         </div>
       )}
 

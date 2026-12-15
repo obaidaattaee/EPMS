@@ -112,6 +112,9 @@ public sealed class Attachment : ITenantOwned
     public int Sort { get; set; }
     public Guid? AddedBy { get; set; }
     public DateTimeOffset AddedAt { get; set; }
+    /// <summary>File name and extracted text for search (G-M03-1); null until the clean file was read.</summary>
+    public string? FileName { get; set; }
+    public string? ExtractedText { get; set; }
 }
 
 public static class AttachmentKinds

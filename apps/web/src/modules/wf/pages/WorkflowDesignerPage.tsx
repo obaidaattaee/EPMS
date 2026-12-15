@@ -9,7 +9,8 @@ import { useBilingual, useApiErrorToast } from '../../iam/lib';
 import { useFmt } from '../../adm/components';
 import { PeoplePicker } from '../../authoring/components';
 import {
-  WF_KEY, allNodes, errorsByNode, errorsFromProblem, findNode, insertNode, newNode, removeNode, ruleLabel, selectorTags, updateNode, type Lane,
+  MAX_ESCALATION_LEVELS, WF_KEY, allNodes, editEscalation, errorsByNode, errorsFromProblem, findNode, insertNode, newNode, removeNode, ruleLabel, selectorTags, updateNode,
+  type EscalationEdit, type Lane,
 } from '../lib';
 import type { AssigneeSpec, DesignerOptions, GraphError, NodeKind, Rule, Selector, SimulationResult, TemplateDraft, WfGraph, WfNode } from '../types';
 
@@ -343,6 +344,7 @@ function NodeInspector({ node, graph, options, sodOn, canManageSod, onChange, on
   const L = useBilingual();
   const fields = [...BUILT_IN_FIELDS.map((f) => ({ value: f, label: t(`wf.field.${f}`) })), ...options.fields.filter((f) => f.active).map((f) => ({ value: `metadata.${f.key}`, label: L(f.labelEn, f.labelAr) }))];
   const inParallel = allNodes(graph.nodes).some((p) => p.kind === 'parallel' && p.branches?.some((b) => b.id === node.id));
+  const esc = (e: EscalationEdit) => onChange({ escalation: editEscalation(node.escalation, e) });
   return (
     <div className="flex flex-col gap-4" data-testid="node-inspector">
       <div className="flex items-center gap-2"><Tag>{t(`wf.kind.${node.kind}`)}</Tag>{inParallel && <Tag>{t('wf.d.branch')}</Tag>}<span className="flex-1" /><IconButton label={t('wf.d.deleteT')} tone="danger" onClick={onDelete} data-testid="node-delete"><Trash2 /></IconButton></div>
@@ -358,12 +360,35 @@ function NodeInspector({ node, graph, options, sodOn, canManageSod, onChange, on
             <Field label={t('wf.d.escAfter')}>{(id) => <Input id={id} type="number" min={0} max={90} value={node.escalateAfterDays ?? 0} onChange={(e) => onChange({ escalateAfterDays: Number(e.target.value) || null })} data-testid="node-esc" />}</Field>
           </div>
           {!!node.escalateAfterDays && (
-            <Field label={t('wf.d.escTo')}>{(id) => <Select id={id} value={node.escalation?.type ?? 'line_manager'} onChange={(e) => onChange({ escalation: { type: e.target.value as 'line_manager' | 'role' | 'chain', roleId: node.escalation?.roleId ?? null } })}
-              options={[{ value: 'line_manager', label: t('wf.esc.manager') }, { value: 'role', label: t('wf.esc.role') }]} />}</Field>
+            <Field label={t('wf.d.escTo')}>{(id) => <Select id={id} value={node.escalation?.type ?? 'line_manager'} data-testid="node-esc-type"
+              onChange={(e) => esc({ kind: 'type', type: e.target.value as 'line_manager' | 'role' | 'chain' })}
+              options={[{ value: 'line_manager', label: t('wf.esc.manager') }, { value: 'role', label: t('wf.esc.role') }, { value: 'chain', label: t('wf.esc.chain') }]} />}</Field>
           )}
           {node.escalation?.type === 'role' && (
-            <Field label={t('wf.esc.roleWho')} required>{(id) => <Select id={id} value={node.escalation?.roleId ?? ''} onChange={(e) => onChange({ escalation: { type: 'role', roleId: e.target.value || null } })}
+            <Field label={t('wf.esc.roleWho')} required>{(id) => <Select id={id} value={node.escalation?.roleId ?? ''} onChange={(e) => esc({ kind: 'role', roleId: e.target.value || null })}
               options={[{ value: '', label: t('wf.select') }, ...options.roles.map((r) => ({ value: r.id, label: L(r.nameEn, r.nameAr) }))]} />}</Field>
+          )}
+          {/* G-M08-2: a named chain (level 1, 2, …) instead of the manager line, and whether escalation moves the task to that person. */}
+          {!!node.escalateAfterDays && node.escalation?.type === 'chain' && (
+            <div className="flex flex-col gap-2" data-testid="node-esc-chain">
+              {(node.escalation.chain ?? []).map((uid, i) => (
+                <div key={`${uid}-${i}`} className="flex items-end gap-2">
+                  <div className="flex-1 min-w-0">
+                    <Field label={t('wf.esc.level', { n: i + 1 })}>{(id) => <PeoplePicker id={id} value={uid} valueLabel={userLabels[uid]}
+                      onChange={(next, lbl) => { onUserLabel(next, lbl); esc({ kind: 'setLevel', index: i, userId: next }); }} />}</Field>
+                  </div>
+                  <IconButton label={t('wf.esc.removeLevel', { n: i + 1 })} onClick={() => esc({ kind: 'removeLevel', index: i })}><Trash2 /></IconButton>
+                </div>
+              ))}
+              {(node.escalation.chain ?? []).length < MAX_ESCALATION_LEVELS && (
+                <Field label={t('wf.esc.addLevel')}>{(id) => <PeoplePicker id={id} value={null}
+                  onChange={(uid, lbl) => { onUserLabel(uid, lbl); esc({ kind: 'addLevel', userId: uid }); }} />}</Field>
+              )}
+            </div>
+          )}
+          {!!node.escalateAfterDays && (
+            <Checkbox label={t('wf.esc.reassign')} checked={!!node.escalation?.reassign} data-testid="node-esc-reassign"
+              onChange={(e) => esc({ kind: 'reassign', on: e.target.checked })} />
           )}
           <AssigneeEditor value={node.fallback} onChange={(a) => onChange({ fallback: a })} options={options} label={t('wf.d.fallback')} optional userLabels={userLabels} onUserLabel={onUserLabel} />
           <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--surface-2)]" data-testid="sod-row">

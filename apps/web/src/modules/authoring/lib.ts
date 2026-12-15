@@ -68,3 +68,9 @@ export const store = {
     try { sessionStorage.removeItem(key); } catch { /* storage unavailable */ }
   },
 };
+
+/** The document's languages with the second language switched on or off; the master always stays (G-M06-1). */
+export function withSecondLanguage(master: 'en' | 'ar', on: boolean): ('en' | 'ar')[] {
+  const other = master === 'en' ? 'ar' : 'en';
+  return on ? [master, other] : [master];
+}

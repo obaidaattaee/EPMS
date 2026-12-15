@@ -34,7 +34,7 @@ internal sealed class SettingsService(VioDbContext db, VioScope scope, VioAccess
             if (intake.Any(id => !holders.ContainsKey(id))) throw new EpmsProblemException(422, "member_not_investigator");
         }
         if (body.ItsmFields is { } fields && fields.Any(f => !export.AvailableFields.Contains(f)))
-            throw new ValidationFailedException(new Dictionary<string, string[]> { ["itsmFields"] = ["Unknown field."] });
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["itsmFields"] = ["unknown_field"] });
         await scope.AsSystemAsync(async c =>
         {
             var s = await db.Settings.FirstOrDefaultAsync(c);
@@ -106,8 +106,8 @@ internal sealed class SettingsService(VioDbContext db, VioScope scope, VioAccess
     {
         var en = b.NameEn?.Trim() ?? ""; var ar = b.NameAr?.Trim() ?? "";
         var errors = new Dictionary<string, string[]>();
-        if (en.Length is 0 or > 100) errors["nameEn"] = ["Enter an English name (up to 100 characters)."];
-        if (ar.Length is 0 or > 100) errors["nameAr"] = ["Enter an Arabic name (up to 100 characters)."];
+        if (en.Length is 0 or > 100) errors["nameEn"] = ["name_invalid"];
+        if (ar.Length is 0 or > 100) errors["nameAr"] = ["name_invalid"];
         if (errors.Count > 0) throw new ValidationFailedException(errors);
         return (en, ar);
     }

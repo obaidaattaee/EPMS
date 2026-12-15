@@ -154,11 +154,13 @@ internal sealed class SourceService(AutDbContext db, IUnitOfWork uow, IFileServi
     }
 }
 
-/// <summary>Kernel.FileScanned for files owned by "aut": process uploaded sources once they are clean.</summary>
-internal sealed class SourceScannedHandler(SourceService sources) : IIntegrationEventHandler<FileScanned>
+/// <summary>Kernel.FileScanned for files owned by "aut": process uploaded sources and read attachment text once they are clean.</summary>
+internal sealed class SourceScannedHandler(SourceService sources, AttachmentTextService attachments) : IIntegrationEventHandler<FileScanned>
 {
     public async Task HandleAsync(FileScanned e, CancellationToken ct)
     {
-        if (e.OwnerModule == "aut") await sources.ProcessAsync(e.FileId, ct);
+        if (e.OwnerModule != "aut") return;
+        await sources.ProcessAsync(e.FileId, ct);
+        await attachments.ProcessAsync(e.FileId, ct);
     }
 }

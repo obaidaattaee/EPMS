@@ -6,11 +6,31 @@ Date: 2026-12-16 · Build: `main` @ 75361d9 (live dev Compose stack, dotnet watc
 
 | Module | Result | Notes |
 |---|---|---|
-| M00 Kernel & shell | Pass (2 low findings) | Shell, theme, RTL/Almarai, phone width, error card verified |
-| M01 Identity & access | Partial / blocked | Users list loads; user search filters only the 200 loaded rows (FS-M01-1); roles call failed while the API was going down; rest blocked by FS-ENV-1 |
-| M02–M16 | Not tested | Blocked by FS-ENV-1 (API, worker and Keycloak OOM-killed, not restarted) |
+| M00 Kernel & shell | Pass | Shell, theme, RTL/Almarai, phone width, error card; FS-M00-1/2 low |
+| M01 Identity & access | Pass with defects | Roles clone/edit with impact preview, invite (+ Keycloak e-mail), validation. FS-M01-3 Major (MFA policy save fails silently), FS-M01-4/5/6 Minor. FS-M01-1 fixed during sweep, FS-M01-2 not a defect |
+| M02 Organization & configuration | Pass | Org unit add + duplicate check, branding live preview + contrast guard, config diff + rollback, doc type with ID preview. FS-M02-2 Minor |
+| M03 Library & search | **Fail** | **FS-M03-1 Critical/Blocker**: document content 500 for every document with attachments (missing `extracted_text` column). Search fallback, Arabic normalisation, status tiles pass |
+| M04 Authoring & templates | Pass with defects | Wizard, validation, editor, autosave, Arabic clause. FS-M04-1 Major (mandatory sections not enforced), FS-M04-2 cosmetic |
+| M05 Version control | Pass | Timeline, redline EN/AR, side by side |
+| M06 Bilingual content | Pass | Translation grid flags, mini redline, lock while in review |
+| M07 Notifications | Pass with defects | Template edit/test e-mail/Mailpit, bell, inbox deep link. FS-M07-1 Major (16 raw i18n keys), FS-M07-2 Major ("A document requires your attention" as title), FS-M07-3 Minor |
+| M08 Workflow & approval | **Fail** | Designer, simulate, approve/return validation pass; **FS-M08-1 Blocker**: Submit for approval → 500 (same root cause), no error shown. FS-M08-2 Minor |
+| M09 Publishing & distribution | **Blocked** | Publish wizard 500 (`publish-draft`, FS-M03-1) |
+| M10 Attestation & campaigns | Partial | Campaign list/detail, funnel, escalate to managers pass; employee read-and-acknowledge blocked by FS-M03-1 |
+| M11 Training & quizzes | Partial | Builder, preview (100 %), statistics pass; taking the quiz blocked by FS-M03-1 |
+| M12 Employee portal | Partial | My Tasks hero/ring/feed, Library, phone width pass; Read → content fails (FS-M03-1). FS-M12-1 Minor |
+| M13 Review & lifecycle | Pass | KPIs, heatmap filter, remind owners (dedupe), record outcome |
+| M14 Exceptions & waivers | Pass | Request from document (High · 15), route, register + matrix. FS-M14-1 Minor |
+| M15 Frameworks & mapping | Pass | Cards, heatmap → filtered controls, change log, auditor read-only |
+| M16 Violation reporting | Pass | Anonymous report → key → follow-up page → triage/message/investigate/close; compliance forbidden; not in My Requests. FS-M16-1/2 Minor, FS-M16-3 cosmetic |
+
+**Blocker/Critical:** FS-M03-1 (and FS-M08-1, same root cause) — one missing migration takes out reading, publishing, submitting and acknowledging. Applying `Authoring/Migrations/0005_attachment_text.sql` (re-run `migrate`) should unblock M03/M08/M09/M10/M11/M12; those flows need a retest afterwards. FS-ENV-1 mitigated by a0de93b.
 
 ## Not tested / limits
+- **Sweep 2 (17:05–17:55 UTC) blocked flows:** reading any document with attachments, publish wizard (M09), submit for approval (M04/M08), employee read-proof → quiz → acknowledge (M10/M11/M12) — all by FS-M03-1. Retest after the migration is applied.
+- Not walked for time / data safety: M09 retire + undo, M10 My Team reminders (manager persona), M07 preferences save and digest, M02 import dry run and template downloads (downloads need the user's approval), M15 framework import wizard (file upload), M01 MFA enrolment/TOTP for the external user, line manager and external personas, Mailpit reminder/escalation e-mails after clock advance (no dev clock UI used).
+- The API restarted every few minutes (`dotnet watch` rebuilds from other agents' edits) and Vite reloaded pages on frontend edits; every 500 or reset was re-checked after the restart before filing.
+- New in-flight schema drift seen in the logs at 17:45Z: `relation "rpt.fact_document" does not exist` (M17 reporting work, not in scope here).
 - **M01 (rest), M02–M16: not tested.** At 16:49–16:53 UTC Docker OOM-killed `epms-keycloak-1`, `epms-worker-1` and `epms-api-1` (`OOMKilled=true`, exit 137). They stayed down for 20+ minutes; the brief forbade restarting containers, so the sweep stopped. Every `/api/*` call returns an empty 500 from the Vite proxy and sign-in is impossible (Keycloak down).
 - Real window resize to 390 px was ignored by the browser window, so phone width was checked in a 390 px same-origin iframe instead.
 - `responseStatus` from the Performance API is 0 for aborted React-Query duplicate requests (dev StrictMode); those `ERR_ABORTED` entries are not defects.
@@ -105,3 +125,26 @@ Sign-in: login page → work e-mail → Keycloak local form → `/tasks` as Reem
 | FS-M08-1 | Blocker (same root cause as FS-M03-1) | Author | `/documents/POL-IT-0016/edit` → Submit for approval | Fill change summary + effective date, press Submit | Version goes In review, approvers notified | `POST /api/v1/wf/submissions` → 500 after ~15 s; dialog stays open with **no error message or toast** (the user just waits) | api log 17:38:34Z `42703: column a.extracted_text does not exist` |
 | FS-M04-1 | Major | Author | `/documents/POL-IT-0016/edit` → Submit | New policy with 7 of the 8 "mandatory" template sections still empty (only 1.1 filled) | Submit lists "Purpose/Scope/… is empty" as blockers (the type picker calls these sections mandatory) | Only effective date and change summary are blockers; an almost empty policy can be sent for approval | Submit dialog |
 | FS-M04-2 | Cosmetic | Author | editor side panel | Open any document in the editor at 1399 px | All side tabs readable | Tab strip "Mapping · Learning · Comments · Files · D…" is cut off; the last tab is clipped | screenshot |
+
+## M12 · M14 · M16 — persona Sara (employee, Arabic preference)
+- **M12 My Tasks:** lands on `/tasks` in Arabic: hero with Gregorian + Hijri date, "مساء الخير، سارة", 4 stat tiles, 58 % ring, overdue Acceptable Use Policy first with a green **اقرأ** button; sidebar shows only Work / Knowledge / Me. Library: category tiles and the table, favourites star. **Read** opens POL-IT-0012 but the content card fails (FS-M03-1, screenshot `FS-M03-1-employee-cannot-read.jpg`), so read-proof, quiz and **acknowledge (M10)** could not be completed. Phone width (390 px iframe): `/tasks`, `/library`, `/exceptions/EXC-0050` have no horizontal overflow.
+- **M14 Request exception:** Document page → **طلب استثناء** opens the request modal (G-M12-1 is fixed). Empty submit shows Arabic field errors; clause 3.4, likelihood 3 × impact 5 → badge **15 مرتفع** in red; submit → `/exceptions/EXC-0050` Pending, High, route Document owner → Compliance officer → CIO (high risk), risk matrix cell highlighted. Compliance register (`/exceptions` as Omar): KPIs, risk matrix counts include the new request, Export CSV button. Pass.
+- **M16 Speak-up:** Document → **الإبلاغ عن مخالفة** → anonymous on by default → category "الاستخدام المقبول" → description → submit (`POST /violations/reports` 201 after ≈ 20 s) → key **VC-USG8-VCX9**. `GET /violations/my-reports` does not list it (only the 2 named reports). Signed out → `/speak-up/follow-up`: wrong key → Arabic "not found" error; real key → status New, 4-step stepper, "no messages yet". Pass.
+
+## M08 approvals · M15 · M16 investigator · permissions — personas Majed (investigator), Omar (compliance), Lina (auditor)
+- **M16 Cases (Majed):** `/cases` KPIs and status doughnut; the new case CASE-0032 shows "Anonymous", masked key `VC-····-X9`, "Access to this case is logged". Start triage (confirm modal) → Triage; message "Can you share the dates?" appears in the reporter thread; Start investigation → Investigating; **Close · substantiated** requires a finding → Closed · substantiated with the finding shown. Pass.
+- **Compliance permissions (Omar):** `/cases` → "Not available for your role"; API `violations/cases` 403, `iam/users` 403. Pass.
+- **M08 Approve (Omar):** Approvals inbox (Documents 1 / Exceptions 3); task WT-2295 STD-IT-0011 "8 days overdue" SLA chip; Return for changes without comment → "A comment is required to reject or return."; Approve with comment → `POST …/decision` 200, task leaves the inbox, Pending 4 → 3. Pass.
+- **M15 (Omar):** Frameworks cards (CSCF 72 %, PDP 77 %, Internal IT 85 %, QMS 5 % inactive toggle); Coverage heatmap per domain; clicking "Third-party 50 %" opens CSCF controls filtered to that domain; Version change log v1.0 → v2.0 with Added / Changed / Removed and impacted documents. Pass. Import wizard not run (needs a file upload).
+- **M15 Auditor (Lina):** CSCF framework page shows no Add / Import / Edit / Delete controls, only the evidence-pack icon per control; counts Full 28 · Partial 11 · None 15 = 54 controls. Pass.
+
+| ID | Severity | Persona | URL | Steps | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|---|
+| FS-M14-1 | Minor | Employee (AR) | Request exception modal | Submit empty, then fill every field | Field errors clear as each field becomes valid | The red "required" messages stay under the filled fields until the next submit | screenshot |
+| FS-M16-1 | Minor | Investigator | `/cases/CASE-0032` | Look at the case header and the reporter thread | One time zone for the page | Header says "Opened 15 Dec 2026" (tenant time, Asia/Riyadh 20:47) while the message says "16 Dec 2026, 01:47" (browser time, UTC+8): same event, two dates | screenshot |
+| FS-M16-2 | Minor | Employee | Report a concern modal | Submit an anonymous report | Confirmation within ~2 s | 15–20 s spinner before the key appears (`POST /violations/reports`) on the dev stack; no progress text, easy to double-submit | network timing |
+| FS-M16-3 | Cosmetic | Employee (AR) | Report a concern modal | Type an English description in the Arabic UI | Text box uses `dir="auto"` | English text is right-aligned with the final full stop on the left | screenshot |
+| FS-M08-2 | Minor | Compliance | `/approvals` | Approve a task | Sidebar badge drops with the Pending KPI | Page shows Pending 3, sidebar still "Approvals: 4 items" until the next poll | a11y name of the nav link |
+| FS-M12-1 | Minor | Employee | `/requests` at 390 px | Open My Requests on a phone | Rows become cards (M12 rule for tables on phones) | The exceptions table keeps its desktop columns; only ID and title are visible, status and dates are scrolled off inside the card | iframe 390 px |
+| FS-M01-5 | Minor (unconfirmed) | Policy admin → author | `/login` | Sign out as Reem while the API was restarting, then sign in with Noura's e-mail | Keycloak asks for Noura's password | Landed straight back in Reem's session. Two later sign-outs ended the Keycloak session correctly, so this looks tied to a failed `POST /bff/logout` during an API restart (the client then goes to `/login?signedOut=1` without ending the IdP session). Worth a test: if `/bff/logout` fails, the user must not be told they are signed out | observed once |
+| FS-M01-6 | Minor | Tenant admin | Sign out | First sign-out after Keycloak was re-imported | Signed out | Keycloak "We are sorry… Invalid parameter: id_token_hint" page (old id_token signed with the previous realm keys); the app session was cleared but the user is left on a Keycloak error page. Fall back to `client_id` when the hint is rejected, or catch it on the login page | screenshot |

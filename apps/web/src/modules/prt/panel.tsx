@@ -10,7 +10,7 @@ import { useSession } from '../../lib/session';
 import { useApiErrorToast, useBilingual } from '../iam/lib';
 import type { DocumentDetail, PublishedContent } from '../lib/types';
 import { useReadingLanguage } from '../lib/reading';
-import { PRT_KEY, useAckStates } from './lib';
+import { PRT_KEY, requestQuickTarget, useAckStates } from './lib';
 import type { Question } from './types';
 
 const BODY_MIN = 5, BODY_MAX = 2000;
@@ -32,11 +32,14 @@ export function QuickActions({ detail }: { detail: DocumentDetail }) {
   const doc = detail.document;
   const published = doc.status === 'published' || doc.status === 'under_revision';
   const isOwner = !!me && doc.owner?.id === me.userId;
+  const target = { published, flags, can: (p: string) => can(perm(p)), code: doc.code };
+  const excTarget = requestQuickTarget('exception', target);
+  const reportTarget = requestQuickTarget('report', target);
   const rows = [
     published && !isOwner && { id: 'ask', icon: MessageCircleQuestion, tone: 't-violet', onClick: () => setAsk(true) },
     published && flags['ai.assistant'] && can(perm('ai.qa')) && { id: 'ai', icon: Sparkles, tone: 't-sky', onClick: () => window.dispatchEvent(new CustomEvent('epms:assistant', { detail: { documentId: doc.id } })) },
-    can(perm('exc.request')) && { id: 'exception', icon: TicketCheck, tone: 't-green', onClick: () => void router.navigate({ to: '/$page', params: { page: 'requests' }, search: { modal: 'exception', doc: doc.code } }) },
-    can(perm('vio.report')) && { id: 'report', icon: ShieldAlert, tone: 't-red', onClick: () => void router.navigate({ to: '/$page', params: { page: 'requests' }, search: { modal: 'report', doc: doc.code } }) },
+    excTarget && { id: 'exception', icon: TicketCheck, tone: 't-green', onClick: () => void router.navigate({ to: '/$page', params: { page: 'requests' }, search: excTarget }) },
+    reportTarget && { id: 'report', icon: ShieldAlert, tone: 't-red', onClick: () => void router.navigate({ to: '/$page', params: { page: 'requests' }, search: reportTarget }) },
   ].filter(Boolean) as { id: string; icon: typeof Sparkles; tone: string; onClick: () => void }[];
   if (rows.length === 0) return null;
   return (

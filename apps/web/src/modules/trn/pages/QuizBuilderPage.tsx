@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Copy, Eye, Lock, Plus, Settings2, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Copy, Eye, Lock, Plus, Settings2, Sparkles, Trash2 } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
 import { AiLabel, Button, Callout, Card, Chip, IconButton, Input, Modal, ScreenState, Select, Skeleton, Switch, Tooltip, cn, toast } from '@epms/ui';
@@ -9,7 +9,7 @@ import { Page } from '../../../pages/system';
 import { useSession } from '../../../lib/session';
 import { useApiErrorToast } from '../../iam/lib';
 import type { DocumentDetail } from '../../lib/types';
-import { TRN_KEY, blankQuestion, markCorrect, quizErrors, retype, toSaveRequest, useQuizBuilder } from '../lib';
+import { TRN_KEY, blankQuestion, markCorrect, moveItem, quizErrors, retype, toSaveRequest, useQuizBuilder } from '../lib';
 import type { BuilderQuestion, QuizBuilder, QuizSettings } from '../types';
 import { QuizModal } from '../runner';
 import { QuizStatsDrawer } from '../stats';
@@ -78,6 +78,13 @@ function Builder({ b, code }: { b: QuizBuilder; code: string }) {
 
   const tf = { trueEn: t('trn.b.true', { lng: 'en' }), falseEn: t('trn.b.false', { lng: 'en' }), trueAr: t('trn.b.true', { lng: 'ar' }), falseAr: t('trn.b.false', { lng: 'ar' }) };
   const update = (i: number, f: (q: BuilderQuestion) => BuilderQuestion) => { setQuestions((qs) => qs.map((q, j) => (j === i ? f(q) : q))); setDirty(true); };
+  // Reorder (G-M11-2): the saved order is the list order; per-question UI state moves with the question.
+  const move = (from: number, to: number) => {
+    setQuestions((qs) => moveItem(qs, from, to));
+    setArabic((a) => ({ ...a, [from]: !!a[to], [to]: !!a[from] }));
+    setErrors((e) => ({ settings: e.settings, byIndex: { ...e.byIndex, [from]: e.byIndex[to] ?? [], [to]: e.byIndex[from] ?? [] } }));
+    setDirty(true);
+  };
   const setSetting = <K extends keyof QuizSettings>(k: K, v: QuizSettings[K]) => { setSettings((s) => ({ ...s, [k]: v })); setDirty(true); };
   const invalidate = () => qc.invalidateQueries({ queryKey: [...TRN_KEY, 'builder', b.document.id] });
 
@@ -192,6 +199,10 @@ function Builder({ b, code }: { b: QuizBuilder; code: string }) {
                     <span className="font-[Almarai] font-bold text-[14px]" aria-hidden>{t('trn.b.arGlyph')}</span>
                     {missingAr && <span className="absolute top-1 end-1 w-2 h-2 rounded-full bg-[var(--danger)]" aria-hidden />}
                   </button>
+                  {editable && questions.length > 1 && <>
+                    <IconButton label={t('trn.b.moveUp')} disabled={qi === 0} onClick={() => move(qi, qi - 1)} data-testid="quiz-move-up"><ArrowUp /></IconButton>
+                    <IconButton label={t('trn.b.moveDown')} disabled={qi === questions.length - 1} onClick={() => move(qi, qi + 1)} data-testid="quiz-move-down"><ArrowDown /></IconButton>
+                  </>}
                   {editable && <IconButton label={t('trn.b.delete')} className="danger" onClick={() => setConfirmDelete(qi)} data-testid="quiz-delete"><Trash2 /></IconButton>}
                 </div>
                 <Input className="font-semibold" aria-label={t('trn.b.qText')} placeholder={t('trn.b.qPlaceholder')} value={q.textEn} disabled={!editable} dir="auto"

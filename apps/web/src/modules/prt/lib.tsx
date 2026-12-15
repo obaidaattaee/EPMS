@@ -74,3 +74,12 @@ export function heroDateLine(day: string, display: string, lang: 'en' | 'ar'): s
   if (display === 'both') return `${greg} • ${hijri}`;
   return greg;
 }
+
+/**
+ * Where the document page's "Request an exception" and "Report a concern" quick actions lead (G-M12-1): the same section, modal and plan flags
+ * as the requests page, so an action is never offered for a module the tenant doesn't have. Null = not offered.
+ */
+export function requestQuickTarget(kind: 'exception' | 'report', o: { published: boolean; flags: Record<string, boolean | undefined>; can: (p: string) => boolean; code: string }) {
+  if (kind === 'exception') return o.published && o.flags.exceptions && o.can('exc.request') ? { section: 'exceptions', modal: 'add', doc: o.code } : null;
+  return o.flags.violations && o.can('vio.report') ? { section: 'reports', modal: 'report', doc: o.code } : null;
+}

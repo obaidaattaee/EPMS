@@ -18,8 +18,11 @@ namespace Epms.Modules.Authoring.Application;
 internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess access, IDocumentCatalogue docs, IDocumentCommands commands,
     IDocumentLifecycle lifecycle, IDocumentIndexer indexer, IVersionQueries versions, IVersionCommands versionCommands, TemplateService templates,
     IPublishedContentProvider published, IAuditWriter audit, IOutbox outbox, IClock clock, IFileService files, SourceService sources,
-    IPermissionService permissions, ContentStore store)
+    IPermissionService permissions, ContentStore store, IEnumerable<Contracts.IFrameworkTemplateSource> frameworkTemplates)
 {
+    /// <summary>A framework template above this many controls must be narrowed to one domain (a draft of hundreds of clauses helps no one).</summary>
+    internal const int MaxFrameworkControls = 150;
+
     private static ValidationFailedException Invalid(string field, string code) => new(new Dictionary<string, string[]> { [field] = [code] });
 
     public async Task<DraftCreatedResult> CreateAsync(CreateDraftRequest r, CancellationToken ct)
@@ -27,8 +30,8 @@ internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess a
         permissions.Require(LibPermissions.Edit);
         var m = r.Meta ?? new DraftMeta(null, null, null, null, null, null, null, null, null, null);
         var start = r.Start ?? "template";
-        if (start is "framework" or "ai") throw new EpmsProblemException(409, "option_unavailable"); // M15 / M22
-        if (start is not ("template" or "upload" or "clone")) throw Invalid("start", "unknown");
+        if (start is "ai") throw new EpmsProblemException(409, "option_unavailable"); // M22
+        if (start is not ("template" or "upload" or "clone" or "framework")) throw Invalid("start", "unknown");
         var master = m.MasterLanguage is "ar" ? "ar" : "en";
 
         // Check the starting point before anything is created.
@@ -43,6 +46,17 @@ internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess a
             if (!SourceFiles.IsSupported(source.Name)) throw new EpmsProblemException(422, "unsupported_source");
             await SourceFiles.SniffAsync(files, source, ct); // scanned and of the type its name claims
         }
+        Contracts.FrameworkOutline? outline = null;
+        var frameworkSource = frameworkTemplates.LastOrDefault();
+        if (start == "framework")
+        {
+            // AUT-09: the framework key as the wizard lists it, optionally "key/domain" to narrow it to one domain.
+            if (frameworkSource is null) throw new EpmsProblemException(409, "option_unavailable");
+            var parts = (r.FrameworkTemplateId ?? "").Split('/', 2, StringSplitOptions.TrimEntries);
+            outline = parts[0].Length == 0 ? null : await frameworkSource.OutlineAsync(parts[0], parts.Length > 1 ? parts[1] : null, ct);
+            if (outline is null || outline.Domains.Count == 0) throw Invalid("frameworkTemplateId", "unknown");
+            if (outline.Domains.Sum(d => d.Controls.Count) > MaxFrameworkControls) throw new EpmsProblemException(422, "framework_too_large");
+        }
         if (start == "clone")
         {
             cloneOf = r.CloneOfDocumentId is { } cid ? await docs.GetForUserAsync(cid, ct) : null;
@@ -50,8 +64,9 @@ internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess a
             cloneJson = await CurrentContentAsync(cloneOf, master, ct);
         }
 
+        var frameworkIds = outline is null ? m.FrameworkIds : [.. (m.FrameworkIds ?? []).Append(outline.Key).Distinct()];
         var created = await commands.CreateDraftDocumentAsync(new CreateDocumentMeta(r.TypeCode ?? "", m.TitleEn, m.TitleAr, m.CategoryId ?? Guid.Empty,
-            m.DepartmentCode ?? "", m.OwnerId ?? access.Me, m.Classification ?? Classifications.Internal, master, m.ReviewFrequencyMonths, m.FrameworkIds, m.Custom), ct);
+            m.DepartmentCode ?? "", m.OwnerId ?? access.Me, m.Classification ?? Classifications.Internal, master, m.ReviewFrequencyMonths, frameworkIds, m.Custom), ct);
         try
         {
             var version = await versionCommands.CreateDraftAsync(created.Id, access.Me, null, null, ct);
@@ -62,11 +77,21 @@ internal sealed class DraftService(AutDbContext db, IUnitOfWork uow, AutAccess a
                 if (cloneJson is not null) content = ContentModel.WithNewKeys(cloneJson, StableKeys.New); // clones are new documents
                 else if (await templates.GetActiveAsync(r.TypeCode!, c) is { } tpl) { content = TemplateDocuments.Build(tpl, master, StableKeys.New); templateId = tpl.Id; }
                 else content = TemplateDocuments.Blank(master, StableKeys.New);
+                // From a framework template: the type template (if any) followed by one section per domain and one clause per control.
+                var controlByClause = outline is null ? [] : TemplateDocuments.AppendFramework(content, outline, master, StableKeys.New, templateId is null);
                 var v = NewVariant(created.Id, version.Id, master, content);
                 v.TemplateId = templateId;
                 if (source is not null) { v.SourceFileId = source.Id; v.SourceMode = SourceModes.Uploaded; }
                 db.Variants.Add(v);
                 await Projection.ApplyAsync(db, v, content, c);
+                if (outline is not null)
+                {
+                    var numbers = db.Clauses.Local.Where(x => x.VariantId == v.Id && !x.IsHeading).ToDictionary(x => x.StableKey, x => x.Number);
+                    await db.SaveChangesAsync(c);
+                    var mapped = await frameworkSource!.MapDraftAsync(created.Id, controlByClause
+                        .Select(x => new Contracts.FrameworkClauseLink(x.Value, x.Key, numbers.GetValueOrDefault(x.Key) ?? "")).ToList(), c);
+                    audit.Record("aut.draft.from_framework", "lib.document", created.Code, after: new { framework = outline.Short, controls = controlByClause.Count, mapped });
+                }
                 if (cloneOf is not null && r.CopyAttachments) CopyAttachments(await AttachmentsOfDocumentAsync(cloneOf.Id, c), version.Id);
                 audit.Record("doc.create", "lib.document", created.Code,
                     after: new { start, version = version.ProvisionalLabel, cloneOf = cloneOf?.Code, source = source?.Name });

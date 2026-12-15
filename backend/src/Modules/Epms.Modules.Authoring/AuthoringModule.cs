@@ -53,13 +53,22 @@ public sealed class AuthoringModule : IModule
         services.AddScoped<IDraftContentProvider, DraftContentProvider>();
         services.AddScoped<IVersionContentSource, VersionContentSource>();
 
-        services.AddSingleton<ITextExtractor, TextExtractor>();
+        services.AddSingleton<TextExtractor>();
+        services.AddSingleton<ITextExtractor>(sp => sp.GetRequiredService<TextExtractor>());
+        // Lib's bulk import reads Word/PDF text through the same extractor (LIB-05, G-M03-1).
+        services.AddSingleton<Epms.Modules.Lib.Contracts.IAttachmentTextExtractor>(sp => sp.GetRequiredService<TextExtractor>());
+        services.AddScoped<AttachmentTextService>();
         services.AddHttpClient<IDocumentRenderer, GotenbergRenderer>(c => c.Timeout = TimeSpan.FromSeconds(90));
 
         services.AddScoped<SourceScannedHandler>();
+        services.AddScoped<DocumentDeletedHandler>();
     }
 
-    public void RegisterEvents(EventRegistry registry) => registry.AddHandler(typeof(FileScanned), typeof(SourceScannedHandler));
+    public void RegisterEvents(EventRegistry registry)
+    {
+        registry.AddHandler(typeof(FileScanned), typeof(SourceScannedHandler));
+        registry.AddHandler(typeof(Epms.Modules.Lib.Contracts.DocumentDeleted), typeof(DocumentDeletedHandler));
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder app) => AutEndpoints.Map(app);
 
@@ -90,6 +99,9 @@ internal static class AutErrors
         R("comment_locked", "This comment can't be changed any more.", "لم يعد بالإمكان تعديل هذا التعليق.");
         R("clause_not_found", "This clause no longer exists.", "لم يعد هذا البند موجودًا.");
         R("template_exists", "This document type already has a template.", "لهذا النوع من الوثائق قالب مسبقًا.");
+        R("framework_not_found", "We couldn't find that framework.", "تعذّر العثور على هذا الإطار.");
+        R("framework_too_large", $"This framework has more than {Application.DraftService.MaxFrameworkControls} controls. Start from one of its domains.",
+            $"يضم هذا الإطار أكثر من {Application.DraftService.MaxFrameworkControls} ضابطًا. ابدأ من أحد مجالاته.");
         R("no_published_version", "This document has no published version to export.", "لا توجد نسخة منشورة من هذه الوثيقة لتصديرها.");
     }
 }

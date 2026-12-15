@@ -123,6 +123,18 @@ internal static class AutEndpoints
         aut.MapGet("/templates", async (TemplateService s, CancellationToken ct) => Results.Ok(await s.ListTypesAsync(ct))).WithName("ListTemplateTypes");
         aut.MapGet("/templates/active/{typeCode}", async (string typeCode, TemplateService s, CancellationToken ct) =>
             await s.GetActiveAsync(typeCode, ct) is { } t ? Results.Ok(t) : Results.NoContent()).WithName("GetActiveTemplate");
+        // AUT-09: a framework's domains (with control counts) for "From a framework template"; 204 when frameworks aren't enabled.
+        aut.MapGet("/framework-templates/{key}", async (string key, IPermissionService permissions, IEnumerable<IFrameworkTemplateSource> sources, CancellationToken ct) =>
+        {
+            permissions.Require(Epms.Modules.Lib.Contracts.LibPermissions.Edit);
+            if (sources.LastOrDefault() is not { } source) return Results.NoContent();
+            var o = await source.OutlineAsync(key, null, ct) ?? throw new NotFoundException("framework_not_found");
+            return Results.Ok(new
+            {
+                o.Key, o.Short, o.NameEn, o.NameAr, controls = o.Domains.Sum(d => d.Controls.Count), maxControls = DraftService.MaxFrameworkControls,
+                domains = o.Domains.Select(d => new { d.Code, d.NameEn, d.NameAr, controls = d.Controls.Count }),
+            });
+        }).WithName("GetFrameworkTemplate");
         aut.MapGet("/templates/{id:guid}", async (Guid id, TemplateService s, CancellationToken ct) =>
             await s.GetAsync(id, ct) is { } t ? Results.Ok(t) : throw new NotFoundException()).WithName("GetTemplate");
         aut.MapPost("/templates", async (SaveTemplateRequest body, TemplateService s, CancellationToken ct) =>

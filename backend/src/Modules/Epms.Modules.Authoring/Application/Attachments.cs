@@ -19,7 +19,7 @@ public sealed record PatchAttachmentRequest(string? TitleEn, string? TitleAr, st
 
 /// <summary>Attachments per draft (AUT-06): uploaded through the kernel flow, scanned, and downloadable only once clean.</summary>
 internal sealed class AttachmentService(AutDbContext db, IUnitOfWork uow, AutAccess access, IVersionQueries versions, IFileService files,
-    SettingsService settings, IAuditWriter audit, IOutbox outbox, IClock clock) : IAttachmentReader
+    SettingsService settings, IAuditWriter audit, IOutbox outbox, IClock clock, AttachmentTextService texts) : IAttachmentReader
 {
     public async Task<IReadOnlyList<AttachmentDto>> ListForUserAsync(Guid versionId, CancellationToken ct)
     {
@@ -66,6 +66,8 @@ internal sealed class AttachmentService(AutDbContext db, IUnitOfWork uow, AutAcc
             outbox.Publish(new AttachmentAdded(versionId, a.Id, f.Id));
             return Task.CompletedTask;
         }, ct);
+        // Already scanned (attached after the upload finished): read its text for search now; otherwise the scan event does it.
+        if (f.Status == FileStatus.Clean) await texts.ProcessAsync(f.Id, ct);
         return (await DtosAsync(versionId, ct)).First(x => x.Id == a.Id);
     }
 

@@ -269,12 +269,20 @@ public sealed class ImporterCoverageTests(EpmsFixture f)
         Assert.Equal((1, 2), (run.Create, run.Error));
         Assert.Contains("invalid_json", run.ErrorCodes);
         Assert.Contains("missing_assignee", run.ErrorCodes);
-        await CommitAsync(c, run);
-        Assert.Equal(1, await CountB($"SELECT count(*) FROM wf.template WHERE tenant_id = '{{t}}' AND key = '{key}'"));
-        Assert.Equal(1, await CountB($"SELECT count(*) FROM wf.template WHERE tenant_id = '{{t}}' AND key = '{key}' AND status = 'draft' AND current_version = 0"));
-        Assert.Equal(1, await CountB($"SELECT count(*) FROM wf.template WHERE tenant_id = '{{t}}' AND key = '{key}' AND priority = 700 AND draft_dirty"));
-        Assert.Equal(0, await CountB($"SELECT count(*) FROM wf.template_version v JOIN wf.template t ON t.id = v.template_id WHERE t.tenant_id = '{{t}}' AND t.key = '{key}'"));
-        Assert.Equal(1, (await DryRunAsync(c, "wf.templates", rows.Take(2))).Unchanged);
+        try
+        {
+            await CommitAsync(c, run);
+            Assert.Equal(1, await CountB($"SELECT count(*) FROM wf.template WHERE tenant_id = '{{t}}' AND key = '{key}'"));
+            Assert.Equal(1, await CountB($"SELECT count(*) FROM wf.template WHERE tenant_id = '{{t}}' AND key = '{key}' AND status = 'draft' AND current_version = 0"));
+            Assert.Equal(1, await CountB($"SELECT count(*) FROM wf.template WHERE tenant_id = '{{t}}' AND key = '{key}' AND priority = 700 AND draft_dirty"));
+            Assert.Equal(0, await CountB($"SELECT count(*) FROM wf.template_version v JOIN wf.template t ON t.id = v.template_id WHERE t.tenant_id = '{{t}}' AND t.key = '{key}'"));
+            Assert.Equal(1, (await DryRunAsync(c, "wf.templates", rows.Take(2))).Unchanged);
+        }
+        finally
+        {
+            // test-b has no workflow templates by design (WfTests checks tenant isolation against it).
+            await CountB($"DELETE FROM wf.template WHERE tenant_id = '{{t}}' AND key = '{key}'");
+        }
     }
 
     [Fact]
