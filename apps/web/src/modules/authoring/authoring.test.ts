@@ -116,3 +116,68 @@ describe('pre-submit check labels (FS-M04-1)', () => {
     expect(checkLabel(t, 'metadata')).toBe('aut.check.metadata');
   });
 });
+
+describe('clause change chips (G-M05-2)', () => {
+  it('builds one chip per changed clause with the editor name and time', async () => {
+    const { changedChips } = await import('./editor/chrome');
+    const chips = changedChips(
+      [
+        { stableKey: 'a', changedBy: { nameEn: 'Noura', nameAr: 'نورة' }, changedAt: '2026-12-01T10:00:00Z' },
+        { stableKey: 'b', changedBy: null, changedAt: '2026-12-01T10:00:00Z' },
+      ],
+      (name, at) => `Changed by ${name} · ${at}`, (en, ar) => ar ?? en, (iso) => iso.slice(0, 10),
+    );
+    expect(chips).toEqual({ a: 'Changed by نورة · 2026-12-01' });
+  });
+
+  it('draws the chip under the changed clause only', async () => {
+    const { EditorChrome } = await import('./editor/chrome');
+    const ctx = {
+      lang: 'en' as const, editable: true,
+      labels: { aiEyebrow: '', aiNeeds: '', accept: '', reject: '', regenerate: '', regenerateSoon: '', locked: '', guidance: '' },
+      onAiDecision: () => {}, changed: { k2: 'Changed by Saad · 1 Dec' },
+    };
+    const doc = {
+      type: 'doc', content: [{ type: 'section', attrs: { stableKey: 's1' }, content: [
+        { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Purpose' }] },
+        { type: 'clause', attrs: { stableKey: 'k1' }, content: [{ type: 'text', text: 'One' }] },
+        { type: 'clause', attrs: { stableKey: 'k2' }, content: [{ type: 'text', text: 'Two' }] },
+      ] }],
+    };
+    const ed = new Editor({ extensions: [...epmsExtensions({ collaboration: false }), EditorChrome.configure({ context: () => ctx })], content: doc });
+    const clauses = [...ed.view.dom.querySelectorAll('[data-clause]')];
+    expect(clauses[0]!.querySelector('.epms-changed')).toBeNull();
+    expect(clauses[1]!.querySelector('.epms-changed')?.textContent).toBe('Changed by Saad · 1 Dec');
+    ed.destroy();
+  });
+});
+
+describe('details audience (G-M04-8)', () => {
+  it('shows the audience of the version in force, else that publishing sets it', async () => {
+    const { audienceText } = await import('./editor/panels');
+    const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}|${String(o.n)}|${String(o.v)}` : k);
+    expect(audienceText(t, null)).toBe('aut.det.audienceLater');
+    expect(audienceText(t, { versionLabel: 'v3.0', audience: 1250 })).toBe('aut.det.audienceNow|1,250|v3.0');
+  });
+});
+
+describe('callout kinds (G-M04-6)', () => {
+  it('inserts a callout of the chosen kind and changes the kind inside one', async () => {
+    const { calloutCommand } = await import('./editor/PolicyEditor');
+    const doc = { type: 'doc', content: [{ type: 'section', attrs: { stableKey: 's1' }, content: [
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Purpose' }] },
+      { type: 'clause', attrs: { stableKey: 'k1' }, content: [{ type: 'text', text: 'One' }] },
+    ] }] };
+    const ed = new Editor({ extensions: epmsExtensions({ collaboration: false }), content: doc });
+    ed.commands.setTextSelection(ed.state.doc.content.size - 3);
+    calloutCommand(ed, 'warning');
+    const kinds = () => { const out: string[] = []; ed.state.doc.descendants((n) => { if (n.type.name === 'callout') out.push(n.attrs.kind as string); }); return out; };
+    expect(kinds()).toEqual(['warning']);
+    let pos = 0;
+    ed.state.doc.descendants((n, p) => { if (n.type.name === 'callout') pos = p + 2; });
+    ed.commands.setTextSelection(pos);
+    calloutCommand(ed, 'note');
+    expect(kinds()).toEqual(['note']);
+    ed.destroy();
+  });
+});

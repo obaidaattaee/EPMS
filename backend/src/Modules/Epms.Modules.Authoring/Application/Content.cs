@@ -78,7 +78,18 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
             await ClausesAsync(variant.Id, ct), canEdit, access.CanManage(d), reason,
             new Dictionary<string, bool> { [AutFlags.Suggestions] = await flags.IsEnabledAsync(AutFlags.Suggestions, ct) },
             _o.CollabUrl, CollabDocumentName(variant.Id), [.. Checks(d, content), .. await ExtraChecksAsync(v.Id, ct)], cfg.MaxAttachmentMb, cfg.AllowDocxConvert,
-            await access.CanCommentAsync(d, v, ct));
+            await access.CanCommentAsync(d, v, ct), await ClauseChangesAsync(variant.Id, ct));
+    }
+
+    /// <summary>Clauses changed in this version, with who changed them last and when (G-M05-2).</summary>
+    internal async Task<IReadOnlyList<ClauseChangeInfo>> ClauseChangesAsync(Guid variantId, CancellationToken ct)
+    {
+        var rows = await db.Clauses.AsNoTracking().Where(c => c.VariantId == variantId && c.ChangedAt != null && c.ChangedBy != null)
+            .OrderBy(c => c.Order).Select(c => new { c.StableKey, c.ChangedBy, c.ChangedAt }).ToListAsync(ct);
+        if (rows.Count == 0) return [];
+        var people = (await users.GetManyAsync(rows.Select(r => r.ChangedBy!.Value).Distinct().ToList(), ct)).ToDictionary(u => u.Id);
+        return rows.Select(r => new ClauseChangeInfo(r.StableKey,
+            people.TryGetValue(r.ChangedBy!.Value, out var u) ? new PersonRef(u.Id, u.NameEn, u.NameAr, u.Initials, u.AvatarColor) : null, r.ChangedAt!.Value)).ToList();
     }
 
     internal async Task<IReadOnlyList<ClauseInfo>> ClausesAsync(Guid variantId, CancellationToken ct) =>
@@ -230,7 +241,7 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
         variant.SavedAt = now;
         if (editors.LastOrDefault() is var last && last != Guid.Empty) variant.SavedBy = last;
         variant.Etag++;
-        var change = await Projection.ApplyAsync(db, variant, json, ct);
+        var change = await Projection.ApplyAsync(db, variant, json, ct, editors.LastOrDefault() is var who && who != Guid.Empty ? who : null, now);
         if (change.Any) outbox.Publish(new ClauseStructureChanged(v.Id, variant.Id, change.Added, change.Removed, change.Reordered));
         var added = editors.Count > 0 ? await versionCommands.RecordEditorsAsync(v.Id, editors, now, ct) : [];
         // Autosaves aren't audited one by one: only each user's first edit of a draft (M04 §9 audit).

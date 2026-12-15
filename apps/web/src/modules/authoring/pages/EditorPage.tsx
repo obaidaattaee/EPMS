@@ -10,7 +10,9 @@ import { Avatar, Button, Callout, Card, DropdownMenu, Modal, ScreenState, Skelet
 import { useSession } from '../../../lib/session';
 import { useApiErrorToast, useBilingual } from '../../iam/lib';
 import { FileRejectedError, uploadScanned } from '../../adm/lib';
+import { useFmt } from '../../adm/components';
 import { PolicyEditor } from '../editor/PolicyEditor';
+import { changedChips } from '../editor/chrome';
 import { PdfViewer } from '../editor/PdfViewer';
 import { CommentsPanel, DetailsPanel, FilesPanel, type CommentDraft } from '../editor/panels';
 import { structureImportedHtml } from '../editor/convert';
@@ -63,6 +65,11 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
   const qc = useQueryClient();
   const { me } = useSession();
   const uiLang = i18n.language === 'ar' ? 'ar' : 'en';
+  const fmt = useFmt();
+  // G-M05-2: "Changed by {editor} · {time}" under each clause changed in this version.
+  const changed = useMemo(() => changedChips(view.clauseChanges, (name, at) => t('aut.ed.changedBy', { name, at }), L, fmt.dateTime),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view.clauseChanges, t, L, i18n.language]);
   const d = view.document;
   const uploaded = view.variant.sourceMode === 'uploaded';
   const editable = view.canEdit && !uploaded;
@@ -79,6 +86,7 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
   const [stats, setStats] = useState({ words: view.variant.wordCount, clauses: view.variant.clauseCount, rows: [] as ReturnType<typeof project> });
   const [panel, setPanel] = useState('comments');
   const sidePanels = useEditorPanels('side');
+  const toolbarPanels = useEditorPanels('toolbar');
   const [draft, setDraft] = useState<CommentDraft | null>(null);
   const [commentsTick, setCommentsTick] = useState(0);
   const [preview, setPreview] = useState(false);
@@ -219,7 +227,8 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
                 editable={editable} lang={uiLang} typeName={typeName} user={user}
                 onReady={(ed) => { setEditor(ed); computeStats(ed); }} onUpdate={computeStats}
                 onAiDecision={(ed, k, dec) => void onAiDecision(ed, k, dec)} onComment={onComment}
-                onBlocked={() => toast.error(t('aut.ed.mandatoryBlocked', { type: typeName }))} onSaveShortcut={() => void saveNow()} />
+                onBlocked={() => toast.error(t('aut.ed.mandatoryBlocked', { type: typeName }))} onSaveShortcut={() => void saveNow()} changed={changed}
+                toolbarExtra={toolbarPanels.length ? toolbarPanels.map((P) => <P.component key={P.id} view={view} editor={editor} />) : undefined} />
             </div>
           )}
         </section>

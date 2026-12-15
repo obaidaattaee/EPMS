@@ -71,6 +71,9 @@ public sealed class ClauseProjection : ITenantOwned
     public string Html { get; set; } = "";
     public bool AiSuggested { get; set; }
     public int Order { get; set; }
+    /// <summary>Last user whose save changed this clause in this version (G-M05-2); null when unchanged since the version began.</summary>
+    public Guid? ChangedBy { get; set; }
+    public DateTimeOffset? ChangedAt { get; set; }
 }
 
 public sealed class CommentThread : ITenantOwned

@@ -59,6 +59,10 @@ export interface PolicyEditorProps {
   onComment: (editor: Editor) => void;
   onBlocked: (keys: string[]) => void;
   onSaveShortcut: () => void;
+  /** Chip text per clause key for clauses changed in this version (G-M05-2). */
+  changed?: Record<string, string>;
+  /** Controls other modules add at the end of the toolbar (editor slot area `toolbar`, G-M04-9). */
+  toolbarExtra?: React.ReactNode;
 }
 
 /** The structured policy editor (M04 §5.3, §7.2): numbered sections and clauses, collaborative when a session is given. */
@@ -77,7 +81,9 @@ export function PolicyEditor(p: PolicyEditorProps) {
       regenerateSoon: t('aut.ed.regenerateSoon'), locked: t('aut.ed.locked', { type: p.typeName }), guidance: t('aut.ed.guidance'),
     },
     onAiDecision: (key, decision) => { if (editorRef.current) cb.current.onAiDecision(editorRef.current, key, decision); },
+    changed: p.changed,
   };
+  const changedKey = JSON.stringify(p.changed ?? {});
 
   const extensions = useMemo(() => {
     const base = epmsExtensions({ collaboration: !!p.collab, guards: { onBlocked: (k) => cb.current.onBlocked(k) } }).filter((e) => e.name !== 'image');
@@ -115,13 +121,13 @@ export function PolicyEditor(p: PolicyEditorProps) {
 
   useEffect(() => { if (editor && !editor.isDestroyed) editor.setEditable(p.editable); }, [editor, p.editable]);
   // Language switch: redraw the chrome (labels) without touching the content.
-  useEffect(() => { if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(chromeKey, true).setMeta('addToHistory', false)); }, [editor, p.lang, p.editable, p.typeName]);
+  useEffect(() => { if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(chromeKey, true).setMeta('addToHistory', false)); }, [editor, p.lang, p.editable, p.typeName, changedKey]);
   useEffect(() => { if (editor && !editor.isDestroyed && p.collab) editor.commands.updateUser?.(p.user); }, [editor, p.collab, p.user]);
 
   if (!editor) return null;
   return (
     <div className="min-w-0">
-      {p.editable && <Toolbar editor={editor} onComment={() => cb.current.onComment(editor)} />}
+      {p.editable && <Toolbar editor={editor} onComment={() => cb.current.onComment(editor)} extra={p.toolbarExtra} />}
       <div className="p-6 lg:p-10 epms-doc-wrap">
         <EditorContent editor={editor} />
       </div>
@@ -130,6 +136,15 @@ export function PolicyEditor(p: PolicyEditorProps) {
 }
 
 type Block = 'clause' | 'paragraph' | 'h2' | 'h3';
+
+/** Callout kinds the content model knows (exports render `callout-{kind}`). */
+export const CALLOUT_KINDS = ['info', 'note', 'warning'] as const;
+
+/** Inside a callout: change its kind; elsewhere: insert a callout of that kind (G-M04-6). */
+export function calloutCommand(editor: Editor, kind: (typeof CALLOUT_KINDS)[number]) {
+  if (editor.isActive('callout')) editor.chain().focus().updateAttributes('callout', { kind }).run();
+  else editor.chain().focus().insertContent({ type: 'callout', attrs: { kind }, content: [{ type: 'paragraph' }] }).run();
+}
 
 /** Row, column and header-row commands for the table around the cursor (G-M04-3). */
 export function tableActions(editor: Editor): { id: string; run: () => void }[] {
@@ -146,7 +161,7 @@ export function tableActions(editor: Editor): { id: string; run: () => void }[] 
   ];
 }
 
-function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void }) {
+function Toolbar({ editor, onComment, extra }: { editor: Editor; onComment: () => void; extra?: React.ReactNode }) {
   const { t } = useTranslation();
   const [linkOpen, setLinkOpen] = useState(false);
   const [href, setHref] = useState('');
@@ -168,6 +183,7 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
       quote: e.isActive('blockquote'), sup: e.isActive('superscript'), link: e.isActive('link'), dir: (e.getAttributes('clause').dir as string | undefined) ?? 'auto',
       inClause: e.isActive('clause'), canUndo: e.can().undo(), canRedo: e.can().redo(), hasSelection: !e.state.selection.empty,
       canUp: canMoveClause(e.state, -1), canDown: canMoveClause(e.state, 1), inTable: e.isActive('table'), headerRow: e.isActive('tableHeader'),
+      inCallout: e.isActive('callout'), calloutKind: (e.getAttributes('callout').kind as string | undefined) ?? 'info',
     }),
   });
 
@@ -235,7 +251,10 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
         <B label={t('aut.ed.image')} on={() => fileInput.current?.click()}><ImagePlus /></B>
         <B label={t('aut.ed.link')} active={s.link} on={() => { setHref((editor.getAttributes('link').href as string | undefined) ?? 'https://'); setLinkOpen(true); }}><Link2 /></B>
         <B label={t('aut.ed.quote')} keys="Mod+Shift+B" active={s.quote} on={() => editor.chain().focus().toggleBlockquote().run()}><Quote /></B>
-        <B label={t('aut.ed.callout')} on={() => editor.chain().focus().insertContent({ type: 'callout', attrs: { kind: 'info' }, content: [{ type: 'paragraph' }] }).run()} testId="tb-callout"><PanelTop /></B>
+        {/* G-M04-6: callout kind (information, note, warning); inside a callout the menu changes its kind. */}
+        <DropdownMenu align="start" trigger={<button type="button" className={cn('icon-btn', s.inCallout && 'on')} aria-label={t('aut.ed.callout')} title={t('aut.ed.callout')} data-testid="tb-callout"><span className="ic" aria-hidden><PanelTop /></span></button>}
+          sections={[{ label: t('aut.ed.callout'), items: CALLOUT_KINDS.map((k) => ({ id: k, label: t(`aut.ed.calloutKind.${k}`), checked: s.inCallout ? s.calloutKind === k : undefined,
+            onSelect: () => calloutCommand(editor, k) })) }]} />
         <B label={t('aut.ed.footnote')} on={() => { setNote(''); setNoteOpen(true); }} testId="tb-footnote"><Asterisk /></B>
         <B label={t('aut.ed.superscript')} keys="Mod+." active={s.sup} on={() => editor.chain().focus().toggleSuperscript().run()}><Superscript /></B>
         <DropdownMenu align="start" trigger={<button type="button" className="icon-btn" aria-label={t('aut.ed.dir')} title={t('aut.ed.dir')} disabled={!s.inClause}><span className="ic" aria-hidden><Languages /></span></button>}
@@ -247,6 +266,7 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
         <B label={t('aut.ed.comment')} keys="Mod+Alt+M" disabled={!s.hasSelection} on={onComment} testId="tb-comment"><MessageSquarePlus /></B>
         <B label={t('aut.ed.undo')} keys="Mod+Z" disabled={!s.canUndo} on={() => editor.chain().focus().undo().run()}><Undo2 /></B>
         <B label={t('aut.ed.redo')} keys="Mod+Shift+Z" disabled={!s.canRedo} on={() => editor.chain().focus().redo().run()}><Redo2 /></B>
+        {extra && <><span className="w-px h-5 bg-[var(--border)] mx-1" aria-hidden /><span className="contents" data-testid="toolbar-extra">{extra}</span></>}
         <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" tabIndex={-1} aria-hidden data-testid="image-file" onChange={(e) => { void insertImage(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
       <Modal open={linkOpen} onOpenChange={setLinkOpen} title={t('aut.ed.linkT')} closeLabel={t('common.cancel')}

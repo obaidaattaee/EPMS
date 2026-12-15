@@ -23,10 +23,14 @@ export interface EditorVariant {
 }
 export interface ClauseInfo { stableKey: string; number: string; isHeading: boolean; sectionKey: string; textPlain: string; html: string; aiSuggested: boolean }
 export interface SubmitCheck { key: string; ok: boolean }
+/** "Changed by {editor} · {time}" for a clause changed in this version (G-M05-2). */
+export interface ClauseChangeInfo { stableKey: string; changedBy: PersonRef | null; changedAt: string }
 export interface EditorView {
   document: EditorDocument; version: EditorVersion; variant: EditorVariant; clauses: ClauseInfo[]; canEdit: boolean; canManage: boolean;
   /** Editors, and reviewers with an open approval task on the version (G-M04-2): may add inline comments. */
   canComment?: boolean;
+  /** Clauses changed in this version and who changed each last (G-M05-2). */
+  clauseChanges?: ClauseChangeInfo[];
   readOnlyReason: string | null; flags: Record<string, boolean>; collabUrl: string; collabDocument: string; submitChecks: SubmitCheck[]; maxAttachmentMb: number; allowDocxConvert: boolean;
 }
 export interface CollabToken { token: string; documentName: string; url: string; expiresAt: string; color: string }

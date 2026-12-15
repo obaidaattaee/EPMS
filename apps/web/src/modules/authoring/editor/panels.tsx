@@ -316,6 +316,11 @@ export function FilesPanel({ view }: { view: EditorView }) {
 
 // ── Details ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The Details audience row (G-M04-8): the people holding the version in force, or "set when publishing" before the first publication. */
+export function audienceText(t: (k: string, o?: Record<string, unknown>) => string, current: { versionLabel: string; audience: number } | null) {
+  return current ? t('aut.det.audienceNow', { n: current.audience.toLocaleString(), v: current.versionLabel }) : t('aut.det.audienceLater');
+}
+
 export function DetailsPanel({ view, onChanged }: { view: EditorView; onChanged: () => void }) {
   const { t } = useTranslation();
   const lbl = useLabels();
@@ -324,6 +329,8 @@ export function DetailsPanel({ view, onChanged }: { view: EditorView; onChanged:
   const d = view.document;
   const [editing, setEditing] = useState(false);
   const category = catalog.data?.categories.find((c) => c.id === d.categoryId);
+  // G-M04-8: M09 exists, so the audience of the version in force is shown (publishing sets it for a new version).
+  const pub = useApiQuery<{ current: { versionLabel: string; audience: number } | null }>(['pub', 'status', d.id], `/pub/documents/${d.id}/status`, { retry: false });
   const rows: [string, string][] = [
     [t('aut.det.type'), lbl.type(d.typeCode)],
     [t('aut.det.owner'), d.owner ? lbl.L(d.owner.nameEn, d.owner.nameAr) : '—'],
@@ -332,7 +339,7 @@ export function DetailsPanel({ view, onChanged }: { view: EditorView; onChanged:
     [t('aut.det.classification'), t(`lib.cls.${d.classification}`)],
     [t('aut.det.master'), t(`lib.lang.${d.masterLanguage}`, { defaultValue: d.masterLanguage })],
     [t('aut.det.review'), d.reviewFrequencyMonths ? t('aut.new.reviewEvery', { n: d.reviewFrequencyMonths }) : '—'],
-    [t('aut.det.audience'), t('aut.det.audienceLater')],
+    [t('aut.det.audience'), audienceText(t, pub.data?.current ?? null)],
   ];
 
   const setCoAuthors = async (ids: string[]) => {

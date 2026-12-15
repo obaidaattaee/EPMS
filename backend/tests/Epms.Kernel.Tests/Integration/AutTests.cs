@@ -296,6 +296,48 @@ public sealed class AutTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Each_changed_clause_records_who_changed_it_and_when()
+    {
+        // G-M05-2: saves stamp only the clauses whose content changed; unchanged clauses keep their earlier stamp.
+        var created = await CreateDraftAsync(Author, new { typeCode = "POL", start = "template", meta = await MetaAsync("Clause Stamp Policy") });
+        var documentId = created.GetProperty("documentId").GetGuid();
+        var code = created.GetProperty("code").GetString()!;
+        try
+        {
+            var a = f.Client(user: Author);
+            var noura = (await f.Client(user: Author).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
+            var saad = (await f.Client(user: CoAuthor).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
+            var view = await Json(await a.GetAsync($"{Aut}/editor/{code}"));
+            Assert.Empty(view.GetProperty("clauseChanges").EnumerateArray()); // a new draft: nothing changed yet
+            var variantId = view.GetProperty("variant").GetProperty("id").GetGuid();
+            var hook = f.Client(user: null);
+            hook.DefaultRequestHeaders.Add("X-Internal-Key", "test-internal-key");
+            var state = $"/api/v1/internal/aut/variants/{variantId}/state";
+            var content = JsonNode.Parse((await Json(await hook.GetAsync(state))).GetProperty("content").GetRawText())!.AsObject();
+            JsonObject Clause(string key, string text) => new()
+            {
+                ["type"] = "clause", ["attrs"] = new JsonObject { ["stableKey"] = key },
+                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+            };
+            content["content"]![0]!["content"]!.AsArray().Add(Clause("cl-stamp-1", "First clause by Noura."));
+            content["content"]![1]!["content"]!.AsArray().Add(Clause("cl-stamp-2", "Second clause by Noura."));
+            await Json(await hook.PutAsJsonAsync(state, new { content, editors = new[] { noura } }));
+
+            // Saad edits only the second clause.
+            content["content"]![1]!["content"]!.AsArray().Last()!["content"]![0]!["text"] = "Second clause, reworded by Saad.";
+            await Json(await hook.PutAsJsonAsync(state, new { content, editors = new[] { saad } }));
+
+            var changes = (await Json(await a.GetAsync($"{Aut}/editor/{code}"))).GetProperty("clauseChanges").EnumerateArray()
+                .ToDictionary(x => x.GetProperty("stableKey").GetString()!, x => x);
+            Assert.Equal(2, changes.Count);
+            Assert.Equal(noura, changes["cl-stamp-1"].GetProperty("changedBy").GetProperty("id").GetGuid());
+            Assert.Equal(saad, changes["cl-stamp-2"].GetProperty("changedBy").GetProperty("id").GetGuid());
+            Assert.True(changes["cl-stamp-2"].GetProperty("changedAt").GetDateTimeOffset() >= changes["cl-stamp-1"].GetProperty("changedAt").GetDateTimeOffset());
+        }
+        finally { await DeleteAsync(Author, documentId); }
+    }
+
+    [Fact]
     public async Task Comments_anchor_to_clauses_raise_mentions_and_follow_the_edit_rules()
     {
         var created = await CreateDraftAsync(Author, new { typeCode = "POL", start = "template", meta = await MetaAsync("Comment Policy") });

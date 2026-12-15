@@ -9,6 +9,18 @@ export interface ChromeContext {
   editable: boolean;
   labels: { aiEyebrow: string; aiNeeds: string; accept: string; reject: string; regenerate: string; regenerateSoon: string; locked: string; guidance: string };
   onAiDecision: (stableKey: string, decision: 'accepted' | 'rejected') => void;
+  /** Chip text per stable key for clauses changed in this version ("Changed by Noura · 2 Dec 2026, 10:04"), G-M05-2. */
+  changed?: Record<string, string>;
+}
+
+/** The "Changed by {name} · {time}" chip text per clause key (G-M05-2). */
+export function changedChips(
+  changes: { stableKey: string; changedBy: { nameEn: string; nameAr: string | null } | null; changedAt: string }[] | undefined,
+  label: (name: string, at: string) => string, name: (en: string, ar: string | null) => string, at: (iso: string) => string,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const c of changes ?? []) if (c.changedBy) out[c.stableKey] = label(name(c.changedBy.nameEn, c.changedBy.nameAr), at(c.changedAt));
+  return out;
 }
 
 export const chromeKey = new PluginKey<DecorationSet>('epmsChrome');
@@ -54,6 +66,16 @@ function build(doc: PmNode, ctx: ChromeContext): DecorationSet {
       }, { side: -1, key: `guide-${section.attrs.stableKey as string}-${ctx.lang}`, ignoreSelection: true }));
     }
     section.forEach((child, childOffset) => {
+      const chip = child.type.name === 'clause' ? ctx.changed?.[child.attrs.stableKey as string] : undefined;
+      if (chip) {
+        const end = headingPos + childOffset + child.nodeSize - 1;
+        decos.push(Decoration.widget(end, () => {
+          const s = el('span', 'epms-changed', chip);
+          s.contentEditable = 'false';
+          s.setAttribute('data-testid', 'clause-changed');
+          return s;
+        }, { side: 1, key: `chg-${child.attrs.stableKey as string}-${chip}`, ignoreSelection: true }));
+      }
       if (child.type.name !== 'clause' || !child.attrs.aiSuggested) return;
       const pos = headingPos + childOffset;
       const key = child.attrs.stableKey as string;
