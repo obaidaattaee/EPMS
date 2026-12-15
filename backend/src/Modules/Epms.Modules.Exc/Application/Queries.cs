@@ -30,11 +30,12 @@ public sealed record ExcActions(bool CanDecide, Guid? MyTaskId, bool CanEdit, bo
 public sealed record ExcDetail(ExcRow Row, string Justification, string? ScopeText, IReadOnlyList<string> ScopeSystems, IReadOnlyList<ExcClauseView> ClauseList,
     Guid DocumentId, ExcPerson? DocumentOwner, string? WorkflowName, string? WorkflowNameAr, bool SodAdjusted, bool SodPolicyOn, string? ClosedReason, string? CloseNote,
     string? RevokedReason, DateTimeOffset? DecidedAt, string? RenewalCode, string? RenewalStatus, IReadOnlyList<ExcRouteStep> Route,
-    IReadOnlyList<ExcEventView> Events, ExcActions Actions, int RequestedMonths, bool Imported, string? ApproverEvidence);
+    IReadOnlyList<ExcEventView> Events, ExcActions Actions, int RequestedMonths, bool Imported, string? ApproverEvidence,
+    IReadOnlyList<ExcAttachmentView> Attachments, bool CanAttach);
 
 /// <summary>Register, my requests, KPIs, matrix, detail and export (EXC-03, EXC-06, EXC-07). Scope: exc.view all, else own (SDC-05).</summary>
 internal sealed class ExceptionQueries(ExcDbContext db, ExcAccess access, IUserDirectory users, IDocumentCatalogue docs, IApprovalReader reader,
-    ITenantCalendar calendar, ISeparationOfDuties sod, IAuditWriter audit, IUnitOfWork uow, SettingsReader settings) : IExceptionQuery
+    ITenantCalendar calendar, ISeparationOfDuties sod, IAuditWriter audit, IUnitOfWork uow, SettingsReader settings, ExceptionAttachments attachments) : IExceptionQuery
 {
     public const int PageSize = 25, MaxPage = 200;
 
@@ -174,7 +175,8 @@ internal sealed class ExceptionQueries(ExcDbContext db, ExcAccess access, IUserD
                 Person(people.GetValueOrDefault(t.AssigneeId)), t.DelegatedFrom is { } f ? Person(people.GetValueOrDefault(f)) : null, t.Status, t.Decision, t.DueAt,
                 t.DecidedAt)).ToList())).ToList(),
             events.Select(x => new ExcEventView(x.Type, x.ActorId is { } a ? Person(actors.GetValueOrDefault(a)) : null, x.At,
-                JsonSerializer.Deserialize<JsonElement>(x.Data))).ToList(), actions, e.RequestedMonths, e.Imported, e.ApproverEvidence);
+                JsonSerializer.Deserialize<JsonElement>(x.Data))).ToList(), actions, e.RequestedMonths, e.Imported, e.ApproverEvidence,
+            await attachments.ListAsync(e, ct), isRequester && ExceptionAttachments.Editable(e.Status));
     }
 
     // ── Export (EXC-07) ────────────────────────────────────────────────────────────────────────────────────────────

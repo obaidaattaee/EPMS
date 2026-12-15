@@ -4240,5 +4240,18 @@
   "rev.selectAll": "Select all reviews",
   "rev.selectRow": "Select {{code}}",
   "rev.remindConfirmT": "Remind many owners?",
-  "rev.remindConfirmB": "{{owners}} owners of {{cycles}} reviews will get a reminder. Owners already reminded today are skipped."
+  "rev.remindConfirmB": "{{owners}} owners of {{cycles}} reviews will get a reminder. Owners already reminded today are skipped.",
+  "exc.att.title": "Supporting evidence",
+  "exc.att.none": "No files attached.",
+  "exc.att.add": "Attach files",
+  "exc.att.help": "Files are scanned for malware before they are attached. You can change them until a decision is made.",
+  "exc.att.added": "{{name}} attached",
+  "exc.att.removed": "{{name}} removed",
+  "exc.att.rejected": "{{name}} was rejected by the malware scan",
+  "exc.att.download": "Download {{name}}",
+  "exc.att.remove": "Remove {{name}}",
+  "exc.att.scanning": "Scanning…",
+  "exc.reg.anyRisk": "Any risk",
+  "exc.reg.anyDepartment": "Any department",
+  "exc.reg.documentCode": "Document ID"
 }

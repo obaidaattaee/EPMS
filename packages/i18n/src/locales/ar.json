@@ -4432,5 +4432,18 @@
   "rev.selectAll": "تحديد كل المراجعات",
   "rev.selectRow": "تحديد {{code}}",
   "rev.remindConfirmT": "تذكير عدد كبير من الملاك؟",
-  "rev.remindConfirmB": "سيصل تذكير إلى {{owners}} مالكًا لـ {{cycles}} مراجعة. يُستثنى من ذُكّر اليوم."
+  "rev.remindConfirmB": "سيصل تذكير إلى {{owners}} مالكًا لـ {{cycles}} مراجعة. يُستثنى من ذُكّر اليوم.",
+  "exc.att.title": "الأدلة الداعمة",
+  "exc.att.none": "لا توجد ملفات مرفقة.",
+  "exc.att.add": "إرفاق ملفات",
+  "exc.att.help": "تُفحص الملفات من البرمجيات الخبيثة قبل إرفاقها. يمكنك تغييرها حتى يُتخذ القرار.",
+  "exc.att.added": "أُرفق {{name}}",
+  "exc.att.removed": "أُزيل {{name}}",
+  "exc.att.rejected": "رفض فحص البرمجيات الخبيثة الملف {{name}}",
+  "exc.att.download": "تنزيل {{name}}",
+  "exc.att.remove": "إزالة {{name}}",
+  "exc.att.scanning": "جارٍ الفحص…",
+  "exc.reg.anyRisk": "أي مستوى خطورة",
+  "exc.reg.anyDepartment": "أي إدارة",
+  "exc.reg.documentCode": "رقم المستند"
 }

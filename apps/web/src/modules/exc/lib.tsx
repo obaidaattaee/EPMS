@@ -114,3 +114,19 @@ export function parseRiskLabel(s: string | null): { level: RiskLevel; score: num
   const m = s ? /^(low|medium|high|critical):(\d+)$/.exec(s) : null;
   return m ? { level: m[1] as RiskLevel, score: Number(m[2]) } : null;
 }
+
+export type RegSearch = { cell?: string; status?: string; risk?: string; department?: string; document?: string };
+export const REGISTER_PAGE = 50;
+
+/** The register's server filter (G-M14-2): matrix cell (open only unless a status is picked), status, risk, department, document, search. */
+export function registerFilter(s: RegSearch, needle: string): string {
+  const params = new URLSearchParams();
+  const cell = /^([1-5])-([1-5])$/.exec(s.cell ?? '');
+  if (cell) { params.set('l', cell[1]!); params.set('i', cell[2]!); params.set('status', s.status ?? 'approved,pending'); }
+  else if (s.status) params.set('status', s.status);
+  if (s.risk) params.set('risk', s.risk);
+  if (s.department) params.set('department', s.department);
+  if (s.document?.trim()) params.set('document', s.document.trim().toUpperCase());
+  if (needle.trim()) params.set('q', needle.trim());
+  return params.toString();
+}

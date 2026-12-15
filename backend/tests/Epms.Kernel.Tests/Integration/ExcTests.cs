@@ -187,6 +187,50 @@ public sealed class ExcTests(EpmsFixture f)
         await Problem(await C(Sara).PostAsJsonAsync(Exc, Body("POL-IT-0012", "3.4", 1, 1, "2026-12-15", 3)), HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task Supporting_evidence_is_attached_by_the_requester_and_read_by_people_who_see_the_exception()
+    {
+        var d = await RequestAsync(Sara, Body("POL-IT-0012", "3.4", 2, 2, "2026-12-20", 3, title: "Evidence test"));
+        var (id, code) = (Id(d), Code(d));
+        Assert.True(d.GetProperty("canAttach").GetBoolean());
+        byte[] pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"u8.ToArray();
+        var file = await FilePipelineTests.UploadAsync(f, C(Sara), "risk-assessment.pdf", pdf, "application/pdf", "exc");
+
+        // Someone else's upload, or an upload to another module, can't be attached.
+        var other = await FilePipelineTests.UploadAsync(f, C(Reem), "other.pdf", pdf, "application/pdf", "exc");
+        await Problem(await C(Sara).PostAsJsonAsync($"{Exc}/{id}/attachments", new { fileId = other }), HttpStatusCode.NotFound);
+        var sample = await FilePipelineTests.UploadAsync(f, C(Sara), "sample.pdf", pdf, "application/pdf", "sample");
+        await Problem(await C(Sara).PostAsJsonAsync($"{Exc}/{id}/attachments", new { fileId = sample }), HttpStatusCode.NotFound);
+        // Only the requester adds evidence.
+        await Problem(await C(Reem).PostAsJsonAsync($"{Exc}/{id}/attachments", new { fileId = other }), HttpStatusCode.NotFound);
+
+        var added = await Json(await C(Sara).PostAsJsonAsync($"{Exc}/{id}/attachments", new { fileId = file }));
+        Assert.Equal("risk-assessment.pdf", added.GetProperty("name").GetString());
+        await Problem(await C(Sara).PostAsJsonAsync($"{Exc}/{id}/attachments", new { fileId = file }), HttpStatusCode.Conflict);
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'exception.attachment_added' AND object_id = '{code}'"));
+
+        // The approver on the route sees and downloads it; someone unrelated gets 404 (no existence leak).
+        var listed = (await DetailAsync(code)).GetProperty("attachments").EnumerateArray().Single();
+        Assert.Equal(file, listed.GetProperty("fileId").GetGuid());
+        Assert.False(listed.GetProperty("canRemove").GetBoolean()); // Reem is not the requester
+        var ids = new Dictionary<Guid, string>();
+        foreach (var h in new[] { Noura, Reem, Omar, Turki, Yousef, Saad, "u02", "u04" })
+            ids[(await C(h).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid()] = h;
+        var approver = ids[d.GetProperty("route")[0].GetProperty("tasks")[0].GetProperty("assignee").GetProperty("id").GetGuid()];
+        var got = await C(approver).GetAsync($"{Exc}/{code}/attachments/{file}");
+        Assert.Equal(HttpStatusCode.OK, got.StatusCode);
+        Assert.Equal(pdf, await got.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await C(Report31).GetAsync($"{Exc}/{code}/attachments/{file}")).StatusCode);
+
+        // The requester removes it while pending (audited); once decided, evidence is frozen.
+        Assert.Equal(HttpStatusCode.NoContent, (await C(Sara).DeleteAsync($"{Exc}/{id}/attachments/{file}")).StatusCode);
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'exception.attachment_removed' AND object_id = '{code}'"));
+        await Json(await C(Sara).PostAsJsonAsync($"{Exc}/{id}/attachments", new { fileId = file }));
+        Assert.Equal("approved", Status(await ApproveAllAsync(code)));
+        await Problem(await C(Sara).DeleteAsync($"{Exc}/{id}/attachments/{file}"), HttpStatusCode.Conflict);
+        Assert.False((await DetailAsync(code, Sara)).GetProperty("canAttach").GetBoolean());
+    }
+
     // ── SoD ──
 
     [Fact]

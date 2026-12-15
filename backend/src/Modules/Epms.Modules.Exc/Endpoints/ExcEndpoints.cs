@@ -70,6 +70,20 @@ internal static class ExcEndpoints
         g.MapPost("/{id:guid}/revoke", async (Guid id, ReasonRequest body, ExceptionCommands s, ExceptionQueries q, CancellationToken ct) =>
             Results.Ok(await q.DetailAsync((await s.RevokeAsync(id, body, ct)).Code, ct))).WithName("RevokeException");
 
+        // Supporting evidence (SDC-12: kernel upload, scanned clean, owner module `exc`).
+        g.MapPost("/{id:guid}/attachments", async (Guid id, AttachRequest body, ExceptionAttachments s, CancellationToken ct) =>
+            Results.Ok(await s.AddAsync(id, body, ct))).WithName("AddExceptionAttachment");
+        g.MapDelete("/{id:guid}/attachments/{fileId:guid}", async (Guid id, Guid fileId, ExceptionAttachments s, CancellationToken ct) =>
+        {
+            await s.RemoveAsync(id, fileId, ct);
+            return Results.NoContent();
+        }).WithName("RemoveExceptionAttachment");
+        g.MapGet("/{key}/attachments/{fileId:guid}", async (string key, Guid fileId, ExceptionAttachments s, CancellationToken ct) =>
+        {
+            var (content, name, type) = await s.OpenAsync(key, fileId, ct);
+            return Results.File(content, type, name);
+        }).WithName("DownloadExceptionAttachment");
+
         // Development only: run the expiry sweep as of a date (demo "dev clock").
         g.MapPost("/dev/sweep", async (DateOnly? asOf, ExcAccess access, ExpirySweep s, IHostEnvironment env, CancellationToken ct) =>
         {

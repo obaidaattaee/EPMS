@@ -24,7 +24,11 @@ export interface ExcDetail {
   documentId: string; documentOwner: ExcPerson | null; workflowName: string | null; workflowNameAr: string | null; sodAdjusted: boolean; sodPolicyOn: boolean;
   closedReason: string | null; closeNote: string | null; revokedReason: string | null; decidedAt: string | null; renewalCode: string | null; renewalStatus: ExcStatus | null;
   route: ExcRouteStep[]; events: ExcEvent[]; actions: ExcActions; requestedMonths: number; imported: boolean; approverEvidence: string | null;
+  /** Supporting evidence (scanned files); `canAttach` while the requester's request is a draft or pending. */
+  attachments: ExcAttachment[]; canAttach: boolean;
 }
+
+export interface ExcAttachment { fileId: string; name: string; contentType: string; size: number; addedBy: string; addedAt: string; canRemove: boolean }
 
 export interface ExcKpis { active: number; pending: number; expiring30: number; expired: number; sparkActive: number[] }
 export interface RiskCell { likelihood: number; impact: number; count: number }

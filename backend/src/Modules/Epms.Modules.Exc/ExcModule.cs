@@ -32,6 +32,7 @@ public sealed class ExcModule : IModule
         services.AddScoped<ExceptionCommands>();
         services.AddScoped<IExceptionService>(sp => sp.GetRequiredService<ExceptionCommands>());
         services.AddScoped<ExceptionQueries>();
+        services.AddScoped<ExceptionAttachments>();
         services.AddScoped<IExceptionQuery>(sp => sp.GetRequiredService<ExceptionQueries>());
         services.AddScoped<SettingsService>();
         services.AddScoped<ClauseOptions>();

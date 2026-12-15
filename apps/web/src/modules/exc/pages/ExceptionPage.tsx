@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, CircleX, Clock, FileWarning, History, Info, RefreshCw, Scale, ShieldCheck, X } from 'lucide-react';
+import { Ban, Check, CircleX, Clock, Download, FileWarning, History, Info, Paperclip, RefreshCw, Scale, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
 import { Avatar, Button, Callout, Card, CardHeader, Chip, Field, Modal, ScreenState, Select, Skeleton, Tag, Textarea, Timeline, Tracker, toast, type TrackerState } from '@epms/ui';
 import { useApiErrorToast, useBilingual } from '../../iam/lib';
 import { useFmt } from '../../adm/components';
+import { FileRejectedError, download, uploadScanned } from '../../adm/lib';
+import { fileSize } from '../../authoring/lib';
 import { EXC_KEY, ExcRiskMatrix, ExcStatusChip, RISK_FILL, RiskChip, useDaysText } from '../lib';
-import type { ExcDetail, ExcPerson, ExcRouteStep, ExcSettings } from '../types';
+import type { ExcAttachment, ExcDetail, ExcPerson, ExcRouteStep, ExcSettings } from '../types';
 
 type Dialog = 'reject' | 'renew' | 'close' | 'revoke' | null;
 
@@ -102,6 +104,7 @@ export function ExceptionPage() {
               {e.compensatingControls.length ? <div className="flex flex-wrap gap-2">{e.compensatingControls.map((c) => <Tag key={c} className="!h-8 !px-3"><ShieldCheck className="ic c-success" aria-hidden /><span dir="auto">{c}</span></Tag>)}</div>
                 : <p className="muted text-[13px]">{t('exc.d.noControls')}</p>}
             </section>
+            <Attachments detail={d} onChange={refresh} />
             {d.scopeSystems.length > 0 && <section><h2 className="font-semibold mb-1">{t('exc.f.systems')}</h2><div className="flex flex-wrap gap-2">{d.scopeSystems.map((s) => <Tag key={s}>{s}</Tag>)}</div></section>}
             <section><h2 className="font-semibold mb-3">{t('exc.d.period')}</h2><PeriodBar start={e.startDate} expiry={e.expiryDate} expired={e.status === 'expired'} /></section>
             {d.approverEvidence && <section><h2 className="font-semibold mb-1">{t('exc.d.evidence')}</h2><p className="text-[13px]" dir="auto">{d.approverEvidence}</p></section>}
@@ -148,6 +151,62 @@ export function ExceptionPage() {
       }} />}
       {dialog === 'renew' && <RenewDialog detail={d} onClose={() => setDialog(null)} />}
     </div>
+  );
+}
+
+/** Supporting evidence (M14 §4): files scanned before they are attached; the requester adds and removes them until a decision. */
+function Attachments({ detail, onChange }: { detail: ExcDetail; onChange: () => void }) {
+  const { t, i18n } = useTranslation();
+  const onError = useApiErrorToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState<string[]>([]);
+  const e = detail.row;
+  if (!detail.attachments.length && !detail.canAttach) return null;
+  const add = async (files: FileList | null) => {
+    for (const file of [...(files ?? [])]) {
+      setUploading((u) => [...u, file.name]);
+      try {
+        const fileId = await uploadScanned(file, 'exc');
+        await api.post(`/exceptions/${e.id}/attachments`, { fileId });
+        toast.success(t('exc.att.added', { name: file.name }));
+      } catch (err) {
+        if (err instanceof FileRejectedError) toast.error(t('exc.att.rejected', { name: file.name }));
+        else onError(err);
+      } finally {
+        setUploading((u) => u.filter((x) => x !== file.name));
+        onChange();
+      }
+    }
+    if (input.current) input.current.value = '';
+  };
+  const remove = async (a: ExcAttachment) => {
+    try { await api.delete(`/exceptions/${e.id}/attachments/${a.fileId}`); toast.success(t('exc.att.removed', { name: a.name })); onChange(); } catch (err) { onError(err); }
+  };
+  const get = (a: ExcAttachment) => void download(`/exceptions/${encodeURIComponent(e.code)}/attachments/${a.fileId}`, a.name).catch(onError);
+  return (
+    <section data-testid="exc-attachments">
+      <h2 className="font-semibold mb-1">{t('exc.att.title')}</h2>
+      {detail.attachments.length === 0 && !uploading.length && <p className="muted text-[13px]">{t('exc.att.none')}</p>}
+      <ul className="flex flex-col gap-2" aria-live="polite">
+        {detail.attachments.map((a) => (
+          <li key={a.fileId} className="flex items-center gap-2 p-2 rounded-lg border border-[var(--border)]" data-testid="exc-attachment">
+            <Paperclip className="ic muted shrink-0" aria-hidden />
+            <span className="flex-1 min-w-0 truncate text-[13px]" dir="auto">{a.name}</span>
+            <span className="muted text-[12px] num">{fileSize(a.size, i18n.language)}</span>
+            <Button size="sm" variant="ghost" icon={<Download />} onClick={() => get(a)} aria-label={t('exc.att.download', { name: a.name })} />
+            {a.canRemove && <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => void remove(a)} aria-label={t('exc.att.remove', { name: a.name })} data-testid="exc-attachment-remove" />}
+          </li>
+        ))}
+        {uploading.map((n) => <li key={n} className="flex items-center gap-2 p-2 text-[13px] muted"><Paperclip className="ic" aria-hidden /><span className="truncate" dir="auto">{n}</span><span>{t('exc.att.scanning')}</span></li>)}
+      </ul>
+      {detail.canAttach && (
+        <>
+          <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={(ev) => void add(ev.target.files)} data-testid="exc-attachment-input" />
+          <Button size="sm" variant="secondary" className="mt-2" icon={<Paperclip />} onClick={() => input.current?.click()} data-testid="exc-attachment-add">{t('exc.att.add')}</Button>
+          <p className="help mt-1">{t('exc.att.help')}</p>
+        </>
+      )}
+    </section>
   );
 }
 

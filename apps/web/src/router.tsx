@@ -213,13 +213,17 @@ function ModulePage() {
 }
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/$page', component: ModulePage,
-  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string; cycle?: string; date?: string; cell?: string; status?: string; period?: 'ytd' | 'qtr' | '30d'; scope?: 'org' | 'team' | 'own'; export?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string; cycle?: string; date?: string; cell?: string; status?: string; risk?: string; department?: string; document?: string; period?: 'ytd' | 'qtr' | '30d'; scope?: 'org' | 'team' | 'own'; export?: string } => ({
     ...(typeof s.modal === 'string' ? { modal: s.modal } : {}), ...(typeof s.section === 'string' ? { section: s.section } : {}),
     ...(typeof s.tab === 'string' ? { tab: s.tab } : {}), ...(typeof s.doc === 'string' ? { doc: s.doc } : {}),
     // M13 Reviews: the outcome modal's cycle and the calendar day (YYYY-MM-DD).
     ...(typeof s.cycle === 'string' ? { cycle: s.cycle } : {}), ...(typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
     // M14 register: the risk-matrix cell (likelihood-impact) and the status filter.
     ...(typeof s.cell === 'string' && /^[1-5]-[1-5]$/.test(s.cell) ? { cell: s.cell } : {}), ...(typeof s.status === 'string' && /^[a-z,]{1,80}$/.test(s.status) ? { status: s.status } : {}),
+    // M14 register filters (G-M14-2): risk level(s), department (org unit code), document code.
+    ...(typeof s.risk === 'string' && /^[a-z,]{1,40}$/.test(s.risk) ? { risk: s.risk } : {}),
+    ...(typeof s.department === 'string' && /^[\w.-]{1,40}$/.test(s.department) ? { department: s.department } : {}),
+    ...(typeof s.document === 'string' && /^[\w.-]{1,60}$/.test(s.document) ? { document: s.document } : {}),
     // M17 reporting: the period, the scope and the export a delivery e-mail links to.
     ...(s.period === '30d' || s.period === 'qtr' || s.period === 'ytd' ? { period: s.period } : {}),
     ...(s.scope === 'org' || s.scope === 'team' || s.scope === 'own' ? { scope: s.scope } : {}),

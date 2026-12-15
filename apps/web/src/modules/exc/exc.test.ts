@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRiskLabel, parseSubtitle, riskLevelOf } from './lib';
+import { parseRiskLabel, parseSubtitle, registerFilter, riskLevelOf } from './lib';
 
 describe('M14 exceptions', () => {
   it('maps scores to the EXC-03 levels at every boundary', () => {
@@ -17,5 +17,17 @@ describe('M14 exceptions', () => {
     expect(parseSubtitle('POL-IT-0012 §3.4|2026-12-10|2027-06-10')).toEqual({ doc: 'POL-IT-0012 §3.4', start: '2026-12-10', expiry: '2027-06-10' });
     expect(parseSubtitle('STD-IS-0002')).toEqual({ doc: 'STD-IS-0002', start: null, expiry: null });
     expect(parseSubtitle(null)).toBeNull();
+  });
+});
+
+describe('exceptions register filters (G-M14-2)', () => {
+  it('sends risk, department and document filters to the server', () => {
+    const q = new URLSearchParams(registerFilter({ risk: 'high', department: 'IT', document: ' pol-it-0012 ' }, ' vpn '));
+    expect(Object.fromEntries(q)).toEqual({ risk: 'high', department: 'IT', document: 'POL-IT-0012', q: 'vpn' });
+  });
+  it('a matrix cell shows open exceptions unless a status is picked', () => {
+    expect(Object.fromEntries(new URLSearchParams(registerFilter({ cell: '3-5' }, '')))).toEqual({ l: '3', i: '5', status: 'approved,pending' });
+    expect(new URLSearchParams(registerFilter({ cell: '3-5', status: 'expired' }, '')).get('status')).toBe('expired');
+    expect(registerFilter({}, '')).toBe('');
   });
 });
