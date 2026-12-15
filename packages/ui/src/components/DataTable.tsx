@@ -26,10 +26,14 @@ export interface DataTableProps<T> {
   /** Virtualised mode for long lists: no pagination, fixed row height. */
   virtual?: { height: number; rowHeight?: number };
   footer?: ReactNode;
+  /** Server-side search: the box shows `value` and reports changes; rows are not filtered locally (the caller refetches). */
+  search?: { value: string; onChange: (value: string) => void };
+  /** Shown in the table body when there are no rows to show. */
+  empty?: ReactNode;
 }
 
 /** TanStack table in the mockup's `.tbl` style: toolbar, sort, filters panel, column visibility, pager, row actions, sticky header. */
-export function DataTable<T>({ data, columns, labels, caption, getRowId, rowActions, toolbar, filtersPanel, pageSize = 10, virtual, footer }: DataTableProps<T>) {
+export function DataTable<T>({ data, columns, labels, caption, getRowId, rowActions, toolbar, filtersPanel, pageSize = 10, virtual, footer, search, empty }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
   const [visibility, setVisibility] = useState<VisibilityState>({});
@@ -37,7 +41,7 @@ export function DataTable<T>({ data, columns, labels, caption, getRowId, rowActi
   const cols = useMemo(() => (rowActions ? [...columns, { id: '_actions', header: () => <span className="sr-only">{labels.actions}</span>, cell: ({ row }) => <div className="actions">{rowActions(row.original)}</div>, enableSorting: false, enableHiding: false } as ColumnDef<T, unknown>] : columns), [columns, rowActions, labels.actions]);
   const table = useReactTable({
     data: data as T[], columns: cols, getRowId,
-    state: { sorting, globalFilter, columnVisibility: visibility },
+    state: { sorting, globalFilter: search ? '' : globalFilter, columnVisibility: visibility },
     onSortingChange: setSorting, onGlobalFilterChange: setGlobalFilter, onColumnVisibilityChange: setVisibility,
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel(),
     ...(virtual ? {} : { getPaginationRowModel: getPaginationRowModel(), initialState: { pagination: { pageSize } } }),
@@ -56,7 +60,7 @@ export function DataTable<T>({ data, columns, labels, caption, getRowId, rowActi
       <div className="toolbar">
         <label className="search-box">
           <Search className="ic" aria-hidden />
-          <input value={globalFilter} onChange={(e) => { setGlobalFilter(e.target.value); if (!virtual) table.setPageIndex(0); }} placeholder={labels.search} aria-label={labels.search} />
+          <input value={search ? search.value : globalFilter} onChange={(e) => { if (search) search.onChange(e.target.value); else setGlobalFilter(e.target.value); if (!virtual) table.setPageIndex(0); }} placeholder={labels.search} aria-label={labels.search} />
         </label>
         {toolbar}
         <div className="flex-1" />
@@ -92,6 +96,7 @@ export function DataTable<T>({ data, columns, labels, caption, getRowId, rowActi
             {visibleRows.map((r) => (
               <tr key={r.id}>{r.getVisibleCells().map((c) => <td key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}</tr>
             ))}
+            {visibleRows.length === 0 && empty && <tr><td colSpan={colCount} className="text-center muted py-8" data-testid="table-empty">{empty}</td></tr>}
             {padBottom > 0 && <tr aria-hidden><td colSpan={colCount} style={{ height: padBottom, padding: 0 }} /></tr>}
           </tbody>
         </table>

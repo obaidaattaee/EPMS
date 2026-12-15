@@ -2479,6 +2479,7 @@
   "users.range": "{{from}}–{{to}} of {{total}}",
   "users.reactivated": "User reactivated",
   "users.rolesLink": "Roles & permissions",
+  "users.none": "No users match your search or filters.",
   "users.search": "Search name or email…",
   "users.sub": "People provisioned by SSO, SCIM, HR sync or local accounts",
   "users.suspended": "User suspended and signed out",

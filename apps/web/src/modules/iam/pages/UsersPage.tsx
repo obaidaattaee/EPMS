@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { KeyRound, PenLine, RotateCcw, ShieldCheck, ShieldOff, Upload, UserCheck, UserMinus, UserPlus, Users } from 'lucide-react';
@@ -30,7 +30,11 @@ export function UsersPage() {
   const [editing, setEditing] = useState<UserDto | 'new' | null>(null);
   const [permsFor, setPermsFor] = useState<UserDto | null>(null);
 
-  const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+  // Search runs on the server (the list holds the first 200 rows only), debounced.
+  const [search, setSearch] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => { const h = setTimeout(() => setQ(search.trim()), 300); return () => clearTimeout(h); }, [search]);
+  const qs = new URLSearchParams(Object.entries({ ...filters, q }).filter(([, v]) => v)).toString();
   const stats = useApiQuery<UserStatsDto>(['iam', 'users', 'stats'], '/iam/users/stats');
   const list = useApiList<UserDto>(['iam', 'users', 'list', qs], `/iam/users${qs ? `?${qs}` : ''}`, 200);
   const units = useApiQuery<UnitDto[]>(['iam', 'org-units'], '/iam/org-units', { staleTime: 300_000 });
@@ -97,6 +101,8 @@ export function UsersPage() {
             caption={t('users.title')}
             getRowId={(u) => u.id}
             pageSize={15}
+            search={{ value: search, onChange: setSearch }}
+            empty={t('users.none')}
             filtersPanel={
               <>
                 <Field label={t('users.f.dept')}>{(id) => <Select id={id} value={filters.orgUnit} onChange={(e) => setFilters({ ...filters, orgUnit: e.target.value })}

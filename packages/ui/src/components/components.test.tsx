@@ -248,6 +248,15 @@ describe('DataTable', () => {
     render(<DataTable data={data.slice(0, 2)} columns={columns} labels={labels} caption="Docs" rowActions={(r) => <button>{`edit ${r.id}`}</button>} />);
     expect(screen.getByRole('button', { name: 'edit r1' })).toBeInTheDocument();
   });
+  it('hands search to the server and shows the empty state', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<DataTable data={data} columns={columns} labels={labels} caption="Docs" pageSize={30} search={{ value: '', onChange }} empty="Nothing found" />);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'x');
+    expect(onChange).toHaveBeenCalledWith('x');
+    expect(screen.getAllByRole('row')).toHaveLength(26); // not filtered locally
+    rerender(<DataTable data={[]} columns={columns} labels={labels} caption="Docs" search={{ value: 'x', onChange }} empty="Nothing found" />);
+    expect(screen.getByText('Nothing found')).toBeInTheDocument();
+  });
 });
 
 describe('pageWindow', () => {
