@@ -537,6 +537,52 @@ public sealed class AudTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Legacy_case_events_stay_hidden_and_need_audit_cases_to_import()
+    {
+        var marker = $"LEGACY-CASE-{Guid.NewGuid():N}";
+        await BackfillAsync(b =>
+        {
+            b.RecordAt(DateTimeOffset.UtcNow.AddDays(-400), null, "system", "legacy.case.note_added", "legacy.violation_case", marker, null, new { legacy = true }, null, null);
+            b.RecordAt(DateTimeOffset.UtcNow.AddDays(-400), null, "system", "legacy.document.published", "legacy.violation_case", marker, null, new { legacy = true }, null, null);
+        });
+        foreach (var who in new[] { Lina, Omar })
+        {
+            Assert.Empty((await Json(await C(who).GetAsync($"{A}/events?objectId={marker}&includeAuditReads=true"))).GetProperty("items").EnumerateArray());
+            Assert.Empty((await Json(await C(who).GetAsync($"{A}/events?objectType=legacy.violation_case"))).GetProperty("items").EnumerateArray());
+            Assert.DoesNotContain("legacy.case.note_added", (await Json(await C(who).GetAsync($"{A}/actions"))).GetProperty("items").EnumerateArray().Select(x => x.GetString()));
+        }
+        // With the cases grant they show.
+        var cases = f.Client(user: Omar);
+        cases.DefaultRequestHeaders.Add("X-Dev-Permissions", "audit.cases");
+        Assert.Equal(2, (await Json(await cases.GetAsync($"{A}/events?objectId={marker}"))).GetProperty("items").GetArrayLength());
+
+        // The importer refuses case rows to someone without audit.cases.
+        var breakGlass = f.Client(user: Abdullah);
+        breakGlass.DefaultRequestHeaders.Add("X-Dev-Permissions", "audit.import");
+        var csv = "at,actor,action,object_type,object_id,label,ip\n2024-02-01T09:00:00Z,x@old.example,case.note_added,violation_case,C-1,,\n";
+        var fileId = await FilePipelineTests.UploadAsync(f, breakGlass, "legacy-cases.csv", Encoding.UTF8.GetBytes(csv), "text/csv");
+        var job = await Json(await breakGlass.PostAsJsonAsync("/api/v1/kernel/imports", new { importerKey = "aud.legacy_events", fileId }));
+        var dry = await Json(await breakGlass.PostAsync($"/api/v1/kernel/imports/{job.GetProperty("id").GetString()}/dry-run", null));
+        Assert.Equal(0, dry.GetProperty("counts").GetProperty("create").GetInt32());
+        Assert.Equal(1, dry.GetProperty("counts").GetProperty("error").GetInt32());
+    }
+
+    [Fact]
+    public async Task Empty_whitespace_and_invalid_cursors_are_logged_exactly_once()
+    {
+        var lina = C(Lina);
+        var me = (await UserId(Lina)).ToString();
+        async Task<long> Events() => await Count($"SELECT count(*) FROM kernel.audit_event WHERE tenant_id = {{T}} AND actor_id = '{me}' AND action IN ('audit.viewed', 'auditor.read')");
+        var page1 = await Json(await lina.GetAsync($"{A}/events?limit=3"));
+        foreach (var cursor in new[] { "", "%20%20", "not-a-cursor", Uri.EscapeDataString(page1.GetProperty("nextCursor").GetString()!) })
+        {
+            var before = await Events();
+            Assert.True((await lina.GetAsync($"{A}/events?limit=3&cursor={cursor}")).IsSuccessStatusCode, cursor);
+            Assert.Equal(before + 1, await Events());
+        }
+    }
+
+    [Fact]
     public async Task Another_tenant_never_sees_these_events_packs_or_grants()
     {
         var marker = $"cross-tenant-{Guid.NewGuid():N}";

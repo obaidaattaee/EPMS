@@ -34,6 +34,21 @@ public sealed class AuditRuleTests
     }
 
     [Theory]
+    [InlineData("case.note_added", "violation_case", true)]
+    [InlineData("legacy.case.note_added", "legacy.violation_case", true)]
+    [InlineData("legacy.document.published", "legacy.violation_case", true)]
+    [InlineData("LEGACY.CASE.read", "legacy.document", true)]
+    [InlineData("legacy.violation.reported", "legacy.report", true)]
+    [InlineData("legacy.document.published", "legacy.document", false)]
+    [InlineData("document.read_restricted", "document", false)]
+    public void Case_events_are_recognised_in_live_and_legacy_form(string action, string objectType, bool isCase)
+    {
+        Assert.Equal(isCase, CaseEvents.Is(action, objectType));
+        Assert.Equal(!isCase, AuditVisibility.For(S("all"), hasCasesGrant: false).Permits(action, "system", objectType));
+        Assert.True(AuditVisibility.For(S("all"), hasCasesGrant: true).Permits(action, "system", objectType));
+    }
+
+    [Theory]
     [InlineData("config.update", "config")]
     [InlineData("adm.calendar.changed", "config")]
     [InlineData("iam.role.created", "role")]

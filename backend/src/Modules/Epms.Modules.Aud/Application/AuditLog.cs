@@ -47,7 +47,7 @@ internal sealed class AuditSql(DbSession session)
             var prefixes = v.Prefixes.Select(x => EscapeLike(x) + "%").ToArray();
             w.Add($"(action LIKE ANY({P(prefixes, NpgsqlDbType.Array | NpgsqlDbType.Text)})" + (v.IncludeOperatorActor ? " OR actor_type = 'operator')" : ")"));
         }
-        if (!v.ShowCases) w.Add("object_type <> 'violation_case' AND action NOT LIKE 'case.%'");
+        if (!v.ShowCases) w.Add("NOT " + CaseEvents.Sql);
         if (!f.IncludeAuditReads) w.Add("action NOT IN ('audit.viewed', 'audit.event_viewed', 'auditor.read')");
         if (!string.IsNullOrWhiteSpace(f.Action)) w.Add($"action = {P(f.Action, NpgsqlDbType.Text)}");
         if (!string.IsNullOrWhiteSpace(f.Family))
@@ -105,16 +105,22 @@ public sealed record AuditDetailDto(Guid Id, long Seq, DateTimeOffset At, ActorD
 
 /// <summary>Explorer reads (AUD-03): list, detail, actions, status, volume, anchors. Opening the explorer and each event is itself audited.</summary>
 internal sealed class AuditQueries(AuditSql sql, AudAccess access, AudDbContext db, IAuditChainVerifier verifier, IUserDirectory users, IUnitOfWork uow,
-    IAuditWriter audit, AudSettingsReader settings, IClock clock) : IAuditQuery
+    IAuditWriter audit, AudSettingsReader settings, IClock clock, Microsoft.AspNetCore.Http.IHttpContextAccessor http) : IAuditQuery
 {
     public const int MaxLimit = 200;
+
+    private void MarkRecorded()
+    {
+        if (http.HttpContext is { } ctx) ctx.Items[Epms.Kernel.Security.ReadAuditMetadata.RecordedItem] = true;
+    }
     public const long CountCap = 100_000;
 
     public async Task<AuditPage> SearchAsync(AuditFilter filter, string? cursor, int limit, CancellationToken ct)
     {
         var v = access.RequireView();
         limit = Math.Clamp(limit, 1, MaxLimit);
-        var (where, ps) = AuditSql.Build(filter, v, AuditCursor.Decode(cursor));
+        var decoded = AuditCursor.Decode(cursor);
+        var (where, ps) = AuditSql.Build(filter, v, decoded);
         var rows = new List<AuditEventRow>();
         await using (var cmd = await sql.CommandAsync($"""
             SELECT id, seq, at, actor_id, actor_type, action, object_type, object_id, {AuditSql.Label}, host(ip), hash
@@ -127,7 +133,7 @@ internal sealed class AuditQueries(AuditSql sql, AudAccess access, AudDbContext 
         var next = rows.Count > limit ? AuditCursor.Encode(rows[limit - 1].At, rows[limit - 1].Seq) : null;
         if (rows.Count > limit) rows.RemoveAt(limit);
         long total = 0;
-        if (cursor is null)
+        if (decoded is null)
         {
             var (cw, cp) = AuditSql.Build(filter, v, null);
             await using var cc = await sql.CommandAsync($"SELECT count(*) FROM (SELECT 1 FROM kernel.audit_event WHERE {cw} LIMIT {CountCap}) x", cp, ct);
@@ -139,9 +145,12 @@ internal sealed class AuditQueries(AuditSql sql, AudAccess access, AudDbContext 
     public async Task<AuditPageDto> ExplorerAsync(AuditFilter filter, string? cursor, int limit, CancellationToken ct)
     {
         var page = await SearchAsync(filter, cursor, limit, ct);
-        if (cursor is null)
+        // Page 1 is "no cursor that decodes" — the same rule SearchAsync uses. Its read is recorded here, and the request is flagged so the
+        // AUD-04 middleware doesn't add a second event; later pages are left to the middleware.
+        if (AuditCursor.Decode(cursor) is null)
             await uow.ExecuteAsync(_ =>
             {
+                MarkRecorded();
                 audit.Record("audit.viewed", "audit_log", "explorer", after: new { filter.Action, filter.Actor, filter.ObjectType, filter.ObjectId, filter.From, filter.To, filter.Ip, filter.Query });
                 return Task.CompletedTask;
             }, ct);
@@ -173,7 +182,7 @@ internal sealed class AuditQueries(AuditSql sql, AudAccess access, AudDbContext 
         var actorId = S(3);
         var actors = await ActorsAsync([actorId], ct);
         var check = await verifier.VerifyFromSeqAsync(seq - 1, null, 1, ct);
-        await uow.ExecuteAsync(_ => { audit.Record("audit.event_viewed", "audit_event", id.ToString(), after: new { seq }); return Task.CompletedTask; }, ct);
+        await uow.ExecuteAsync(_ => { MarkRecorded(); audit.Record("audit.event_viewed", "audit_event", id.ToString(), after: new { seq }); return Task.CompletedTask; }, ct);
         return new AuditDetailDto(id, seq, (DateTimeOffset)(f[2] is DateTime dt ? new DateTimeOffset(dt, TimeSpan.Zero) : f[2]!), Actor(actors, actorId, actorType), actorType,
             action, ActionFamily.Of(action), objectType, objectId, S(8), Json(S(9)), Json(S(10)), S(11), S(12), UserAgentSummary.Of(S(12)), S(13),
             f[14] is byte[] prev ? Hex.Of(prev) : null, Hex.Of((byte[])f[15]!), check.Ok && check.HeadSeq == seq, OpenLink(objectType, objectId, S(8)));

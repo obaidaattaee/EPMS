@@ -202,10 +202,34 @@ public sealed record AuditVisibility(bool Allowed, bool All, IReadOnlyList<strin
     public bool Permits(string action, string actorType, string objectType)
     {
         if (!Allowed) return false;
-        if (objectType == "violation_case" || action.StartsWith("case.", StringComparison.Ordinal)) return ShowCases;
+        if (CaseEvents.Is(action, objectType)) return ShowCases;
         if (All) return true;
         return Prefixes.Any(p => action.StartsWith(p, StringComparison.Ordinal)) || (IncludeOperatorActor && actorType == "operator");
     }
+}
+
+/// <summary>
+/// Violation-case events (M16, hidden without audit.cases), in their live and imported (<c>legacy.</c>) forms. One rule for the SQL filter,
+/// the in-memory check and the legacy importer.
+/// </summary>
+public static class CaseEvents
+{
+    public const string LegacyPrefix = "legacy.";
+
+    private static string Strip(string s) => s.StartsWith(LegacyPrefix, StringComparison.OrdinalIgnoreCase) ? s[LegacyPrefix.Length..] : s;
+
+    public static bool Is(string action, string objectType)
+    {
+        var a = Strip(action);
+        var o = Strip(objectType);
+        return o.Equals("violation_case", StringComparison.OrdinalIgnoreCase) || o.StartsWith("violation", StringComparison.OrdinalIgnoreCase)
+            || o.Equals("case", StringComparison.OrdinalIgnoreCase) || a.StartsWith("case.", StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith("violation.", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The same rule as SQL (columns action, object_type), for WHERE NOT (...).</summary>
+    public const string Sql = "(lower(regexp_replace(object_type, '^legacy\\.', '', 'i')) LIKE 'violation%' OR lower(regexp_replace(object_type, '^legacy\\.', '', 'i')) = 'case'"
+        + " OR lower(regexp_replace(action, '^legacy\\.', '', 'i')) LIKE 'case.%' OR lower(regexp_replace(action, '^legacy\\.', '', 'i')) LIKE 'violation.%')";
 }
 
 /// <summary>Keyset cursor over (at desc, seq desc).</summary>

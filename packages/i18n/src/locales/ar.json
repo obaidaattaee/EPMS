@@ -874,6 +874,7 @@
   "aut.ed.clauses": "البنود",
   "aut.ed.coauthorsN": "المؤلفون المشاركون: {{count}}",
   "aut.ed.comment": "تعليق",
+  "aut.ed.changedBy": "عدّله {{name}} · {{at}}",
   "aut.ed.connecting": "جارٍ الاتصال…",
   "aut.ed.content": "محتوى الوثيقة",
   "aut.ed.dir": "اتجاه النص",

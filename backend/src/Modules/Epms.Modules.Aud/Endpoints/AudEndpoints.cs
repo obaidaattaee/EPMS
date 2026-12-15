@@ -35,8 +35,8 @@ internal static class AudEndpoints
         a.MapGet("/events", async (string? action, string? actor, string? objectType, string? objectId, DateTimeOffset? from, DateTimeOffset? to, string? ip, string? q,
                 bool? includeAuditReads, bool? operatorOnly, string? family, string? cursor, int? limit, AuditQueries queries, CancellationToken ct) =>
             Results.Ok(await queries.ExplorerAsync(Filter(action, actor, objectType, objectId, from, to, ip, q, includeAuditReads, operatorOnly, family), cursor, limit ?? 50, ct)))
-            .WithName("SearchAuditEvents").WithMetadata(new ReadAuditMetadata(RecordsOwn: true, UnlessQuery: "cursor"));
-        a.MapGet("/events/{id:guid}", async (Guid id, AuditQueries queries, CancellationToken ct) => Results.Ok(await queries.DetailAsync(id, ct))).WithName("GetAuditEvent").WithMetadata(new ReadAuditMetadata(RecordsOwn: true));
+            .WithName("SearchAuditEvents");
+        a.MapGet("/events/{id:guid}", async (Guid id, AuditQueries queries, CancellationToken ct) => Results.Ok(await queries.DetailAsync(id, ct))).WithName("GetAuditEvent");
         a.MapGet("/actions", async (AuditQueries queries, CancellationToken ct) => Results.Ok(new { items = await queries.ActionsAsync(ct) })).WithName("ListAuditActions");
         a.MapGet("/status", async (AuditQueries queries, CancellationToken ct) => Results.Ok(await queries.StatusAsync(ct))).WithName("GetAuditStatus");
         a.MapGet("/volume", async (int? days, AuditQueries queries, TenantTime time, CancellationToken ct) =>

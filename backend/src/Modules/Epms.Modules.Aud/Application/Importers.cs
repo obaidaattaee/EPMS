@@ -116,7 +116,7 @@ internal sealed class ElevatedAccessImporter(AudDbContext db, IUserDirectory use
 /// payload, next to the importing user and the import job. Times later than now are refused.
 /// </summary>
 internal sealed class LegacyAuditImporter(IAuditBackfill backfill, AuditSql sql, IAuditWriter audit, IUnitOfWork uow, ImportContext context,
-    Epms.Kernel.Time.IClock clock) : IImporter
+    Epms.Kernel.Time.IClock clock, Epms.Kernel.Security.ICurrentUser me, Epms.Kernel.Security.IPrincipalResolver principals) : IImporter
 {
     public const string Prefix = "legacy.";
     public string Key => "aud.legacy_events";
@@ -146,7 +146,21 @@ internal sealed class LegacyAuditImporter(IAuditBackfill backfill, AuditSql sql,
             if (row.Get(col) is { } a && !a.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-'))
                 errors.Add(new RowError(col, col + "_invalid", "Use letters, digits, dots, dashes and underscores.", "استخدم الحروف والأرقام والنقاط والشرطات."));
         if (row.Get("ip") is { } ip && !IPAddress.TryParse(ip, out _)) errors.Add(new RowError("ip", "ip_invalid", "Give a valid IP address.", "أدخل عنوان IP صالحًا."));
+        // Violation-case events are only importable by someone who may see them (audit.cases); in the background commit (no user) ApplyAsync
+        // re-checks against the importing user.
+        if (IsCase(row) && me.IsAuthenticated && !me.Permissions.ContainsKey(AudPermissions.Cases))
+            errors.Add(new RowError("object_type", "case_events_not_permitted", "Violation-case events need the audit.cases permission.",
+                "أحداث قضايا المخالفات تحتاج صلاحية audit.cases."));
         return errors;
+    }
+
+    internal static bool IsCase(ImportRow r) => CaseEvents.Is(r.Get("action") ?? "", r.Get("object_type") ?? "");
+
+    private async Task<bool> ImporterMayImportCasesAsync(CancellationToken ct)
+    {
+        if (context.StartedBy is not { Length: > 0 } by) return false;
+        var p = await principals.ResolveAsync(new Epms.Kernel.Security.PrincipalRef(Epms.Kernel.Security.PrincipalRefKind.UserId, by), ct);
+        return p is not null && p.Permissions.ContainsKey(AudPermissions.Cases);
     }
 
     internal static string Action(ImportRow r) => Prefix + r.Get("action");
@@ -178,6 +192,8 @@ internal sealed class LegacyAuditImporter(IAuditBackfill backfill, AuditSql sql,
         var seen = new HashSet<string>();
         var importer = context.StartedBy;
         var now = clock.UtcNow;
+        if (chunk.Any(IsCase) && !(me.IsAuthenticated ? me.Permissions.ContainsKey(AudPermissions.Cases) : await ImporterMayImportCasesAsync(c)))
+            throw new Epms.Kernel.Api.ForbiddenException("case_events_not_permitted");
         foreach (var r in chunk)
         {
             // Re-checked at commit: the clock moves between dry run and commit.

@@ -27,13 +27,14 @@ internal sealed class NoElevatedAccess : IElevatedAccessService
 }
 
 /// <summary>
-/// Endpoint metadata for the AUD-04 read log. <see cref="RecordsOwn"/>: the endpoint writes its own read event (the audit explorer's first page
-/// and drawer), so the middleware doesn't add a second one — unless the request carries <see cref="UnlessQuery"/> (e.g. a paging cursor).
-/// <see cref="Skip"/>: polling plumbing that isn't a read of content (the elevated-access banner).
+/// AUD-04 read log. Endpoint metadata <see cref="Polling"/> marks polling plumbing that isn't a read of content (the elevated-access banner).
+/// An endpoint that writes its own read event sets <see cref="RecordedItem"/> in <c>HttpContext.Items</c>; the middleware then adds nothing —
+/// one rule, decided by the code that wrote (or didn't write) the event.
 /// </summary>
-public sealed record ReadAuditMetadata(bool RecordsOwn, bool Skip = false, string? UnlessQuery = null)
+public sealed record ReadAuditMetadata(bool Skip)
 {
-    public static readonly ReadAuditMetadata Polling = new(false, Skip: true);
+    public const string RecordedItem = "aud.read_recorded";
+    public static readonly ReadAuditMetadata Polling = new(true);
 }
 
 /// <summary>
@@ -80,11 +81,8 @@ internal sealed class ReadAuditMiddleware(RequestDelegate next)
         if (ctx.GetEndpoint() is not Microsoft.AspNetCore.Routing.RouteEndpoint endpoint
             || endpoint.RoutePattern.RawText is not { } pattern || !pattern.TrimStart('/').StartsWith("api/v1/", StringComparison.OrdinalIgnoreCase))
             return false;
-        var meta = endpoint.Metadata.GetMetadata<ReadAuditMetadata>();
-        if (meta is null) return true;
-        if (meta.Skip) return false;
-        if (meta.RecordsOwn) return meta.UnlessQuery is { } q && ctx.Request.Query.ContainsKey(q) && !string.IsNullOrEmpty(ctx.Request.Query[q]);
-        return true;
+        if (endpoint.Metadata.GetMetadata<ReadAuditMetadata>() is { Skip: true }) return false;
+        return !ctx.Items.ContainsKey(ReadAuditMetadata.RecordedItem);
     }
 
     /// <summary>The path only (never the query string, which can hold search terms), ids kept, length capped.</summary>

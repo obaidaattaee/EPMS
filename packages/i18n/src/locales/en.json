@@ -834,6 +834,7 @@
   "aut.ed.clauses": "Clauses",
   "aut.ed.coauthorsN": "Co-authors: {{count}}",
   "aut.ed.comment": "Comment",
+  "aut.ed.changedBy": "Changed by {{name}} · {{at}}",
   "aut.ed.connecting": "Connecting…",
   "aut.ed.content": "Document content",
   "aut.ed.dir": "Text direction",
