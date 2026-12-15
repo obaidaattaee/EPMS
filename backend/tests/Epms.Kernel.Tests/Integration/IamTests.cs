@@ -145,6 +145,30 @@ public sealed class IamTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Security_policy_out_of_range_values_come_back_per_field()
+    {
+        // FS-M01-3: a 400 must say which field is wrong, so the page can show it under that field.
+        var admin = f.Client("test-b", "u09");
+        var get = await admin.GetAsync("/api/v1/iam/security-policy");
+        var body = new
+        {
+            pwMinLength = 3, lockoutAttempts = 50, mfaRequiredLocal = true, mfaRequiredExternal = true, blockReusedPasswords = true,
+            notifyNewDevice = true, sessionTimeoutMin = 45, maxConcurrentSessions = 3, ipAllowlist = "",
+        };
+        var req = new HttpRequestMessage(HttpMethod.Put, "/api/v1/iam/security-policy") { Content = JsonContent.Create(body) };
+        req.Headers.TryAddWithoutValidation("If-Match", get.Headers.ETag!.Tag);
+        var bad = await admin.SendAsync(req);
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var problem = await bad.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("validation_failed", problem.GetProperty("code").GetString());
+        var errors = problem.GetProperty("errors");
+        Assert.Equal("range:8:64", errors.GetProperty("pwMinLength")[0].GetString());
+        Assert.Equal("range:3:20", errors.GetProperty("lockoutAttempts")[0].GetString());
+        Assert.Equal("choice:15,30,60,120", errors.GetProperty("sessionTimeoutMin")[0].GetString());
+        Assert.False(errors.TryGetProperty("maxConcurrentSessions", out _));
+    }
+
+    [Fact]
     public async Task External_users_cannot_enumerate_people()
     {
         Assert.Equal(HttpStatusCode.Forbidden, (await f.Client(user: "u10").GetAsync("/api/v1/iam/users/lookup?q=a")).StatusCode);

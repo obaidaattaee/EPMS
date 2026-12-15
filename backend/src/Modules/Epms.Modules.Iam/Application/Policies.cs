@@ -73,13 +73,15 @@ public sealed class PolicyHandlers(
     {
         Guard.RequireAny(permissions, SecurityKeys);
         var errors = new Dictionary<string, string[]>();
-        if (req.PwMinLength is < 8 or > 64) errors["pwMinLength"] = ["8–64"];
-        if (req.LockoutAttempts is < 3 or > 20) errors["lockoutAttempts"] = ["3–20"];
-        if (!SecurityPolicy.TimeoutChoices.Contains(req.SessionTimeoutMin)) errors["sessionTimeoutMin"] = ["15, 30, 60 or 120"];
-        if (req.MaxConcurrentSessions is < 1 or > 10) errors["maxConcurrentSessions"] = ["1–10"];
+        // Field-level errors (FS-M01-3): the value is the allowed range, which the UI shows under the field.
+        if (req.PwMinLength is < 8 or > 64) errors["pwMinLength"] = ["range:8:64"];
+        if (req.LockoutAttempts is < 3 or > 20) errors["lockoutAttempts"] = ["range:3:20"];
+        if (!SecurityPolicy.TimeoutChoices.Contains(req.SessionTimeoutMin)) errors["sessionTimeoutMin"] = ["choice:15,30,60,120"];
+        if (req.MaxConcurrentSessions is < 1 or > 10) errors["maxConcurrentSessions"] = ["range:1:10"];
         var (blocks, bad) = CidrBlock.ParseList((req.IpAllowlist ?? "").Split('\n'));
         if (bad.Count > 0) errors["ipAllowlist"] = bad.Select(n => $"line {n}").ToArray();
-        if (errors.Count > 0) throw new EpmsProblemException(400, bad.Count > 0 ? "invalid_cidr" : "validation_failed", errors);
+        if (bad.Count > 0) throw new EpmsProblemException(400, "invalid_cidr", errors);
+        if (errors.Count > 0) throw new ValidationFailedException(errors);
         if (blocks.Count > 0 && !CidrBlock.Allowed(blocks, caller)) throw new EpmsProblemException(422, "ip_lockout");
 
         SecurityPolicy saved = null!;

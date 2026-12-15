@@ -8,7 +8,7 @@ import {
   Button, Callout, Card, CardHeader, Chip, Field, IconButton, Input, Modal, RadioCards, ScreenState, Select, Stepper, Switch, TableSkeleton, Textarea, toast, cn,
 } from '@epms/ui';
 import { Page } from '../../../pages/system';
-import { useApiErrorToast, useBilingual } from '../lib';
+import { policyErrorText, policyFieldErrors, policyServerErrors, useApiErrorToast, useBilingual, type PolicyNumericField } from '../lib';
 import type { GroupRoleMapping, IdpDto, RoleDto, SaveIdpRequest, SaveSecurityPolicyRequest, SecurityPolicyDto } from '../types';
 
 const SECTIONS = [
@@ -217,6 +217,7 @@ function PolicySection({ section }: { section: 'mfa' | 'sess' }) {
   const [busy, setBusy] = useState(false);
   const [ipError, setIpError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  const [fieldErr, setFieldErr] = useState<Partial<Record<PolicyNumericField, string>>>({});
   useEffect(() => { if (q.data && !form) setForm(toForm(q.data)); }, [q.data, form]);
   const dirty = !!form && !!q.data && JSON.stringify(form) !== JSON.stringify(toForm(q.data));
   const lines = useMemo(() => (form?.ipAllowlist ?? '').split('\n').map((l) => l.trim()).filter(Boolean), [form?.ipAllowlist]);
@@ -225,7 +226,11 @@ function PolicySection({ section }: { section: 'mfa' | 'sess' }) {
 
   const save = async () => {
     if (!form || !q.data) return;
-    setBusy(true); setIpError(null); setStale(false);
+    setIpError(null); setStale(false);
+    const local = policyFieldErrors(form);
+    setFieldErr(local);
+    if (Object.keys(local).length) { toast.error(t('sec.err.fix')); return; }
+    setBusy(true);
     try {
       await api.put('/iam/security-policy', form, `"v${q.data.version}"`);
       toast.success(t('iam.saved'));
@@ -235,8 +240,11 @@ function PolicySection({ section }: { section: 'mfa' | 'sess' }) {
       if (e instanceof ApiError && e.status === 412) setStale(true);
       else if (e instanceof ApiError && e.code === 'ip_lockout') setIpError(t('sec.sess.lockoutWarn', { ip: callerIp ?? '' }));
       else if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
-        const bad = Object.values(e.fieldErrors).flat().map((m) => m.match(/\d+/)?.[0]).filter(Boolean);
-        setIpError(bad.length ? bad.map((n) => t('sec.sess.badLine', { n })).join(' · ') : t('dk.toastErr'));
+        // Field-level errors from the API (FS-M01-3): numeric fields under their input, bad CIDR lines under the allow-list.
+        setFieldErr(policyServerErrors(e.fieldErrors));
+        const bad = (e.fieldErrors.ipAllowlist ?? []).map((m) => m.match(/\d+/)?.[0]).filter(Boolean);
+        if (bad.length) setIpError(bad.map((n) => t('sec.sess.badLine', { n })).join(' · '));
+        toast.error(t('sec.err.fix'));
       }
       else onError(e);
     } finally { setBusy(false); }
@@ -245,6 +253,13 @@ function PolicySection({ section }: { section: 'mfa' | 'sess' }) {
   if (q.isPending || !form) return <Card><TableSkeleton rows={4} cols={2} /></Card>;
   if (q.error) return <Card><ScreenState kind="error" traceId={q.error.traceId} onRetry={() => void q.refetch()} /></Card>;
   const num = (v: string) => Number(v.replace(/\D/g, '')) || 0;
+  const errText = (f: PolicyNumericField) => (fieldErr[f] ? policyErrorText(t, fieldErr[f]) : undefined);
+  /** Edits a field and clears its error once the value is valid again. */
+  const edit = (patch: Partial<PolicyForm>, f: PolicyNumericField) => {
+    const next = { ...form, ...patch };
+    setForm(next);
+    if (fieldErr[f] && !policyFieldErrors(next)[f]) setFieldErr((x) => { const c = { ...x }; delete c[f]; return c; });
+  };
 
   return (
     <Card data-testid={`policy-${section}`}>
@@ -254,8 +269,8 @@ function PolicySection({ section }: { section: 'mfa' | 'sess' }) {
         {section === 'mfa' ? (
           <>
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label={t('sec.mfa.minLen')}>{(id) => <Input id={id} type="number" min={8} max={64} value={form.pwMinLength} onChange={(e) => setForm({ ...form, pwMinLength: num(e.target.value) })} />}</Field>
-              <Field label={t('sec.mfa.lockout')} help={t('sec.mfa.lockoutHelp')}>{(id, d) => <Input id={id} aria-describedby={d} type="number" min={3} max={20} value={form.lockoutAttempts} onChange={(e) => setForm({ ...form, lockoutAttempts: num(e.target.value) })} />}</Field>
+              <Field label={t('sec.mfa.minLen')} error={errText('pwMinLength')}>{(id, d) => <Input id={id} aria-describedby={d} type="number" min={8} max={64} value={form.pwMinLength} invalid={!!fieldErr.pwMinLength} onChange={(e) => edit({ pwMinLength: num(e.target.value) }, 'pwMinLength')} data-testid="pw-min-length" />}</Field>
+              <Field label={t('sec.mfa.lockout')} help={t('sec.mfa.lockoutHelp')} error={errText('lockoutAttempts')}>{(id, d) => <Input id={id} aria-describedby={d} type="number" min={3} max={20} value={form.lockoutAttempts} invalid={!!fieldErr.lockoutAttempts} onChange={(e) => edit({ lockoutAttempts: num(e.target.value) }, 'lockoutAttempts')} />}</Field>
             </div>
             <Switch label={t('sec.mfa.reqLocal')} checked={form.mfaRequiredLocal} onChange={(e) => setForm({ ...form, mfaRequiredLocal: e.target.checked })} />
             <Switch label={t('sec.mfa.reqExternal')} checked={form.mfaRequiredExternal} onChange={(e) => setForm({ ...form, mfaRequiredExternal: e.target.checked })} />
@@ -266,9 +281,9 @@ function PolicySection({ section }: { section: 'mfa' | 'sess' }) {
         ) : (
           <>
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label={t('sec.sess.timeout')}>{(id) => <Select id={id} value={String(form.sessionTimeoutMin)} onChange={(e) => setForm({ ...form, sessionTimeoutMin: Number(e.target.value) })}
+              <Field label={t('sec.sess.timeout')} error={errText('sessionTimeoutMin')}>{(id, d) => <Select id={id} aria-describedby={d} value={String(form.sessionTimeoutMin)} invalid={!!fieldErr.sessionTimeoutMin} onChange={(e) => edit({ sessionTimeoutMin: Number(e.target.value) }, 'sessionTimeoutMin')}
                 options={[15, 30, 60, 120].map((n) => ({ value: String(n), label: t('sec.sess.minutes', { n }) }))} />}</Field>
-              <Field label={t('sec.sess.concurrent')}>{(id) => <Input id={id} type="number" min={1} max={10} value={form.maxConcurrentSessions} onChange={(e) => setForm({ ...form, maxConcurrentSessions: num(e.target.value) })} />}</Field>
+              <Field label={t('sec.sess.concurrent')} error={errText('maxConcurrentSessions')}>{(id, d) => <Input id={id} aria-describedby={d} type="number" min={1} max={10} value={form.maxConcurrentSessions} invalid={!!fieldErr.maxConcurrentSessions} onChange={(e) => edit({ maxConcurrentSessions: num(e.target.value) }, 'maxConcurrentSessions')} />}</Field>
             </div>
             <Field label={t('sec.sess.allowlist')} help={<>{t('sec.sess.allowHelp')}{callerIp && <span className="block mt-1">{t('sec.sess.yourIp', { ip: callerIp })}</span>}</>} error={ipError ?? undefined}>
               {(id, d) => <Textarea id={id} aria-describedby={d} dir="ltr" className="font-mono" rows={4} value={form.ipAllowlist} invalid={!!ipError} onChange={(e) => setForm({ ...form, ipAllowlist: e.target.value })} data-testid="ip-allowlist" />}

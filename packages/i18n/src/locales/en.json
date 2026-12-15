@@ -4213,5 +4213,8 @@
   "rpt.b.preview": "Preview",
   "rpt.b.truncated": "First 1,000 rows",
   "rpt.b.save": "Save report",
-  "rpt.b.saved": "Report saved"
+  "rpt.b.saved": "Report saved",
+  "sec.err.range": "Enter a whole number from {{min}} to {{max}}.",
+  "sec.err.choice": "Choose one of: {{list}}.",
+  "sec.err.fix": "Fix the highlighted fields, then save again."
 }

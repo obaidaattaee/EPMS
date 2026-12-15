@@ -46,3 +46,42 @@ export function useApiErrorToast() {
 
 /** Broadest first. */
 export const SCOPE_ORDER = ['all', 'team', 'cases', 'config_events', 'view', 'asg', 'aud', 'own_docs', 'own'] as const;
+
+/** Numeric security-policy fields and their allowed values (same rules as the API, FS-M01-3). */
+const POLICY_RULES = {
+  pwMinLength: 'range:8:64',
+  lockoutAttempts: 'range:3:20',
+  sessionTimeoutMin: 'choice:15,30,60,120',
+  maxConcurrentSessions: 'range:1:10',
+} as const;
+export type PolicyNumericField = keyof typeof POLICY_RULES;
+
+/** Spec ("range:min:max" / "choice:a,b") → true when the value is allowed. */
+function allowed(spec: string, v: number): boolean {
+  const [kind, a, b] = spec.split(':');
+  if (kind === 'choice') return (a ?? '').split(',').map(Number).includes(v);
+  return Number.isInteger(v) && v >= Number(a) && v <= Number(b);
+}
+
+/** Client check before saving: field → rule spec for every out-of-range value. */
+export function policyFieldErrors(form: Record<PolicyNumericField, number>): Partial<Record<PolicyNumericField, string>> {
+  const out: Partial<Record<PolicyNumericField, string>> = {};
+  for (const [f, spec] of Object.entries(POLICY_RULES) as [PolicyNumericField, string][]) if (!allowed(spec, form[f])) out[f] = spec;
+  return out;
+}
+
+/** The API's field errors (validation_failed) → field → rule spec, for the numeric policy fields. */
+export function policyServerErrors(fieldErrors: Record<string, string[]>): Partial<Record<PolicyNumericField, string>> {
+  const out: Partial<Record<PolicyNumericField, string>> = {};
+  for (const f of Object.keys(POLICY_RULES) as PolicyNumericField[]) {
+    const first = fieldErrors[f]?.[0];
+    if (first) out[f] = /^(range|choice):/.test(first) ? first : POLICY_RULES[f];
+  }
+  return out;
+}
+
+/** Rule spec → the sentence shown under the field. */
+export function policyErrorText(t: (k: string, o?: Record<string, unknown>) => string, spec: string): string {
+  const [kind, a, b] = spec.split(':');
+  return kind === 'choice' ? t('sec.err.choice', { list: (a ?? '').split(',').join(', ') }) : t('sec.err.range', { min: a, max: b });
+}
