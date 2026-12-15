@@ -109,6 +109,13 @@ public sealed class RoleHandlers(
                 !await EffectivePermissions.TenantKeepsAdminAsync(db, null, (rid, g) => rid == id ? new Dictionary<string, string>(req.Permissions) : g, null, c))
                 throw new EpmsProblemException(409, "last_admin");
             changed |= r.Rename(req.NameEn, req.NameAr, req.DescriptionEn, req.DescriptionAr, clock.UtcNow);
+            // An admin's grant save (or reset) is a decision about the current template: stamp the version so a later template upgrade
+            // never re-adds a key they just removed (FS-M17-1 security review).
+            if (req.Permissions is not null && r.TemplateKey is not null && r.TemplateVersion != templates.Version)
+            {
+                r.MarkTemplateVersion(templates.Version);
+                changed = true;
+            }
             if (req.Permissions is not null && r.SetGrants(req.Permissions, clock.UtcNow))
             {
                 changed = true;
@@ -127,15 +134,7 @@ public sealed class RoleHandlers(
         if (r.TemplateKey is null || !templates.Templates.TryGetValue(r.TemplateKey, out var grants))
             throw new EpmsProblemException(409, "conflict");
         var m = templates.Metas[r.TemplateKey];
-        var reset = await UpdateAsync(id, new SaveRoleRequest(m.NameEn, m.NameAr, m.DescriptionEn, m.DescriptionAr, grants), ct);
-        // The role now equals the current template, so later template upgrades start from this version.
-        if (r.TemplateVersion != templates.Version)
-            await uow.ExecuteAsync(async c =>
-            {
-                var tracked = await db.Roles.FirstAsync(x => x.Id == id, c);
-                tracked.MarkTemplateVersion(templates.Version);
-            }, ct);
-        return reset;
+        return await UpdateAsync(id, new SaveRoleRequest(m.NameEn, m.NameAr, m.DescriptionEn, m.DescriptionAr, grants), ct);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct)

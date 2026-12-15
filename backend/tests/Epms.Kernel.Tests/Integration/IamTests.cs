@@ -277,11 +277,11 @@ public sealed class IamTests(EpmsFixture f)
     [Fact]
     public async Task Seeding_upgrades_older_template_roles_additively_and_audits_it()
     {
-        // FS-M17-1: simulate a tenant seeded before template version 2 (no rpt.build / rpt.schedule) whose admin removed audit.view.
+        // FS-M17-1: simulate a tenant seeded before template version 2 (no rpt.build / rpt.schedule) whose admin removed rpt.view at v1.
         var t = f.TestB.Id;
         await f.ScalarAsync("""
             WITH r AS (SELECT id FROM iam.role WHERE template_key = 'compliance')
-            DELETE FROM iam.role_permission WHERE role_id IN (SELECT id FROM r) AND permission_key IN ('rpt.build', 'rpt.schedule', 'audit.view');
+            DELETE FROM iam.role_permission WHERE role_id IN (SELECT id FROM r) AND permission_key IN ('rpt.build', 'rpt.schedule', 'rpt.view');
             UPDATE iam.role SET template_version = 1 WHERE template_key = 'compliance';
             SELECT 1
             """, t, f.AppConnectionString);
@@ -295,7 +295,7 @@ public sealed class IamTests(EpmsFixture f)
                 $"SELECT count(*) FROM iam.role_permission p JOIN iam.role r ON r.id = p.role_id WHERE r.template_key = 'compliance' AND p.permission_key = '{key}'";
             Assert.Equal(1, await f.ScalarAsync(Has("rpt.build"), t, f.AppConnectionString));
             Assert.Equal(1, await f.ScalarAsync(Has("rpt.schedule"), t, f.AppConnectionString));
-            Assert.Equal(0, await f.ScalarAsync(Has("audit.view"), t, f.AppConnectionString));
+            Assert.Equal(0, await f.ScalarAsync(Has("rpt.view"), t, f.AppConnectionString));
             Assert.Equal(2, await f.ScalarAsync("SELECT template_version FROM iam.role WHERE template_key = 'compliance'", t, f.AppConnectionString));
             Assert.True(await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'iam.role.template_upgraded'", t, f.AppConnectionString) >= 1);
 
@@ -310,9 +310,41 @@ public sealed class IamTests(EpmsFixture f)
         {
             await f.ScalarAsync("""
                 INSERT INTO iam.role_permission (tenant_id, role_id, permission_key, scope)
-                SELECT tenant_id, id, 'audit.view', 'all' FROM iam.role WHERE template_key = 'compliance' ON CONFLICT DO NOTHING;
+                SELECT tenant_id, id, 'rpt.view', 'all' FROM iam.role WHERE template_key = 'compliance' ON CONFLICT DO NOTHING;
                 SELECT 1
                 """, t, f.AppConnectionString);
+        }
+    }
+
+    [Fact]
+    public async Task An_admin_save_stamps_the_template_version_so_upgrades_never_re_add_a_removed_key()
+    {
+        // Security review (c): the admin removes rpt.build from Policy Admin while the role is still at v1; the next seed must not re-add it.
+        var t = f.TestB.Id;
+        var admin = f.Client("test-b", "u09");
+        var role = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/roles")).EnumerateArray()
+            .Single(r => r.GetProperty("templateKey").GetString() == "policy_admin");
+        var id = role.GetProperty("id").GetString();
+        var grants = role.GetProperty("permissions").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
+        await f.ScalarAsync($"UPDATE iam.role SET template_version = 1 WHERE id = '{id}'; SELECT 1", t, f.AppConnectionString);
+        try
+        {
+            var without = grants.Where(g => g.Key != "rpt.build").ToDictionary();
+            var put = await admin.PutAsJsonAsync($"/api/v1/iam/roles/{id}", new
+            {
+                nameEn = role.GetProperty("nameEn").GetString(), nameAr = role.GetProperty("nameAr").GetString(),
+                descriptionEn = role.GetProperty("descriptionEn").GetString(), descriptionAr = role.GetProperty("descriptionAr").GetString(), permissions = without,
+            });
+            Assert.True(put.IsSuccessStatusCode, await put.Content.ReadAsStringAsync());
+            Assert.Equal(2, await f.ScalarAsync($"SELECT template_version FROM iam.role WHERE id = '{id}'", t, f.AppConnectionString));
+            await using (var scope = await f.TenantScope(f.TestB))
+                await scope.ServiceProvider.GetRequiredService<IReadOnlyList<Epms.Kernel.Modules.IModule>>()
+                    .Single(m => m.GetType().Name == "IamModule").SeedAsync(scope.ServiceProvider, f.TestB, default);
+            Assert.Equal(0, await f.ScalarAsync($"SELECT count(*) FROM iam.role_permission WHERE role_id = '{id}' AND permission_key = 'rpt.build'", t, f.AppConnectionString));
+        }
+        finally
+        {
+            Assert.True((await admin.PostAsync($"/api/v1/iam/roles/{id}/reset-to-template", null)).IsSuccessStatusCode);
         }
     }
 }

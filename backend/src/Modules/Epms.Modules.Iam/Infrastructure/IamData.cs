@@ -24,11 +24,14 @@ public sealed class TemplateData
 
     /// <summary>
     /// The grants a role made from <paramref name="templateKey"/> at <paramref name="roleVersion"/> gained since then, minus keys the role
-    /// already holds (the tenant's scope wins; nothing is ever removed). Empty when the role is current.
+    /// already holds (the tenant's scope wins; nothing is ever removed). Only keys introduced by upgrade entries newer than the role's version
+    /// are candidates, so a key that existed at the role's version and was removed by an admin is never re-added. Empty when the role is
+    /// current or its version is unknown.
     /// </summary>
     public IReadOnlyDictionary<string, string> MissingGrants(string templateKey, int? roleVersion, IReadOnlyDictionary<string, string> held)
     {
-        var from = roleVersion ?? 1;
+        // Unknown version: we can't tell which keys an admin removed, so nothing is added (never "from 0", which would re-grant everything).
+        if (roleVersion is not { } from) return new Dictionary<string, string>();
         var add = new Dictionary<string, string>();
         foreach (var u in Upgrades.Where(u => u.Version > from && u.Version <= Version).OrderBy(u => u.Version))
             if (u.Grants.TryGetValue(templateKey, out var g))

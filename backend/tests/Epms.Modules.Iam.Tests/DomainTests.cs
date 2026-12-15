@@ -188,6 +188,27 @@ public sealed class TemplateUpgradeTests
     }
 
     [Fact]
+    public void A_key_the_admin_removed_at_the_roles_version_is_never_re_added()
+    {
+        // Security review: admin removed rpt.view from Compliance at v1; v2 adds rpt.build/rpt.schedule. Only those two are added.
+        var data = TemplateData.Load();
+        var atV1 = data.Templates["compliance"].Where(g => g.Key is not "rpt.build" and not "rpt.schedule" and not "rpt.view").ToDictionary();
+        var role = Role.Create("compliance", "C", "م", null, null, atV1, Now, "compliance", 1);
+        var added = role.UpgradeTemplate(data.MissingGrants("compliance", role.TemplateVersion, role.Grants), data.Version, Now);
+        Assert.Equal(["rpt.build", "rpt.schedule"], added.Keys.Order());
+        Assert.False(role.Grants.ContainsKey("rpt.view"));
+        // A second run at the new version adds nothing.
+        Assert.Empty(data.MissingGrants("compliance", role.TemplateVersion, role.Grants));
+    }
+
+    [Fact]
+    public void A_template_role_without_a_recorded_version_gets_nothing()
+    {
+        var data = TemplateData.Load();
+        Assert.Empty(data.MissingGrants("compliance", null, new Dictionary<string, string>()));
+    }
+
+    [Fact]
     public void Upgrade_is_additive_keeps_tenant_scopes_and_removals_and_bumps_the_version()
     {
         var data = new TemplateData

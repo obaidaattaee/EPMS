@@ -11,6 +11,7 @@ using Epms.Modules.Iam.Contracts;
 using Epms.Modules.Iam.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Epms.Modules.Iam.Infrastructure;
 
@@ -51,7 +52,12 @@ internal static class IamSeeder
             // Template upgrades (FS-M17-1): roles copied from an older template version get the grants the template gained since,
             // additively — keys the tenant already holds keep its scope and nothing is removed. Audited per role.
             var outdated = await db.Roles.Include(r => r.Permissions)
-                .Where(r => r.TemplateKey != null && (r.TemplateVersion == null || r.TemplateVersion < templates.Version)).ToListAsync(c);
+                .Where(r => r.TemplateKey != null && r.TemplateVersion != null && r.TemplateVersion < templates.Version).ToListAsync(c);
+            // Template roles without a recorded version are skipped (we can't tell what an admin removed) and logged for review.
+            var unversioned = await db.Roles.Where(r => r.TemplateKey != null && r.TemplateVersion == null).Select(r => r.Key).ToListAsync(c);
+            if (unversioned.Count > 0)
+                sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()?.CreateLogger("Epms.Iam.TemplateUpgrade")
+                    .LogWarning("Template roles without a template version were not upgraded in {Tenant}: {Roles}", tenant.Slug, string.Join(", ", unversioned));
             foreach (var role in outdated)
             {
                 var from = role.TemplateVersion;
