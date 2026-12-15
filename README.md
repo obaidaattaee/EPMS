@@ -22,7 +22,7 @@ Enterprise Policy Management System: a bilingual (English / Arabic), multi-tenan
 
 ```bash
 cp .env.example .env
-docker compose up -d --build                  # core: postgres, valkey, seaweedfs, migrate, api, worker, collab, web
+docker compose up -d --build                  # core: postgres, valkey, seaweedfs, keycloak, migrate, api, worker, collab, web
 docker compose --profile full up -d --build   # everything (about 8 GB of Docker memory)
 ```
 
@@ -32,7 +32,6 @@ The first run pulls the images and builds the backend, web and collab images; `m
 |---|---|---|
 | `search` | opensearch | Search falls back to titles and IDs in Postgres |
 | `antivirus` | clamav | Uploads stay "scanning" and can't be used |
-| `auth` | keycloak | Real sign-in, invitations and MFA are off; the dev identity switcher still works |
 | `docs` | gotenberg | No PDF/Word export or preview |
 | `mail` | mailpit | E-mails aren't delivered anywhere |
 | `observability` | otel-lgtm | No Grafana |
@@ -40,11 +39,13 @@ The first run pulls the images and builds the backend, web and collab images; `m
 
 | URL | |
 |---|---|
-| http://nour.localhost:5173 | The app (demo tenant; the dev switcher signs you in as any seeded user) |
+| http://nour.localhost:5173 | The app (demo tenant `nour`): sign in with a seeded account below |
 | http://nour.localhost:8080/docs | API reference |
-| http://localhost:8081 | Keycloak, profile `auth` (admin / `KEYCLOAK_ADMIN_PASSWORD`) |
+| http://localhost:8081 | Keycloak admin console (admin / `KEYCLOAK_ADMIN_PASSWORD`) |
 | http://localhost:8025 | Mailpit, profile `mail`: every e-mail the stack sends |
 | http://localhost:3000 | Grafana, profile `observability`: logs, traces, metrics |
+
+Everyone signs in through Keycloak. Development accounts (password `Dev-Pass-2026!`, development realm only): `abdullah.almutairi@nour.example` (tenant admin), `reem.aldosari@nour.example` (policy admin), `omar.alzahrani@nour.example` (compliance), `noura.alharbi@nour.example` (author), `faisal.alshehri@nour.example` (approver), `khalid.alotaibi@nour.example` (line manager), `sara.alqahtani@nour.example` (employee), `lina.haddad@nour.example` (auditor), `majed.alghamdi@nour.example` (investigator), `john.carter@partner.example` (external). The automated tests sign in with a dev identity switcher instead (`EPMS_DEV_AUTH=true` and `EPMS_DEV_TOOLS=true`, off by default).
 
 `*.localhost` works in browsers without setup; command-line tools need `127.0.0.1 nour.localhost test-b.localhost` in the hosts file.
 

@@ -1,11 +1,10 @@
 # EPMS — local development stack (SDC-16: everything offline after the first image pull).
 #   cp .env.example .env
-#   docker compose up -d --build                    # core only: postgres, valkey, seaweedfs, migrate, api, worker, collab, web
+#   docker compose up -d --build                    # core: postgres, valkey, seaweedfs, keycloak, migrate, api, worker, collab, web
 #   docker compose --profile full up -d --build     # everything
 # Optional parts, by profile (combine with several --profile flags):
 #   search         opensearch   full-text search; without it search falls back to titles and IDs in Postgres
 #   antivirus      clamav       virus scan of uploads; without it uploads stay "scanning" and can't be used
-#   auth           keycloak     real sign-in, invitations, MFA (the dev identity switcher works without it)
 #   docs           gotenberg    PDF/Word export and previews
 #   mail           mailpit      catches outgoing e-mail
 #   observability  otel-lgtm    Grafana: logs, traces, metrics
@@ -26,7 +25,9 @@ x-backend-env: &backend-env
   ConnectionStrings__Resolver: Host=postgres;Database=epms;Username=epms_resolver;Password=${EPMS_RESOLVER_PASSWORD}
   ConnectionStrings__Migrator: Host=postgres;Database=epms;Username=epms_migrator;Password=${EPMS_MIGRATOR_PASSWORD}
   ConnectionStrings__Valkey: valkey:6379
-  Epms__DevAuth: "true"
+  # Dev identity headers (X-Dev-User) are off: everyone signs in through Keycloak. Only automated tests turn them on
+  # (EPMS_DEV_AUTH=true together with EPMS_DEV_TOOLS=true for the web image's identity switcher and dev pages).
+  Epms__DevAuth: ${EPMS_DEV_AUTH:-false}
   Epms__BaseDomains__0: localhost
   Epms__KeycloakUrl: http://keycloak:8080
   Epms__Oidc__Authority: http://keycloak:8080/realms/epms
@@ -123,7 +124,6 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    profiles: [auth, full]
     # Realm "epms" (BFF client, mappers, dev accounts) and the "okta-test" IdP realm are code: deploy/keycloak/realms.
     command: start-dev --import-realm --http-port=8080 --health-enabled=true
     environment:
@@ -232,7 +232,7 @@ services:
       retries: 30
 
   web:
-    build: { context: ., dockerfile: apps/web/Dockerfile, args: { VITE_DEV_ROUTES: "true" } }
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { VITE_DEV_ROUTES: "${EPMS_DEV_TOOLS:-false}" } }
     ports: ["5173:80"]
     depends_on:
       api: { condition: service_healthy }

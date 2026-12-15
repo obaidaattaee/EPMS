@@ -257,6 +257,8 @@ Updated: 2026-12-15
 - D-GAP-7: `docker compose up -d` starts the core only (postgres, valkey, seaweedfs, migrate, api, worker, collab, web); optional parts use profiles: `search` (opensearch), `antivirus` (clamav), `auth` (keycloak), `docs` (gotenberg), `mail` (mailpit), `observability` (otel-lgtm), `ocr` (tika); `full` is everything.
 - D-GAP-8: OpenSearch is optional. Nothing waits for it at start; readiness is Degraded (HTTP 200) without it; library search and suggestions fall back to the library list query (title, summary, ID, Arabic-normalised, same visibility rule, published side only) and the result says `degraded`; a failed index write queues the document in `lib.search_backlog` and `lib.search-catch-up` (every 5 min per tenant) re-indexes the queue, or rebuilds a missing index from the database, once search is back. A per-process circuit skips search for 30 s after a failure.
 
+- D-GAP-9: The Compose stack requires a real sign-in: dev identity headers and the web identity switcher/dev pages are off by default (`EPMS_DEV_AUTH`, `EPMS_DEV_TOOLS`, both false); Keycloak is a core container. CI's E2E job turns both on for the seeded-persona specs. `vite dev` keeps the switcher for local frontend work.
+
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).

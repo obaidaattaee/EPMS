@@ -59,6 +59,8 @@ jobs:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The E2E specs sign in as seeded personas through the dev identity switcher (off by default in compose.yaml).
+    env: { EPMS_DEV_AUTH: "true", EPMS_DEV_TOOLS: "true" }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
