@@ -324,3 +324,22 @@ public sealed class WebhookSignatureTests
         Assert.Equal(WebhookService.Sign("secret", "{\"a\":1}"), WebhookService.Sign("secret", "{\"a\":1}"));
     }
 }
+
+/// <summary>FS-M07-1: every catalogued event has a readable name in both UI languages (the templates page shows ntf.ev.&lt;key&gt;).</summary>
+public sealed class EventLabelTests
+{
+    private static string Locales([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", "packages", "i18n", "src", "locales"));
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public void Every_catalogue_event_has_a_label(string lang)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Locales(), $"{lang}.json")));
+        var missing = NotificationEventCatalog.All
+            .Where(e => !json.RootElement.TryGetProperty($"ntf.ev.{e.Key}", out var v) || string.IsNullOrWhiteSpace(v.GetString()))
+            .Select(e => e.Key).ToList();
+        Assert.True(missing.Count == 0, $"{lang}: no label for {string.Join(", ", missing)}");
+    }
+}
