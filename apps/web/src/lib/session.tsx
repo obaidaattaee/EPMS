@@ -6,6 +6,7 @@ import { applyLang, i18n, useTranslation } from '@epms/i18n';
 import { toast } from '@epms/ui';
 import { devTools } from './env';
 import { applyTheme, type ThemePref } from './theme';
+import type { CalendarPref } from './dates';
 import { LandingPage } from '../pages/LandingPage';
 
 const PREFS_APPLIED_KEY = 'epms.prefsApplied';
@@ -142,6 +143,11 @@ export function useSession(): Session {
   const s = useContext(Ctx);
   if (!s) throw new Error('useSession outside SessionProvider');
   return s;
+}
+
+/** The signed-in person's calendar (M01 preference, default `both`); undefined outside a session (public pages, tests). */
+export function useCalendarPref(): CalendarPref | undefined {
+  return useContext(Ctx)?.me?.preferences?.calendarPref;
 }
 
 /** Renders children only when the rule passes (permission-only; SDC-23). */

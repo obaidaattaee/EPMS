@@ -5,6 +5,8 @@ import { useApiQuery, type Page as ApiPage } from '@epms/api-client';
 import { Button, Combobox, Field, Input, Modal, cn } from '@epms/ui';
 import { useBilingual } from '../iam/lib';
 import type { UserDto } from '../iam/types';
+import { useCalendarPref } from '../../lib/session';
+import { formatDay, formatWithCalendar, gregorianLocale } from '../../lib/dates';
 
 export interface SectionDef<T extends string> { id: T; icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>; tone: string; count?: number }
 
@@ -97,16 +99,18 @@ export function ConfirmModal({ open, title, body, confirmLabel, danger, busy, on
   );
 }
 
-/** Date formatting in the UI language (Gregorian, Latin digits; the Hijri date comes from the server where it matters). */
+/** Date formatting in the UI language, in the person's calendar (Gregorian, Hijri or both; M01-US preference, M02-US-08). Latin digits. */
 export function useFmt() {
   const { i18n } = useTranslation();
-  const locale = i18n.language === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-GB';
+  const cal = useCalendarPref();
+  const lang = i18n.language;
+  const locale = gregorianLocale(lang);
   return {
     /** `YYYY-MM-DD` (a calendar date, no time zone shift). */
-    day: (iso: string, opts: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }) => new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)),
-    dateTime: (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)),
+    day: (iso: string, opts: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }) => formatDay(iso, lang, cal, opts),
+    dateTime: (iso: string) => formatWithCalendar(new Date(iso), lang, cal, { dateStyle: 'medium', timeStyle: 'short' }),
     /** The date of a moment (timestamp), in the same time zone as dateTime — not the UTC calendar day `day` reads (FS-M16-1). */
-    dateOf: (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso)),
+    dateOf: (iso: string) => formatWithCalendar(new Date(iso), lang, cal, { dateStyle: 'medium' }),
     /** "A, B and C" / "أ وب وج". */
     list: (items: string[], type: 'conjunction' | 'unit' = 'unit') => new Intl.ListFormat(i18n.language, { type, style: 'short' }).format(items),
     /** 0 = Sunday … 6 = Saturday. */
