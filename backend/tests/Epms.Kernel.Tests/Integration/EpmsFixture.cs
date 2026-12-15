@@ -28,11 +28,13 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     private const string SuperPassword = "test-super";
     private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("epms").WithUsername("postgres").WithPassword(SuperPassword).Build();
+    // Smaller machines (a shared ~6 GB Docker VM) can lower the search heap: EPMS_TEST_OPENSEARCH_HEAP=256m.
+    private static readonly string OpenSearchHeap = Environment.GetEnvironmentVariable("EPMS_TEST_OPENSEARCH_HEAP") is { Length: > 0 } h ? $"-Xms{h} -Xmx{h}" : "-Xms512m -Xmx512m";
     private readonly RedisContainer _redis = new RedisBuilder("valkey/valkey:8-alpine").Build();
     // A throwaway single-node OpenSearch for the library index (M03 search, facets and visibility filters).
     private readonly IContainer _search = new ContainerBuilder("opensearchproject/opensearch:2")
         .WithEnvironment("discovery.type", "single-node").WithEnvironment("DISABLE_SECURITY_PLUGIN", "true")
-        .WithEnvironment("DISABLE_INSTALL_DEMO_CONFIG", "true").WithEnvironment("OPENSEARCH_JAVA_OPTS", "-Xms512m -Xmx512m")
+        .WithEnvironment("DISABLE_INSTALL_DEMO_CONFIG", "true").WithEnvironment("OPENSEARCH_JAVA_OPTS", OpenSearchHeap)
         .WithPortBinding(9200, true)
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(9200).ForPath("/_cluster/health")))
         .Build();

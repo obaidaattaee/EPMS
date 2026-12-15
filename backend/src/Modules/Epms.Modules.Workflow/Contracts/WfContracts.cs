@@ -112,7 +112,18 @@ public interface IApprovalReader
     Task<IReadOnlyList<RouteStepInfo>> RouteAsync(Guid instanceId, CancellationToken ct);
     /// <summary>Active templates of a subject kind with their step names (M14 routing rules).</summary>
     Task<IReadOnlyList<ApprovalTemplateOption>> TemplatesAsync(string subjectKind, CancellationToken ct);
+    /// <summary>Instances for reporting projections (M17): one instance, or every instance when null (catch-up).</summary>
+    Task<IReadOnlyList<ApprovalInstanceFact>> InstanceFactsAsync(Guid? instanceId, CancellationToken ct);
+    /// <summary>Decided tasks for reporting projections (M17): one instance's, or every decided task when null (catch-up).</summary>
+    Task<IReadOnlyList<DecidedTaskFact>> DecidedTaskFactsAsync(Guid? instanceId, CancellationToken ct);
 }
+
+public sealed record ApprovalInstanceFact(Guid InstanceId, string SubjectKind, Guid SubjectId, string Status, bool FastTrack, DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt);
+
+/// <param name="SodDisabled">Decided while the tenant's self-approval block was off (decision 4 Dec 2026).</param>
+public sealed record DecidedTaskFact(Guid TaskId, Guid InstanceId, string SubjectKind, Guid SubjectId, string StepNameEn, string StepNameAr, Guid AssigneeId,
+    DateTimeOffset CreatedAt, DateTimeOffset DecidedAt, DateTimeOffset? DueAt, string Decision, bool SodDisabled, bool FastTrack);
 
 /// <summary>Seed and demo data only (other modules' seeders): records an approval at a past time without notifications or checks.</summary>
 public interface IApprovalSeeding

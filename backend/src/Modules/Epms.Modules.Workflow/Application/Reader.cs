@@ -51,6 +51,25 @@ internal sealed class ApprovalReader(WfDbContext db) : IApprovalReader
         }).ToList();
     }
 
+    public async Task<IReadOnlyList<ApprovalInstanceFact>> InstanceFactsAsync(Guid? instanceId, CancellationToken ct)
+    {
+        var q = db.Instances.AsNoTracking();
+        if (instanceId is { } id) q = q.Where(i => i.Id == id);
+        return await q.Select(i => new ApprovalInstanceFact(i.Id, i.SubjectKind, i.SubjectId, i.Status, i.FastTrack, i.StartedAt, i.EndedAt)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<DecidedTaskFact>> DecidedTaskFactsAsync(Guid? instanceId, CancellationToken ct)
+    {
+        var q = from t in db.Tasks.AsNoTracking()
+                join i in db.Instances.AsNoTracking() on t.InstanceId equals i.Id
+                join r in db.StepRuns.AsNoTracking() on t.StepRunId equals r.Id
+                where t.Decision != null && t.DecidedAt != null
+                select new { t, i.SubjectKind, i.SubjectId, i.FastTrack, r.NameEn, r.NameAr };
+        if (instanceId is { } id) q = q.Where(x => x.t.InstanceId == id);
+        return (await q.ToListAsync(ct)).Select(x => new DecidedTaskFact(x.t.Id, x.t.InstanceId, x.SubjectKind, x.SubjectId, x.NameEn, x.NameAr, x.t.AssigneeId,
+            x.t.CreatedAt, x.t.DecidedAt!.Value, x.t.DueAt, x.t.Decision!, x.t.SodDisabled, x.FastTrack)).ToList();
+    }
+
     private static ApprovalTaskInfo Map(WfTask t, StepRun r) =>
         new(t.Id, t.Code, t.InstanceId, r.NameEn, r.NameAr, t.AssigneeId, t.DelegatedFrom, t.Status, t.DueAt, t.Decision, t.DecidedAt);
 }

@@ -41,6 +41,8 @@ public interface IAttestationReader
     Task<IReadOnlyList<UserCampaignProgress>> CampaignsForUserAsync(Guid userId, CancellationToken ct);
     /// <summary>Completion over the current requests of these people (the "team completion" stat).</summary>
     Task<AttestationRollup> RollupForUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct);
+    /// <summary>Rows for reporting projections (M17): one document's, the given ids, or every row when both are null (catch-up). Cancelled rows included.</summary>
+    Task<IReadOnlyList<AttestationStatusRow>> ListForReportingAsync(Guid? documentId, IReadOnlyCollection<Guid>? attestationIds, CancellationToken ct);
 }
 
 public static class EvidenceScopes

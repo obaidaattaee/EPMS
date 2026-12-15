@@ -216,6 +216,14 @@ internal sealed class AttestationReader(AttDbContext db, IClock clock, IUserDire
         }).OrderBy(p => p.Due).ToList();
     }
 
+    public async Task<IReadOnlyList<AttestationStatusRow>> ListForReportingAsync(Guid? documentId, IReadOnlyCollection<Guid>? attestationIds, CancellationToken ct)
+    {
+        var q = db.Attestations.AsNoTracking();
+        if (documentId is { } d) q = q.Where(a => a.DocumentId == d);
+        if (attestationIds is not null) { var ids = attestationIds.ToArray(); q = q.Where(a => ids.Contains(a.Id)); }
+        return (await q.ToListAsync(ct)).Select(Row).ToList();
+    }
+
     public async Task<AttestationRollup> RollupForUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
     {
         if (userIds.Count == 0) return new AttestationRollup(0, 0, 0, 0, 0, 0);

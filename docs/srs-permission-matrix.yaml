@@ -128,3 +128,7 @@ extensions:
     cells: ["–", "Y", "Y", "–", "–", "–", "–", "–", "–", "–"]
   - key: exc.revoke               # M14: revoke an approved exception
     cells: ["–", "–", "Y", "–", "–", "–", "–", "–", "–", "–"]
+  - key: rpt.build                # M17 (D-M17-1): saved custom reports (RPT-04); Auditor views and exports but can't build
+    cells: ["–", "Y", "Y", "–", "–", "–", "–", "–", "–", "–"]
+  - key: rpt.schedule             # M17: scheduled e-mail delivery of dashboards and reports (RPT-02)
+    cells: ["–", "Y", "Y", "–", "–", "–", "–", "–", "–", "–"]

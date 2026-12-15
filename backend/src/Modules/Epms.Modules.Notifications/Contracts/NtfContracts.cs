@@ -86,6 +86,10 @@ public static class NotificationEventCatalog
         Add("violation.assigned", NotificationCategories.System, "siren", "t-violet", "M16", ["case.ref"]);
         Add("violation.reporter_message", NotificationCategories.System, "message-circle", "t-violet", "M16", ["case.ref"]);
         Add("violation.status_changed", NotificationCategories.System, "siren", "t-slate", "M16", ["case.key"]);
+        // M17 scheduled reports: the report name and period only, never rows or titles (SDC-13); the file is behind the link.
+        Add("report.delivered", NotificationCategories.System, "file-bar-chart", "t-sky", "M17", ["report.name", "period"]);
+        Add("report.export_ready", NotificationCategories.System, "download", "t-green", "M17", ["report.name"]);
+        Add("report.attention_reminder", NotificationCategories.Review, "bell-ring", "t-amber", "M17", ["count"]);
         Add("owner.transferred", NotificationCategories.System, "user-round-check", "t-teal", "M03", [.. Doc, "previous_owner.name"]);
     }
 

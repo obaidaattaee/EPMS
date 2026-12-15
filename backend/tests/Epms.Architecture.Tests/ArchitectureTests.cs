@@ -141,6 +141,30 @@ public sealed class ArchitectureTests
         Assert.True(Types.InAssembly(vio).ShouldNot().HaveDependencyOnAny("Epms.Kernel.Search", "Epms.Modules.Lib.Contracts.IDocumentIndexer").GetResult().IsSuccessful);
     }
 
+    /// <summary>
+    /// M17 DoD: no query in rpt touches another module's schema (SDC-02). Reporting reads other modules through their query contracts and
+    /// events only; every table named in rpt's code and migrations is an rpt (or kernel) table.
+    /// </summary>
+    [Fact]
+    public void Reporting_queries_touch_only_the_rpt_schema()
+    {
+        var root = Path.Combine(FindRepoRoot(), "backend", "src", "Modules", "Epms.Modules.Rpt");
+        var files = Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+            .Where(p => (p.EndsWith(".cs", StringComparison.Ordinal) || p.EndsWith(".sql", StringComparison.Ordinal))
+                && !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(files);
+        // Every module's own schema, from its migrations; rpt may name only rpt (and kernel for tenant keys).
+        var others = Directory.EnumerateFiles(Path.Combine(FindRepoRoot(), "backend", "src"), "*.sql", SearchOption.AllDirectories)
+            .SelectMany(p => Regex.Matches(File.ReadAllText(p), @"CREATE SCHEMA IF NOT EXISTS\s+(\w+)", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value.ToLowerInvariant()))
+            .Where(s => s is not ("rpt" or "kernel")).ToHashSet();
+        Assert.Contains("att", others);
+        var table = new Regex(@"\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+""?([a-z_]+)""?\.", RegexOptions.IgnoreCase);
+        var offenders = files.SelectMany(p => table.Matches(File.ReadAllText(p)).Select(m => (p, schema: m.Groups[1].Value.ToLowerInvariant(), m.Value)))
+            .Where(x => others.Contains(x.schema)).Select(x => $"{Path.GetFileName(x.p)}: {x.Value}").ToList();
+        Assert.Empty(offenders);
+        Assert.Matches(table, "SELECT 1 FROM att.attestation a"); // the pattern still catches what it exists for
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

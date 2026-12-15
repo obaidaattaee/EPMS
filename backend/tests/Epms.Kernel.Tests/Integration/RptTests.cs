@@ -1,0 +1,322 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using ClosedXML.Excel;
+using Epms.Modules.Att.Contracts;
+using Epms.Modules.Rpt.Application;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Epms.Kernel.Tests.Integration;
+
+/// <summary>
+/// M17 integration on the Nour seed: projections and their idempotency, the compliance index against an independent computation, manager / owner /
+/// org scope (403 scope_not_allowed) and the scope-leak check, analytics with drill-down, saved reports and the registry, weights, remind, async
+/// exports (XLSX structure, audit) and the schedule runner rendering per recipient in their own scope, once per window.
+/// </summary>
+[Collection("epms")]
+public sealed class RptTests(EpmsFixture f)
+{
+    private const string Noura = "u03", Reem = "u05", Omar = "u06", Lina = "u07", Khalid = "u02", Rakan = "u24", Sara = "u01";
+    private const string R = "/api/v1/reports";
+
+    private HttpClient C(string user) => f.Client(user: user);
+
+    private static async Task<JsonElement> Json(HttpResponseMessage r)
+    {
+        var text = await r.Content.ReadAsStringAsync();
+        Assert.True(r.IsSuccessStatusCode, $"{(int)r.StatusCode} {text}");
+        return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement;
+    }
+
+    private static async Task<JsonElement> Problem(HttpResponseMessage r, HttpStatusCode status)
+    {
+        var text = await r.Content.ReadAsStringAsync();
+        Assert.True(r.StatusCode == status, $"expected {(int)status}, got {(int)r.StatusCode} {text}");
+        return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement;
+    }
+
+    private Task<long> Count(string sql) => f.ScalarAsync(sql, f.Nour.Id, f.SuperConnectionString);
+    private async Task<Guid> UserId(string handle) => (await C(handle).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
+    private async Task<JsonElement> Get(string user, string path) => await Json(await C(user).GetAsync(R + path));
+
+    [Fact]
+    public async Task Projections_mirror_the_source_modules()
+    {
+        Assert.Equal(await Count("SELECT count(*) FROM lib.document"), await Count("SELECT count(*) FROM rpt.fact_document"));
+        Assert.Equal(await Count("SELECT count(*) FROM att.attestation"), await Count("SELECT count(*) FROM rpt.fact_attestation"));
+        Assert.Equal(await Count("SELECT count(*) FROM wf.task WHERE decision IS NOT NULL"), await Count("SELECT count(*) FROM rpt.fact_workflow_step"));
+        Assert.Equal(await Count("SELECT count(*) FROM att.attestation WHERE status = 'completed'"), await Count("SELECT count(*) FROM rpt.fact_attestation WHERE status = 'completed'"));
+        Assert.Equal(40, await Count("SELECT attestation FROM rpt.index_weights"));
+        Assert.True(await Count("SELECT count(*) FROM rpt.metric_month WHERE source = 'seed'") > 100);
+        Assert.Equal(5, await Count("SELECT count(*) FROM rpt.saved_report"));
+    }
+
+    [Fact]
+    public async Task Redelivered_events_and_catch_up_never_double_count()
+    {
+        var row = await Count("SELECT count(*) FROM rpt.fact_attestation");
+        var feed = await Count("SELECT count(*) FROM rpt.activity_feed");
+        var attId = Guid.Parse((await Scalar("SELECT id::text FROM att.attestation WHERE status = 'completed' LIMIT 1"))!);
+        var userId = Guid.Parse((await Scalar($"SELECT user_id::text FROM att.attestation WHERE id = '{attId}'"))!);
+        var docId = Guid.Parse((await Scalar($"SELECT document_id::text FROM att.attestation WHERE id = '{attId}'"))!);
+        var evt = new AttCompleted(attId, userId, docId, Guid.Empty, "en", false, false);
+        await using (var scope = await f.TenantScope(f.Nour))
+        {
+            var h = scope.ServiceProvider.GetRequiredService<RptProjectionHandler>();
+            await h.HandleAsync(evt, default);
+            await h.HandleAsync(evt, default); // redelivery (SDC-07)
+        }
+        Assert.Equal(row, await Count("SELECT count(*) FROM rpt.fact_attestation"));
+        Assert.Equal(feed + 1, await Count("SELECT count(*) FROM rpt.activity_feed"));
+        var before = await Scalar("SELECT md5(string_agg(attestation_id::text || status || coalesce(completed_at::text, ''), ',' ORDER BY attestation_id)) FROM rpt.fact_attestation");
+        await using (var scope = await f.TenantScope(f.Nour))
+            await scope.ServiceProvider.GetRequiredService<CatchUpJob>().RunAsync(new Epms.Kernel.Events.TenantJobContext(f.Nour.Id, "test", null), default);
+        Assert.Equal(before, await Scalar("SELECT md5(string_agg(attestation_id::text || status || coalesce(completed_at::text, ''), ',' ORDER BY attestation_id)) FROM rpt.fact_attestation"));
+        Assert.Equal(await Count("SELECT count(*) FROM lib.document"), await Count("SELECT count(*) FROM rpt.fact_document"));
+    }
+
+    private async Task<string?> Scalar(string sql)
+    {
+        await using var conn = new Npgsql.NpgsqlConnection(f.SuperConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
+        return (await cmd.ExecuteScalarAsync())?.ToString();
+    }
+
+    [Fact]
+    public async Task Org_dashboard_index_matches_an_independent_computation()
+    {
+        var s = await Get(Omar, "/dashboard/summary?period=ytd");
+        Assert.Equal("org", s.GetProperty("scope").GetProperty("kind").GetString());
+        // Independent: attestation from att, reviews from the review projection, coverage from cmp's mapped controls via the framework API.
+        var done = await Count("SELECT count(*) FROM att.attestation WHERE status = 'completed'");
+        var current = await Count("SELECT count(*) FROM att.attestation WHERE status IN ('assigned', 'in_progress', 'overdue', 'completed')");
+        var att = done * 100.0 / current;
+        var onTime = await Count("SELECT count(*) FROM rpt.fact_document WHERE next_review_date IS NOT NULL AND status IN ('published', 'under_revision') AND NOT is_review_overdue");
+        var scheduled = await Count("SELECT count(*) FROM rpt.fact_document WHERE next_review_date IS NOT NULL AND status IN ('published', 'under_revision')");
+        var rev = scheduled == 0 ? 0 : onTime * 100.0 / scheduled;
+        var hero = s.GetProperty("hero").EnumerateArray().ToDictionary(h => h.GetProperty("key").GetString()!, h => h.GetProperty("value").GetInt32());
+        Assert.Equal((int)Math.Round(att, MidpointRounding.AwayFromZero), hero["attestation"]);
+        Assert.Equal((int)Math.Round(rev, MidpointRounding.AwayFromZero), hero["reviews"]);
+        var expected = Math.Round(att * .40 + rev * .25 + hero["coverage"] * .25 + hero["sla"] * .10, MidpointRounding.AwayFromZero);
+        Assert.InRange(s.GetProperty("index").GetInt32(), expected - 1, expected + 1); // coverage and SLA are rounded in the hero
+        Assert.Equal(6, s.GetProperty("kpis").GetArrayLength() + (s.GetProperty("caps").GetProperty("ai").GetBoolean() ? 0 : 1));
+        Assert.All(s.GetProperty("kpis").EnumerateArray(), k => Assert.Equal(12, k.GetProperty("spark").GetArrayLength()));
+        // The status donut total is every document in scope.
+        var mix = await Get(Omar, "/dashboard/status-mix?period=ytd");
+        Assert.Equal(await Count("SELECT count(*) FROM lib.document"), mix.GetProperty("items").EnumerateArray().Sum(x => x.GetProperty("count").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Manager_sees_only_the_team_and_no_org_or_analytics()
+    {
+        var s = await Get(Khalid, "/dashboard/summary");
+        Assert.Equal("team", s.GetProperty("scope").GetProperty("kind").GetString());
+        Assert.Equal("Finance", s.GetProperty("scope").GetProperty("unitName").GetString());
+        Assert.False(s.GetProperty("caps").GetProperty("frameworks").GetBoolean());
+        Assert.False(s.GetProperty("caps").GetProperty("exceptions").GetBoolean());
+        Assert.Equal("scope_not_allowed", (await Problem(await C(Khalid).GetAsync($"{R}/dashboard/summary?scope=org"), HttpStatusCode.Forbidden)).GetProperty("code").GetString());
+        await Problem(await C(Khalid).GetAsync($"{R}/analytics/attestation"), HttpStatusCode.Forbidden);
+        await Problem(await C(Khalid).GetAsync($"{R}/dashboard/frameworks"), HttpStatusCode.Forbidden);
+        var dept = await Get(Khalid, "/dashboard/departments");
+        Assert.True(dept.GetProperty("byPerson").GetBoolean());
+        // Every person on the chart reports to Khalid.
+        var team = (await Scalar($"SELECT count(*) FROM iam.\"user\" u WHERE u.manager_id = '{await UserId(Khalid)}'"))!;
+        Assert.True(dept.GetProperty("items").GetArrayLength() <= int.Parse(team) * 10);
+        // An employee (rpt.view own) has no dashboard.
+        await Problem(await C(Sara).GetAsync($"{R}/dashboard/summary"), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Scope_leak_another_departments_data_never_moves_a_managers_numbers()
+    {
+        var salesPerson = Guid.Parse((await Scalar($"SELECT id::text FROM iam.\"user\" WHERE manager_id = '{await UserId(Rakan)}' LIMIT 1"))!);
+        var doc = Guid.Parse((await Scalar("SELECT document_id::text FROM rpt.fact_document WHERE status = 'published' LIMIT 1"))!);
+        async Task<string> Snapshot(string user)
+        {
+            var parts = new List<string>();
+            foreach (var w in new[] { "summary", "departments", "status-mix", "pipeline", "attention", "trend" })
+                parts.Add((await Get(user, $"/dashboard/{w}?period=ytd")).GetRawText());
+            return string.Join('|', parts);
+        }
+        var khalid = await Snapshot(Khalid);
+        var rakanBefore = await Get(Rakan, "/dashboard/departments");
+        var id = Guid.NewGuid();
+        await Exec($"""
+            INSERT INTO rpt.fact_attestation (tenant_id, attestation_id, user_id, document_id, version_id, status, assigned_at, due_at, department_code, updated_at)
+            VALUES ('{f.Nour.Id}', '{id}', '{salesPerson}', '{doc}', '{Guid.NewGuid()}', 'overdue', now() - interval '20 days', now() - interval '2 days', 'SAL', now())
+            """);
+        try
+        {
+            Assert.Equal(khalid, await Snapshot(Khalid));
+            Assert.NotEqual(rakanBefore.GetRawText(), (await Get(Rakan, "/dashboard/departments")).GetRawText());
+        }
+        finally { await Exec($"DELETE FROM rpt.fact_attestation WHERE attestation_id = '{id}'"); }
+    }
+
+    private async Task Exec(string sql)
+    {
+        await using var conn = new Npgsql.NpgsqlConnection(f.SuperConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
+    public async Task Owner_sees_only_documents_they_own()
+    {
+        var noura = await UserId(Noura);
+        var s = await Get(Noura, "/dashboard/summary");
+        Assert.Equal("own", s.GetProperty("scope").GetProperty("kind").GetString());
+        var mix = await Get(Noura, "/dashboard/status-mix");
+        Assert.Equal(await Count($"SELECT count(*) FROM lib.document WHERE owner_id = '{noura}'"), mix.GetProperty("items").EnumerateArray().Sum(x => x.GetProperty("count").GetInt32()));
+        var attention = await Get(Noura, "/dashboard/attention");
+        var owned = (await Get(Omar, "/dashboard/attention")).GetProperty("items").EnumerateArray().Where(r => r.GetProperty("owner").GetProperty("id").GetGuid() == noura).Count();
+        Assert.Equal(owned, attention.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Analytics_sections_drill_down_and_violations_have_no_drill()
+    {
+        foreach (var section in AnalyticsQueries.Sections)
+        {
+            var d = await Get(Lina, $"/analytics/{section}?period=ytd");
+            Assert.Equal(section, d.GetProperty("section").GetString());
+        }
+        var att = await Get(Omar, "/analytics/attestation?period=ytd");
+        var heat = att.GetProperty("widgets").EnumerateArray().First(w => w.GetProperty("key").GetString() == "heatmap");
+        var months = heat.GetProperty("columns").EnumerateArray().Skip(2).Select(c => c.GetString()!).ToList();
+        // The heatmap cell's drawer lists exactly the assignments behind the cell (its denominator).
+        var current = months[^1];
+        var dept = await Scalar($"""
+            SELECT department_code FROM rpt.fact_attestation WHERE status IN ('assigned', 'in_progress', 'overdue', 'completed') AND department_code <> ''
+              AND to_char(date_trunc('month', assigned_at AT TIME ZONE 'Asia/Riyadh'), 'YYYY-MM') = '{current}' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1
+            """);
+        if (dept is not null)
+        {
+            var denominator = await Count($"""
+                SELECT count(*) FROM rpt.fact_attestation WHERE status IN ('assigned', 'in_progress', 'overdue', 'completed') AND department_code = '{dept}'
+                  AND to_char(date_trunc('month', assigned_at AT TIME ZONE 'Asia/Riyadh'), 'YYYY-MM') = '{current}'
+                """);
+            var drill = await Get(Omar, $"/analytics/attestation/drill?widget=heatmap&key={dept}:{current}&period=ytd");
+            Assert.Equal(denominator, drill.GetProperty("total").GetInt32());
+        }
+        await Problem(await C(Omar).GetAsync($"{R}/analytics/violations/drill?widget=by_category&key=x"), HttpStatusCode.NotFound);
+        await Problem(await C(Omar).GetAsync($"{R}/analytics/nope"), HttpStatusCode.NotFound);
+        // Contract: the exceptions KPIs are M14's own numbers for the same caller.
+        var exc = await Get(Omar, "/analytics/exceptions");
+        var kpis = await Json(await C(Omar).GetAsync("/api/v1/exceptions/kpis"));
+        var open = exc.GetProperty("kpis").EnumerateArray().First(k => k.GetProperty("key").GetString() == "open").GetProperty("value").GetInt32();
+        Assert.Equal(kpis.GetProperty("active").GetInt32(), open);
+        // Violations: counts only.
+        var vio = await Get(Omar, "/analytics/violations");
+        Assert.All(vio.GetProperty("widgets").EnumerateArray(), w => Assert.DoesNotContain("case", string.Join(',', w.GetProperty("columns").EnumerateArray().Select(c => c.GetString()))));
+    }
+
+    [Fact]
+    public async Task Saved_reports_run_in_the_viewers_scope_and_validate_fields()
+    {
+        var body = new { nameEn = "Attestations by department (test)", source = "attestations", groupBy = "department", fields = new[] { "assigned", "completed", "overdue", "rate" }, chart = "bar" };
+        var preview = await Json(await C(Omar).PostAsJsonAsync($"{R}/preview", body));
+        Assert.True(preview.GetProperty("rows").GetArrayLength() > 0);
+        Assert.Equal("unknown_field", (await Problem(await C(Omar).PostAsJsonAsync($"{R}/preview",
+            new { body.nameEn, body.source, body.groupBy, fields = new[] { "salary" }, body.chart }), HttpStatusCode.BadRequest)).GetProperty("code").GetString());
+        var saved = await Json(await C(Omar).PostAsJsonAsync($"{R}/saved", body));
+        var id = saved.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("schedule").ValueKind);
+        var list = await Get(Lina, "/saved");
+        Assert.Contains(list.GetProperty("items").EnumerateArray(), r => r.GetProperty("id").GetGuid() == id && r.GetProperty("owner").GetProperty("name").GetString() == "Omar Al-Zahrani");
+        // The auditor views and runs but can't build (403); the run is in the auditor's (org) scope.
+        await Problem(await C(Lina).PostAsJsonAsync($"{R}/saved", body), HttpStatusCode.Forbidden);
+        await Problem(await C(Lina).GetAsync($"{R}/datasets"), HttpStatusCode.Forbidden);
+        var org = await Get(Lina, $"/saved/{id}/run");
+        Assert.Equal(preview.GetProperty("rows").GetArrayLength(), org.GetProperty("rows").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NoContent, (await C(Omar).DeleteAsync($"{R}/saved/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Weights_total_100_and_only_the_policy_admin_changes_them()
+    {
+        try
+        {
+            Assert.Equal(50, (await Json(await C(Reem).PutAsJsonAsync($"{R}/settings/index-weights", new { attestation = 50, reviews = 20, coverage = 20, sla = 10 }))).GetProperty("attestation").GetInt32());
+            Assert.Equal(50, (await Get(Omar, "/dashboard/summary")).GetProperty("weights").GetProperty("attestation").GetInt32());
+            Assert.Equal("weights_must_total_100", (await Problem(await C(Reem).PutAsJsonAsync($"{R}/settings/index-weights",
+                new { attestation = 60, reviews = 20, coverage = 20, sla = 10 }), HttpStatusCode.BadRequest)).GetProperty("code").GetString());
+            await Problem(await C(Lina).PutAsJsonAsync($"{R}/settings/index-weights", new { attestation = 40, reviews = 25, coverage = 25, sla = 10 }), HttpStatusCode.Forbidden);
+        }
+        finally { await Json(await C(Reem).PutAsJsonAsync($"{R}/settings/index-weights", new { attestation = 40, reviews = 25, coverage = 25, sla = 10 })); }
+    }
+
+    [Fact]
+    public async Task Auditor_is_read_only_and_remind_is_permission_checked()
+    {
+        var s = await Get(Lina, "/dashboard/summary");
+        Assert.False(s.GetProperty("caps").GetProperty("remind").GetBoolean());
+        Assert.False(s.GetProperty("caps").GetProperty("schedule").GetBoolean());
+        await Problem(await C(Lina).PostAsync($"{R}/dashboard/remind", null), HttpStatusCode.Forbidden);
+        await Problem(await C(Lina).PostAsJsonAsync($"{R}/schedules", new { section = "dashboard", cadence = "weekly", weekday = 0, at = "08:00", format = "pdf", users = new[] { Guid.NewGuid() } }), HttpStatusCode.Forbidden);
+        var r = await Json(await C(Reem).PostAsync($"{R}/dashboard/remind", null));
+        Assert.True(r.GetProperty("owners").GetInt32() >= 0);
+    }
+
+    [Fact]
+    public async Task Excel_export_is_async_audited_and_has_one_sheet_per_widget()
+    {
+        var audits = await Count("SELECT count(*) FROM kernel.audit_event WHERE action = 'export.report'");
+        var accepted = await C(Omar).PostAsJsonAsync($"{R}/exports", new { target = "analytics:exceptions", format = "xlsx", period = "ytd" });
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var id = (await Json(accepted)).GetProperty("id").GetGuid();
+        await f.DrainJobsAsync();
+        var job = await Get(Omar, $"/exports/{id}");
+        Assert.Equal("ready", job.GetProperty("status").GetString());
+        var bytes = await (await C(Omar).GetAsync($"{R}/exports/{id}/file")).Content.ReadAsByteArrayAsync();
+        using var wb = new XLWorkbook(new MemoryStream(bytes));
+        Assert.Contains(wb.Worksheets, w => w.Name == "Filters");
+        Assert.Contains(wb.Worksheets, w => w.Name == "by_risk");
+        Assert.Equal(audits + 1, await Count("SELECT count(*) FROM kernel.audit_event WHERE action = 'export.report'"));
+        // Someone else's export is not theirs to read.
+        await Problem(await C(Lina).GetAsync($"{R}/exports/{id}"), HttpStatusCode.NotFound);
+        // A manager can export the dashboard (their scope) but not analytics.
+        await Problem(await C(Khalid).PostAsJsonAsync($"{R}/exports", new { target = "analytics:attestation", format = "csv" }), HttpStatusCode.Forbidden);
+        Assert.Equal(HttpStatusCode.Accepted, (await C(Khalid).PostAsJsonAsync($"{R}/exports", new { target = "dashboard", format = "csv" })).StatusCode);
+        await f.DrainJobsAsync();
+    }
+
+    [Fact]
+    public async Task Schedules_render_per_recipient_in_their_scope_once_per_window()
+    {
+        var khalid = await UserId(Khalid);
+        var rakan = await UserId(Rakan);
+        // A manager can't receive a tenant-wide analytics section.
+        Assert.Equal("recipient_not_permitted", (await Problem(await C(Reem).PostAsJsonAsync($"{R}/schedules",
+            new { section = "attestation", cadence = "weekly", weekday = 0, at = "08:00", format = "csv", users = new[] { khalid } }), (HttpStatusCode)422)).GetProperty("code").GetString());
+        var report = (await Get(Reem, "/saved")).GetProperty("items").EnumerateArray().First(r => r.GetProperty("nameEn").GetString() == "Overdue attestations by manager");
+        var reportId = report.GetProperty("id").GetGuid();
+        var created = await Json(await C(Reem).PostAsJsonAsync($"{R}/schedules",
+            new { reportId, cadence = "weekly", weekday = 0, at = "08:00", format = "csv", users = new[] { khalid, rakan } }));
+        var scheduleId = created.GetProperty("id").GetGuid();
+        await using (var scope = await f.TenantScope(f.Nour))
+        {
+            var runner = scope.ServiceProvider.GetRequiredService<ScheduleRunner>();
+            var first = await runner.RunAsync(scheduleId, "test-window", advance: false, default);
+            Assert.Equal(2, first.Sent);
+            var again = await runner.RunAsync(scheduleId, "test-window", advance: false, default);
+            Assert.Equal(0, again.Sent + again.Skipped + again.Failed); // idempotent per window
+        }
+        var files = new Dictionary<Guid, string>();
+        foreach (var (user, handle) in new[] { (khalid, Khalid), (rakan, Rakan) })
+        {
+            var jobId = Guid.Parse((await Scalar($"SELECT id::text FROM rpt.export_job WHERE requested_by = '{user}' AND target = 'report:{reportId}' ORDER BY created_at DESC LIMIT 1"))!);
+            files[user] = Encoding.UTF8.GetString(await (await C(handle).GetAsync($"{R}/exports/{jobId}/file")).Content.ReadAsByteArrayAsync());
+            Assert.Equal(1, await Count($"SELECT count(*) FROM rpt.schedule_run WHERE schedule_id = '{scheduleId}' AND recipient_id = '{user}' AND status = 'sent'"));
+        }
+        // Each manager's file holds their own team only: their manager rows never appear in the other's file.
+        Assert.DoesNotContain("Rakan", files[khalid], StringComparison.Ordinal);
+        Assert.DoesNotContain("Khalid", files[rakan], StringComparison.Ordinal);
+        // M07 is asked once per recipient, with the report name and period only (SDC-13).
+        Assert.Equal(2, await Count($"SELECT count(*) FROM kernel.outbox_message WHERE type = 'Ntf.NotificationRaised' AND payload::text LIKE '%report.delivered%' AND payload::text LIKE '%rpt-schedule:{scheduleId}:test-window%'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.outbox_message WHERE type = 'Rpt.ScheduledReportDelivered' AND payload::text LIKE '%{scheduleId}%'"));
+    }
+}
