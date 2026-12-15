@@ -91,7 +91,7 @@ $busy = @()
 foreach ($p in 5173, 5174, 8080, 8081, 5432, 6379, 9200, 8333, 3310, 3000, 3100, 9090, 4317, 1025, 8025) {
   if (Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) { $busy += $p }
 }
-Add-Result 'Dev ports free' ($busy.Count -eq 0) $(if ($busy) { "in use: $($busy -join ', ')" } else { 'all free' }) $false 'Stop the processes using these ports, or change them in deploy/compose/.env'
+Add-Result 'Dev ports free' ($busy.Count -eq 0) $(if ($busy) { "in use: $($busy -join ', ')" } else { 'all free' }) $false 'Stop the processes using these ports, or change them in compose.yaml'
 
 # --- Output ------------------------------------------------------------------
 $results | Format-Table Item, Status, Detail, Fix -AutoSize -Wrap

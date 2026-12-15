@@ -1,0 +1,294 @@
+# EPMS — production stack on a single host with Docker Compose. Kubernetes deployments use deploy/helm instead.
+#
+#   cp .env.example .env            # then set every value in the "Production" section (chmod 600 .env; never commit it)
+#   docker compose -f compose.prod.yaml build        # or pull versioned images: EPMS_REGISTRY + EPMS_VERSION
+#   docker compose -f compose.prod.yaml up -d        # add --profile observability for Grafana/OTel on this host
+#
+# TLS terminates at your reverse proxy / load balancer, which forwards (with X-Forwarded-* headers):
+#   https://*.EPMS_BASE_DOMAIN  ->  EPMS_HTTP_BIND:EPMS_HTTP_PORT      (web: SPA, /api, /bff, /collab WebSocket)
+#   KEYCLOAK_PUBLIC_URL         ->  EPMS_HTTP_BIND:KEYCLOAK_HTTP_PORT  (sign-in)
+# Tenants are subdomains, so the proxy needs a wildcard certificate for *.EPMS_BASE_DOMAIN.
+# Only web and keycloak publish ports (on 127.0.0.1 by default); databases and internal services stay on the
+# Compose network. Development settings are absent: no DevAuth, no dev routes, no demo seed, no dev realm accounts.
+name: epms-prod
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-backend-build: &backend-build { context: ., dockerfile: backend/Dockerfile }
+
+x-backend-env: &backend-env
+  ASPNETCORE_ENVIRONMENT: Production
+  ASPNETCORE_URLS: http://+:8080
+  ConnectionStrings__App: Host=postgres;Database=epms;Username=epms_app;Password=${EPMS_APP_PASSWORD:?set EPMS_APP_PASSWORD in .env}
+  ConnectionStrings__Resolver: Host=postgres;Database=epms;Username=epms_resolver;Password=${EPMS_RESOLVER_PASSWORD:?set EPMS_RESOLVER_PASSWORD in .env}
+  ConnectionStrings__Migrator: Host=postgres;Database=epms;Username=epms_migrator;Password=${EPMS_MIGRATOR_PASSWORD:?set EPMS_MIGRATOR_PASSWORD in .env}
+  ConnectionStrings__Valkey: valkey:6379
+  Epms__DevAuth: "false"
+  Epms__DeploymentMode: ${EPMS_DEPLOYMENT_MODE:-shared}
+  Epms__BaseDomains__0: ${EPMS_BASE_DOMAIN:?set EPMS_BASE_DOMAIN in .env}
+  # Browser and tokens use KEYCLOAK_PUBLIC_URL; the API reaches Keycloak inside the network (backchannel).
+  Epms__KeycloakUrl: http://keycloak:8080
+  Epms__Oidc__Authority: http://keycloak:8080/realms/epms
+  Epms__Oidc__ClientId: epms-bff
+  Epms__Oidc__ClientSecret: ${KEYCLOAK_BFF_SECRET:?set KEYCLOAK_BFF_SECRET in .env}
+  Epms__Oidc__SecureCookies: "true"
+  Epms__KeycloakAdmin__Url: http://keycloak:8080
+  Epms__KeycloakAdmin__ClientSecret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:?set KEYCLOAK_ADMIN_CLIENT_SECRET in .env}
+  Epms__KeycloakAdmin__InviteRedirectUrl: https://{tenant}.${EPMS_BASE_DOMAIN}/login
+  Epms__Files__S3Endpoint: http://seaweedfs:8333
+  Epms__Files__S3AccessKey: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+  Epms__Files__S3SecretKey: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+  Epms__Files__ClamAvHost: clamav
+  Epms__Files__PublicBaseUrl: ""
+  Epms__Search__Url: http://opensearch:9200
+  Epms__Crypto__MasterKey: ${EPMS_MASTER_KEY:?set EPMS_MASTER_KEY in .env}
+  Epms__Crypto__UrlSigningKey: ${EPMS_URL_SIGNING_KEY:?set EPMS_URL_SIGNING_KEY in .env}
+  Epms__Aut__CollabSecret: ${EPMS_COLLAB_SECRET:?set EPMS_COLLAB_SECRET in .env}
+  Epms__Aut__InternalKey: ${EPMS_INTERNAL_KEY:?set EPMS_INTERNAL_KEY in .env}
+  Epms__Aut__GotenbergUrl: http://gotenberg:3000
+  Epms__Aut__CollabUrl: /collab
+  Notifications__WebUrl: https://{tenant}.${EPMS_BASE_DOMAIN}
+  Notifications__Provider: ${EMAIL_PROVIDER:-smtp}
+  Notifications__SmtpHost: ${SMTP_HOST:?set SMTP_HOST in .env}
+  Notifications__SmtpPort: ${SMTP_PORT:-587}
+  Notifications__SmtpStartTls: ${SMTP_STARTTLS:-true}
+  Notifications__SmtpUser: ${SMTP_USER:-}
+  Notifications__SmtpPassword: ${SMTP_PASSWORD:-}
+  Notifications__PlatformSender: ${SMTP_FROM:?set SMTP_FROM in .env}
+  Notifications__PostmarkToken: ${POSTMARK_TOKEN:-}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-lgtm:4317}
+
+services:
+  postgres:
+    <<: *defaults
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: epms
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD in .env}
+    shm_size: 256m
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d epms"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    <<: *defaults
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes: [valkeydata:/data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      retries: 20
+
+  opensearch:
+    <<: *defaults
+    image: opensearchproject/opensearch:2
+    environment:
+      discovery.type: single-node
+      # Reachable only on the Compose network (no published port).
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms${OPENSEARCH_HEAP:-1g} -Xmx${OPENSEARCH_HEAP:-1g}
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes: [osdata:/usr/share/opensearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 15s
+      retries: 40
+
+  seaweedfs:
+    <<: *defaults
+    image: chrislusf/seaweedfs:latest
+    # S3 credentials come from .env; the identity file is written at start (never baked into the image).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"epms","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=1024
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    volumes: [s3data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:8333/status"]
+      interval: 15s
+      retries: 20
+
+  clamav:
+    <<: *defaults
+    image: clamav/clamav-debian:stable
+    volumes: [clamdb:/var/lib/clamav]
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 30s
+      retries: 40
+      start_period: 120s
+
+  keycloak-db:
+    <<: *defaults
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env}
+    volumes: [kcdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      retries: 20
+
+  keycloak:
+    <<: *defaults
+    image: quay.io/keycloak/keycloak:26.0
+    # Production mode behind the TLS proxy. The realm (deploy/keycloak/realms-prod) is imported on the first start only;
+    # its ${...} placeholders are filled from the environment below.
+    command: ["start", "--import-realm", "--http-enabled=true", "--proxy-headers=xforwarded", "--health-enabled=true"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?set KEYCLOAK_PUBLIC_URL in .env (e.g. https://auth.example.com)}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KEYCLOAK_BFF_SECRET: ${KEYCLOAK_BFF_SECRET}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+      EPMS_BASE_DOMAIN: ${EPMS_BASE_DOMAIN}
+      EPMS_FIRST_TENANT: ${EPMS_FIRST_TENANT:?set EPMS_FIRST_TENANT in .env (the first tenant subdomain)}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - ./deploy/keycloak/realms-prod/epms-realm.json:/opt/keycloak/data/import/epms-realm.json:ro
+      - ./deploy/keycloak/themes/epms:/opt/keycloak/themes/epms:ro
+    ports: ["${EPMS_HTTP_BIND:-127.0.0.1}:${KEYCLOAK_HTTP_PORT:-8089}:8080"]
+    depends_on:
+      keycloak-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 15s
+      retries: 40
+      start_period: 60s
+
+  gotenberg:
+    <<: *defaults
+    image: gotenberg/gotenberg:8
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      retries: 20
+
+  migrate:
+    image: ${EPMS_REGISTRY:-local}/epms-backend:${EPMS_VERSION:-latest}
+    build: *backend-build
+    # Schema and roles only: no demo tenants or demo data in production.
+    command: ["migrate"]
+    environment:
+      <<: *backend-env
+      ConnectionStrings__Admin: Host=postgres;Database=epms;Username=postgres;Password=${POSTGRES_SUPERUSER_PASSWORD}
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_healthy }
+    restart: "no"
+    logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+  api:
+    <<: *defaults
+    image: ${EPMS_REGISTRY:-local}/epms-backend:${EPMS_VERSION:-latest}
+    build: *backend-build
+    environment:
+      <<: *backend-env
+      EPMS_ROLE: api
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      opensearch: { condition: service_healthy }
+      seaweedfs: { condition: service_healthy }
+      clamav: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/live || exit 1"]
+      interval: 10s
+      retries: 30
+
+  worker:
+    <<: *defaults
+    image: ${EPMS_REGISTRY:-local}/epms-backend:${EPMS_VERSION:-latest}
+    build: *backend-build
+    environment:
+      <<: *backend-env
+      EPMS_ROLE: worker
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      opensearch: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/live || exit 1"]
+      interval: 10s
+      retries: 30
+
+  collab:
+    <<: *defaults
+    image: ${EPMS_REGISTRY:-local}/epms-collab:${EPMS_VERSION:-latest}
+    build: { context: ., dockerfile: apps/collab/Dockerfile }
+    environment:
+      NODE_ENV: production
+      EPMS_COLLAB_SECRET: ${EPMS_COLLAB_SECRET}
+      EPMS_INTERNAL_KEY: ${EPMS_INTERNAL_KEY}
+      EPMS_API_URL: http://api:8080
+      EPMS_TENANT_HOST: "{slug}.${EPMS_BASE_DOMAIN}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_HTTP_ENDPOINT:-http://otel-lgtm:4318}
+      OTEL_SERVICE_NAME: epms-collab
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:1234/health || exit 1"]
+      interval: 15s
+      retries: 20
+
+  web:
+    <<: *defaults
+    image: ${EPMS_REGISTRY:-local}/epms-web:${EPMS_VERSION:-latest}
+    # Release build: no /dev pages and no dev identity switcher.
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { VITE_DEV_ROUTES: "false" } }
+    ports: ["${EPMS_HTTP_BIND:-127.0.0.1}:${EPMS_HTTP_PORT:-8088}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+      collab: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      retries: 20
+
+  # Optional on-host observability: docker compose -f compose.prod.yaml --profile observability up -d
+  # Otherwise point OTEL_EXPORTER_OTLP_ENDPOINT / OTEL_EXPORTER_OTLP_HTTP_ENDPOINT at your own collector.
+  otel-lgtm:
+    <<: *defaults
+    image: grafana/otel-lgtm:latest
+    profiles: [observability]
+    ports: ["${EPMS_HTTP_BIND:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"]
+    volumes:
+      - ./deploy/grafana/dashboards:/otel-lgtm/epms-dashboards:ro
+      - ./deploy/grafana/provisioning/epms.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/epms.yaml:ro
+
+volumes:
+  pgdata:
+  kcdata:
+  valkeydata:
+  osdata:
+  s3data:
+  clamdb:

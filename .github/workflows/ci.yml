@@ -67,8 +67,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Start the Compose stack
         run: |
-          cp deploy/compose/.env.example deploy/compose/.env
-          docker compose -f deploy/compose/docker-compose.yml up -d --build --wait postgres valkey seaweedfs clamav opensearch gotenberg migrate api worker collab web
+          cp .env.example .env
+          docker compose up -d --build --wait postgres valkey seaweedfs clamav opensearch gotenberg migrate api worker collab web
       - run: pnpm --filter @epms/web exec playwright install --with-deps chromium
       - name: Playwright + axe against Compose
         env: { EPMS_E2E_URL: "http://nour.localhost:5173" }
@@ -87,7 +87,7 @@ jobs:
         if: always()
         with: { name: visual-baselines-linux, path: "apps/web/e2e/*-snapshots/*-linux.png", if-no-files-found: ignore }
       - if: always()
-        run: docker compose -f deploy/compose/docker-compose.yml logs api migrate > compose.log 2>&1 || true
+        run: docker compose logs api migrate > compose.log 2>&1 || true
 
   stack:
     # M00-US-01: every Compose service healthy within 3 minutes, then the web shell answers.
@@ -96,15 +96,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: cp deploy/compose/.env.example deploy/compose/.env
-      - run: docker compose -f deploy/compose/docker-compose.yml pull --ignore-buildable --quiet
-      - run: docker compose -f deploy/compose/docker-compose.yml build
+      - run: cp .env.example .env
+      - run: docker compose pull --ignore-buildable --quiet
+      - run: docker compose build
       - name: Up, all services healthy within 180 s
-        run: timeout 180 docker compose -f deploy/compose/docker-compose.yml up -d --wait
+        run: timeout 180 docker compose up -d --wait
       - run: curl -fs -H "Host:nour.localhost" http://127.0.0.1:5173/tasks > /dev/null
       - run: curl -fs -H "Host:nour.localhost" http://127.0.0.1:8080/health/ready
       - if: failure()
-        run: docker compose -f deploy/compose/docker-compose.yml ps -a && docker compose -f deploy/compose/docker-compose.yml logs --tail 50
+        run: docker compose ps -a && docker compose logs --tail 50
 
   security:
     runs-on: ubuntu-latest
@@ -147,4 +147,16 @@ jobs:
             echo "chart rendered with devAuth=true"; exit 1
           fi
       - run: helm lint deploy/helm/epms -f deploy/helm/epms/values-shared.yaml
+      - name: Production Compose renders, refuses missing settings, and never enables DevAuth
+        run: |
+          if docker compose -f compose.prod.yaml --env-file .env.example config --quiet 2>/dev/null; then
+            echo "compose.prod.yaml must refuse an .env without the production settings"; exit 1
+          fi
+          sed -e 's/^EPMS_BASE_DOMAIN=$/EPMS_BASE_DOMAIN=epms.example.com/' -e 's/^EPMS_FIRST_TENANT=$/EPMS_FIRST_TENANT=t1/' \
+              -e 's#^KEYCLOAK_PUBLIC_URL=$#KEYCLOAK_PUBLIC_URL=https://auth.example.com#' -e 's/^KEYCLOAK_DB_PASSWORD=$/KEYCLOAK_DB_PASSWORD=ci/' \
+              -e 's/^SMTP_HOST=$/SMTP_HOST=smtp.example.com/' -e 's/^SMTP_FROM=$/SMTP_FROM=ci@example.com/' .env.example > prod-ci.env
+          docker compose -f compose.prod.yaml --env-file prod-ci.env config > prod.rendered.yaml
+          grep -q 'Epms__DevAuth: "false"' prod.rendered.yaml
+          ! grep -q 'VITE_DEV_ROUTES: "true"' prod.rendered.yaml
+          ! grep -qE '^\s*- (seed|start-dev)$' prod.rendered.yaml   # no demo seed, no Keycloak dev mode
       - run: helm template epms deploy/helm/epms -f deploy/helm/epms/values-shared.yaml > /dev/null

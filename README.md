@@ -1,19 +1,73 @@
 # EPMS
 
-Enterprise Policy Management System: a bilingual (Arabic / English), multi-tenant platform for authoring, approving, publishing, attesting and mapping policies.
+Enterprise Policy Management System: a bilingual (English / Arabic), multi-tenant platform for authoring, approving, publishing, attesting and mapping policies.
 
-This repository holds the **planning docs** and a **clickable frontend-only mockup**. It contains no backend and no database.
+.NET 10 modular monolith (PostgreSQL with row-level security, OpenSearch, Valkey, S3 storage, Keycloak) and a React 19 + Vite web app. Build status per module: [`PROGRESS.md`](PROGRESS.md).
 
-| Folder | Contents |
+| Path | Contents |
 |---|---|
-| [`docs/`](docs/README.md) | Mockup plan: tech stack, personas, design system, sitemap, screen inventory, mock data, roadmap |
-| [`mockup/`](mockup/index.html) | 65 static HTML pages built with Tailwind CSS, Alpine.js, Chart.js and Lucide, with fictional data |
+| [`compose.yaml`](compose.yaml) | Full development stack |
+| [`compose.prod.yaml`](compose.prod.yaml) | Single-host production stack (Kubernetes: [`deploy/helm`](deploy/helm)) |
+| [`.env.example`](.env.example) | Settings for both stacks: copy to `.env` |
+| [`backend/`](backend/README.md) | API, worker and modules (.NET 10) |
+| [`apps/`](apps) | `web` (React SPA), `collab` (co-authoring server), `operator` |
+| [`packages/`](packages) | Shared UI, i18n (EN/AR), API client, editor, permissions |
+| [`deploy/`](deploy) | Keycloak realms and theme, Grafana dashboards, Helm chart, k6 load tests |
+| [`docs/`](docs/README.md) | SRS, architecture (SDC rules), module contracts, design system, decisions |
+| [`prompts/`](prompts/README.md) | Work order for each module (M00 to M23) |
+| [`qa/`](qa) | QA report and screenshots per module, and the open-gap list [`qa/gap-audit.md`](qa/gap-audit.md) |
+| [`mockup/`](mockup/index.html) | The clickable HTML mockup the UI is ported from |
 
-## Run the mockup
-Open `mockup/index.html` in a browser, or serve it locally:
+## Development
+
+Needs Docker with about 8 GB of memory for the stack.
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+The first run pulls the images and builds the backend, web and collab images; `migrate` then creates the schema and two demo tenants (`nour`, `test-b`).
+
+| URL | |
+|---|---|
+| http://nour.localhost:5173 | The app (demo tenant; the dev switcher signs you in as any seeded user) |
+| http://nour.localhost:8080/docs | API reference |
+| http://localhost:8081 | Keycloak (admin / `KEYCLOAK_ADMIN_PASSWORD`) |
+| http://localhost:8025 | Mailpit: every e-mail the stack sends |
+| http://localhost:3000 | Grafana: logs, traces, metrics |
+
+`*.localhost` works in browsers without setup; command-line tools need `127.0.0.1 nour.localhost test-b.localhost` in the hosts file.
+
+```bash
+docker compose ps                         # status
+docker compose logs -f api worker         # backend logs
+docker compose up -d --build api worker web   # rebuild after a change
+docker compose down                       # stop (add -v to delete the data and re-seed)
+```
+
+## Production (single host)
+
+`compose.prod.yaml` reads the same `.env`, filled with production values:
+
+1. `cp .env.example .env`, replace every secret with a newly generated one (`openssl rand -base64 32` for the keys) and fill in the **Production** section: base domain, first tenant, Keycloak public URL, SMTP. `chmod 600 .env`.
+2. Put a TLS reverse proxy in front with a wildcard certificate: `https://*.<EPMS_BASE_DOMAIN>` → `127.0.0.1:8088` (web) and `KEYCLOAK_PUBLIC_URL` → `127.0.0.1:8089` (Keycloak). Forward the `X-Forwarded-*` headers and WebSocket upgrades (`/collab`).
+3. Start it:
+
+```bash
+docker compose -f compose.prod.yaml build
+docker compose -f compose.prod.yaml up -d
+docker compose -f compose.prod.yaml ps
+```
+
+Differences from development: no dev sign-in or dev pages, no demo data (`migrate` only), Keycloak in production mode on its own database with the realm from `deploy/keycloak/realms-prod` (no dev accounts), real SMTP instead of Mailpit, only the web and Keycloak ports published (on 127.0.0.1), restart policies and log rotation. Grafana/OTel on the same host: add `--profile observability`, or point `OTEL_EXPORTER_OTLP_ENDPOINT` at your collector.
+
+Before the first production tenant: a CLI or operator console to create tenants is not built yet (G-M01-6, M19), and each further tenant needs its redirect URIs added to the `epms-bff` client in Keycloak.
+
+## Mockup
 
 ```bash
 python -m http.server 5190 --directory mockup
 ```
 
-Then open http://localhost:5190, pick a persona and explore. The header lets you switch role, language (EN/ع) and theme.
+Open http://localhost:5190, pick a persona and explore.

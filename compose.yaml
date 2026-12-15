@@ -1,12 +1,14 @@
-# EPMS — full local stack (SDC-16: everything offline after the first image pull).
-#   cp deploy/compose/.env.example deploy/compose/.env
-#   docker compose -f deploy/compose/docker-compose.yml up -d
-# Open http://nour.localhost:5173  ·  API docs http://nour.localhost:8080/docs  ·  Grafana http://localhost:3000
+# EPMS — full local development stack (SDC-16: everything offline after the first image pull).
+#   cp .env.example .env
+#   docker compose up -d --build
+# Open http://nour.localhost:5173  ·  API docs http://nour.localhost:8080/docs  ·  Keycloak http://localhost:8081
+# Mailpit http://localhost:8025  ·  Grafana http://localhost:3000
+# Production: compose.prod.yaml (same .env file, production values).
 name: epms
 
 # One backend image (epms-backend:dev) runs migrate, api and worker. Each of them declares the same build so Compose
 # builds it locally instead of trying to pull it from a registry (BuildKit reuses the cached layers).
-x-backend-build: &backend-build { context: ../.., dockerfile: backend/Dockerfile }
+x-backend-build: &backend-build { context: ., dockerfile: backend/Dockerfile }
 
 x-backend-env: &backend-env
   ASPNETCORE_ENVIRONMENT: Development
@@ -36,6 +38,9 @@ x-backend-env: &backend-env
   Epms__Aut__InternalKey: ${EPMS_INTERNAL_KEY}
   Epms__Aut__GotenbergUrl: http://gotenberg:3000
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
+  # E-mail goes to Mailpit (the container, not localhost inside the API container).
+  Notifications__SmtpHost: mailpit
+  Notifications__SmtpPort: "1025"
 
 services:
   postgres:
@@ -117,8 +122,8 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_SPI_THEME_CACHE_THEMES: "false"
     volumes:
-      - ../keycloak/realms:/opt/keycloak/data/import:ro
-      - ../keycloak/themes/epms:/opt/keycloak/themes/epms:ro
+      - ./deploy/keycloak/realms:/opt/keycloak/data/import:ro
+      - ./deploy/keycloak/themes/epms:/opt/keycloak/themes/epms:ro
     ports: ["8081:8080"]
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
@@ -141,7 +146,7 @@ services:
       retries: 20
 
   collab:
-    build: { context: ../.., dockerfile: apps/collab/Dockerfile }
+    build: { context: ., dockerfile: apps/collab/Dockerfile }
     environment:
       EPMS_COLLAB_SECRET: ${EPMS_COLLAB_SECRET}
       EPMS_INTERNAL_KEY: ${EPMS_INTERNAL_KEY}
@@ -159,8 +164,8 @@ services:
     image: grafana/otel-lgtm:latest
     ports: ["3000:3000", "4317:4317", "4318:4318"]
     volumes:
-      - ./grafana/dashboards:/otel-lgtm/epms-dashboards:ro
-      - ./grafana/provisioning/epms.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/epms.yaml:ro
+      - ./deploy/grafana/dashboards:/otel-lgtm/epms-dashboards:ro
+      - ./deploy/grafana/provisioning/epms.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/epms.yaml:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://127.0.0.1:3000/api/health || exit 1"]
       interval: 10s
@@ -212,7 +217,7 @@ services:
       retries: 30
 
   web:
-    build: { context: ../.., dockerfile: apps/web/Dockerfile, args: { VITE_DEV_ROUTES: "true" } }
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { VITE_DEV_ROUTES: "true" } }
     ports: ["5173:80"]
     depends_on:
       api: { condition: service_healthy }

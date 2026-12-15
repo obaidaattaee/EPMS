@@ -252,6 +252,8 @@ Updated: 2026-12-15
 - D-GAP-4: One realm serves every tenant, so MFA reset only touches a Keycloak account owned by this tenant alone (409 `mfa_shared_account` otherwise) and refuses SSO-managed users (422 `mfa_managed_by_idp`).
 - D-GAP-5: Tenant branding is applied as CSS variables in one injected style sheet (`--brand*` light and dark, `--font-sans`, `--font-arabic`); the green CTA `--primary` is never tenant-themed.
 
+- D-GAP-6: Compose files live at the repo root: `compose.yaml` (development) and `compose.prod.yaml` (single-host production), both reading `.env` (template `.env.example`). Production: no DevAuth/dev routes/demo seed, Keycloak `start` on its own Postgres with `deploy/keycloak/realms-prod` (no dev accounts; secrets, tenant redirect and SMTP as import placeholders), only web and Keycloak published on 127.0.0.1 behind a TLS proxy, required settings enforced with `${VAR:?}`. CI checks it renders and refuses a dev `.env`. Kubernetes stays on `deploy/helm`.
+
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).

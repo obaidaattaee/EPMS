@@ -15,7 +15,7 @@ backend/
 ## Run locally
 
 ```powershell
-docker compose -f deploy/compose/docker-compose.yml up -d postgres valkey seaweedfs clamav
+docker compose up -d postgres valkey seaweedfs clamav
 dotnet run --project backend/src/Epms.Host -- migrate   # SQL-first migrations, all modules
 dotnet run --project backend/src/Epms.Host -- seed      # migrate + tenants nour/test-b + demo data
 dotnet run --project backend/src/Epms.Host              # API on http://nour.localhost:8080, docs at /docs

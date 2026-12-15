@@ -59,7 +59,7 @@ epms/
 │     ├─ Epms.Modules.<Name>.Tests/   unit + integration (Testcontainers)
 │     └─ Epms.Architecture.Tests/     NetArchTest — module boundary rules
 ├─ deploy/
-│  ├─ compose/                docker-compose.yml (+ .env.example) — full local stack
+│  ├─ (repo root)             compose.yaml (dev), compose.prod.yaml (single-host production), .env.example
 │  ├─ helm/epms/              one chart, values per edition (shared, dedicated, onprem)
 │  ├─ keycloak/               realm exports, themes (EN/AR login pages)
 │  └─ opentofu/               cloud infrastructure per region
@@ -229,7 +229,7 @@ Every module must satisfy all of these. Each module prompt's acceptance checklis
 
 | Environment | Runs on | Purpose |
 |---|---|---|
-| Local | Docker Compose (`deploy/compose`) | Full stack on a laptop, with seed tenant "Nour Holding" from the mockup data |
+| Local | Docker Compose (`compose.yaml` at the repo root) | Full stack on a laptop, with seed tenant "Nour Holding" from the mockup data |
 | CI | GitHub Actions + Testcontainers | Build, unit/integration tests, Playwright E2E against Compose, scans (Semgrep, Trivy, oasdiff) |
 | Dev / Staging | Kubernetes (KSA region), Helm, Argo CD | Integrated testing, UAT, load tests (k6) |
 | Production SaaS | Kubernetes per region (KSA first), Helm, Argo CD | Shared and Dedicated editions |

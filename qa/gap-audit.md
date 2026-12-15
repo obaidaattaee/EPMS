@@ -18,6 +18,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-BUILD-1 | High | Backend build fails: `Microsoft.Bcl.Cryptography` 10.0.2 (transitive) hits CVE-2026-128145 / GHSA-jhxf-6qff-p2jg (.NET DoS) and `TreatWarningsAsErrors` turns NU1903 into an error. CI on `main` is red for every new run. | fixed (uncommitted): 10.0.16 pins in `Directory.Packages.props`; build green with `-warnaserror` |
 | G-M16-1 | High | R-M16-2: reporter evidence keeps EXIF (GPS, camera serial) and document metadata (author), which can identify an anonymous reporter. | fixed (uncommitted): `IMetadataScrubber` in the scan job for opted-in owner modules (`vio`); allowlist (JPEG/PNG/WebP, PDF, OOXML, plain text), everything else and failed rewrites refused; team evidence (`vio.team`) kept intact; Office comment/tracked-change authors blanked; zip-bomb limits; unit tests green; integration test written, run pending |
 | G-DEV-1 | High | `docker compose up` fails on Apple Silicon: `clamav/clamav:stable` is amd64-only, and `api`/`worker` reference `epms-backend:dev` without a build, so Compose tries to pull it from Docker Hub (CI hid it by running `compose build` first). Fix: `clamav/clamav-debian:stable` (multi-arch) and a shared `build` anchor on migrate/api/worker. | fixed (uncommitted, `compose config` OK) |
+| G-DEV-2 | High | In Compose the API and worker sent e-mail to `localhost:1025` (their own container), so no e-mail (invitations included) reached Mailpit. | fixed (uncommitted): `Notifications__SmtpHost: mailpit` in `compose.yaml` |
 | G-M10-1 | Medium | Disciplinary webhook secret stored in plain text (`att.disciplinary_setting.webhook_secret`). | fixed (uncommitted): `webhook_secret_enc` (tenant DEK), migration `0003`; integration test written, run pending |
 
 ## P1 — High
@@ -116,7 +117,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M16-3 | Vio categories importer (part of G-X-1). | open |
 | G-M16-4 | No investigator `ITaskSource` ("new cases to triage"). | open |
 | G-E2E-1 | att/trn/prt/rev/exc specs need a fresh seed; make each spec create its own data. | open |
-| G-DOC-1 | Root `README.md` still says "no backend and no database" and only explains the mockup; it has no dev-stack instructions. | open |
+| G-DOC-1 | Root `README.md` still says "no backend and no database" and only explains the mockup; it has no dev-stack instructions. | fixed (uncommitted): README rewritten (layout, development, single-host production) |
 | G-PROC-1 | `qa/<module>/plan.md` missing for M02–M16 (master goal step A). Write as-built plans. | open |
 
 ## Deferred (not closable before the module that owns it)

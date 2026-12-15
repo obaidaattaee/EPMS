@@ -8,7 +8,7 @@ useDefault = true
 description = "Local development and test fixtures"
 paths = [
   '''backend/src/Epms\.Host/appsettings\.Development\.json''',
-  '''deploy/compose/\.env\.example''',
+  '''^\.env\.example$''',
   '''backend/tests/.*''',
   '''deploy/helm/epms/values-dev\.yaml''',
   '''pnpm-lock\.yaml''',

@@ -19,5 +19,4 @@ test-results/
 .env
 .env.*
 !.env.example
-deploy/compose/.env
 qa/**/.demo-draft.json
