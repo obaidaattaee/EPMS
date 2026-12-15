@@ -237,7 +237,8 @@ function DecisionCard({ v }: { v: TaskView }) {
     try {
       await api.post(`/wf/tasks/${v.taskId}/decision`, { decision: dec, comment: note.trim() || null }, `${key}:${dec}`);
       toast.success(t(dec === 'info' ? 'wf.done.info' : 'wf.done.decided'));
-      await qc.invalidateQueries({ queryKey: WF_KEY });
+      // The sidebar's Approvals badge drops with the Pending KPI, not at its next poll (FS-M08-2).
+      await Promise.all([qc.invalidateQueries({ queryKey: WF_KEY }), qc.invalidateQueries({ queryKey: ['nav-badge'] })]);
       void navigate({ to: '/$page', params: { page: 'approvals' } });
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'already_decided' || e.code === 'task_closed' || e.code === 'subject_changed')) await qc.invalidateQueries({ queryKey: WF_KEY });
@@ -313,7 +314,7 @@ function DelegateModal({ v, onClose }: { v: TaskView; onClose: () => void }) {
     try {
       await api.post(`/wf/tasks/${v.taskId}/delegate`, { toUserId: to, note: note.trim() || null });
       toast.success(t('wf.delegated'));
-      await qc.invalidateQueries({ queryKey: WF_KEY });
+      await Promise.all([qc.invalidateQueries({ queryKey: WF_KEY }), qc.invalidateQueries({ queryKey: ['nav-badge'] })]);
       void navigate({ to: '/$page', params: { page: 'approvals' } });
     } catch (e) { onError(e); } finally { setBusy(false); }
   };
@@ -377,7 +378,7 @@ function AdminCard({ v }: { v: TaskView }) {
       else await api.post(`/wf/instances/${v.instanceId}/cancel`, { reason: reason.trim() });
       toast.success(t(mode === 'reassign' ? 'wf.adm.reassigned' : 'wf.adm.cancelled'));
       setMode(null);
-      await qc.invalidateQueries({ queryKey: WF_KEY });
+      await Promise.all([qc.invalidateQueries({ queryKey: WF_KEY }), qc.invalidateQueries({ queryKey: ['nav-badge'] })]);
       if (mode === 'cancel') void navigate({ to: '/$page', params: { page: 'approvals' } });
     } catch (e) { onError(e); } finally { setBusy(false); }
   };

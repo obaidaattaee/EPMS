@@ -14,7 +14,8 @@ export function RegisterTable({ rows, compact }: { rows: ExcRow[]; compact?: boo
   const fmt = useFmt();
   const daysText = useDaysText();
   return (
-    <div className="tbl-wrap">
+    <>
+    <div className="tbl-wrap max-md:hidden">
       <table className="tbl" data-testid="exc-table">
         <thead><tr>
           <th>{t('exc.f.id')}</th><th>{t('exc.f.title')}</th><th className="hidden lg:table-cell">{t('exc.f.document')}</th>
@@ -43,5 +44,23 @@ export function RegisterTable({ rows, compact }: { rows: ExcRow[]; compact?: boo
         </tbody>
       </table>
     </div>
+    {/* Phones: one card per exception with every field visible (M12 rule for tables on phones, FS-M12-1). */}
+    <ul className="md:hidden divide-y divide-[var(--border)]" data-testid="exc-cards">
+      {rows.map((e) => (
+        <li key={e.id} className="p-4" data-testid="exc-card" data-code={e.code}>
+          <div className="flex items-start justify-between gap-2">
+            <Link to="/exceptions/$code" params={{ code: e.code }} className="id hover:underline" dir="ltr">{e.code}</Link>
+            <ExcStatusChip status={e.status} />
+          </div>
+          <div className="strong mt-1" dir="auto">{L(e.titleEn, e.titleAr)}</div>
+          <div className="id text-[12px] mt-0.5" dir="ltr">{e.documentCode}{e.clauses.length ? ` §${e.clauses.join(', §')}` : ''}</div>
+          <div className="flex flex-wrap items-center gap-2 mt-2 text-[12.5px]">
+            <RiskChip level={e.riskLevel} score={e.riskScore} />
+            <span className="muted">{t('exc.f.expiry')}: {fmt.day(e.expiryDate)}{e.status === 'approved' ? ` · ${daysText(e.daysLeft)}` : ''}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+    </>
   );
 }

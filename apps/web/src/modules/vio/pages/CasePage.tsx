@@ -73,7 +73,7 @@ export function CasePage() {
             {c.anonymous ? <Chip tone="violet" dot={false} icon={<VenetianMask className="ic" aria-hidden />}>{t('vio.reporter.anon')}</Chip>
               : <Chip tone="slate" dot={false} icon={<User className="ic" aria-hidden />}>{c.reporterName ?? t('vio.reporter.named')}</Chip>}
           </div>
-          <p className="page-sub"><span dir="ltr">{c.ref}</span> · {c.category} · {t('vio.case.opened', { date: fmt.day(c.openedAt) })}</p>
+          <p className="page-sub"><span dir="ltr">{c.ref}</span> · {c.category} · {t('vio.case.opened', { date: fmt.dateOf(c.openedAt) })}</p>
           <p className="text-[12.5px] mt-1 flex items-center gap-1.5 c-danger" data-testid="vio-logged"><Lock className="ic" aria-hidden />{t('vio.case.logged')}</p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -1226,6 +1226,7 @@
   "hdr.themeSystem": "System",
   "hdr.viewAs": "View the platform as",
   "hdr.signoutFailed": "We couldn't sign you out. Check your connection and try again.",
+  "hdr.langShort": "ع",
   "iam.cancel": "Cancel",
   "iam.custom": "Custom",
   "iam.daysAgo": "{{n}} days ago",

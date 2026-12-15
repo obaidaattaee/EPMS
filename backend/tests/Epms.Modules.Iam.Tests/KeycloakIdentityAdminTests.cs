@@ -81,6 +81,39 @@ public sealed class KeycloakIdentityAdminTests
         return (new KeycloakIdentityAdmin(new Factory(kc), opts, new FixedTenant(), NullLogger<KeycloakIdentityAdmin>.Instance), kc);
     }
 
+    private sealed class SlowKeycloak : HttpMessageHandler
+    {
+        // HttpClient.Timeout surfaces as a TaskCanceledException that the caller did not ask for.
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct) => throw new TaskCanceledException("HttpClient.Timeout");
+    }
+
+    private sealed class DownKeycloak : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct) => throw new HttpRequestException("Connection refused");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_slow_or_unreachable_keycloak_is_a_503_the_ui_can_explain_not_a_500(bool slow)
+    {
+        // FS-M01-4: an invitation while Keycloak was restarting failed with an unhandled TaskCanceledException (500).
+        var opts = Options.Create(new KeycloakAdminOptions { Url = "http://kc:8080", ClientSecret = "s" });
+        HttpMessageHandler h = slow ? new SlowKeycloak() : new DownKeycloak();
+        var admin = new KeycloakIdentityAdmin(new Factory(h), opts, new FixedTenant(), NullLogger<KeycloakIdentityAdmin>.Instance);
+        var e = await Assert.ThrowsAsync<Epms.Kernel.Api.EpmsProblemException>(() => admin.InviteAsync(new InviteIdentity("new@x.example", "Lina", "", "en", RequireTotp: false), default));
+        Assert.Equal(503, e.Status);
+        Assert.Equal("idp_unavailable", e.Code);
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_still_cancels()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => KeycloakIdentityAdmin.Reach<int>(() => throw new TaskCanceledException(), cts.Token));
+    }
+
     [Fact]
     public async Task Security_policy_sets_password_policy_and_lockout_and_asks_only_local_users_without_otp_to_enrol()
     {

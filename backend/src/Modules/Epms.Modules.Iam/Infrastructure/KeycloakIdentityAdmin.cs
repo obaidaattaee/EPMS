@@ -245,14 +245,14 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
 
     private async Task<JsonObject?> FindUserAsync(HttpClient c, string email, CancellationToken ct)
     {
-        var found = await c.GetFromJsonAsync<JsonArray>($"{Admin}/users?email={Uri.EscapeDataString(email)}&exact=true&briefRepresentation=false", ct) ?? [];
+        var found = await Reach(() => c.GetFromJsonAsync<JsonArray>($"{Admin}/users?email={Uri.EscapeDataString(email)}&exact=true&briefRepresentation=false", ct), ct) ?? [];
         return found.FirstOrDefault() as JsonObject;
     }
 
     /// <summary>POST /users answers 201 with the new id in Location; 409 means another account already uses the e-mail or username.</summary>
     private async Task<string> CreateAsync(HttpClient c, JsonObject body, CancellationToken ct)
     {
-        using var res = await c.PostAsJsonAsync($"{Admin}/users", body, ct);
+        using var res = await Reach(() => c.PostAsJsonAsync($"{Admin}/users", body, ct), ct);
         if (res.StatusCode == HttpStatusCode.Conflict) throw new EpmsProblemException(409, "email_taken");
         if (!res.IsSuccessStatusCode || res.Headers.Location is null) throw Unavailable($"POST /users {(int)res.StatusCode}");
         return res.Headers.Location.Segments[^1];
@@ -261,8 +261,8 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
     private async Task<HttpClient> ClientAsync(CancellationToken ct)
     {
         var c = http.CreateClient(HttpClientName);
-        using var res = await c.PostAsync($"{O.Url!.TrimEnd('/')}/realms/{O.Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(
-            new Dictionary<string, string> { ["grant_type"] = "client_credentials", ["client_id"] = O.ClientId, ["client_secret"] = O.ClientSecret! }), ct);
+        using var res = await Reach(() => c.PostAsync($"{O.Url!.TrimEnd('/')}/realms/{O.Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["grant_type"] = "client_credentials", ["client_id"] = O.ClientId, ["client_secret"] = O.ClientSecret! }), ct), ct);
         if (!res.IsSuccessStatusCode) throw Unavailable($"token {(int)res.StatusCode}");
         var token = (await res.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("access_token").GetString();
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -272,7 +272,7 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
     private static async Task<JsonNode?> SendAsync(HttpClient c, HttpMethod method, string url, JsonNode? body, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(method, url) { Content = body is null ? null : JsonContent.Create(body) };
-        using var res = await c.SendAsync(req, ct);
+        using var res = await Reach(() => c.SendAsync(req, ct), ct);
         if (res.StatusCode == HttpStatusCode.BadRequest && url.EndsWith("/import-config", StringComparison.Ordinal))
             throw new ValidationFailedException(new Dictionary<string, string[]> { ["metadataUrl"] = ["unreachable"] });
         if (!res.IsSuccessStatusCode) throw Unavailable($"{method} {new Uri(url).AbsolutePath} {(int)res.StatusCode}");
@@ -281,4 +281,15 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
     }
 
     private static EpmsProblemException Unavailable(string detail) => new(502, "identity_provider_unavailable", detail: detail);
+
+    /// <summary>
+    /// Keycloak slow or down (connection refused, HttpClient timeout): a 503 "sign-in service isn't reachable" the UI can explain, not an
+    /// unhandled 500 (FS-M01-4). A cancel from the caller (request aborted) still propagates as is.
+    /// </summary>
+    internal static async Task<T> Reach<T>(Func<Task<T>> call, CancellationToken ct)
+    {
+        try { return await call(); }
+        catch (HttpRequestException e) { throw new EpmsProblemException(503, "idp_unavailable", detail: e.Message); }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new EpmsProblemException(503, "idp_unavailable", detail: "timeout"); }
+    }
 }

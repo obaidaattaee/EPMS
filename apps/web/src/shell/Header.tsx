@@ -32,9 +32,9 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
     .map(([id, Icon, key]) => ({ id, label: t(key), icon: <Icon />, checked: theme.pref === id, onSelect: () => theme.setPref(id) }));
 
   return (
-    <header className="topbar sticky top-0 z-30 h-16 flex items-center gap-2 px-3 lg:px-6">
+    <header className="topbar sticky top-0 z-30 h-16 flex items-center gap-1 sm:gap-2 px-3 lg:px-6">
       <IconButton header label={t('hdr.menu')} className="lg:hidden" onClick={onMenu} aria-controls="sidebar"><Menu /></IconButton>
-      <h1 className="font-bold text-[16px] lg:text-[17px] truncate me-2" data-testid="page-title">{title}</h1>
+      <h1 className="font-bold text-[16px] lg:text-[17px] truncate min-w-0 me-1 sm:me-2" title={title} data-testid="page-title">{title}</h1>
       <div className="flex-1" />
       {showSearch && (
         <form role="search" className="search-box hidden md:flex w-[340px] xl:w-[420px]"
@@ -47,8 +47,9 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
       {showSearch && <IconButton header label={t('hdr.searchShort')} className="md:hidden" onClick={onOpenPalette}><Search /></IconButton>}
       {showAi && <Button size="sm" className="ai-glow c-violet hidden sm:inline-flex" icon={<Sparkles />}>{t('hdr.assistant')}</Button>}
       {me && <NotificationBell />}
-      <button type="button" className="hdr-btn !w-auto px-2.5 text-[13px] font-bold" lang={ar ? 'en' : 'ar'} onClick={() => applyLang(ar ? 'en' : 'ar')} data-testid="lang-toggle">
-        {t('hdr.lang')}
+      {/* Phones get the short label so the page title keeps its room (FS-M00-1); the full name stays the accessible name. */}
+      <button type="button" className="hdr-btn !w-auto px-2 sm:px-2.5 text-[13px] font-bold" lang={ar ? 'en' : 'ar'} aria-label={t('hdr.lang')} onClick={() => applyLang(ar ? 'en' : 'ar')} data-testid="lang-toggle">
+        <span className="sm:hidden" aria-hidden>{t('hdr.langShort')}</span><span className="hidden sm:inline" aria-hidden>{t('hdr.lang')}</span>
       </button>
       <DropdownMenu trigger={<IconButton header label={t('hdr.theme')} data-testid="theme-toggle">{theme.resolved === 'dark' ? <Sun /> : <Moon />}</IconButton>} sections={[{ items: themeItems }]} />
       <DropdownMenu

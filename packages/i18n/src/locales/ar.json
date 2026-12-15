@@ -1266,6 +1266,7 @@
   "hdr.themeSystem": "حسب النظام",
   "hdr.viewAs": "عرض المنصة بصفة",
   "hdr.signoutFailed": "تعذّر تسجيل خروجك. تحقّق من الاتصال وحاول مرة أخرى.",
+  "hdr.langShort": "EN",
   "iam.cancel": "إلغاء",
   "iam.custom": "مخصص",
   "iam.daysAgo": "قبل {{n}} يوم",

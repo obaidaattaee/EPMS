@@ -219,7 +219,8 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
         </section>
 
         <aside className="card h-fit xl:sticky xl:top-20 min-w-0" aria-label={t('aut.ed.panels')}>
-          <div className="px-3 border-b border-[var(--border)] overflow-x-auto">
+          {/* The side panel is narrow: its tabs wrap onto a second row instead of clipping the last one (FS-M04-2). */}
+          <div className="px-3 border-b border-[var(--border)] [&_.tabs]:flex-wrap [&_.tabs]:px-0 [&_.tabs]:shadow-none">
             <Tabs label={t('aut.ed.panels')} value={panel} onChange={setPanel}
               items={[
                 ...sidePanels.filter((x) => x.order < 50).map((x) => ({ id: x.id, label: t(x.labelKey) })),

@@ -31,7 +31,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ i
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> { invalid?: boolean }
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ invalid, className, ...rest }, ref) {
-  return <textarea ref={ref} aria-invalid={invalid || undefined} className={cn('input', invalid && 'is-err', className)} {...rest} />;
+  // dir="auto": free text follows its own script (English typed in the Arabic UI stays left-aligned, FS-M16-3); callers may override.
+  return <textarea ref={ref} dir="auto" aria-invalid={invalid || undefined} className={cn('input', invalid && 'is-err', className)} {...rest} />;
 });
 
 export interface SelectOption { value: string; label: string }

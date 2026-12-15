@@ -72,10 +72,11 @@ export function DocTypesPage() {
               <tbody>
                 {list.data!.map((d) => (
                   <tr key={d.code} className={cn(!d.active && 'opacity-60')} data-code={d.code}>
-                    <td><div className="flex items-center gap-3"><span className="tile sm t-navy"><DynIcon name={d.icon} /></span><div><div className="strong">{L(d.nameEn, d.nameAr)}</div>
+                    {/* Long names wrap instead of pushing the row actions out of the card (FS-M02-2). */}
+                    <td className="whitespace-normal min-w-[180px] max-w-[260px]"><div className="flex items-center gap-3"><span className="tile sm t-navy"><DynIcon name={d.icon} /></span><div><div className="strong">{L(d.nameEn, d.nameAr)}</div>
                       <div className="text-[11.5px] muted flex gap-2"><span dir="ltr">{d.code}</span>{!d.active && <span>· {t('adm.inactive')}</span>}</div></div></div></td>
                     <td><code className="font-mono text-[12px]" dir="ltr">{d.idPattern}</code></td>
-                    <td className="hidden md:table-cell">{d.workflowTemplateId ? wfName.get(d.workflowTemplateId) ?? d.workflowTemplateId : '—'}</td>
+                    <td className="hidden md:table-cell whitespace-normal max-w-[200px]">{d.workflowTemplateId ? wfName.get(d.workflowTemplateId) ?? d.workflowTemplateId : '—'}</td>
                     <td className="hidden md:table-cell">{t('adm.months', { count: d.reviewMonths })}</td>
                     <td className="hidden lg:table-cell">{t('adm.years', { count: d.retentionYears })}</td>
                     <td className="hidden lg:table-cell"><Chip dot={false} tone={d.publishRule === 'all_translations_current' ? 'navy' : 'slate'}>{t(`adm.dt.rule.${d.publishRule}`)}</Chip></td>

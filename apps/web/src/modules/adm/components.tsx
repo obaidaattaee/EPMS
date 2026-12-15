@@ -105,6 +105,8 @@ export function useFmt() {
     /** `YYYY-MM-DD` (a calendar date, no time zone shift). */
     day: (iso: string, opts: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }) => new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)),
     dateTime: (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)),
+    /** The date of a moment (timestamp), in the same time zone as dateTime — not the UTC calendar day `day` reads (FS-M16-1). */
+    dateOf: (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso)),
     /** "A, B and C" / "أ وب وج". */
     list: (items: string[], type: 'conjunction' | 'unit' = 'unit') => new Intl.ListFormat(i18n.language, { type, style: 'short' }).format(items),
     /** 0 = Sunday … 6 = Saturday. */

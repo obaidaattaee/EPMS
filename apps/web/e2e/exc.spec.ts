@@ -176,7 +176,9 @@ test.describe('responsive', () => {
   test('register and detail fit a phone', async ({ page }) => {
     await prime(page, { user: 'u06' });
     await open(page, '/exceptions');
-    await expect(page.getByTestId('exc-row').first()).toBeVisible();
+    // Phones get one card per exception instead of the table (FS-M12-1).
+    await expect(page.getByTestId('exc-card').first()).toBeVisible();
+    await expect(page.getByTestId('exc-table')).toBeHidden();
     await noHorizontalScroll(page);
     await open(page, '/exceptions/EXC-0047');
     await expect(page.getByTestId('exc-approve')).toBeVisible();

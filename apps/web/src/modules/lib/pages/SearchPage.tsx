@@ -131,10 +131,13 @@ function ResultRow({ hit }: { hit: SearchHit }) {
             </p>
           )}
         </div>
-        <div className="hidden sm:block w-[110px] shrink-0 text-end">
-          <div className="text-[11.5px] muted">{t('lib.search.relevance', { n: pct })}</div>
-          <div className="bar mt-1" aria-hidden><span className="bg-success" style={{ width: `${pct}%` }} /></div>
-        </div>
+        {/* The fallback search has no scores (relevance 0): no empty "0%" bar then (FS-M03-2). */}
+        {pct > 0 && (
+          <div className="hidden sm:block w-[110px] shrink-0 text-end">
+            <div className="text-[11.5px] muted">{t('lib.search.relevance', { n: pct })}</div>
+            <div className="bar mt-1" aria-hidden><span className="bg-success" style={{ width: `${pct}%` }} /></div>
+          </div>
+        )}
       </Link>
     </li>
   );

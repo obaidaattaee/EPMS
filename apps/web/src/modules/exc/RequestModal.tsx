@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
@@ -65,6 +65,18 @@ export function RequestModal({ open, onClose, initialDoc }: { open: boolean; onC
     setErrors(e);
     return Object.keys(e).length === 0;
   };
+
+  // A field's error clears as soon as it is filled, not only on the next submit (FS-M14-1).
+  useEffect(() => {
+    setErrors((prev) => {
+      const filled: Record<string, boolean> = {
+        document: !!docCode, documentCode: !!docCode, clauseKeys: clauses.length > 0, title: !!title.trim(), titleEn: !!title.trim(),
+        justification: !!justification.trim(), startDate: !!start, months: !!months,
+      };
+      const next = Object.fromEntries(Object.entries(prev).filter(([k]) => !filled[k]));
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
+    });
+  }, [docCode, clauses, title, justification, start, months]);
 
   const submit = async () => {
     if (!validate()) return;

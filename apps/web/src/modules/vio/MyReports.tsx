@@ -32,7 +32,7 @@ export function MyReports({ onNew }: { onNew: () => void }) {
                 <td><span className="id" dir="ltr">{r.key}</span></td>
                 <td className="strong">{L(r.categoryEn, r.categoryAr)}</td>
                 <td className="hidden md:table-cell">{r.documentCode ? <span className="id" dir="ltr">{r.documentCode}</span> : <span className="muted">—</span>}</td>
-                <td>{fmt.day(r.submittedAt)}</td>
+                <td>{fmt.dateOf(r.submittedAt)}</td>
                 <td><CaseStatusChip status={r.status} /></td>
               </tr>
             ))}</tbody>

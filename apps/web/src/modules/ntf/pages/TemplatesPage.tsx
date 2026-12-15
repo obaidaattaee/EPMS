@@ -169,7 +169,9 @@ function TemplateEditor({ eventKey }: { eventKey: string }) {
       else errToast(e);
     } finally { setSaving(false); }
   };
+  // The test e-mail uses the saved text: never while a save is still on its way (FS-M07-3).
   const sendTest = async () => {
+    if (saving) return;
     setTesting(true);
     try {
       await api.post(`/ntf/templates/${eventKey}/email/test?lang=${lang}`);
@@ -238,7 +240,7 @@ function TemplateEditor({ eventKey }: { eventKey: string }) {
         </div>
       </div>
       <div className="sticky-bar">
-        <Button variant="ghost" icon={<Send className="flip-rtl" />} loading={testing} onClick={() => void sendTest()} data-testid="tpl-test">{t('ntf.tpl.sendTest')}</Button>
+        <Button variant="ghost" icon={<Send className="flip-rtl" />} loading={testing} disabled={saving} onClick={() => void sendTest()} data-testid="tpl-test">{t('ntf.tpl.sendTest')}</Button>
         <Button variant="primary" loading={saving} disabled={!dirty || unknown.length > 0 || missing} onClick={() => void save()} data-testid="tpl-save">{t('common.save')}</Button>
       </div>
     </Card>

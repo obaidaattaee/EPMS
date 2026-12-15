@@ -129,7 +129,7 @@ export function FollowUpPage() {
               <span className="flex-1" />
               <Button size="sm" variant="ghost" onClick={() => void leave()} data-testid="vio-pub-leave"><LogOut className="ic rtl:rotate-180" aria-hidden />{t('vio.pub.leave')}</Button>
             </div>
-            <p className="text-[13px] muted mt-1">{i18n.language === 'ar' ? c.categoryAr : c.categoryEn}{c.documentCode ? <> · <span dir="ltr">{c.documentCode}</span></> : null} · {t('vio.case.opened', { date: fmt.day(c.openedAt) })}</p>
+            <p className="text-[13px] muted mt-1">{i18n.language === 'ar' ? c.categoryAr : c.categoryEn}{c.documentCode ? <> · <span dir="ltr">{c.documentCode}</span></> : null} · {t('vio.case.opened', { date: fmt.dateOf(c.openedAt) })}</p>
             <div className="mt-4"><CaseStepper steps={c.steps} current={c.status} label={t('vio.case.progress')} /></div>
           </Card>
           <Card className="p-5">
@@ -159,7 +159,7 @@ export function FollowUpPage() {
             <Card className="p-5">
               <h2 className="font-semibold mb-3">{t('vio.pub.yourEvidence')}</h2>
               <ul className="flex flex-col gap-2 text-[13px]" data-testid="vio-pub-evidence">{c.evidence.map((e) => (
-                <li key={e.id} className="flex items-center gap-2"><Paperclip className="ic muted" aria-hidden /><span dir="auto" className="flex-1 truncate">{e.name}</span><span className="muted">{fmt.day(e.at)}</span></li>
+                <li key={e.id} className="flex items-center gap-2"><Paperclip className="ic muted" aria-hidden /><span dir="auto" className="flex-1 truncate">{e.name}</span><span className="muted">{fmt.dateOf(e.at)}</span></li>
               ))}</ul>
             </Card>
           )}
