@@ -82,6 +82,19 @@ public static class ContentModel
         return SectionList(before).Where(s => s.Mandatory && !now.Contains(s.Key)).Select(s => s.Key).ToList();
     }
 
+    /// <summary>
+    /// Keys of mandatory template sections whose heading text changed (FS-M04-3): template headings are locked, authors write in the clauses.
+    /// </summary>
+    public static IReadOnlyList<string> ChangedMandatoryHeadings(JsonObject before, JsonObject after)
+    {
+        static string HeadingText(JsonObject section) => PlainText(Children(section).FirstOrDefault(c => TypeOf(c) == Heading)).Trim();
+        var now = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var s in Sections(after)) if (Attr(s, "key") is { Length: > 0 } k) now.TryAdd(k, s);
+        return Sections(before)
+            .Where(s => BoolAttr(s, "mandatory") && Attr(s, "key") is { Length: > 0 } k && now.TryGetValue(k, out var a) && HeadingText(a) != HeadingText(s))
+            .Select(s => Attr(s, "key")!).ToList();
+    }
+
     /// <summary>Sections the platform fills itself (the template guidance for the revision history: "filled automatically from version history"), never the author.</summary>
     public static readonly IReadOnlySet<string> GeneratedSectionKeys = new HashSet<string>(StringComparer.Ordinal) { "history", "revision_history" };
 

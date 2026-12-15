@@ -157,7 +157,7 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
 
     // ── Save ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Non-collab save fallback (If-Match). Duplicate keys and removed mandatory sections are refused with 422.</summary>
+    /// <summary>Non-collab save fallback (If-Match). Duplicate keys, removed mandatory sections and edited locked headings are refused with 422.</summary>
     public async Task<EditorView> SaveAsync(Guid versionId, string lang, SaveContentRequest r, string? ifMatch, CancellationToken ct)
     {
         var v = await versions.GetAsync(versionId, ct) ?? throw new NotFoundException();
@@ -168,8 +168,11 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
         {
             var variant = await db.Variants.FirstOrDefaultAsync(x => x.VersionId == v.Id && x.Language == lang, c) ?? throw new NotFoundException("no_variant");
             Preconditions.Check(ifMatch, variant.Etag);
-            if (ContentModel.RemovedMandatorySections(JsonNode.Parse(variant.ContentJson)!.AsObject(), json).Count > 0)
+            var before = JsonNode.Parse(variant.ContentJson)!.AsObject();
+            if (ContentModel.RemovedMandatorySections(before, json).Count > 0)
                 throw new EpmsProblemException(422, "mandatory_section_removed");
+            if (ContentModel.ChangedMandatoryHeadings(before, json) is { Count: > 0 } headings)
+                throw new EpmsProblemException(422, "mandatory_heading_changed", detail: string.Join(", ", headings));
             variant.YdocState = null; // the JSON is now the source of truth; the collaboration server rebuilds its state from it
             variant.CollabEpoch++;
             await ApplySaveAsync(d, v, variant, json, Projection.Hash(json), [access.Me], c);

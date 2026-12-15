@@ -106,6 +106,22 @@ public sealed class ContentModelTests
     }
 
     [Fact]
+    public void Editing_a_locked_mandatory_heading_is_detected_but_optional_headings_and_clauses_are_free()
+    {
+        // FS-M04-3: text typed after a locked heading must not end up in the heading.
+        var before = Doc(Sample);
+        var typed = (JsonObject)before.DeepClone();
+        typed["content"]![0]!["content"]![0]!["content"]!.AsArray().Add(new JsonObject { ["type"] = "text", ["text"] = "It applies to all" });
+        Assert.Equal(["purpose"], ContentModel.ChangedMandatoryHeadings(before, typed));
+        var optional = (JsonObject)before.DeepClone();
+        optional["content"]![1]!["content"]![0]!["content"]![0]!["text"] = "Policy statements";
+        Assert.Empty(ContentModel.ChangedMandatoryHeadings(before, optional));
+        var clause = (JsonObject)before.DeepClone();
+        clause["content"]![0]!["content"]![1]!["content"]![0]!["text"] = "Protect ";
+        Assert.Empty(ContentModel.ChangedMandatoryHeadings(before, clause));
+    }
+
+    [Fact]
     public void Removing_a_mandatory_section_is_detected()
     {
         var before = Doc(Sample);

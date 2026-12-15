@@ -60,7 +60,8 @@ public sealed class AuthoringModule : IModule
         // Lib's bulk import reads Word/PDF text through the same extractor (LIB-05, G-M03-1).
         services.AddSingleton<Epms.Modules.Lib.Contracts.IAttachmentTextExtractor>(sp => sp.GetRequiredService<TextExtractor>());
         services.AddScoped<AttachmentTextService>();
-        services.AddHttpClient<IDocumentRenderer, GotenbergRenderer>(c => c.Timeout = TimeSpan.FromSeconds(90));
+        services.AddHttpClient<IDocumentRenderer, GotenbergRenderer>(c => c.Timeout = TimeSpan.FromSeconds(90))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(5) });
 
         services.AddScoped<SourceScannedHandler>();
         services.AddScoped<DocumentDeletedHandler>();
@@ -89,6 +90,7 @@ internal static class AutErrors
         R("file_type_mismatch", "The file's content doesn't match its type.", "محتوى الملف لا يطابق نوعه.");
         R("duplicate_clause_key", "Two clauses share the same key. Reload the editor and try again.", "يوجد بندان بالمفتاح نفسه. أعد تحميل المحرر وحاول مجددًا.");
         R("mandatory_section_removed", "A mandatory section can't be removed.", "لا يمكن حذف قسم إلزامي.");
+        R("mandatory_heading_changed", "A mandatory section's heading comes from the template and can't be edited.", "عنوان القسم الإلزامي مأخوذ من القالب ولا يمكن تعديله.");
         R("conversion_disabled", "Converting Word files is turned off for your organization.", "تحويل ملفات Word معطّل في جهتك.");
         R("not_convertible", "Only a scanned Word (.docx) source can be converted.", "يمكن تحويل مصدر Word (.docx) المفحوص فقط.");
         R("no_source", "This draft has no uploaded source.", "لا يوجد ملف مصدر مرفوع لهذه المسودة.");
