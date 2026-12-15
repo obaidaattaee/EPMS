@@ -38,34 +38,34 @@ Severity: **High** = a user-visible feature or security property the module prom
 | ID | Gap | Status |
 |---|---|---|
 | G-M00-1 | No test that every table with `tenant_id` has RLS enabled + forced + a policy (migration lists are hand-written). | fixed e4e5743 (`RlsCoverageTests.Every_table_with_tenant_id_has_forced_rls_and_a_policy`, passes with no exceptions) |
-| G-M00-2 | OpenAPI baseline `docs/api/openapi.json` is stale (no lib/iam/adm/… paths) and oasdiff only runs on PRs while work is pushed to `main`. | open |
-| G-M00-3 | CI never pushes multi-arch images or packages the Helm chart on `main` (US-14). | open |
-| G-M01-3 | IAM-02: no `auth.lockout` audit, new-device notice not raised, e-mail OTP and realm SMTP not configured. | open |
+| G-M00-2 | OpenAPI baseline `docs/api/openapi.json` is stale (no lib/iam/adm/… paths) and oasdiff only runs on PRs while work is pushed to `main`. | fixed 7a7adf8, b48153c: baseline regenerated from the running API (371 paths; M18 paths left out until they land); oasdiff breaking check now also runs on pushes, against the baseline committed with the change, plus a changelog report (actionlint clean) |
+| G-M00-3 | CI never pushes multi-arch images or packages the Helm chart on `main` (US-14). | fixed b48153c: `publish` job pushes linux/amd64 + linux/arm64 images (backend, web, collab) to GHCR on green pushes to main; `helm-package` packages the chart per run and pushes it to GHCR as OCI (actionlint clean; runs on the first push) |
+| G-M01-3 | IAM-02: no `auth.lockout` audit, new-device notice not raised, e-mail OTP and realm SMTP not configured. | fixed ed475cb (lockout audit, new-device notice): realm stores LOGIN/LOGIN_ERROR/lockout events (also pushed with the security policy); `iam.lockout-sync` every 5 min records `auth.lockout` once per Keycloak lockout of the tenant's users; a sign-in from a device label never seen before raises `auth.new_device` (in-app + e-mail) and is audited (`IamSecurityEventTests`, `SecurityEventRuleTests`). Realm SMTP was already set (G-M01-1). E-mail OTP stays open: Keycloak 26 has no built-in e-mail OTP authenticator (needs an extension) |
 | G-M01-4 | IdP certificate expiry never recorded or alerted; no SAML test IdP. | open |
 | G-M01-5 | Saved calendar preference (Gregorian/Hijri) is not applied by a shared date formatter (also M02-US-08). | fixed 86f542d: `useFmt` (shared formatter, 44 screens) reads the person's calendar preference; full dates show Gregorian, Umm al-Qura Hijri or both, partial chart labels stay Gregorian (`lib/dates.test.ts`) |
 | G-M02-5 | Five allow-listed fonts (Inter, Roboto, IBM Plex Sans Arabic, Tajawal, Noto Kufi Arabic) can be chosen but are not bundled, so they fall back to Figtree/Almarai. Add the @fontsource packages, loaded only for tenants that pick them. | open (needs network for `pnpm add`) |
 | G-M02-2 | `Wf.TemplateChanged` not consumed → workflow changes missing from config history (ADM-10). | fixed e4e5743: publishing a workflow template records a read-only entry in the Workflow area via `IConfigHistoryRecorder` (`CleanupTests.A_published_workflow_template_appears_in_the_configuration_history`) |
-| G-M04-2 | Reviewers on an open M08 task can't add inline comments (409 `version_locked`). | open |
-| G-M04-3 | Tables: no resize, no add/remove row/column, no header row. | open |
-| G-M04-4 | Clauses can't be dragged (only Move up/down). | open |
+| G-M04-2 | Reviewers on an open M08 task can't add inline comments (409 `version_locked`). | fixed 72e8f3a, 8c1f23f: the assignee of an open M08 task on a version in review reads it and adds threads/replies (no edits); resolves only threads they started; a delegator keeps read access only (`WfTests.Reviewers_with_an_open_task_comment_inline_on_the_locked_version`) |
+| G-M04-3 | Tables: no resize, no add/remove row/column, no header row. | fixed 47f9fa1: table menu (rows/columns above/below, delete, header row on/off, delete table) when the caret is in a table; column resizing on (`schema.test.ts` tables) |
+| G-M04-4 | Clauses can't be dragged (only Move up/down). | fixed 47f9fa1: a clause number is its drag handle; drop before/after another clause, also across sections; stable key moves with it (`authoring.test.ts` drag and drop) |
 | G-M05-1 | `Lib.DocumentDeleted` not consumed → orphan version/authoring/translation rows after a draft delete. | fixed e4e5743: Versions, Authoring and Loc handle `Lib.DocumentDeleted` (`CleanupTests.Deleting_a_draft_removes_its_versions_content_and_translations`) |
-| G-M05-2 | Per-clause "Changed by {editor} · {time}" chip missing. | open |
+| G-M05-2 | Per-clause "Changed by {editor} · {time}" chip missing. | open: needs per-clause edit metadata (who/when changed each clause) stored on save; not built in this round |
 | G-M06-1 | No UI to add a translation language (wizard / edit details). | fixed e4e5743: Edit details toggles the second language (PATCH languages); editor view returns languages (`DocumentLanguagesTests`, `authoring.test.ts`) |
-| G-M06-2 | Translation grid is a plain textarea → inline marks (bold, links, footnotes) lost in translations. | open |
+| G-M06-2 | Translation grid is a plain textarea → inline marks (bold, links, footnotes) lost in translations. | open: needs a rich inline editor per translation cell and an inline-JSON save on `PUT /loc/translations/{id}/clauses/{key}` (the grid only has the plain text and lossy inline HTML); not built in this round |
 | G-M07-1 | 13-month delivery retention not enforced (no purge job). | fixed e4e5743: daily `ntf.delivery-retention` job (`CleanupTests.Deliveries_older_than_13_months_are_purged_except_queued_ones`) |
 | G-M07-2 | SPF/DKIM verification is a configured-domain stand-in (no DNS lookup). | open |
 | G-M08-1 | (in G-X-1) workflow templates and delegations importers. | fixed 31907c1 (`Workflow_templates_import_as_drafts_and_never_publish`, `Delegations_import_with_the_screen_rules`) |
 | G-M08-2 | Designer can't set "chain" escalation or "reassign on escalation" (backend supports both). | fixed e4e5743: escalation target "named chain" (up to 5 levels) and "move the task" checkbox (`wf.test.ts` escalation editing) |
-| G-M08-3 | R-M08-1 / R-M11-1: decision bursts p95 1.9 s / 11.3 s on the serialized per-tenant audit chain. | open |
-| G-M09-2 | External-portal branding override (logo/accent) missing. | open |
+| G-M08-3 | R-M08-1 / R-M11-1: decision bursts p95 1.9 s / 11.3 s on the serialized per-tenant audit chain. | open: no clear fix outside the per-tenant audit hash chain (Kernel Audit, owned by M18 now); revisit with M18/M23 sizing |
+| G-M09-2 | External-portal branding override (logo/accent) missing. | open: no external-portal branding fields exist yet (migration, Branding API/UI section, shell switch for external users); not built in this round |
 | G-M11-1 | LMS "required before acknowledgment" stored but not enforced by the attestation gate. | fixed e4e5743: `ITrainingGate` (M11) — panel lists `training`, acknowledge refused with 422 `training_not_completed` (`TrainingGateTests`) |
 | G-M11-2 | Quiz builder: questions can't be reordered. | fixed e4e5743: move up/down per question (`trn.test.ts` question order) |
 | G-M12-1 | Document page "Request an exception" quick action does nothing; quick actions ignore feature flags. | fixed e4e5743: quick actions open `section=exceptions&modal=add` / `section=reports&modal=report` and need the plan flag (`prt.test.ts` quick actions) |
-| G-M12-4 | No cached task feed / count (§5); every badge refresh re-runs the fan-out (root cause of R-M12-1). | open |
+| G-M12-4 | No cached task feed / count (§5); every badge refresh re-runs the fan-out (root cause of R-M12-1). | fixed fbed5f2: My Tasks feed and count cached in Valkey per user/language/permissions for 60 s; any successful API change in the tenant moves the cache generation (before the response leaves); partial feeds never cached; Valkey down → direct (`TaskCacheTests`, `PrtTests.The_feed_is_cached_and_any_change_in_the_tenant_refreshes_it`) |
 | G-M13-1 | "Remind owners" has no row selection, reminds non-overdue rows, cuts at 200, no confirm above 50. | fixed 2c9cab0: row checkboxes; with no selection only overdue rows are reminded; batches of 200 instead of a cut; confirm above 50 owners (`rev.test.ts` Remind owners plan) |
 | G-M14-1 | Exception supporting attachments: table exists, no API/UI. | fixed be9b5ca: `POST/DELETE /exceptions/{id}/attachments`, download at `GET /exceptions/{key}/attachments/{fileId}` (same visibility as the detail page), own clean `exc` uploads only, editable while draft/pending, audited; "Supporting evidence" section on the detail page (`ExcTests.Supporting_evidence_is_attached_by_the_requester_and_read_by_people_who_see_the_exception`) |
 | G-M14-2 | Exceptions register: no pagination; Department/Document/Risk filters missing in UI. | fixed be9b5ca: "Load more" paging (50 per page) and Risk / Department / Document filters kept in the URL (`exc.test.ts` register filters) |
-| G-M15-1 | Controls not in global search (prompt §4); deferral to M19 has no owner in the M19 prompt. | open |
+| G-M15-1 | Controls not in global search (prompt §4); deferral to M19 has no owner in the M19 prompt. | fixed 4591942: matching controls (code or title, `/controls/search`) on the search results page and in ⌘K for people who can open control pages (`cmp.test.ts` controls in global search) |
 | G-M16-2 | Vio validation errors are English sentences shown raw (also on the Arabic public page). | fixed e4e5743: field errors are codes, translated on the internal and public form (`VioTests.Report_validation_and_permission`) |
 
 ## P3 — Low
@@ -82,7 +82,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M04-7 | `<bdi>` isolation of numbers/codes inside Arabic text. | open |
 | G-M04-8 | Details tab shows Audience as "Set when publishing" though M09 exists. | open |
 | G-M04-9 | Editor slot registry has no `toolbar` area (for M22). | open |
-| G-M04-10 | Master-language value hard-coded in the Details tab. | open |
+| G-M04-10 | Master-language value hard-coded in the Details tab. | fixed 72e8f3a: master language label from the locale (`lib.lang.*`), no hard-coded names |
 | G-M04-11 | 12 MB .docx preview timing and screen-reader smoke never run. | open |
 | G-M05-3 | Hash mismatch is logged/audited but not alerted. | open |
 | G-M06-3 | Approval task: no "Arabic translation: out of date (n)" header. | open |
@@ -100,7 +100,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M09-5 | `Adm.OrgUnitChanged`, `Wf.InstanceApproved` not consumed by Pub. | open |
 | G-M09-6 | Done screen: notification progress + "Track attestation" target. | open |
 | G-M10-2 | AcknowledgePanel missing from `/dev/design-kit`. | open |
-| G-M10-3 | `Att/README.md` documents a removed endpoint. | open |
+| G-M10-3 | `Att/README.md` documents a removed endpoint. | fixed 318604f: removed dev quiz-pass endpoint dropped from the README |
 | G-M11-3 | Long quiz question cut off on a phone. | open |
 | G-M11-4 | "Generate with AI" shown disabled instead of hidden when the flag is off. | open |
 | G-M12-2 | Document page ignores `?tab=`. | open |

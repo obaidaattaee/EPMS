@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: M17 Reporting & dashboards done (tag M17-done; browser walk-through and rpt.spec.ts run by the QA agent). Next: M18 Audit & evidence. gap closure (`qa/gap-audit.md`) runs alongside M17: 23 of ~90 gaps fixed — all P1 (G-X-1, G-M04-1, G-M03-1) and P2 G-M00-1, G-M02-2, G-M05-1, G-M06-1, G-M07-1, G-M08-2, G-M11-1, G-M11-2, G-M12-1, G-M16-2. Next: remaining P2 (no network, no later module), then P3.
+Current: M17 Reporting & dashboards done (tag M17-done; browser walk-through and rpt.spec.ts run by the QA agent). Next: M18 Audit & evidence. gap closure (`qa/gap-audit.md`): round 2 fixed P2 G-M01-5, G-M13-1, G-M14-1, G-M14-2, G-M15-1, G-M12-4, G-M04-2, G-M04-3, G-M04-4, G-M00-2, G-M00-3, G-M01-3 and P3 G-M13-4, G-M04-10, G-M10-3. P2 still open: G-M05-2, G-M06-2, G-M09-2, G-M08-3 (reasons in the audit), plus the network/person/later-module ones. Next: remaining P3.
 Updated: 2026-12-15
 
 ## Environment
