@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { axeClean, noHorizontalScroll, prime, ready, type Lang, type Theme } from './helpers';
+import { axeClean, noHorizontalScroll, prime, ready, writeTemplateSections, type Lang, type Theme } from './helpers';
 
 // M12 employee portal. Personas: u01 Sara (employee, seeded open acknowledgments with one overdue), u04 Faisal (approver + employee),
 // u03 Noura (owner of POL-IT-0012), u05 Reem (policy admin). The timed acknowledgment publishes its own document to Sara alone.
@@ -31,6 +31,7 @@ async function publishedToSara(request: APIRequestContext, title: string) {
       },
     },
   }));
+  await writeTemplateSections(request, created.versionId);
   const effectiveDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
   const { instanceId } = await json<{ instanceId: string }>(await request.post('/api/v1/wf/submissions', {
     ...as('u03'),

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -51,7 +52,8 @@ public sealed class WfTests(EpmsFixture f)
             .First(c => c.GetProperty("key").GetString() == key).GetProperty("id").GetGuid();
 
     /// <summary>A new policy draft by <paramref name="author"/> in <paramref name="department"/> with the required metadata.</summary>
-    private async Task<(string Code, Guid DocumentId, Guid VersionId)> DraftAsync(string author, string department, string title, string risk = "medium")
+    private async Task<(string Code, Guid DocumentId, Guid VersionId)> DraftAsync(string author, string department, string title, string risk = "medium",
+        bool writeSections = true)
     {
         var created = await Json(await C(author).PostAsJsonAsync("/api/v1/aut/drafts", new
         {
@@ -62,7 +64,26 @@ public sealed class WfTests(EpmsFixture f)
                 masterLanguage = "en", custom = new Dictionary<string, string> { ["risk_rating"] = risk, ["regulatory_reference"] = "NCA ECC 2-1" },
             },
         }));
-        return (created.GetProperty("code").GetString()!, created.GetProperty("documentId").GetGuid(), created.GetProperty("versionId").GetGuid());
+        var versionId = created.GetProperty("versionId").GetGuid();
+        if (writeSections) await WriteSectionsAsync(author, versionId);
+        return (created.GetProperty("code").GetString()!, created.GetProperty("documentId").GetGuid(), versionId);
+    }
+
+    /// <summary>Writes a sentence into the first clause of every template section (mandatory sections can't be empty at submit, AUT-03).</summary>
+    private async Task WriteSectionsAsync(string author, Guid versionId)
+    {
+        var url = $"/api/v1/aut/versions/{versionId}/variants/en";
+        var get = await C(author).GetAsync(url);
+        var view = await Json(get);
+        var content = JsonNode.Parse(view.GetProperty("variant").GetProperty("content").GetRawText())!.AsObject();
+        foreach (var section in content["content"]!.AsArray().OfType<JsonObject>())
+        {
+            var clause = section["content"]!.AsArray().OfType<JsonObject>().FirstOrDefault(c => (string?)c["type"] == "clause");
+            if (clause is not null) clause["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "Written for the workflow tests." });
+        }
+        var req = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(new { content }) };
+        req.Headers.TryAddWithoutValidation("If-Match", get.Headers.ETag!.Tag);
+        await Json(await C(author).SendAsync(req));
     }
 
     private static object Submit(Guid versionId, string cls = "major", bool fastTrack = false, string? justification = null) => new
@@ -189,6 +210,33 @@ public sealed class WfTests(EpmsFixture f)
         Assert.True(other.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound, $"{(int)other.StatusCode}");
         Assert.Equal(0, await Count($"SELECT count(*) FROM wf.instance WHERE subject_id = '{versionId}'"));
         Assert.NotEqual(Guid.Empty, documentId);
+    }
+
+    [Fact]
+    public async Task Empty_mandatory_template_sections_block_the_submission()
+    {
+        // FS-M04-1 / AUT-03: a fresh POL draft has its mandatory sections but no text in them.
+        var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Empty Sections Policy", writeSections: false);
+        var preview = await Json(await C(Author).GetAsync($"{Wf}/submissions/preview?versionId={versionId}&changeClass=major"));
+        var listed = preview.GetProperty("blockers").EnumerateArray().Select(b => b.GetString()).ToList();
+        Assert.Contains("check:section_empty:purpose", listed);
+        Assert.Contains("check:section_empty:scope", listed);
+
+        var problem = await Problem(await C(Author).PostAsJsonAsync($"{Wf}/submissions", Submit(versionId)), HttpStatusCode.UnprocessableEntity);
+        Assert.Equal("submission_blocked", Code(problem));
+        var blockers = problem.GetProperty("errors").GetProperty("blockers").EnumerateArray().Select(b => b.GetString()!).ToList();
+        // The POL template's 7 mandatory sections, minus the revision history the platform fills itself.
+        Assert.Equal(6, blockers.Count(b => b.StartsWith("check:section_empty:", StringComparison.Ordinal)));
+        Assert.DoesNotContain("check:section_empty:history", blockers);
+        Assert.Equal(0, await Count($"SELECT count(*) FROM wf.instance WHERE subject_id = '{versionId}'"));
+
+        // Once every section has text the gate opens.
+        await WriteSectionsAsync(Author, versionId);
+        var checks = await Json(await C(Author).GetAsync($"/api/v1/aut/versions/{versionId}/submit-checks"));
+        Assert.Contains(checks.EnumerateArray(), c => c.GetProperty("key").GetString() == "mandatory_sections" && c.GetProperty("ok").GetBoolean());
+        // (Not submitted here: an open task for the OPS head would change other tests' counts; the happy path submits a written draft.)
+        var after = await Json(await C(Author).GetAsync($"{Wf}/submissions/preview?versionId={versionId}&changeClass=major"));
+        Assert.DoesNotContain(after.GetProperty("blockers").EnumerateArray(), b => b.GetString()!.StartsWith("check:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -439,7 +487,9 @@ public sealed class WfTests(EpmsFixture f)
         const string Admin = "u09";
         var (_, _, versionId) = await DraftAsync(Author, "OPS", "Workflow Leaver Policy");
         var instanceId = (await SubmitAsync(Author, versionId)).GetProperty("instanceId").GetGuid();
-        var taskId = (await OpenTaskAsync(Nawaf, instanceId)).GetProperty("taskId").GetGuid();
+        var opened = await OpenTaskAsync(Nawaf, instanceId);
+        var taskId = opened.GetProperty("taskId").GetGuid();
+        var taskCode = opened.GetProperty("code").GetString();
         var nawaf = await IdOfAsync("nawaf");
         var dispatcher = ActivatorUtilities.CreateInstance<Epms.Kernel.Events.OutboxDispatcher>(f.Services);
         (await C(Admin).PostAsync($"/api/v1/iam/users/{nawaf}/suspend", null)).EnsureSuccessStatusCode();
@@ -449,7 +499,8 @@ public sealed class WfTests(EpmsFixture f)
             await f.DrainJobsAsync();
             Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE id = '{taskId}' AND status = 'reassigned' AND end_reason = 'assignee_left'"));
             Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE instance_id = '{instanceId}' AND status = 'open' AND assignee_id <> '{nawaf}'"));
-            Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.task.reassigned' AND after->>'reason' = 'assignee_left' AND before->>'assignee' = '{nawaf}'"));
+            // Scoped to this task: other tests in the shared database leave Nawaf (OPS head) other open tasks, each moved once too.
+            Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.task.reassigned' AND object_id = '{taskCode}' AND after->>'reason' = 'assignee_left' AND before->>'assignee' = '{nawaf}'"));
         }
         finally
         {

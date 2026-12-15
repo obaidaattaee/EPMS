@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { axeClean, noHorizontalScroll, prime, ready, type Lang, type Theme } from './helpers';
+import { axeClean, noHorizontalScroll, prime, ready, writeTemplateSections, type Lang, type Theme } from './helpers';
 
 // M09 publishing and distribution. Personas: u05 Reem (policy admin: publish and retire), u03 Noura (author), x07 Omar Tanaka (external
 // contractor in IT contractors, Partner Portal). Approvers for new OPS drafts: u20 Nawaf, u04 Faisal, u06 Omar, u14 Yousef, u30 Ibrahim.
@@ -33,6 +33,7 @@ async function approvedDocument(request: APIRequestContext, title: string) {
       },
     },
   }));
+  await writeTemplateSections(request, created.versionId);
   const effectiveDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
   const { instanceId } = await json<{ instanceId: string }>(await request.post('/api/v1/wf/submissions', {
     ...as('u03'),

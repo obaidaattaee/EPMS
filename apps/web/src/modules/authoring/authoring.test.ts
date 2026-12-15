@@ -92,3 +92,14 @@ describe('second language in Edit details (G-M06-1)', () => {
     expect(withSecondLanguage('en', false)).toEqual(['en']);
   });
 });
+
+describe('pre-submit check labels (FS-M04-1)', () => {
+  it('names an empty mandatory section by its heading in the draft', async () => {
+    const { checkLabel } = await import('./lib');
+    const t = (k: string, o?: Record<string, unknown>) => (o ? `${k}|${String(o.section)}` : k);
+    const clauses = [{ isHeading: true, sectionKey: 'scope', textPlain: 'Scope' }, { isHeading: false, sectionKey: 'scope', textPlain: '' }];
+    expect(checkLabel(t, 'section_empty:scope', clauses)).toBe('aut.check.section_empty|Scope');
+    expect(checkLabel(t, 'section_empty:custom_x')).toBe('aut.check.section_empty|custom_x');
+    expect(checkLabel(t, 'metadata')).toBe('aut.check.metadata');
+  });
+});

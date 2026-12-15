@@ -182,3 +182,14 @@ export function editEscalation(current: EscalationSpec | null | undefined, e: Es
     case 'reassign': return { ...base, reassign: e.on };
   }
 }
+
+/**
+ * What the submit dialog shows when the submission fails for a reason other than blockers (FS-M08-1): the server's problem title
+ * when it sent one, otherwise a generic sentence (proxy 500 with no body, network error), plus the trace id when known.
+ */
+export function submitFailure(err: unknown, generic: string): { message: string; traceId?: string } {
+  const e = err as { name?: string; message?: string; traceId?: string } | null;
+  const isApi = e?.name === 'ApiError';
+  const message = isApi && e?.message && !e.message.startsWith('HTTP ') ? e.message : generic;
+  return isApi && e?.traceId ? { message, traceId: e.traceId } : { message };
+}

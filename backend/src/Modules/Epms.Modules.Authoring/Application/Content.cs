@@ -85,11 +85,17 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
             .Select(c => new ClauseInfo(c.StableKey, c.Number, c.IsHeading, c.SectionKey, c.TextPlain, c.Html, c.AiSuggested)).ToListAsync(ct);
 
     /// <summary>Pre-submit checks (editor slot "submitChecks"): M08 blocks submit while any is false (BR-20).</summary>
-    internal static IReadOnlyList<SubmitCheck> Checks(DocumentInfo d, JsonObject content) =>
-    [
-        new("metadata", !string.IsNullOrWhiteSpace(d.MasterLanguage == "ar" ? d.TitleAr : d.TitleEn) && d.CategoryId != Guid.Empty),
-        new("ai_resolved", !ContentModel.HasUnresolvedAiSuggestions(content)),
-    ];
+    internal static IReadOnlyList<SubmitCheck> Checks(DocumentInfo d, JsonObject content)
+    {
+        var empty = ContentModel.EmptyMandatorySections(content);
+        return
+        [
+            new("metadata", !string.IsNullOrWhiteSpace(d.MasterLanguage == "ar" ? d.TitleAr : d.TitleEn) && d.CategoryId != Guid.Empty),
+            new("ai_resolved", !ContentModel.HasUnresolvedAiSuggestions(content)),
+            // AUT-03 / FS-M04-1: every mandatory template section needs content; each empty one is its own blocker ("section_empty:scope").
+            .. empty.Count == 0 ? [new SubmitCheck("mandatory_sections", true)] : empty.Select(k => new SubmitCheck($"section_empty:{k}", false)),
+        ];
+    }
 
     public async Task<IReadOnlyList<SubmitCheck>> SubmitChecksAsync(Guid versionId, CancellationToken ct)
     {

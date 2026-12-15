@@ -106,3 +106,13 @@ describe('escalation editing in the designer (G-M08-2)', () => {
     expect(role).toMatchObject({ type: 'role', roleId: 'r1', reassign: true });
   });
 });
+
+describe('submit dialog failure (FS-M08-1)', () => {
+  it('shows the server title, or a generic sentence for an empty 500 or a network error, with the trace id', async () => {
+    const { ApiError } = await import('@epms/api-client');
+    const { submitFailure } = await import('./lib');
+    expect(submitFailure(new ApiError(500, {}, 'abc'), 'generic')).toEqual({ message: 'generic', traceId: 'abc' });
+    expect(submitFailure(new ApiError(409, { title: 'Already submitted.' }), 'generic')).toEqual({ message: 'Already submitted.' });
+    expect(submitFailure(new TypeError('Failed to fetch'), 'generic')).toEqual({ message: 'generic' });
+  });
+});

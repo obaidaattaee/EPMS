@@ -8,20 +8,21 @@ import { Button, Callout, Card, Chip, Field, IconButton, Input, Modal, ScreenSta
 import { useBilingual, useApiErrorToast } from '../iam/lib';
 import { useFmt } from '../adm/components';
 import { PeoplePicker } from '../authoring/components';
+import { checkLabel } from '../authoring/lib';
 import type { EditorPanelProps } from '../authoring/slots';
 import { useSession } from '../../lib/session';
 import { PersonLine } from './components';
-import { WF_KEY } from './lib';
+import { submitFailure, WF_KEY } from './lib';
 import type { DelegationView, LatestApproval, SimulationResult, SubmissionPreview } from './types';
 
 const CHANGE_CLASSES = ['major', 'minor', 'editorial'] as const;
 export const MIN_JUSTIFICATION = 20;
 
 /** Label of a submission blocker code from the API ("check:metadata", "metadata:owner_unit", "effective_date_missing"). */
-export function useBlockerLabel() {
+export function useBlockerLabel(clauses?: EditorPanelProps['view']['clauses']) {
   const { t } = useTranslation();
   return (code: string) => {
-    if (code.startsWith('check:')) return t(`aut.check.${code.slice(6)}`);
+    if (code.startsWith('check:')) return checkLabel(t, code.slice(6), clauses);
     if (code.startsWith('metadata:')) return t('wf.blk.metadata', { field: code.slice(9) });
     return t(`wf.blk.${code}`);
   };
@@ -43,18 +44,18 @@ export function SubmitAction({ view }: EditorPanelProps) {
   return (
     <>
       <Button size="sm" variant="primary" icon={<Send className="flip-rtl" />} onClick={() => setOpen(true)} data-testid="submit-approval">{t('wf.sub.button')}</Button>
-      {open && <SubmitDialog versionId={view.version.id} documentCode={view.document.code} onClose={() => setOpen(false)} />}
+      {open && <SubmitDialog versionId={view.version.id} documentCode={view.document.code} clauses={view.clauses} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function SubmitDialog({ versionId, documentCode, onClose }: { versionId: string; documentCode: string; onClose: () => void }) {
+function SubmitDialog({ versionId, documentCode, clauses, onClose }: { versionId: string; documentCode: string; clauses?: EditorPanelProps['view']['clauses']; onClose: () => void }) {
   const { t } = useTranslation();
   const L = useBilingual();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const onError = useApiErrorToast();
-  const blockerLabel = useBlockerLabel();
+  const blockerLabel = useBlockerLabel(clauses);
   const [changeClass, setChangeClass] = useState<string>('');
   const [fast, setFast] = useState(false);
   const qs = `versionId=${versionId}${changeClass ? `&changeClass=${changeClass}` : ''}&fastTrack=${fast}`;
@@ -65,6 +66,7 @@ function SubmitDialog({ versionId, documentCode, onClose }: { versionId: string;
   const [justification, setJustification] = useState('');
   const [blockers, setBlockers] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; traceId?: string } | null>(null);
   const [key] = useState(() => crypto.randomUUID());
   const p = preview.data;
 
@@ -87,7 +89,7 @@ function SubmitDialog({ versionId, documentCode, onClose }: { versionId: string;
   const canSubmit = shown.length === 0 && justOk && !!p?.templateId;
 
   const submit = async () => {
-    setBusy(true);
+    setBusy(true); setFailure(null);
     try {
       await api.post('/wf/submissions', {
         versionId, changeSummaryEn: summaryEn?.trim() || null, changeSummaryAr: summaryAr?.trim() || null, changeClass, effectiveDate: effective,
@@ -99,7 +101,7 @@ function SubmitDialog({ versionId, documentCode, onClose }: { versionId: string;
       void navigate({ to: '/documents/$code', params: { code: documentCode } });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'submission_blocked') setBlockers(e.fieldErrors.blockers ?? []);
-      else onError(e);
+      else { setFailure(submitFailure(e, t('wf.sub.failed'))); onError(e); } // shown in the dialog too: a toast can be missed behind it
     } finally { setBusy(false); }
   };
 
@@ -121,6 +123,12 @@ function SubmitDialog({ versionId, documentCode, onClose }: { versionId: string;
               error={justification && !justOk ? t('wf.sub.justificationShort', { n: MIN_JUSTIFICATION }) : undefined}>
               {(id, d) => <Textarea id={id} aria-describedby={d} rows={2} value={justification} onChange={(e) => setJustification(e.target.value)} invalid={!!justification && !justOk} data-testid="sub-justification" />}
             </Field>
+          )}
+          {failure && (
+            <div role="alert" data-testid="sub-error" className="flex items-start gap-2 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-3 text-[13px]">
+              <AlertTriangle className="c-danger w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+              <div>{failure.message}{failure.traceId && <div className="muted text-[12px] mt-1">{t('state.traceId')}: <span className="font-mono" dir="ltr">{failure.traceId}</span></div>}</div>
+            </div>
           )}
           {shown.length > 0 && (
             <div data-testid="sub-blockers"><Callout icon={<AlertTriangle className="c-warning" />}>

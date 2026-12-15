@@ -118,6 +118,33 @@ public sealed class ContentModelTests
     }
 
     [Fact]
+    public void Empty_mandatory_sections_are_listed_but_not_optional_or_generated_ones()
+    {
+        // FS-M04-1 / AUT-03: heading only, or clauses without text, is empty; the revision history is filled by the platform.
+        static JsonObject Section(string key, bool mandatory, string? text) => new()
+        {
+            ["type"] = "section", ["attrs"] = new JsonObject { ["key"] = key, ["mandatory"] = mandatory, ["stableKey"] = "s-" + key },
+            ["content"] = new JsonArray(
+                new JsonObject { ["type"] = "heading", ["attrs"] = new JsonObject { ["level"] = 1 }, ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = key }) },
+                new JsonObject
+                {
+                    ["type"] = "clause", ["attrs"] = new JsonObject { ["stableKey"] = "c-" + key },
+                    ["content"] = text is null ? new JsonArray() : new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
+                }),
+        };
+        var doc = new JsonObject
+        {
+            ["type"] = "doc",
+            ["content"] = new JsonArray(Section("purpose", true, "Why."), Section("scope", true, null), Section("roles", true, "   "),
+                Section("related", false, null), Section("history", true, null)),
+        };
+        Assert.Equal(["scope", "roles"], ContentModel.EmptyMandatorySections(doc));
+        doc["content"]![1]!["content"]![1]!["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "Everyone." });
+        doc["content"]![2]!["content"]![1]!["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "Owners." });
+        Assert.Empty(ContentModel.EmptyMandatorySections(doc));
+    }
+
+    [Fact]
     public void Unresolved_ai_suggestions_block_the_submit_check()
     {
         var doc = Doc(Sample);

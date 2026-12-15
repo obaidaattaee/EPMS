@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { axeClean, noHorizontalScroll, prime, ready, type Lang, type Theme } from './helpers';
+import { axeClean, noHorizontalScroll, prime, ready, writeTemplateSections, type Lang, type Theme } from './helpers';
 
 // M08 workflow and approval. Personas: u03 Noura (author), u04 Faisal (legal approver, seeded WT-2291 / WT-2288), u20 Nawaf (OPS head,
 // first approver for new OPS drafts), u06 Omar (compliance, read-only viewer), u05 Reem (policy admin: designer), u14 Yousef (delegations).
@@ -23,7 +23,7 @@ async function json<T>(r: Awaited<ReturnType<APIRequestContext['get']>>): Promis
 async function draft(request: APIRequestContext, title: string) {
   const catalog = await json<{ categories: { id: string; key: string }[] }>(await request.get('/api/v1/lib/catalog', as('u03')));
   const categoryId = catalog.categories.find((c) => c.key === 'sec')!.id;
-  return json<{ code: string; documentId: string; versionId: string }>(await request.post('/api/v1/aut/drafts', {
+  const created = await json<{ code: string; documentId: string; versionId: string }>(await request.post('/api/v1/aut/drafts', {
     ...as('u03'),
     data: {
       typeCode: 'POL', start: 'template',
@@ -33,6 +33,8 @@ async function draft(request: APIRequestContext, title: string) {
       },
     },
   }));
+  await writeTemplateSections(request, created.versionId);
+  return created;
 }
 
 async function submit(request: APIRequestContext, versionId: string) {

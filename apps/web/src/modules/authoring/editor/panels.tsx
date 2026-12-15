@@ -9,7 +9,7 @@ import { FileRejectedError, etag, uploadScanned } from '../../adm/lib';
 import { useCatalog, useLabels } from '../../lib/lib';
 import type { Classification } from '../../lib/types';
 import { PeoplePicker, usePeopleSearch } from '../components';
-import { fileSize, mentionParts, withSecondLanguage } from '../lib';
+import { checkLabel, fileSize, mentionParts, withSecondLanguage } from '../lib';
 import type { AttachmentDto, EditorView, PersonRef, ThreadDto } from '../types';
 
 // ── Comments (AUT-05) ─────────────────────────────────────────────────────────────────────────────────────────
@@ -363,7 +363,7 @@ export function DetailsPanel({ view, onChanged }: { view: EditorView; onChanged:
         <h3 id="checks-h" className="text-[12px] font-bold muted uppercase tracking-wide mb-2">{t('aut.det.checks')}</h3>
         <ul className="flex flex-col gap-1" data-testid="submit-checks">
           {view.submitChecks.map((c) => (
-            <li key={c.key} className="flex items-center gap-2">{c.ok ? <CircleCheck className="ic c-success" aria-hidden /> : <CircleX className="ic c-danger" aria-hidden />}<span>{t(`aut.check.${c.key}`)}</span>
+            <li key={c.key} className="flex items-center gap-2">{c.ok ? <CircleCheck className="ic c-success" aria-hidden /> : <CircleX className="ic c-danger" aria-hidden />}<span>{checkLabel(t, c.key, view.clauses)}</span>
               <span className="sr-only">{t(c.ok ? 'aut.check.ok' : 'aut.check.notOk')}</span></li>
           ))}
         </ul>

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { axeClean, noHorizontalScroll, prime, ready, type Lang, type Theme } from './helpers';
+import { axeClean, noHorizontalScroll, prime, ready, writeTemplateSections, type Lang, type Theme } from './helpers';
 
 // M10 attestation and campaigns. Personas: u01 Sara Al-Qahtani (FIN employee with seeded requests), u02 Khalid Al-Otaibi (FIN manager, the
 // "My team" persona), u05 Reem (policy admin: campaigns), u03 Noura (author). The acknowledge test approves and publishes its own document to
@@ -52,6 +52,7 @@ async function publishedToSara(request: APIRequestContext, title: string) {
       },
     },
   }));
+  await writeTemplateSections(request, created.versionId);
   const effectiveDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
   const { instanceId } = await json<{ instanceId: string }>(await request.post('/api/v1/wf/submissions', {
     ...as('u03'),

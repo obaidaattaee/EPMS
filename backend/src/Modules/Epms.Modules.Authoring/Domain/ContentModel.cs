@@ -82,6 +82,18 @@ public static class ContentModel
         return SectionList(before).Where(s => s.Mandatory && !now.Contains(s.Key)).Select(s => s.Key).ToList();
     }
 
+    /// <summary>Sections the platform fills itself (the template guidance for the revision history: "filled automatically from version history"), never the author.</summary>
+    public static readonly IReadOnlySet<string> GeneratedSectionKeys = new HashSet<string>(StringComparer.Ordinal) { "history", "revision_history" };
+
+    /// <summary>
+    /// Keys of mandatory template sections with no written content (AUT-03, FS-M04-1): nothing but the heading, or only empty
+    /// clauses. Generated sections are skipped. M08 blocks submission while any is listed.
+    /// </summary>
+    public static IReadOnlyList<string> EmptyMandatorySections(JsonObject doc) =>
+        Sections(doc).Where(s => BoolAttr(s, "mandatory") && !GeneratedSectionKeys.Contains(Attr(s, "key") ?? "")
+                && !Children(s).Where(c => TypeOf(c) != Heading).Any(c => !string.IsNullOrWhiteSpace(PlainText(c))))
+            .Select(s => Attr(s, "key") ?? Attr(s, "stableKey") ?? "").ToList();
+
     public static bool HasUnresolvedAiSuggestions(JsonObject doc) =>
         Sections(doc).SelectMany(Children).Any(c => TypeOf(c) == Clause && BoolAttr(c, "aiSuggested"));
 

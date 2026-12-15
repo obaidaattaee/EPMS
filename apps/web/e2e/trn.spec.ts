@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { axeClean, noHorizontalScroll, prime, ready, type Lang, type Theme } from './helpers';
+import { axeClean, noHorizontalScroll, prime, ready, writeTemplateSections, type Lang, type Theme } from './helpers';
 
 // M11 training and quizzes. Personas: u03 Noura (author/owner of POL-IT-0012), u01 Sara (FIN employee), u05 Reem (policy admin).
 // The runner test approves and publishes its own document with a required quiz to Sara alone, so the seeded data stays as the demo expects.
@@ -20,7 +20,7 @@ async function userId(request: APIRequestContext, user: string) {
 
 async function draft(request: APIRequestContext, title: string) {
   const catalog = await json<{ categories: { id: string; key: string }[] }>(await request.get('/api/v1/lib/catalog', as('u03')));
-  return json<{ code: string; documentId: string; versionId: string }>(await request.post('/api/v1/aut/drafts', {
+  const created = await json<{ code: string; documentId: string; versionId: string }>(await request.post('/api/v1/aut/drafts', {
     ...as('u03'),
     data: {
       typeCode: 'POL', start: 'template',
@@ -30,6 +30,8 @@ async function draft(request: APIRequestContext, title: string) {
       },
     },
   }));
+  await writeTemplateSections(request, created.versionId);
+  return created;
 }
 
 const Q = (en: string, ar: string, options: [string, string, boolean][]) => ({

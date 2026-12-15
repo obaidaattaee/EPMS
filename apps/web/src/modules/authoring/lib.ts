@@ -74,3 +74,17 @@ export function withSecondLanguage(master: 'en' | 'ar', on: boolean): ('en' | 'a
   const other = master === 'en' ? 'ar' : 'en';
   return on ? [master, other] : [master];
 }
+
+/**
+ * Label of a pre-submit check key. "section_empty:<key>" (FS-M04-1) names the section by its heading in the draft; the other keys
+ * have a fixed label under aut.check.*.
+ */
+export function checkLabel(t: (k: string, o?: Record<string, unknown>) => string, key: string,
+  clauses: readonly { isHeading: boolean; sectionKey: string; textPlain: string }[] = []): string {
+  if (key.startsWith('section_empty:')) {
+    const section = key.slice('section_empty:'.length);
+    const title = clauses.find((c) => c.isHeading && c.sectionKey === section)?.textPlain || section;
+    return t('aut.check.section_empty', { section: title });
+  }
+  return t(`aut.check.${key}`);
+}
