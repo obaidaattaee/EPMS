@@ -11,6 +11,7 @@ export * from './components/Flow';
 export * from './components/States';
 export * from './components/Misc';
 export * from './components/Chart';
+export * from './components/Report';
 export * from './components/Toaster';
 export * from './components/CommandPalette';
 export * from './components/DataTable';

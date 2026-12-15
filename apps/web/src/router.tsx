@@ -25,10 +25,11 @@ import { revPages } from './modules/rev/routes';
 import { ExceptionPage, excPages } from './modules/exc/routes';
 import { ControlPage, FrameworkImportPage, FrameworkPage, cmpPages } from './modules/cmp/routes';
 import { CasePage, FollowUpPage, PublicReportPage, vioPages } from './modules/vio/routes';
+import { rptPages } from './modules/rpt/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages, ...vioPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages, ...vioPages, ...rptPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -212,13 +213,17 @@ function ModulePage() {
 }
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/$page', component: ModulePage,
-  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string; cycle?: string; date?: string; cell?: string; status?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { modal?: string; section?: string; tab?: string; doc?: string; cycle?: string; date?: string; cell?: string; status?: string; period?: 'ytd' | 'qtr' | '30d'; scope?: 'org' | 'team' | 'own'; export?: string } => ({
     ...(typeof s.modal === 'string' ? { modal: s.modal } : {}), ...(typeof s.section === 'string' ? { section: s.section } : {}),
     ...(typeof s.tab === 'string' ? { tab: s.tab } : {}), ...(typeof s.doc === 'string' ? { doc: s.doc } : {}),
     // M13 Reviews: the outcome modal's cycle and the calendar day (YYYY-MM-DD).
     ...(typeof s.cycle === 'string' ? { cycle: s.cycle } : {}), ...(typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
     // M14 register: the risk-matrix cell (likelihood-impact) and the status filter.
     ...(typeof s.cell === 'string' && /^[1-5]-[1-5]$/.test(s.cell) ? { cell: s.cell } : {}), ...(typeof s.status === 'string' && /^[a-z,]{1,80}$/.test(s.status) ? { status: s.status } : {}),
+    // M17 reporting: the period, the scope and the export a delivery e-mail links to.
+    ...(s.period === '30d' || s.period === 'qtr' || s.period === 'ytd' ? { period: s.period } : {}),
+    ...(s.scope === 'org' || s.scope === 'team' || s.scope === 'own' ? { scope: s.scope } : {}),
+    ...(typeof s.export === 'string' && /^[0-9a-f-]{36}$/i.test(s.export) ? { export: s.export } : {}),
   }),
 });
 

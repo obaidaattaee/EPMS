@@ -3,7 +3,7 @@ import { BadgeCheck, CircleCheck, FileText, Info, PenLine, Plus, Send, Trash2, U
 import { useTranslation } from '@epms/i18n';
 import {
   AiLabel, AvatarStack, Button, Callout, Card, CardBody, CardHeader, Chart, Checkbox, Chip, CHIP_TONES, CitationChip, Combobox, DataTable,
-  DiffInline, Drawer, Field, Heatmap, IconButton, Input, KpiSkeleton, KpiTile, Modal, OverdueFlag, PillTabs, ProgressBar, RadioCards, RiskMatrix,
+  DiffInline, Drawer, Field, Funnel, Gauge, Heatmap, IconButton, Input, KpiSkeleton, KpiTile, Modal, OverdueFlag, PillTabs, ProgressBar, RadioCards, RiskMatrix,
   Ring, ScreenState, Select, StackedBar, STATUS_TONES, StatusChip, Stepper, Switch, Tabs, Tag, Textarea, Timeline, Tracker, toast,
   type ChartTheme, type ColumnDef, type LifecycleStatus,
 } from '@epms/ui';
@@ -246,6 +246,10 @@ export function DesignKitPage() {
             <Card><CardHeader title={t('dk.chart.donut')} /><CardBody><Chart option={donut} label={t('dk.chart.donut')} /></CardBody></Card>
             <Card><CardHeader title={t('dk.chart.gauge')} /><CardBody><Chart option={gauge} label={t('dk.chart.gauge')} /></CardBody></Card>
             <Card><CardHeader title={t('dk.chart.heatmap')} /><CardBody><Chart option={heat} label={t('dk.chart.heatmap')} /></CardBody></Card>
+            <Card className="bg-[#001E2B] text-white"><CardHeader title={t('rpt.idx')} /><CardBody><Gauge value={83} label={t('rpt.idx')} caption={t('rpt.idx')} textColor="#fff" /></CardBody></Card>
+            <Card><CardHeader title={t('rpt.pipe.title')} /><CardBody><Funnel label={t('rpt.pipe.title')} stages={[{ key: 'draft', label: t('rpt.st.draft'), count: 9, color: '#5C6C7A' },
+              { key: 'in_review', label: t('rpt.st.in_review'), count: 6, color: '#E9A100' }, { key: 'approved', label: t('rpt.st.approved'), count: 3, color: '#016BF8' },
+              { key: 'published', label: t('rpt.st.published'), count: 24, color: '#00A35C' }]} /></CardBody></Card>
             <Card><CardHeader title={t('dk.chart.risk')} /><CardBody><RiskMatrix likelihoodLabel={t('dk.likelihood')} impactLabel={t('dk.impact')} counts={[[0, 0, 1, 2, 1], [0, 1, 2, 3, 0], [1, 2, 4, 1, 0], [2, 3, 1, 0, 0], [3, 1, 0, 0, 0]]} /></CardBody></Card>
           </div>
           <Card className="p-5">

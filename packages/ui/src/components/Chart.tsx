@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
-import { BarChart, GaugeChart, HeatmapChart, LineChart, PieChart, RadarChart } from 'echarts/charts';
-import { GridComponent, LegendComponent, RadarComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
+import { BarChart, GaugeChart, HeatmapChart, LineChart, PieChart, RadarChart, ScatterChart } from 'echarts/charts';
+import { GridComponent, LegendComponent, MarkLineComponent, RadarComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption } from 'echarts/core';
 
-echarts.use([LineChart, BarChart, PieChart, GaugeChart, HeatmapChart, RadarChart, GridComponent, RadarComponent, TooltipComponent, LegendComponent, VisualMapComponent, SVGRenderer]);
+echarts.use([LineChart, BarChart, PieChart, GaugeChart, HeatmapChart, RadarChart, ScatterChart, GridComponent, RadarComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent, SVGRenderer]);
 
 /** Fixed chart palette (DESIGN.md "Chart palette"). */
 export const CHART_PALETTE = ['#00684A', '#016BF8', '#00A35C', '#7B3FF2', '#FA6E39', '#F06BB8', '#A8B3BC', '#3D4F9F'] as const;
@@ -44,20 +44,21 @@ export function baseOption(t: ChartTheme): EChartsCoreOption {
   };
 }
 
-export interface ChartProps { option: (t: ChartTheme) => EChartsCoreOption; height?: number; label: string }
+export interface ChartProps { option: (t: ChartTheme) => EChartsCoreOption; height?: number; label: string; /** Drill-down: called with the clicked item's name, series and data. */ onItemClick?: (p: { name: string; seriesName?: string; data: unknown; dataIndex: number }) => void }
 
 /** ECharts (SVG renderer) themed from DESIGN.md tokens. Category axes run end-to-start in RTL. */
-export function Chart({ option, height = 240, label }: ChartProps) {
+export function Chart({ option, height = 240, label, onItemClick }: ChartProps) {
   const el = useRef<HTMLDivElement>(null);
   const theme = useChartTheme();
   useEffect(() => {
     if (!el.current) return;
     const chart = echarts.init(el.current, undefined, { renderer: 'svg' });
     chart.setOption({ ...baseOption(theme), ...option(theme) });
+    if (onItemClick) chart.on('click', (p) => onItemClick({ name: String(p.name ?? ''), seriesName: p.seriesName, data: p.data, dataIndex: p.dataIndex }));
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el.current);
     return () => { ro.disconnect(); chart.dispose(); };
-  }, [theme, option]);
+  }, [theme, option, onItemClick]);
   return <div ref={el} className="chart-box" style={{ height }} role="img" aria-label={label} />;
 }
 
