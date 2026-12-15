@@ -40,9 +40,17 @@ public sealed class RptTests(EpmsFixture f)
     private async Task<Guid> UserId(string handle) => (await C(handle).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
     private async Task<JsonElement> Get(string user, string path) => await Json(await C(user).GetAsync(R + path));
 
+    private async Task CatchUpAsync()
+    {
+        await using var scope = await f.TenantScope(f.Nour);
+        await scope.ServiceProvider.GetRequiredService<CatchUpJob>().RunAsync(new Epms.Kernel.Events.TenantJobContext(f.Nour.Id, "test", null), default);
+    }
+
+    /// <summary>The catch-up (also run by the seed) rebuilds the read model to match the sources; other tests change sources without dispatching events.</summary>
     [Fact]
     public async Task Projections_mirror_the_source_modules()
     {
+        await CatchUpAsync();
         Assert.Equal(await Count("SELECT count(*) FROM lib.document"), await Count("SELECT count(*) FROM rpt.fact_document"));
         Assert.Equal(await Count("SELECT count(*) FROM att.attestation"), await Count("SELECT count(*) FROM rpt.fact_attestation"));
         Assert.Equal(await Count("SELECT count(*) FROM wf.task WHERE decision IS NOT NULL"), await Count("SELECT count(*) FROM rpt.fact_workflow_step"));
@@ -55,6 +63,7 @@ public sealed class RptTests(EpmsFixture f)
     [Fact]
     public async Task Redelivered_events_and_catch_up_never_double_count()
     {
+        await CatchUpAsync();
         var row = await Count("SELECT count(*) FROM rpt.fact_attestation");
         var feed = await Count("SELECT count(*) FROM rpt.activity_feed");
         var attId = Guid.Parse((await Scalar("SELECT id::text FROM att.attestation WHERE status = 'completed' LIMIT 1"))!);
@@ -70,8 +79,7 @@ public sealed class RptTests(EpmsFixture f)
         Assert.Equal(row, await Count("SELECT count(*) FROM rpt.fact_attestation"));
         Assert.Equal(feed + 1, await Count("SELECT count(*) FROM rpt.activity_feed"));
         var before = await Scalar("SELECT md5(string_agg(attestation_id::text || status || coalesce(completed_at::text, ''), ',' ORDER BY attestation_id)) FROM rpt.fact_attestation");
-        await using (var scope = await f.TenantScope(f.Nour))
-            await scope.ServiceProvider.GetRequiredService<CatchUpJob>().RunAsync(new Epms.Kernel.Events.TenantJobContext(f.Nour.Id, "test", null), default);
+        await CatchUpAsync();
         Assert.Equal(before, await Scalar("SELECT md5(string_agg(attestation_id::text || status || coalesce(completed_at::text, ''), ',' ORDER BY attestation_id)) FROM rpt.fact_attestation"));
         Assert.Equal(await Count("SELECT count(*) FROM lib.document"), await Count("SELECT count(*) FROM rpt.fact_document"));
     }
@@ -87,6 +95,7 @@ public sealed class RptTests(EpmsFixture f)
     [Fact]
     public async Task Org_dashboard_index_matches_an_independent_computation()
     {
+        await CatchUpAsync(); // other test classes change sources without dispatching their events
         var s = await Get(Omar, "/dashboard/summary?period=ytd");
         Assert.Equal("org", s.GetProperty("scope").GetProperty("kind").GetString());
         // Independent: attestation from att, reviews from the review projection, coverage from cmp's mapped controls via the framework API.
@@ -111,6 +120,7 @@ public sealed class RptTests(EpmsFixture f)
     [Fact]
     public async Task Manager_sees_only_the_team_and_no_org_or_analytics()
     {
+        await CatchUpAsync(); // other test classes change sources without dispatching their events
         var s = await Get(Khalid, "/dashboard/summary");
         Assert.Equal("team", s.GetProperty("scope").GetProperty("kind").GetString());
         Assert.Equal("Finance", s.GetProperty("scope").GetProperty("unitName").GetString());
@@ -167,16 +177,19 @@ public sealed class RptTests(EpmsFixture f)
     [Fact]
     public async Task Restricted_documents_are_never_named_to_people_who_cannot_see_them()
     {
-        var restricted = await Scalar("SELECT document_id::text FROM rpt.fact_document WHERE classification = 'restricted' ORDER BY code LIMIT 1");
-        Assert.NotNull(restricted);
-        var docId = Guid.Parse(restricted!);
-        var title = (await Scalar($"SELECT coalesce(title_en, code) FROM rpt.fact_document WHERE document_id = '{docId}'"))!;
-        var code = (await Scalar($"SELECT code FROM rpt.fact_document WHERE document_id = '{docId}'"))!;
-        bool visible;
+        // A Restricted document outside the auditor's audience: a projected row the library doesn't let her see (BR-11).
+        var docId = Guid.NewGuid();
+        var code = $"POL-ZZ-{Random.Shared.Next(1000, 9999)}";
+        const string title = "ZZ Secret Merger Policy";
+        await Exec($"""
+            INSERT INTO rpt.fact_document (tenant_id, document_id, code, type_code, title_en, classification, status, owner_id, department_code, master_language, translation_status, updated_at)
+            VALUES ('{f.Nour.Id}', '{docId}', '{code}', 'policy', '{title}', 'restricted', 'published', '{await UserId(Omar)}', 'FIN', 'en', 'current', now())
+            """);
+        var visible = false;
         var lina = await UserId(Lina);
         await using (var scope = await f.TenantScope(f.Nour))
             visible = await scope.ServiceProvider.GetRequiredService<Epms.Modules.Lib.Contracts.IDocumentVisibility>().CanSeeAsync(lina, docId, default);
-        Assert.False(visible, "precondition: the auditor is not in the restricted document's audience (BR-11)");
+        Assert.False(visible, "precondition: the auditor may not see the restricted document (BR-11)");
         var seen = Guid.NewGuid();
         var orphan = Guid.NewGuid();
         await Exec($"""
@@ -198,12 +211,17 @@ public sealed class RptTests(EpmsFixture f)
             var file = Encoding.UTF8.GetString(await (await C(Lina).GetAsync($"{R}/exports/{csv.GetProperty("id").GetGuid()}/file")).Content.ReadAsByteArrayAsync());
             Assert.Equal(visible, file.Contains(code, StringComparison.Ordinal));
         }
-        finally { await Exec($"DELETE FROM rpt.activity_feed WHERE id IN ('{seen}', '{orphan}')"); }
+        finally
+        {
+            await Exec($"DELETE FROM rpt.activity_feed WHERE id IN ('{seen}', '{orphan}')");
+            await Exec($"DELETE FROM rpt.fact_document WHERE document_id = '{docId}'");
+        }
     }
 
     [Fact]
     public async Task Owner_sees_only_documents_they_own()
     {
+        await CatchUpAsync(); // other test classes change sources without dispatching their events
         var noura = await UserId(Noura);
         var s = await Get(Noura, "/dashboard/summary");
         Assert.Equal("own", s.GetProperty("scope").GetProperty("kind").GetString());
@@ -217,6 +235,7 @@ public sealed class RptTests(EpmsFixture f)
     [Fact]
     public async Task Analytics_sections_drill_down_and_violations_have_no_drill()
     {
+        await CatchUpAsync(); // other test classes change sources without dispatching their events
         foreach (var section in AnalyticsQueries.Sections)
         {
             var d = await Get(Lina, $"/analytics/{section}?period=ytd");

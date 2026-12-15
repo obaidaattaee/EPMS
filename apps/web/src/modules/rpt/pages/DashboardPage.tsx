@@ -299,7 +299,7 @@ export function DashboardPage() {
                 <td className="hidden lg:table-cell">{r.department}</td>
                 <td>{r.due ? <span className="flag"><Flag className="ic" aria-hidden /><span>{f.date(r.due)}</span></span> : '—'}</td>
                 <td><div className="actions">
-                  <Link className="icon-btn" to={`/documents/${r.code}` as '/'} aria-label={t('rpt.open')}><ExternalLink className="ic" aria-hidden /></Link>
+                  {r.code && <Link className="icon-btn" to={`/documents/${r.code}` as '/'} aria-label={t('rpt.open')}><ExternalLink className="ic" aria-hidden /></Link>}
                   {caps?.remind && <IconButton label={t('rpt.remind')} onClick={() => void remind()}><BellRing /></IconButton>}
                 </div></td>
               </tr>

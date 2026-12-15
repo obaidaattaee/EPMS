@@ -101,7 +101,7 @@ function AttestationWidgets({ d, onDrill }: { d: SectionDto; onDrill: (t: DrillT
   const lowOption = useCallback((th: ChartTheme) => ({
     grid: { left: th.rtl ? 16 : 150, right: th.rtl ? 150 : 16, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (x: number) => `${x}%` },
     xAxis: { type: 'value', max: 100, inverse: th.rtl, axisLabel: { color: th.muted, formatter: '{value}%' }, splitLine: { lineStyle: { color: th.grid } } },
-    yAxis: { type: 'category', inverse: true, position: th.rtl ? 'right' : 'left', data: low!.rows.map((r) => String(r[col(low!, 'code')])), axisLabel: { color: th.text } },
+    yAxis: { type: 'category', inverse: true, position: th.rtl ? 'right' : 'left', data: low!.rows.map((r) => String(r[col(low!, 'code')] ?? r[col(low!, 'title')])), axisLabel: { color: th.text } },
     series: [{ type: 'bar', barWidth: 14, data: low!.rows.map((r) => ({ value: n(r[col(low!, 'rate')]), itemStyle: { color: pctColor(n(r[col(low!, 'rate')])), borderRadius: 4 } })) }],
   }), [low]);
   return <>

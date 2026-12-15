@@ -183,11 +183,13 @@ public sealed class ReportingRuleTests
         Assert.StartsWith("\"'=HYPERLINK(\"\"http://evil\"\")\",n", csv, StringComparison.Ordinal);
         using var wb = new XLWorkbook(new MemoryStream(ExportRenderer.Xlsx(doc)));
         var ws = wb.Worksheet("t");
-        Assert.Equal("'=1+1", ws.Cell(2, 1).GetString());
-        Assert.False(ws.Cell(2, 1).HasFormula);
+        // XLSX text cells are never formulas; the leading apostrophe is kept as text or as Excel's quote prefix.
+        static bool Neutral(IXLCell c, string v) => !c.HasFormula && c.DataType == XLDataType.Text
+            && (c.GetString() == "'" + v || (c.GetString() == v && c.Style.IncludeQuotePrefix));
+        Assert.True(Neutral(ws.Cell(2, 1), "=1+1"));
+        Assert.True(Neutral(ws.Cell(1, 1), "=HYPERLINK(\"http://evil\")"));
+        Assert.True(Neutral(wb.Worksheet("Filters").Cell(1, 1), "=cmd"));
         Assert.Equal(-3, ws.Cell(2, 2).GetDouble());
-        Assert.StartsWith("'", ws.Cell(1, 1).GetString(), StringComparison.Ordinal);
-        Assert.Equal("'=cmd", wb.Worksheet("Filters").Cell(1, 1).GetString());
         Assert.Equal("'=x", Epms.Kernel.Imports.CellSafety.Neutralize("=x"));
         Assert.Equal("", Epms.Kernel.Imports.CellSafety.Neutralize(null));
     }
