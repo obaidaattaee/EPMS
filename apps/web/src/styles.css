@@ -1,3 +1,6 @@
 @import "tailwindcss";
 @import "@epms/ui/styles.css";
 @source "../../../packages/ui/src";
+
+/* Rich translation cell (G-M06-2): the empty cell shows its placeholder. */
+.ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--placeholder); float: inline-start; height: 0; pointer-events: none; }

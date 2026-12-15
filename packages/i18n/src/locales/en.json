@@ -1967,6 +1967,7 @@
   "op.new.s.org": "Organization",
   "op.new.s.plan": "Edition & plan",
   "op.new.s.region": "Data region",
+  "loc.appr.behind": "{{lang}} translation: out of date ({{n}})",
   "op.new.sm.tenant": "Tenant",
   "op.new.sub": "Subdomain",
   "op.new.subInvalid": "Use 3–30 lowercase letters, digits or hyphens",

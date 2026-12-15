@@ -19,7 +19,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Epms.Modules.Loc.Application;
 
-public sealed record GridCell(string Text, string Html, string Dir, string Lang);
+/// <param name="Inline">The cell's inline rich text (marks, links, footnotes) for the translation editor and the master view (G-M06-2).</param>
+public sealed record GridCell(string Text, string Html, string Dir, string Lang, JsonArray? Inline = null);
 public sealed record GridRow(string StableKey, string Number, bool Heading, string? SectionKey, GridCell Master, GridCell Translation, string State,
     string? MasterChange, IReadOnlyList<DiffToken> MasterDiffTokens, bool EditedSinceFlag, string? Resolution);
 public sealed record TranslationGrid(Guid TranslationId, Guid DocumentId, string Code, Guid VersionId, string VersionLabel, string VersionStatus,
@@ -292,7 +293,13 @@ internal sealed class TranslationService(LocDbContext db, IUnitOfWork uow, IOutb
         var translation = (await Store.GetClausesAsync(c.V.Id, tr.Language, ct)).GroupBy(x => x.StableKey).ToDictionary(g => g.Key, g => g.First());
         var sync = tr.Clauses.ToDictionary(x => x.StableKey, StringComparer.Ordinal);
         var rows = new List<GridRow>();
-        GridCell Cell(ClauseInfo? x, string language) => new(x?.TextPlain ?? "", x?.Html ?? "", language == "ar" ? "rtl" : "ltr", language);
+        var inline = new Dictionary<string, Dictionary<string, JsonArray>>
+        {
+            [tr.Language] = InlineContent.ByKey(await Store.GetCanonicalJsonAsync(c.V.Id, tr.Language, ct)),
+            [c.D.MasterLanguage] = InlineContent.ByKey(await Store.GetCanonicalJsonAsync(c.V.Id, c.D.MasterLanguage, ct)),
+        };
+        GridCell Cell(ClauseInfo? x, string language) => new(x?.TextPlain ?? "", x?.Html ?? "", language == "ar" ? "rtl" : "ltr", language,
+            x is not null ? inline[language].GetValueOrDefault(x.StableKey) : null);
 
         GridRow Row(string key, string number, bool heading, string? section, ClauseInfo? m, ClauseInfo? t, ClauseSync? s)
         {
@@ -379,13 +386,27 @@ internal sealed class TranslationService(LocDbContext db, IUnitOfWork uow, IOutb
     }
 
     /// <summary>Writes one clause of the translation (the grid's inline editor). Edits never create flags (M06 §5 rule 4).</summary>
-    internal async Task<TranslationGrid> SetTextAsync(Guid translationId, string key, string? text, CancellationToken ct)
+    internal async Task<TranslationGrid> SetTextAsync(Guid translationId, string key, string? text, CancellationToken ct) =>
+        await SetTextAsync(translationId, key, text, null, ct);
+
+    /// <summary>Saves a translated clause: plain <paramref name="text"/>, or inline rich <paramref name="inline"/> content that keeps
+    /// bold, italic, underline, superscript, links and footnotes (G-M06-2).</summary>
+    internal async Task<TranslationGrid> SetTextAsync(Guid translationId, string key, string? text, JsonArray? inline, CancellationToken ct)
     {
         var (c, tr) = await ForTranslationAsync(translationId, ct);
         if (tr.Clauses.All(x => x.StableKey != key)) throw new NotFoundException("clause_not_found");
-        var value = (text ?? "").Trim();
-        if (value.Length > 20_000) throw new ValidationFailedException(new Dictionary<string, string[]> { ["text"] = ["max 20000"] });
-        var content = value.Length == 0 ? new JsonArray() : new JsonArray(new JsonObject { ["type"] = "text", ["text"] = value });
+        JsonArray content;
+        if (inline is not null)
+        {
+            content = InlineContent.Sanitize(inline);
+            if (InlineContent.Plain(content).Length > 20_000) throw new ValidationFailedException(new Dictionary<string, string[]> { ["text"] = ["max 20000"] });
+        }
+        else
+        {
+            var value = (text ?? "").Trim();
+            if (value.Length > 20_000) throw new ValidationFailedException(new Dictionary<string, string[]> { ["text"] = ["max 20000"] });
+            content = value.Length == 0 ? new JsonArray() : new JsonArray(new JsonObject { ["type"] = "text", ["text"] = value });
+        }
         await services.GetRequiredService<IClauseEditor>().UpsertClauseAsync(c.V.Id, tr.Language, key, content, Me, ct);
         return await BuildGridAsync(c, tr, true, false, ct);
     }

@@ -12,7 +12,8 @@ using Microsoft.AspNetCore.Routing;
 namespace Epms.Modules.Loc.Endpoints;
 
 public sealed record StartTranslationRequest(string Language);
-public sealed record ClauseTextRequest(string? Text);
+/// <summary>A translated clause: plain <c>text</c>, or inline rich <c>content</c> (ProseMirror inline nodes) that keeps marks and footnotes (G-M06-2).</summary>
+public sealed record ClauseTextRequest(string? Text, System.Text.Json.Nodes.JsonArray? Content = null);
 
 /// <summary>Translation endpoints under /api/v1/loc (M06 §6).</summary>
 internal static class LocEndpoints
@@ -34,7 +35,7 @@ internal static class LocEndpoints
             TranslationService svc, CancellationToken ct) => Grid(http, await svc.GridAsync(versionId, lang, onlyFlagged == true, ct))).WithName("GetTranslationGrid");
 
         loc.MapPut("/translations/{id:guid}/clauses/{key}", async (Guid id, string key, ClauseTextRequest body, HttpContext http, TranslationService svc,
-            CancellationToken ct) => Grid(http, await svc.SetTextAsync(id, key, body.Text, ct))).WithName("SetTranslationClause");
+            CancellationToken ct) => Grid(http, await svc.SetTextAsync(id, key, body.Text, body.Content, ct))).WithName("SetTranslationClause");
 
         loc.MapPost("/translations/{id:guid}/clauses/{key}/mark-updated", async (Guid id, string key, [FromHeader(Name = "If-Match")] string? ifMatch,
             HttpContext http, TranslationService svc, CancellationToken ct) => Grid(http, await svc.MarkUpdatedAsync(id, key, ifMatch, ct))).WithName("MarkClauseUpdated");

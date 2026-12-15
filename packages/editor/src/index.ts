@@ -5,3 +5,4 @@ export * from './schema';
 export * from './guards';
 export * from './stable-keys';
 export * from './numbering-plugin';
+export * from './inline';

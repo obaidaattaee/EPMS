@@ -178,6 +178,35 @@ public sealed class LocTests(EpmsFixture f)
         await f.ScalarAsync($"SELECT count(*) FROM kernel.outbox_message WHERE type = '{type}' AND payload->>'versionId' = '{versionId}'");
 
     [Fact]
+    public async Task A_rich_translation_keeps_bold_links_and_footnotes()
+    {
+        // G-M06-2: the grid cell editor saves inline content; marks and footnotes survive the save and come back in the grid.
+        var (_, v) = await NewDocumentAsync("Rich Translation Policy");
+        var keys = await WriteMasterAsync(v, await AuthorIdAsync(), i => $"Clause {i + 1} with a rule.");
+        var grid = await Json(await B(Author).PostAsJsonAsync($"{Loc}/versions/{v}/translations", new { language = "ar" }));
+        var id = grid.GetProperty("translationId").GetGuid();
+        var content = JsonNode.Parse("""
+            [{"type":"text","text":"يجب ","marks":[{"type":"bold"}]},
+             {"type":"text","text":"الالتزام","marks":[{"type":"link","attrs":{"href":"https://intranet.example/policy"}}]},
+             {"type":"footnote","attrs":{"text":"انظر الملحق"}}]
+            """);
+        var saved = await Json(await B(Author).PutAsJsonAsync($"{Loc}/translations/{id}/clauses/{keys[0]}", new { content }));
+        var cell = Rows(saved)[keys[0]].GetProperty("translation");
+        var inline = cell.GetProperty("inline").EnumerateArray().ToList();
+        Assert.Equal("bold", inline[0].GetProperty("marks")[0].GetProperty("type").GetString());
+        Assert.Equal("https://intranet.example/policy", inline[1].GetProperty("marks")[0].GetProperty("attrs").GetProperty("href").GetString());
+        Assert.Equal("انظر الملحق", inline[2].GetProperty("attrs").GetProperty("text").GetString());
+        Assert.Contains("<strong>", cell.GetProperty("html").GetString());
+        Assert.Contains("<a href=\"https://intranet.example/policy\">", cell.GetProperty("html").GetString());
+        // A reload of the grid returns the same rich content.
+        var again = Rows(await Json(await B(Author).GetAsync($"{Loc}/versions/{v}/translations/ar/grid")))[keys[0]].GetProperty("translation");
+        Assert.Equal(3, again.GetProperty("inline").GetArrayLength());
+        // Nodes outside the inline model are refused.
+        await Problem(await B(Author).PutAsJsonAsync($"{Loc}/translations/{id}/clauses/{keys[0]}",
+            new { content = JsonNode.Parse("""[{"type":"image","attrs":{"src":"x"}}]""") }), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task A_translation_starts_from_the_skeleton_flags_only_changed_clauses_and_cannot_be_current_with_flags()
     {
         var (docId, v) = await NewDocumentAsync("Translation Flow Policy");

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCheck, Eye, EyeOff, Languages, Lock, Sparkles, TriangleAlert } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
-import { Button, Callout, Card, Chip, PillTabs, ProgressBar, ScreenState, Skeleton, Textarea, Tooltip, toast } from '@epms/ui';
+import { Button, Callout, Card, Chip, PillTabs, ProgressBar, ScreenState, Skeleton, Tooltip, toast } from '@epms/ui';
+import type { JsonNode } from '@epms/editor';
 import { Page } from '../../../pages/system';
 import { useSession } from '../../../lib/session';
 import { useApiErrorToast } from '../../iam/lib';
@@ -12,7 +13,7 @@ import { useLabels } from '../../lib/lib';
 import type { DocumentDetail } from '../../lib/types';
 import { canConfirm, canMarkUpdated, filterRows, nextFlagged, useDocumentTranslations, useTranslationGrid, type RowFilter } from '../lib';
 import type { GridRow, Lang, TranslationGrid } from '../types';
-import { MasterDiff, RowStateChip } from '../components';
+import { InlineView, MasterDiff, RichCell, RowStateChip } from '../components';
 
 export interface TranslateSearch { lang?: Lang }
 
@@ -112,9 +113,10 @@ function GridScreen({ grid, title, languages }: { grid: TranslationGrid; title: 
       if (success) toast.success(success);
     } catch (e) { onError(e); } finally { setBusy(null); }
   };
-  const save = async (row: GridRow, text: string) => {
+  // G-M06-2: the inline rich content is saved, so bold, links and footnotes survive translation.
+  const save = async (row: GridRow, content: JsonNode[]) => {
     try {
-      const r = await api.put<TranslationGrid>(`/loc/translations/${grid.translationId}/clauses/${encodeURIComponent(row.stableKey)}`, { text });
+      const r = await api.put<TranslationGrid>(`/loc/translations/${grid.translationId}/clauses/${encodeURIComponent(row.stableKey)}`, { content });
       apply(r.data);
     } catch (e) { onError(e); throw e; }
   };
@@ -194,7 +196,7 @@ function GridScreen({ grid, title, languages }: { grid: TranslationGrid; title: 
           {rows.length === 0 && <ScreenState kind="empty" title={t('loc.noRows')} />}
           {rows.map((r, i) => (
             <Row key={r.stableKey} row={r} idx={i} editable={editable} aiOn={aiOn} showMaster={showMaster} busy={busy} trLang={trLang} masterLang={masterLang}
-              onSave={(text) => save(r, text)}
+              onSave={(content) => save(r, content)}
               onAction={(action) => void act(`${action}:${r.stableKey}`, `/clauses/${encodeURIComponent(r.stableKey)}/${action}`,
                 action === 'remove' ? t('loc.removed') : undefined)} />
           ))}
@@ -213,18 +215,17 @@ const BORDER: Record<string, string> = {
 
 function Row({ row, idx, editable, aiOn, showMaster, busy, trLang, masterLang, onSave, onAction }: {
   row: GridRow; idx: number; editable: boolean; aiOn: boolean; showMaster: boolean; busy: string | null; trLang: string; masterLang: string;
-  onSave: (text: string) => Promise<void>; onAction: (action: 'mark-updated' | 'confirm' | 'remove') => void;
+  onSave: (content: JsonNode[]) => Promise<void>; onAction: (action: 'mark-updated' | 'confirm' | 'remove') => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [text, setText] = useState(row.translation.text);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setText(row.translation.text); }, [row.translation.text]);
   const removed = row.masterChange === 'removed';
   const isBusy = (a: string) => busy === `${a}:${row.stableKey}`;
-  const blur = async () => {
-    if (text.trim() === row.translation.text.trim()) return;
+  const initial = useMemo(() => row.translation.inline ?? (row.translation.text ? [{ type: 'text', text: row.translation.text }] : []),
+    [row.translation.inline, row.translation.text]);
+  const save = async (content: JsonNode[]) => {
     setSaving(true);
-    try { await onSave(text); } catch { setText(row.translation.text); } finally { setSaving(false); }
+    try { await onSave(content); } finally { setSaving(false); }
   };
   const stateLabel = t(`loc.state.${removed ? 'removed' : row.state}`);
   return (
@@ -236,7 +237,7 @@ function Row({ row, idx, editable, aiOn, showMaster, busy, trLang, masterLang, o
         <div className="flex-1 min-w-0">
           {removed
             ? <div className="muted italic text-[13px]">{t('loc.removedFromMaster', { lang: masterLang })}</div>
-            : <div className={row.heading ? 'font-bold text-[15px]' : 'text-[13.5px] leading-relaxed'}>{row.master.text}</div>}
+            : <div className={row.heading ? 'font-bold text-[15px]' : 'text-[13.5px] leading-relaxed'}>{row.master.inline ? <InlineView content={row.master.inline} /> : row.master.text}</div>}
           {row.masterChange === 'modified' && row.masterDiffTokens.length > 0 && <MasterDiff tokens={row.masterDiffTokens} label={t('loc.diffLabel')} />}
           <span className="tag mt-1.5" dir="ltr">#{row.stableKey}</span>
         </div>
@@ -246,11 +247,11 @@ function Row({ row, idx, editable, aiOn, showMaster, busy, trLang, masterLang, o
         <div className="flex-1 min-w-0">
           {editable && !removed
             ? (
-              <Textarea value={text} rows={row.heading ? 1 : Math.min(8, Math.max(2, Math.ceil(text.length / 70)))} onChange={(e) => setText(e.target.value)} onBlur={() => void blur()}
-                placeholder={t('loc.placeholder', { lang: trLang, n: row.number })} aria-label={t('loc.editLabel', { lang: trLang, n: row.number || row.stableKey })}
-                className={row.heading ? 'font-bold !min-h-[40px] resize-none [field-sizing:content]' : '!min-h-[64px] [field-sizing:content] max-h-[320px]'} data-testid="tr-input" aria-busy={saving || undefined} />
+              <RichCell initial={initial} heading={row.heading} dir={row.translation.dir} lang={row.translation.lang} busy={saving} onSave={save}
+                placeholder={t('loc.placeholder', { lang: trLang, n: row.number })} label={t('loc.editLabel', { lang: trLang, n: row.number || row.stableKey })} />
             )
-            : <div className={row.heading ? 'font-bold text-[15px]' : 'text-[13.5px] leading-relaxed'} data-testid="tr-text">{row.translation.text || <span className="muted">{t('loc.empty.cell')}</span>}</div>}
+            : <div className={row.heading ? 'font-bold text-[15px]' : 'text-[13.5px] leading-relaxed'} data-testid="tr-text">{row.translation.text
+              ? (row.translation.inline ? <InlineView content={row.translation.inline} /> : row.translation.text) : <span className="muted">{t('loc.empty.cell')}</span>}</div>}
           <div className="flex flex-wrap items-center gap-2 mt-2" dir={i18n.dir()}>
             <RowStateChip row={row} />
             {editable && row.state !== 'current' && !removed && (

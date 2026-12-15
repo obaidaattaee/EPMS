@@ -41,3 +41,22 @@ describe('row actions', () => {
     expect(canConfirm(rows[3]!)).toBe(false);
   });
 });
+
+describe('rich translation cells (G-M06-2)', () => {
+  it('treats the same marks in another order as unchanged, and a new mark as a change', async () => {
+    const { sameInline } = await import('./components');
+    const a = [{ type: 'text', text: 'x', marks: [{ type: 'bold' }, { type: 'italic' }] }];
+    expect(sameInline(a, [{ type: 'text', text: 'x', marks: [{ type: 'italic' }, { type: 'bold' }] }])).toBe(true);
+    expect(sameInline(a, [{ type: 'text', text: 'x', marks: [{ type: 'bold' }] }])).toBe(false);
+    expect(sameInline([{ type: 'footnote', attrs: { text: 'a' } }], [{ type: 'footnote', attrs: { text: 'b' } }])).toBe(false);
+  });
+});
+
+describe('approval translation context (G-M06-3)', () => {
+  it('lists only translations with clauses to update', async () => {
+    const { translationsBehind } = await import('./components');
+    const langs = [{ language: 'en', flagged: 0 }, { language: 'ar', flagged: 3 }];
+    expect(translationsBehind(langs, 'en').map((l) => l.language)).toEqual(['ar']);
+    expect(translationsBehind([{ language: 'ar', flagged: 0 }], 'en')).toEqual([]);
+  });
+});

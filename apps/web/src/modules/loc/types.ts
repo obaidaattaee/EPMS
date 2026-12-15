@@ -1,4 +1,6 @@
 /** M06 localization DTOs (backend: Epms.Modules.Loc). */
+import type { JsonNode } from '@epms/editor';
+
 export type Lang = 'en' | 'ar';
 export type TranslationStatus = 'missing' | 'in_progress' | 'outdated' | 'current';
 export type SyncState = 'untranslated' | 'current' | 'outdated' | 'ai_pending';
@@ -12,7 +14,11 @@ export interface TranslationsOverview {
   documentId: string; code: string; versionId: string; versionLabel: string; versionStatus: string; masterLanguage: Lang; canEdit: boolean; locked: boolean;
   startable: Lang[]; languages: LanguageStatus[];
 }
-export interface GridCell { text: string; html: string; dir: 'ltr' | 'rtl'; lang: Lang }
+export interface GridCell {
+  text: string; html: string; dir: 'ltr' | 'rtl'; lang: Lang;
+  /** Inline rich text (marks, links, footnotes) of the cell (G-M06-2). */
+  inline?: JsonNode[] | null;
+}
 export interface DiffToken { op: 'eq' | 'ins' | 'del'; text: string }
 export interface GridRow {
   stableKey: string; number: string; heading: boolean; sectionKey: string | null; master: GridCell; translation: GridCell; state: SyncState;
