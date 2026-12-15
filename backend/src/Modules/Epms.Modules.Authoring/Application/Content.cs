@@ -169,9 +169,15 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
             var variant = await db.Variants.FirstOrDefaultAsync(x => x.VersionId == v.Id && x.Language == lang, c) ?? throw new NotFoundException("no_variant");
             Preconditions.Check(ifMatch, variant.Etag);
             var before = JsonNode.Parse(variant.ContentJson)!.AsObject();
-            if (ContentModel.RemovedMandatorySections(before, json).Count > 0)
+            if (ContentModel.DuplicateSectionKeys(json) is { Count: > 0 } dupSections)
+                throw new EpmsProblemException(422, "duplicate_section_key", detail: string.Join(", ", dupSections));
+            // Locked sections are judged against the stored structure, so dropping or flipping "mandatory"/"key" doesn't unlock them.
+            var locked = ContentModel.LockedSectionViolations(before, json);
+            if (ContentModel.RemovedMandatorySections(before, json).Count > 0 || locked.Any(v => v.Problem == "removed"))
                 throw new EpmsProblemException(422, "mandatory_section_removed");
-            if (ContentModel.ChangedMandatoryHeadings(before, json) is { Count: > 0 } headings)
+            if (locked.FirstOrDefault(v => v.Problem == "unlocked") is { Key: not null } u)
+                throw new EpmsProblemException(422, "mandatory_section_changed", detail: u.Key);
+            if (locked.Where(v => v.Problem == "heading").Select(v => v.Key).ToList() is { Count: > 0 } headings)
                 throw new EpmsProblemException(422, "mandatory_heading_changed", detail: string.Join(", ", headings));
             variant.YdocState = null; // the JSON is now the source of truth; the collaboration server rebuilds its state from it
             variant.CollabEpoch++;

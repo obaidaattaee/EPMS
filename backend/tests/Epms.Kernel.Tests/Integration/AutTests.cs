@@ -120,6 +120,28 @@ public sealed class AutTests(EpmsFixture f)
             r = await c.SendAsync(req);
             Assert.Equal("duplicate_clause_key", await Code(r));
 
+            // FS-M04-3 (security review): a locked section can't be unlocked, re-keyed, duplicated or have its heading edited.
+            async Task<string> Refused(JsonObject body)
+            {
+                var put = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(new { content = body }) };
+                put.Headers.TryAddWithoutValidation("If-Match", etag);
+                var res = await c.SendAsync(put);
+                Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
+                return await Code(res);
+            }
+            var unlocked = (JsonObject)content.DeepClone();
+            unlocked["content"]![0]!["attrs"]!.AsObject().Remove("mandatory");
+            Assert.Equal("mandatory_section_changed", await Refused(unlocked));
+            var twice = (JsonObject)content.DeepClone();
+            var copy = twice["content"]![0]!.DeepClone().AsObject();
+            copy["attrs"]!["stableKey"] = "s-copy";
+            foreach (var child in copy["content"]!.AsArray()) if (child!["attrs"]?["stableKey"] is not null) child["attrs"]!["stableKey"] = "k-" + Guid.NewGuid().ToString("N");
+            twice["content"]!.AsArray().Add(copy);
+            Assert.Equal("duplicate_section_key", await Refused(twice));
+            var heading = (JsonObject)content.DeepClone();
+            heading["content"]![0]!["content"]![0]!["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "PurposeIt applies" });
+            Assert.Equal("mandatory_heading_changed", await Refused(heading));
+
             // A valid save renumbers the projection and bumps the ETag; the stale ETag is then refused.
             firstClause["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "This policy protects remote work." });
             content["content"]![0]!["content"]![1]!["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "This policy protects remote work." });

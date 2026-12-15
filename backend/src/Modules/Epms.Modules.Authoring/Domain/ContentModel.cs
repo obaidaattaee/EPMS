@@ -82,18 +82,35 @@ public static class ContentModel
         return SectionList(before).Where(s => s.Mandatory && !now.Contains(s.Key)).Select(s => s.Key).ToList();
     }
 
+    /// <summary>Section keys used by more than one section (each key names one template section).</summary>
+    public static IReadOnlyList<string> DuplicateSectionKeys(JsonObject doc) =>
+        Sections(doc).Select(s => Attr(s, "key")).Where(k => !string.IsNullOrEmpty(k)).GroupBy(k => k!, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+
     /// <summary>
-    /// Keys of mandatory template sections whose heading text changed (FS-M04-3): template headings are locked, authors write in the clauses.
+    /// Locked template sections (FS-M04-3), judged against the stored structure: every section that was mandatory before must still exist,
+    /// every section now carrying its key must still be mandatory and keep the heading text. Returns (key, problem) with problem
+    /// "removed", "unlocked" or "heading".
     /// </summary>
-    public static IReadOnlyList<string> ChangedMandatoryHeadings(JsonObject before, JsonObject after)
+    public static IReadOnlyList<(string Key, string Problem)> LockedSectionViolations(JsonObject before, JsonObject after)
     {
         static string HeadingText(JsonObject section) => PlainText(Children(section).FirstOrDefault(c => TypeOf(c) == Heading)).Trim();
-        var now = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-        foreach (var s in Sections(after)) if (Attr(s, "key") is { Length: > 0 } k) now.TryAdd(k, s);
-        return Sections(before)
-            .Where(s => BoolAttr(s, "mandatory") && Attr(s, "key") is { Length: > 0 } k && now.TryGetValue(k, out var a) && HeadingText(a) != HeadingText(s))
-            .Select(s => Attr(s, "key")!).ToList();
+        var now = Sections(after).Where(s => !string.IsNullOrEmpty(Attr(s, "key"))).GroupBy(s => Attr(s, "key")!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        var found = new List<(string, string)>();
+        foreach (var s in Sections(before).Where(s => BoolAttr(s, "mandatory") && !string.IsNullOrEmpty(Attr(s, "key"))))
+        {
+            var key = Attr(s, "key")!;
+            if (!now.TryGetValue(key, out var list)) { found.Add((key, "removed")); continue; }
+            if (list.Any(a => !BoolAttr(a, "mandatory"))) found.Add((key, "unlocked"));
+            else if (list.Any(a => HeadingText(a) != HeadingText(s))) found.Add((key, "heading"));
+        }
+        return found;
     }
+
+    /// <summary>Keys of mandatory template sections whose heading text changed (see <see cref="LockedSectionViolations"/>).</summary>
+    public static IReadOnlyList<string> ChangedMandatoryHeadings(JsonObject before, JsonObject after) =>
+        LockedSectionViolations(before, after).Where(v => v.Problem == "heading").Select(v => v.Key).ToList();
 
     /// <summary>Sections the platform fills itself (the template guidance for the revision history: "filled automatically from version history"), never the author.</summary>
     public static readonly IReadOnlySet<string> GeneratedSectionKeys = new HashSet<string>(StringComparer.Ordinal) { "history", "revision_history" };

@@ -90,6 +90,8 @@ internal static class AutErrors
         R("file_type_mismatch", "The file's content doesn't match its type.", "محتوى الملف لا يطابق نوعه.");
         R("duplicate_clause_key", "Two clauses share the same key. Reload the editor and try again.", "يوجد بندان بالمفتاح نفسه. أعد تحميل المحرر وحاول مجددًا.");
         R("mandatory_section_removed", "A mandatory section can't be removed.", "لا يمكن حذف قسم إلزامي.");
+        R("mandatory_section_changed", "A mandatory section stays mandatory and keeps its template key.", "يبقى القسم الإلزامي إلزاميًا ويحتفظ بمفتاح القالب.");
+        R("duplicate_section_key", "Two sections use the same template key.", "يستخدم قسمان مفتاح القالب نفسه.");
         R("mandatory_heading_changed", "A mandatory section's heading comes from the template and can't be edited.", "عنوان القسم الإلزامي مأخوذ من القالب ولا يمكن تعديله.");
         R("conversion_disabled", "Converting Word files is turned off for your organization.", "تحويل ملفات Word معطّل في جهتك.");
         R("not_convertible", "Only a scanned Word (.docx) source can be converted.", "يمكن تحويل مصدر Word (.docx) المفحوص فقط.");

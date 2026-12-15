@@ -122,6 +122,39 @@ public sealed class ContentModelTests
     }
 
     [Fact]
+    public void Locked_sections_are_judged_against_the_stored_structure()
+    {
+        // Security review: dropping "mandatory", re-keying, duplicating the key or deleting the section must not unlock a template heading.
+        var before = Doc(Sample);
+        JsonObject Edit(Action<JsonArray> change) { var d = (JsonObject)before.DeepClone(); change(d["content"]!.AsArray()); return d; }
+        static JsonObject Attrs(JsonArray c, int i) => c[i]!["attrs"]!.AsObject();
+
+        var unflagged = Edit(c => { Attrs(c, 0)["mandatory"] = false; c[0]!["content"]![0]!["content"]![0]!["text"] = "Anything"; });
+        Assert.Contains(("purpose", "unlocked"), ContentModel.LockedSectionViolations(before, unflagged));
+        var noAttr = Edit(c => Attrs(c, 0).Remove("mandatory"));
+        Assert.Contains(("purpose", "unlocked"), ContentModel.LockedSectionViolations(before, noAttr));
+        var rekeyed = Edit(c => Attrs(c, 0)["key"] = "other");
+        Assert.Contains(("purpose", "removed"), ContentModel.LockedSectionViolations(before, rekeyed));
+        var deleted = Edit(c => c.RemoveAt(0));
+        Assert.Contains(("purpose", "removed"), ContentModel.LockedSectionViolations(before, deleted));
+
+        // Duplicating the key: a second "purpose" section with a different heading is refused (duplicate key, and its heading differs).
+        var dup = Edit(c =>
+        {
+            var copy = c[0]!.DeepClone().AsObject();
+            copy["content"]![0]!["content"]![0]!["text"] = "Purpose and more";
+            c.Add(copy);
+        });
+        Assert.Equal(["purpose"], ContentModel.DuplicateSectionKeys(dup));
+        Assert.Contains(("purpose", "heading"), ContentModel.LockedSectionViolations(before, dup));
+
+        // Normal body edits pass.
+        var body = Edit(c => c[0]!["content"]![1]!["content"]![0]!["text"] = "Protect ");
+        Assert.Empty(ContentModel.LockedSectionViolations(before, body));
+        Assert.Empty(ContentModel.DuplicateSectionKeys(body));
+    }
+
+    [Fact]
     public void Removing_a_mandatory_section_is_detected()
     {
         var before = Doc(Sample);
