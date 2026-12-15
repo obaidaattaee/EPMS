@@ -109,6 +109,36 @@ public sealed class NtfTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Approvals_on_an_exception_are_titled_with_the_exception_never_the_generic_sentence()
+    {
+        // FS-M07-2: an exception has no title source in M07; the workflow names it. A document's title still comes only from its source.
+        var u = await UserAsync(Manager);
+        var key = Key();
+        var before = f.Mail.To(u.Email!).Count;
+        await RaiseAsync(f.TestB, new NotificationRequest("workflow.task.assigned", [u.Id], new NotificationObject("exception", "EXC-9001", "approval:WT-9001"),
+            new Dictionary<string, string> { ["subject.title_en"] = "EXC-9001 Business class for 14h+ flights", ["subject.title_ar"] = "EXC-9001 درجة رجال الأعمال", ["version"] = "" },
+            key));
+        await FlushAsync();
+        var inbox = await Json(await B(Manager).GetAsync($"{Ntf}/inbox"));
+        var item = inbox.GetProperty("items").EnumerateArray().First(i => i.GetProperty("deepLink").GetString()!.EndsWith("/exceptions/EXC-9001", StringComparison.Ordinal));
+        Assert.Equal("Approval needed: EXC-9001 Business class for 14h+ flights", item.GetProperty("titleEn").GetString());
+        Assert.Equal("مطلوب اعتماد: EXC-9001 درجة رجال الأعمال", item.GetProperty("titleAr").GetString());
+        var mails = f.Mail.To(u.Email!);
+        Assert.Equal(before + 1, mails.Count);
+        Assert.DoesNotContain(Epms.Modules.Notifications.Domain.TitleRule.GenericEn, mails[^1].Subject);
+        Assert.Contains("EXC-9001", mails[^1].Subject);
+
+        // A caller can't put a title on a document: an unknown document still gets the generic sentence.
+        var docKey = Key();
+        await RaiseAsync(f.TestB, new NotificationRequest("workflow.task.assigned", [u.Id], new NotificationObject("document", "POL-XX-9999", "approval:WT-9002"),
+            new Dictionary<string, string> { ["subject.title_en"] = "Leaked title" }, docKey));
+        await FlushAsync();
+        inbox = await Json(await B(Manager).GetAsync($"{Ntf}/inbox"));
+        var docItem = inbox.GetProperty("items").EnumerateArray().First(i => i.GetProperty("deepLink").GetString()!.EndsWith("/approvals/WT-9002", StringComparison.Ordinal));
+        Assert.Contains(Epms.Modules.Notifications.Domain.TitleRule.GenericEn, docItem.GetProperty("titleEn").GetString());
+    }
+
+    [Fact]
     public async Task Transient_failures_retry_with_back_off_then_fail_and_publish_failed()
     {
         var u = await UserAsync(TenantAdmin);
