@@ -127,7 +127,7 @@ export function ReportForm({ isPublic, initialDoc, forceAnonymous, onCancel, onD
       {failure && <div role="alert" className="text-[13px] c-danger" data-testid="vio-form-error">{failure}</div>}
       <div className="flex justify-end gap-2 pt-1">
         {onCancel && <Button variant="ghost" onClick={onCancel}>{t('vio.form.cancel')}</Button>}
-        <Button variant="danger" onClick={() => void submit()} disabled={busy} data-testid="vio-submit"><Send className="ic" aria-hidden />{t('vio.form.submit')}</Button>
+        <Button variant="danger" onClick={() => void submit()} disabled={busy} loading={busy} data-testid="vio-submit"><Send className="ic" aria-hidden />{t('vio.form.submit')}</Button>
       </div>
     </div>
   );
