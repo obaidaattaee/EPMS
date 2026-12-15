@@ -259,6 +259,10 @@ Updated: 2026-12-15
 
 - D-GAP-9: The Compose stack requires a real sign-in: dev identity headers and the web identity switcher/dev pages are off by default (`EPMS_DEV_AUTH`, `EPMS_DEV_TOOLS`, both false); Keycloak is a core container. CI's E2E job turns both on for the seeded-persona specs. `vite dev` keeps the switcher for local frontend work.
 
+- D-GAP-10: Two Compose files only. `compose.yaml` is development with live reload: web runs the Vite dev server, api/worker run `dotnet watch`, collab `tsx watch`, migrate runs from source; node_modules, pnpm store, NuGet and .NET build output (`EPMS_ARTIFACTS`, Directory.Build.props) are Docker volumes, so nothing is written to the host. `compose.prod.yaml` uses the built images. The dev identity switcher depends on VITE_DEV_ROUTES only (not on Vite dev mode).
+
+- D-GAP-11: The development realms (`deploy/keycloak/realms`) use `sslRequired: none`: Docker Desktop can show the browser as a public address (VPN), and `external` then refused plain-HTTP sign-in on localhost. Production imports `realms-prod` (TLS proxy) and is unchanged. The EPMS login theme has dark-mode colours (the card turned dark with dark text).
+
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).

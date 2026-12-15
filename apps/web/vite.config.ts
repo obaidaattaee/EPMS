@@ -10,6 +10,8 @@ export default defineConfig({
     strictPort: true,
     host: true,
     allowedHosts: ['.localhost'],
+    // compose.yaml runs this on a mounted folder: EPMS_WATCH_POLL=true when file changes aren't picked up (some Docker setups).
+    watch: process.env.EPMS_WATCH_POLL === 'true' ? { usePolling: true, interval: 300 } : undefined,
     proxy: {
       '/api': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false },
       '/bff': { target: process.env.EPMS_API ?? 'http://127.0.0.1:8080', changeOrigin: false },

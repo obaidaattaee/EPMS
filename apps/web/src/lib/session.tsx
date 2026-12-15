@@ -5,6 +5,7 @@ import { evaluate, type PermissionSet, type Rule } from '@epms/permissions';
 import { applyLang, i18n, useTranslation } from '@epms/i18n';
 import { devTools } from './env';
 import { applyTheme, type ThemePref } from './theme';
+import { LandingPage } from '../pages/LandingPage';
 
 const PREFS_APPLIED_KEY = 'epms.prefsApplied';
 
@@ -61,7 +62,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     csrfToken: () => meRef.current?.csrfToken ?? null,
   });
 
-  const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1, enabled: !onLoginPage() && !onPublicPage() });
+  // Also asked on the sign-in page: it tells an address without an organization (tenant_required) apart from a tenant.
+  const q = useApiQuery<MeDto>(['me', devUser, devExtra.join(',')], '/me', { staleTime: 60_000, retry: 1, enabled: !onPublicPage() });
   meRef.current = q.data;
 
   // No session (or it ended): go to the sign-in page. Dev identities never hit this; a 401 for them is a real error.
@@ -110,6 +112,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     me: q.data, loading: q.isPending || unauthenticated, error: unauthenticated ? null : q.error, permissions, flags, can,
     devUser, devExtraPermissions: devExtra, setDevUser, signOut, refetch: () => void q.refetch(),
   };
+  // No organization in the address (localhost, the bare product domain) or an unknown one: the landing page asks which.
+  if (q.error?.code === 'tenant_required') return <LandingPage />;
+  if (q.error?.code === 'tenant_not_found') return <LandingPage unknownTenant />;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

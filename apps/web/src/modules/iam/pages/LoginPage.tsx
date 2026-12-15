@@ -46,29 +46,7 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-[1.05fr_1fr]">
-      <section className="hero !rounded-none !shadow-none hidden lg:flex flex-col justify-between p-12" aria-hidden={false}>
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl grid place-items-center bg-[#00ED64]"><ShieldCheck className="text-[#001E2B] w-6 h-6" aria-hidden /></div>
-          <div><div className="font-bold text-xl">{t('app.name')}</div><div className="text-[#A8B3BC] text-sm">{t('login.brand')}</div></div>
-        </div>
-        <div className="max-w-xl">
-          <p className="text-[40px] font-bold leading-[1.15]">{t('login.headline')}</p>
-          <p className="text-[#A8B3BC] mt-4 text-[16px] leading-relaxed">{t('login.sub')}</p>
-          <ul className="grid grid-cols-2 gap-3 mt-8">
-            {FEATURES.map(({ icon: Icon, key }) => (
-              <li key={key} className="hero-stat flex items-start gap-3">
-                <Icon className="mt-0.5 c-gold w-5 h-5 shrink-0" aria-hidden />
-                <div><div className="font-semibold text-[14px]">{t(`login.${key}.t`)}</div><div className="text-[12.5px] text-[#A8B3BC] mt-0.5">{t(`login.${key}.d`)}</div></div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="flex items-center gap-6 text-[12.5px] text-[#A8B3BC]">
-          <span className="flex items-center gap-2"><MapPin className="w-4 h-4" aria-hidden />{t('login.region', { region: (opts.data?.region ?? '').toUpperCase() })}</span>
-          <span className="flex items-center gap-2"><Lock className="w-4 h-4" aria-hidden />{t('login.tls')}</span>
-          <span className="flex items-center gap-2"><Languages className="w-4 h-4" aria-hidden />{t('login.langs')}</span>
-        </div>
-      </section>
+      <ProductHero region={opts.data?.region} />
 
       <main id="main" className="flex flex-col p-6 lg:p-12 overflow-y-auto">
         <div className="flex items-center justify-between">
@@ -145,5 +123,35 @@ export function LoginPage() {
         <div className="text-center text-xs muted">{t('login.footer')}</div>
       </main>
     </div>
+  );
+}
+
+/** The product panel beside sign-in and the organization landing page (wide screens only). */
+export function ProductHero({ region }: { region?: string }) {
+  const { t } = useTranslation();
+  return (
+    <section className="hero !rounded-none !shadow-none hidden lg:flex flex-col justify-between p-12" aria-hidden={false}>
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-2xl grid place-items-center bg-[#00ED64]"><ShieldCheck className="text-[#001E2B] w-6 h-6" aria-hidden /></div>
+        <div><div className="font-bold text-xl">{t('app.name')}</div><div className="text-[#A8B3BC] text-sm">{t('login.brand')}</div></div>
+      </div>
+      <div className="max-w-xl">
+        <p className="text-[40px] font-bold leading-[1.15]">{t('login.headline')}</p>
+        <p className="text-[#A8B3BC] mt-4 text-[16px] leading-relaxed">{t('login.sub')}</p>
+        <ul className="grid grid-cols-2 gap-3 mt-8">
+          {FEATURES.map(({ icon: Icon, key }) => (
+            <li key={key} className="hero-stat flex items-start gap-3">
+              <Icon className="mt-0.5 c-gold w-5 h-5 shrink-0" aria-hidden />
+              <div><div className="font-semibold text-[14px]">{t(`login.${key}.t`)}</div><div className="text-[12.5px] text-[#A8B3BC] mt-0.5">{t(`login.${key}.d`)}</div></div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex items-center gap-6 text-[12.5px] text-[#A8B3BC]">
+        {region && <span className="flex items-center gap-2"><MapPin className="w-4 h-4" aria-hidden />{t('login.region', { region: region.toUpperCase() })}</span>}
+        <span className="flex items-center gap-2"><Lock className="w-4 h-4" aria-hidden />{t('login.tls')}</span>
+        <span className="flex items-center gap-2"><Languages className="w-4 h-4" aria-hidden />{t('login.langs')}</span>
+      </div>
+    </section>
   );
 }

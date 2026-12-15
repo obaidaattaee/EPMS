@@ -10,4 +10,10 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
+  <!-- compose.yaml (dotnet watch on the mounted source): build output goes to a container volume, never into the
+       source tree. Set EPMS_ARTIFACTS to the output folder; unset everywhere else. -->
+  <PropertyGroup Condition="'$(EPMS_ARTIFACTS)' != ''">
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(EPMS_ARTIFACTS)</ArtifactsPath>
+  </PropertyGroup>
 </Project>

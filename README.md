@@ -22,11 +22,11 @@ Enterprise Policy Management System: a bilingual (English / Arabic), multi-tenan
 
 ```bash
 cp .env.example .env
-docker compose up -d --build                  # core: postgres, valkey, seaweedfs, keycloak, migrate, api, worker, collab, web
-docker compose --profile full up -d --build   # everything (about 8 GB of Docker memory)
+docker compose up -d                  # core: postgres, valkey, seaweedfs, keycloak, migrate, api, worker, collab, web
+docker compose --profile full up -d   # everything (about 8 GB of Docker memory)
 ```
 
-The first run pulls the images and builds the backend, web and collab images; `migrate` then creates the schema and two demo tenants (`nour`, `test-b`). Optional parts start with their profile, e.g. `docker compose --profile search --profile mail up -d`:
+`compose.yaml` runs the app from your source with live reload, so a code change applies without any build: the web app updates in the browser at once (Vite), the API and worker recompile and restart on save (`dotnet watch`), collab restarts (`tsx watch`). Packages and build output stay in Docker volumes; nothing is installed on your machine. The first start installs the packages and compiles the backend (a few minutes); `migrate` then creates the schema and two demo tenants (`nour`, `test-b`). After a lockfile change: `docker compose run --rm node-deps`. If changes aren't picked up, set `EPMS_WATCH_POLL=true` in `.env`. Optional parts start with their profile, e.g. `docker compose --profile search --profile mail up -d`:
 
 | Profile | Container | Without it |
 |---|---|---|
@@ -52,7 +52,7 @@ Everyone signs in through Keycloak. Development accounts (password `Dev-Pass-202
 ```bash
 docker compose ps                         # status
 docker compose logs -f api worker         # backend logs
-docker compose up -d --build api worker web   # rebuild after a change
+docker compose restart api                # restart one service (code changes reload by themselves)
 docker compose --profile full down       # stop everything (add -v to delete the data and re-seed)
 ```
 

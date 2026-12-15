@@ -1,7 +1,13 @@
-# EPMS — local development stack (SDC-16: everything offline after the first image pull).
+# EPMS — local development stack with live reload (SDC-16: everything offline after the first image pull).
 #   cp .env.example .env
-#   docker compose up -d --build                    # core: postgres, valkey, seaweedfs, keycloak, migrate, api, worker, collab, web
-#   docker compose --profile full up -d --build     # everything
+#   docker compose up -d                            # core: postgres, valkey, seaweedfs, keycloak, migrate, api, worker, collab, web
+#   docker compose --profile full up -d             # everything
+# The app runs from the mounted source, so code changes apply without rebuilding anything:
+#   web (Vite dev server: instant in the browser), api and worker (dotnet watch: recompile and restart on save),
+#   collab (tsx watch), migrate (from source: new migrations apply on the next start).
+# Nothing is installed or built on the host: node_modules, the pnpm store, NuGet packages and .NET build output live in
+# Docker volumes. The first start takes a few minutes (package install, first .NET build); after that changes take seconds.
+# If changes aren't picked up, set EPMS_WATCH_POLL=true in .env. After a lockfile change: docker compose run --rm node-deps
 # Optional parts, by profile (combine with several --profile flags):
 #   search         opensearch   full-text search; without it search falls back to titles and IDs in Postgres
 #   antivirus      clamav       virus scan of uploads; without it uploads stay "scanning" and can't be used
@@ -11,12 +17,42 @@
 #   ocr            tika         reserved for attachment OCR (not used yet)
 # Open http://nour.localhost:5173  ·  API docs http://nour.localhost:8080/docs  ·  Keycloak http://localhost:8081
 # Mailpit http://localhost:8025  ·  Grafana http://localhost:3000
-# Production: compose.prod.yaml (same .env file, production values).
+# Production: compose.prod.yaml (built images; same .env file, production values).
 name: epms
 
-# One backend image (epms-backend:dev) runs migrate, api and worker. Each of them declares the same build so Compose
-# builds it locally instead of trying to pull it from a registry (BuildKit reuses the cached layers).
-x-backend-build: &backend-build { context: ., dockerfile: backend/Dockerfile }
+x-node: &node
+  image: node:22-bookworm
+  volumes:
+    - .:/repo
+    - pnpm-store:/pnpm-store
+    - corepack:/root/.cache/node/corepack
+    - nm-root:/repo/node_modules
+    - nm-web:/repo/apps/web/node_modules
+    - nm-collab:/repo/apps/collab/node_modules
+    - nm-operator:/repo/apps/operator/node_modules
+    - nm-api-client:/repo/packages/api-client/node_modules
+    - nm-config:/repo/packages/config/node_modules
+    - nm-editor:/repo/packages/editor/node_modules
+    - nm-i18n:/repo/packages/i18n/node_modules
+    - nm-permissions:/repo/packages/permissions/node_modules
+    - nm-ui:/repo/packages/ui/node_modules
+
+x-node-env: &node-env
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  CI: "true"
+  npm_config_store_dir: /pnpm-store
+
+x-dotnet: &dotnet
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  working_dir: /repo/backend
+
+x-dotnet-env: &dotnet-env
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
+  DOTNET_USE_POLLING_FILE_WATCHER: ${EPMS_WATCH_POLL:-false}
+  # .NET build output goes to a volume, never into the source tree (backend/Directory.Build.props).
+  EPMS_ARTIFACTS: /artifacts
 
 x-backend-env: &backend-env
   ASPNETCORE_ENVIRONMENT: Development
@@ -159,9 +195,24 @@ services:
       interval: 10s
       retries: 20
 
+  # Installs the workspace packages into the node_modules volumes (again after a lockfile change: docker compose run --rm node-deps).
+  node-deps:
+    <<: *node
+    working_dir: /repo
+    command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile"]
+    environment: *node-env
+    restart: "no"
+
   collab:
-    build: { context: ., dockerfile: apps/collab/Dockerfile }
+    <<: *node
+    working_dir: /repo/apps/collab
+    command: ["sh", "-c", "corepack enable && exec pnpm dev"]
+    depends_on:
+      node-deps: { condition: service_completed_successfully }
     environment:
+      <<: *node-env
+      NODE_ENV: development
+      PORT: "1234"
       EPMS_COLLAB_SECRET: ${EPMS_COLLAB_SECRET}
       EPMS_INTERNAL_KEY: ${EPMS_INTERNAL_KEY}
       EPMS_API_URL: http://api:8080
@@ -173,6 +224,7 @@ services:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:1234/health || exit 1"]
       interval: 10s
       retries: 20
+      start_period: 120s
 
   otel-lgtm:
     image: grafana/otel-lgtm:latest
@@ -192,58 +244,97 @@ services:
     ports: ["1025:1025", "8025:8025"]
 
   migrate:
-    build: *backend-build
-    image: epms-backend:dev
-    command: ["seed"]
+    <<: *dotnet
+    command: ["dotnet", "run", "--project", "src/Epms.Host", "--no-launch-profile", "--", "seed"]
     environment:
-      <<: *backend-env
+      <<: [*backend-env, *dotnet-env]
       ConnectionStrings__Admin: Host=postgres;Database=epms;Username=postgres;Password=${POSTGRES_SUPERUSER_PASSWORD}
+    volumes:
+      - .:/repo
+      - nuget:/root/.nuget/packages
+      - migrate-artifacts:/artifacts
     depends_on:
       postgres: { condition: service_healthy }
       valkey: { condition: service_healthy }
     restart: "no"
 
   api:
-    build: *backend-build
-    image: epms-backend:dev
+    <<: *dotnet
+    command: ["dotnet", "watch", "--non-interactive", "--project", "src/Epms.Host", "run", "--no-launch-profile"]
     environment:
-      <<: *backend-env
+      <<: [*backend-env, *dotnet-env]
       EPMS_ROLE: api
+    volumes:
+      - .:/repo
+      - nuget:/root/.nuget/packages
+      - api-artifacts:/artifacts
     ports: ["8080:8080"]
     depends_on:
       migrate: { condition: service_completed_successfully }
       seaweedfs: { condition: service_started }
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/live || exit 1"]
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://127.0.0.1:8080/health/live || exit 1"]
       interval: 5s
       retries: 30
+      start_period: 600s
 
   worker:
-    build: *backend-build
-    image: epms-backend:dev
+    <<: *dotnet
+    command: ["dotnet", "watch", "--non-interactive", "--project", "src/Epms.Host", "run", "--no-launch-profile"]
     environment:
-      <<: *backend-env
+      <<: [*backend-env, *dotnet-env]
       EPMS_ROLE: worker
+    volumes:
+      - .:/repo
+      - nuget:/root/.nuget/packages
+      - worker-artifacts:/artifacts
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/live || exit 1"]
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://127.0.0.1:8080/health/live || exit 1"]
       interval: 5s
       retries: 30
+      start_period: 600s
 
   web:
-    build: { context: ., dockerfile: apps/web/Dockerfile, args: { VITE_DEV_ROUTES: "${EPMS_DEV_TOOLS:-false}" } }
-    ports: ["5173:80"]
+    <<: *node
+    working_dir: /repo/apps/web
+    command: ["sh", "-c", "corepack enable && exec pnpm exec vite --host 0.0.0.0 --port 5173"]
+    environment:
+      <<: *node-env
+      EPMS_API: http://api:8080
+      EPMS_COLLAB: ws://collab:1234
+      # The dev identity switcher and /dev pages: only with EPMS_DEV_TOOLS=true (automated tests).
+      VITE_DEV_ROUTES: ${EPMS_DEV_TOOLS:-false}
+      EPMS_WATCH_POLL: ${EPMS_WATCH_POLL:-false}
+    ports: ["5173:5173"]
     depends_on:
+      node-deps: { condition: service_completed_successfully }
       api: { condition: service_healthy }
       collab: { condition: service_healthy }
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      test: ["CMD-SHELL", "curl -fs -o /dev/null http://127.0.0.1:5173/ || exit 1"]
       interval: 5s
-      retries: 20
+      retries: 60
 
 volumes:
   pgdata:
   osdata:
   s3data:
   clamdb:
+  pnpm-store:
+  corepack:
+  nuget:
+  migrate-artifacts:
+  api-artifacts:
+  worker-artifacts:
+  nm-root:
+  nm-web:
+  nm-collab:
+  nm-operator:
+  nm-api-client:
+  nm-config:
+  nm-editor:
+  nm-i18n:
+  nm-permissions:
+  nm-ui:

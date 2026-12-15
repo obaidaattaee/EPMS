@@ -10,7 +10,7 @@
     "ar"
   ],
   "defaultLocale": "en",
-  "sslRequired": "external",
+  "sslRequired": "none",
   "registrationAllowed": false,
   "resetPasswordAllowed": true,
   "rememberMe": false,

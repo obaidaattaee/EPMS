@@ -62,3 +62,20 @@ html[lang="ar"], html[dir="rtl"] {
 .epms-otp-box:focus { outline: 2px solid var(--epms-green-dark); outline-offset: 1px; border-color: var(--epms-green-dark); }
 .epms-otp-box[aria-invalid="true"] { border-color: #DB3030; }
 .epms-otp-help { color: var(--epms-muted); font-size: 13px; margin-block: 2px 6px; }
+
+/* Dark mode (keycloak.v2 adds .pf-v5-theme-dark when the OS prefers dark): the card turns dark, so headings, labels,
+   links and OTP boxes switch to on-dark colours (DESIGN.md dark tokens) instead of the light-theme ink. */
+.pf-v5-theme-dark {
+  --pf-v5-global--link--Color: #71F6BA;
+  --pf-v5-global--link--Color--hover: #C0FAE6;
+  --epms-border: #1C2D38;
+}
+.pf-v5-theme-dark .pf-v5-c-login__main { background: #0C2733; }
+.pf-v5-theme-dark .pf-v5-c-title.pf-m-3xl,
+.pf-v5-theme-dark .pf-v5-c-form__label,
+.pf-v5-theme-dark .pf-v5-c-form__label-text,
+.pf-v5-theme-dark .pf-v5-c-login__main-body,
+.pf-v5-theme-dark .pf-v5-c-login__main-footer { color: #E8EDEB; }
+.pf-v5-theme-dark .pf-v5-c-login__main a { color: #71F6BA; }
+.pf-v5-theme-dark .epms-otp-box { background: #001E2B; color: #E8EDEB; }
+.pf-v5-theme-dark .epms-otp-help { color: #A8B3BC; }
