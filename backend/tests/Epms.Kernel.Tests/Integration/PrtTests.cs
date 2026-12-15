@@ -37,6 +37,13 @@ public sealed class PrtTests(EpmsFixture f)
 
     private Task<long> Count(string sql) => f.ScalarAsync(sql, f.Nour.Id, f.AppConnectionString);
 
+    /// <summary>The feed is cached for 60 s (G-M12-4): tests that watch the sources being called start from a fresh generation.</summary>
+    private async Task FreshFeedsAsync()
+    {
+        await using var scope = await f.TenantScope(f.Nour);
+        await Epms.Modules.Prt.Application.CachedTaskFeed.InvalidateTenantAsync(scope.ServiceProvider.GetRequiredService<Epms.Kernel.Api.ITenantCache>(), default);
+    }
+
     private async Task<Guid> UserIdAsync(string user) => (await C(user).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
 
     private async Task<Guid> DocIdAsync(string code) =>
@@ -90,6 +97,7 @@ public sealed class PrtTests(EpmsFixture f)
     [Fact]
     public async Task A_slow_or_failing_source_gives_a_partial_feed_not_an_error()
     {
+        await FreshFeedsAsync();
         try
         {
             ProbeTaskSource.Mode = ProbeTaskSource.Modes.Slow;
@@ -111,6 +119,7 @@ public sealed class PrtTests(EpmsFixture f)
     public async Task Sources_get_the_caller_only_and_never_show_another_users_tasks()
     {
         var sara = await UserIdAsync(Sara);
+        await FreshFeedsAsync();
         await Json(await C(Sara).GetAsync($"{Prt}/tasks"));
         Assert.Equal(sara, ProbeTaskSource.LastUser);
 
@@ -127,8 +136,25 @@ public sealed class PrtTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task The_feed_is_cached_and_any_change_in_the_tenant_refreshes_it()
+    {
+        await FreshFeedsAsync();
+        var first = await Json(await C(Sara).GetAsync($"{Prt}/tasks"));
+        ProbeTaskSource.LastUser = null;
+        var count = await Json(await C(Sara).GetAsync($"{Prt}/tasks/count")); // badge refresh: from the cache, no fan-out
+        Assert.Null(ProbeTaskSource.LastUser);
+        Assert.Equal(Items(first).Count, count.GetProperty("count").GetInt32());
+
+        // A successful change (here: marking notifications read) invalidates every cached feed of the tenant.
+        Assert.True((await C(Sara).PostAsync("/api/v1/ntf/inbox/read-all", null)).IsSuccessStatusCode);
+        await Json(await C(Sara).GetAsync($"{Prt}/tasks"));
+        Assert.Equal(await UserIdAsync(Sara), ProbeTaskSource.LastUser);
+    }
+
+    [Fact]
     public async Task Hero_shows_the_ring_stats_by_permission_and_the_calendar()
     {
+        await FreshFeedsAsync(); // other tests change tasks by SQL, which no API change invalidates
         var sara = await Json(await C(Sara).GetAsync($"{Prt}/home"));
         var ring = sara.GetProperty("ring");
         var (done, total) = (ring.GetProperty("done").GetInt32(), ring.GetProperty("total").GetInt32());

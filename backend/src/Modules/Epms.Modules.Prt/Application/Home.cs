@@ -30,7 +30,7 @@ public sealed record HomeResult(DateOnly Today, string Calendar, string Greeting
 public sealed record AckState(Guid DocumentId, string State, DateTimeOffset DueAt, DateTimeOffset? CompletedAt);
 
 /// <summary>My Tasks feed and the personal hero (M12 §6, §7.1). Everything is for the caller only: sources get the caller's id and permissions.</summary>
-internal sealed class HomeService(ICurrentUser me, IClock clock, ITaskFeed feed, ITenantCalendar calendar, IUserDirectory users, IAttestationReader attestations,
+internal sealed class HomeService(ICurrentUser me, IClock clock, CachedTaskFeed feed, ITenantCalendar calendar, IUserDirectory users, IAttestationReader attestations,
     IVersionQueries versions)
 {
     public async Task<TasksResult> TasksAsync(string? type, CancellationToken ct)

@@ -22,6 +22,8 @@ public sealed class PrtModule : IModule
         RegisterErrors();
         services.AddDbContext<PrtDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
         services.AddScoped<HomeService>();
+        services.AddScoped<CachedTaskFeed>();
+        services.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, TaskCacheInvalidation>();
         services.AddScoped<QuestionService>();
     }
 
