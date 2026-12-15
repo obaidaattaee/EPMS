@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Writer;
@@ -19,7 +20,12 @@ public static class ScrubOutcome
     public const string Failed = "failed";
 }
 
-public sealed record ScrubResult(byte[] Content, string Outcome, string Format);
+public sealed record ScrubResult(byte[] Content, string Outcome, string Format)
+{
+    /// <summary>Formats that routinely carry camera, location or author data the scrubber can't remove (HEIC/HEIF, TIFF, video).
+    /// An opted-in module must refuse these, or a failed rewrite, rather than store them as uploaded (fail closed).</summary>
+    public bool MayIdentify => Outcome == ScrubOutcome.Failed || (Outcome == ScrubOutcome.Unsupported && MetadataScrubber.RiskyFormats.Contains(Format));
+}
 
 /// <summary>
 /// Removes metadata that can identify the person who made a file (camera GPS and serials, author names, template paths)
@@ -33,6 +39,8 @@ public interface IMetadataScrubber
 
 public sealed class MetadataScrubber : IMetadataScrubber
 {
+    internal static readonly HashSet<string> RiskyFormats = ["heif", "tiff", "isobmff"];
+
     public ScrubResult Scrub(byte[] content)
     {
         var format = Detect(content);
@@ -65,6 +73,13 @@ public sealed class MetadataScrubber : IMetadataScrubber
         if (b.Length >= 12 && Ascii(b, 0, 4) == "RIFF" && Ascii(b, 8, 4) == "WEBP") return "webp";
         if (b.Length >= 5 && Ascii(b, 0, 5) == "%PDF-") return "pdf";
         if (b.Length >= 4 && b[0] == 0x50 && b[1] == 0x4B && b[2] == 0x03 && b[3] == 0x04 && Ooxml.IsPackage(b)) return "ooxml";
+        if (b.Length >= 4 && ((b[0] == (byte)'I' && b[1] == (byte)'I' && b[2] == 42 && b[3] == 0) || (b[0] == (byte)'M' && b[1] == (byte)'M' && b[2] == 0 && b[3] == 42))) return "tiff";
+        if (b.Length >= 12 && Ascii(b, 4, 4) == "ftyp")
+        {
+            var brand = Ascii(b, 8, 4);
+            return brand is "heic" or "heix" or "hevc" or "hevx" or "heim" or "heis" or "mif1" or "msf1" or "avif" ? "heif" : "isobmff"; // phone video (mp4/mov)
+        }
+        if (b.Length >= 8 && Ascii(b, 4, 4) is "moov" or "mdat" or "wide" or "free") return "isobmff"; // older QuickTime
         return "other";
     }
 
@@ -228,9 +243,20 @@ public sealed class MetadataScrubber : IMetadataScrubber
     }
 
     /// <summary>Office Open XML (docx/xlsx/pptx): clear author, last-modified-by, last-printed, company, manager,
-    /// template path and custom properties. Everything else in the package is copied unchanged.</summary>
+    /// template path and custom properties, and the people named in comments and tracked changes. Everything else is copied
+    /// unchanged. Packages that expand beyond the limits (zip bombs) are refused.</summary>
     internal static class Ooxml
     {
+        internal const long MaxExpandedBytes = 256L * 1024 * 1024;
+        internal const long MaxRatio = 200;
+        private const string Anonymous = "-";
+        private static readonly XNamespace W15 = "http://schemas.microsoft.com/office/word/2012/wordml";
+        // Fully qualified XML names of the people fields (the attribute/element is called author in all three vocabularies).
+        private static readonly XName WordAuthor = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}author";
+        private static readonly XName WordInitials = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}initials";
+        private static readonly XName SheetAuthor = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}author";
+        private static readonly XName PersonAuthor = "{http://schemas.microsoft.com/office/word/2012/wordml}author";
+        private static readonly XmlReaderSettings Xml = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 64L * 1024 * 1024 };
         private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
         private static readonly XNamespace Cp = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties";
         private static readonly XNamespace Ep = "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties";
@@ -250,6 +276,13 @@ public sealed class MetadataScrubber : IMetadataScrubber
         public static byte[] Scrub(byte[] b)
         {
             using var source = new ZipArchive(new MemoryStream(b, writable: false), ZipArchiveMode.Read);
+            long expanded = 0;
+            foreach (var e in source.Entries)
+            {
+                expanded += e.Length;
+                if (expanded > MaxExpandedBytes || (e.CompressedLength > 0 && e.Length / e.CompressedLength > MaxRatio) || (e.CompressedLength == 0 && e.Length > 0))
+                    throw new InvalidDataException("package expands beyond the limits");
+            }
             var changed = false;
             using var output = new MemoryStream(b.Length);
             using (var target = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
@@ -261,16 +294,60 @@ public sealed class MetadataScrubber : IMetadataScrubber
                         "docProps/core.xml" => Rewrite(entry, doc => Remove(doc.Root!.Elements().Where(e => CoreDrop.Contains(e.Name)))),
                         "docProps/app.xml" => Rewrite(entry, doc => Remove(doc.Root!.Elements().Where(e => e.Name.Namespace == Ep && AppDrop.Contains(e.Name.LocalName)))),
                         "docProps/custom.xml" => Rewrite(entry, doc => Remove(doc.Root!.Elements())),
+                        "word/people.xml" => Rewrite(entry, AnonymisePeople),
+                        "ppt/commentAuthors.xml" => Rewrite(entry, doc => Blank(doc.Descendants().Attributes().Where(a => a.Name.LocalName is "name" or "initials"))),
+                        var n when n.StartsWith("word/", StringComparison.Ordinal) && n.EndsWith(".xml", StringComparison.Ordinal) =>
+                            Rewrite(entry, doc => Blank(doc.Descendants().Attributes().Where(a => a.Name == WordAuthor || a.Name == WordInitials))),
+                        var n when n.StartsWith("xl/comments", StringComparison.Ordinal) && n.EndsWith(".xml", StringComparison.Ordinal) =>
+                            Rewrite(entry, doc => BlankText(doc.Descendants(SheetAuthor))),
                         _ => null,
                     };
                     var copy = target.CreateEntry(entry.FullName, CompressionLevel.Optimal);
                     copy.LastWriteTime = new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
                     using var to = copy.Open();
                     if (rewritten is not null) { to.Write(rewritten); changed = true; }
-                    else { using var from = entry.Open(); from.CopyTo(to); }
+                    else { using var from = entry.Open(); CopyLimited(from, to, entry.Length); }
                 }
             }
             return changed ? output.ToArray() : b;
+        }
+
+        /// <summary>Copies at most the declared size (+1 byte to detect a lying header).</summary>
+        private static void CopyLimited(Stream from, Stream to, long declared)
+        {
+            var buffer = new byte[81920];
+            long total = 0;
+            int n;
+            while ((n = from.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                total += n;
+                if (total > declared) throw new InvalidDataException("entry larger than declared");
+                to.Write(buffer, 0, n);
+            }
+        }
+
+        private static bool Blank(IEnumerable<XAttribute> attributes)
+        {
+            var changed = false;
+            foreach (var a in attributes.ToList())
+                if (a.Value != Anonymous) { a.Value = Anonymous; changed = true; }
+            return changed;
+        }
+
+        private static bool BlankText(IEnumerable<XElement> elements)
+        {
+            var changed = false;
+            foreach (var e in elements.ToList())
+                if (e.Value != Anonymous) { e.Value = Anonymous; changed = true; }
+            return changed;
+        }
+
+        /// <summary>word/people.xml names everyone who commented or tracked a change, with their account ids (often an e-mail).</summary>
+        private static bool AnonymisePeople(XDocument doc)
+        {
+            var presence = doc.Descendants(W15 + "presenceInfo").ToList();
+            foreach (var p in presence) p.Remove();
+            return Blank(doc.Descendants(W15 + "person").Attributes(PersonAuthor)) | presence.Count > 0;
         }
 
         private static bool Remove(IEnumerable<XElement> elements)
@@ -282,8 +359,10 @@ public sealed class MetadataScrubber : IMetadataScrubber
 
         private static byte[]? Rewrite(ZipArchiveEntry entry, Func<XDocument, bool> edit)
         {
+            if (entry.Length > MaxExpandedBytes) throw new InvalidDataException("part too large");
             XDocument doc;
-            using (var s = entry.Open()) doc = XDocument.Load(s);
+            using (var s = entry.Open())
+            using (var reader = XmlReader.Create(s, Xml)) doc = XDocument.Load(reader);
             if (doc.Root is null || !edit(doc)) return null;
             using var ms = new MemoryStream();
             doc.Save(ms, SaveOptions.DisableFormatting);

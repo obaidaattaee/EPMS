@@ -436,9 +436,15 @@ public sealed class FileScanJob(
         if (options.Value.Files.ScrubModules.Contains(ownerModule))
         {
             var result = scrubber.Scrub(raw);
+            if (result.MayIdentify)
+            {
+                // Fail closed: an upload that may still name or locate its author is refused, never stored as uploaded.
+                logger.LogWarning("File {FileId} ({Format}, {Outcome}) rejected: identifying metadata could not be removed", fileId, result.Format, result.Outcome);
+                await store.DeleteAsync(qKey, ct);
+                await DecideAsync(fileId, false, "metadata_not_removable", null, null, null, null, ownerModule, ownerRef, ct);
+                return;
+            }
             (stored, scrubbed) = (result.Content, result.Outcome);
-            if (result.Outcome == ScrubOutcome.Failed)
-                logger.LogWarning("File {FileId} ({Format}) kept as uploaded: its metadata could not be removed", fileId, result.Format);
         }
 
         await uow.ExecuteAsync(async c =>

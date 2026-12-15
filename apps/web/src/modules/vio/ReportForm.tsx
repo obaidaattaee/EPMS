@@ -4,13 +4,13 @@ import { FileText, Loader2, Send, ShieldAlert, Upload, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { ApiError, api } from '@epms/api-client';
 import { Button, Field, Select, Switch, Textarea, cn } from '@epms/ui';
-import { PublicApiError, VIO_KEY, publicFetch, uploadEvidence } from './lib';
+import { EvidenceRejected, PublicApiError, VIO_KEY, publicFetch, uploadEvidence } from './lib';
 import type { Category, DocumentOption, Receipt } from './types';
 
 const DESC_MAX = 10_000;
 const MAX_BYTES = 50 * 1024 * 1024;
 
-interface Upload { id: string; name: string; state: 'scanning' | 'clean' | 'rejected'; fileId?: string }
+interface Upload { id: string; name: string; state: 'scanning' | 'clean' | 'rejected'; fileId?: string; reason?: string }
 
 /**
  * The report form (M16 §7.2): anonymity switch (when the tenant allows it), category, related policy, what happened and evidence
@@ -47,7 +47,7 @@ export function ReportForm({ isPublic, initialDoc, forceAnonymous, onCancel, onD
       setUploads((u) => [...u, { id, name: file.name, state: 'scanning' }]);
       uploadEvidence(file, base, isPublic)
         .then((fileId) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, state: 'clean', fileId } : x))))
-        .catch(() => setUploads((u) => u.map((x) => (x.id === id ? { ...x, state: 'rejected' } : x))));
+        .catch((e: unknown) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, state: 'rejected', reason: e instanceof EvidenceRejected ? e.reason : undefined } : x))));
     }
   };
 
@@ -116,6 +116,9 @@ export function ReportForm({ isPublic, initialDoc, forceAnonymous, onCancel, onD
                   </li>
                 ))}
               </ul>
+            )}
+            {uploads.some((u) => u.reason === 'metadata_not_removable') && (
+              <p role="alert" className="text-[12.5px] c-danger mt-2" data-testid="vio-metadata-refused">{t('vio.form.metadataRefused')}</p>
             )}
           </div>
         )}

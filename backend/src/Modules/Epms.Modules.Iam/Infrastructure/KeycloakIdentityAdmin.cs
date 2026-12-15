@@ -184,15 +184,29 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
         else
         {
             // Already has an account (another tenant, or invited before): add this tenant, never touch the password.
+            // Sign-in doesn't re-check MFA, so a tenant that requires it must not inherit an account without a second factor.
+            var id = user["id"]!.GetValue<string>();
             var attributes = user["attributes"]?.AsObject() ?? [];
             var orgs = attributes["organization"]?.AsArray().Select(o => o!.GetValue<string>()).ToList() ?? [];
+            actions = user["requiredActions"]?.AsArray().Select(a => a!.GetValue<string>()).ToList() ?? [];
+            var changed = false;
             if (!orgs.Contains(slug, StringComparer.OrdinalIgnoreCase))
             {
                 attributes["organization"] = new JsonArray([.. orgs.Append(slug).Select(o => (JsonNode)o)]);
                 user["attributes"] = attributes.DeepClone();
-                await SendAsync(c, HttpMethod.Put, $"{Admin}/users/{user["id"]!.GetValue<string>()}", user, ct);
+                changed = true;
             }
-            actions = user["requiredActions"]?.AsArray().Select(a => a!.GetValue<string>()).ToList() ?? [];
+            if (invite.RequireTotp && !actions.Contains("CONFIGURE_TOTP"))
+            {
+                var creds = await c.GetFromJsonAsync<JsonArray>($"{Admin}/users/{id}/credentials", ct) ?? [];
+                if (!creds.Any(x => x?["type"]?.GetValue<string>() == "otp"))
+                {
+                    actions.Add("CONFIGURE_TOTP");
+                    user["requiredActions"] = new JsonArray([.. actions.Select(a => (JsonNode)a)]);
+                    changed = true;
+                }
+            }
+            if (changed) await SendAsync(c, HttpMethod.Put, $"{Admin}/users/{id}", user, ct);
         }
         // Someone who already set up their account just signs in; only pending set-up steps get an e-mail.
         if (actions.Count == 0) { log.LogInformation("Invited user already has an active account; no set-up e-mail"); return; }

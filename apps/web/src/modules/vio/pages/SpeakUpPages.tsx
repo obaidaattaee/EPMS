@@ -4,7 +4,7 @@ import { useTranslation } from '@epms/i18n';
 import { Button, Card, Field, Input, PillTabs, ScreenState, Textarea, toast } from '@epms/ui';
 import { useTheme } from '../../../lib/theme';
 import { useFmt } from '../../adm/components';
-import { CaseStatusChip, CaseStepper, PublicApiError, publicFetch, uploadEvidence } from '../lib';
+import { CaseStatusChip, CaseStepper, EvidenceRejected, PublicApiError, publicFetch, uploadEvidence } from '../lib';
 import { ReportForm } from '../ReportForm';
 import { ReceiptView } from '../ReportModal';
 import type { Receipt, ReporterCase, SpeakUpInfo } from '../types';
@@ -102,7 +102,7 @@ export function FollowUpPage() {
       for (const f of list) ids.push(await uploadEvidence(f, BASE, true));
       await publicFetch(`${BASE}/case/evidence`, 'POST', { fileIds: ids });
       toast.success(t('vio.case.evidenceAdded')); await load();
-    } catch { toast.error(t('vio.pub.uploadFailed')); } finally { setBusy(false); }
+    } catch (e) { toast.error(t(e instanceof EvidenceRejected && e.reason === 'metadata_not_removable' ? 'vio.form.metadataRefused' : 'vio.pub.uploadFailed')); } finally { setBusy(false); }
   };
 
   return (

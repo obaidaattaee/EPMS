@@ -3967,6 +3967,7 @@
   "vio.form.evidence": "أدلة (اختياري)",
   "vio.form.drop": "اسحب الملفات هنا أو انقر للرفع · حتى 50 ميجابايت",
   "vio.form.evidenceHelp": "تُزال بيانات الموقع والكاميرا والمؤلف من الصور وملفات PDF وOffice قبل حفظها.",
+  "vio.form.metadataRefused": "قد يحمل هذا الملف موقعك أو اسمك (صور HEIC وTIFF ومقاطع الفيديو)، لذلك لم يُرفق. احفظه بصيغة JPEG أو PNG ثم أرفقه مجددًا.",
   "vio.form.file.scanning": "قيد الفحص",
   "vio.form.file.clean": "جاهز",
   "vio.form.file.rejected": "مرفوض",

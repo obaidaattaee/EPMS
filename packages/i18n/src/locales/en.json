@@ -3780,6 +3780,7 @@
   "vio.form.evidence": "Evidence (optional)",
   "vio.form.drop": "Drop files here or click to upload · max 50 MB",
   "vio.form.evidenceHelp": "Location, camera and author details are removed from photos, PDF and Office files before they are stored.",
+  "vio.form.metadataRefused": "This file may still carry your location or name (HEIC photos, TIFF images and videos), so it was not attached. Save it as JPEG or PNG and attach it again.",
   "vio.form.file.scanning": "Scanning",
   "vio.form.file.clean": "Ready",
   "vio.form.file.rejected": "Rejected",

@@ -86,6 +86,13 @@ public sealed class FilePipelineTests(EpmsFixture f)
         Assert.Equal(0, await f.ScalarAsync(
             $"SELECT count(*) FROM kernel.audit_event a WHERE a::text LIKE '%{Unit.IdentifyingFiles.Secret}%'", f.Nour.Id));
 
+        // A HEIC photo can't be cleaned, so a speak-up upload refuses it (fail closed) and keeps nothing.
+        var heic = await UploadAsync(f, c, "IMG_0044.HEIC", Unit.IdentifyingFiles.Heic(), "image/heic", owner: "vio");
+        var refused = await c.GetFromJsonAsync<JsonElement>($"/api/v1/kernel/files/{heic}");
+        Assert.Equal("rejected", refused.GetProperty("status").GetString());
+        Assert.Equal("metadata_not_removable", refused.GetProperty("rejectReason").GetString());
+        Assert.DoesNotContain(f.Store.Objects.Keys, k => k.EndsWith(heic.ToString(), StringComparison.Ordinal));
+
         var sample = await UploadAsync(f, c, "IMG_0043.jpg", photo, "image/jpeg", owner: "sample");
         var sampleInfo = await c.GetFromJsonAsync<JsonElement>($"/api/v1/kernel/files/{sample}");
         Assert.Equal(photo, await c.GetByteArrayAsync(sampleInfo.GetProperty("downloadUrl").GetString()));

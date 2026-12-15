@@ -170,12 +170,30 @@ public sealed class KeycloakIdentityAdminTests
     public async Task Invite_of_an_existing_account_adds_the_tenant_and_never_resets_its_password()
     {
         var (admin, kc) = Create();
-        await admin.InviteAsync(new InviteIdentity("local@x.example", "Omar", "Saleh", "en", RequireTotp: true), default);
+        await admin.InviteAsync(new InviteIdentity("local@x.example", "Omar", "Saleh", "en", RequireTotp: false), default);
 
         Assert.DoesNotContain(kc.Requests, r => r.Method == "POST" && r.Path == "/admin/realms/epms/users");
         var update = kc.Requests.Single(r => r.Method == "PUT" && r.Path == "/admin/realms/epms/users/u1").Body!;
         Assert.Equal("nour", update["attributes"]!["organization"]![0]!.GetValue<string>());
+        Assert.Null(update["credentials"]);
         Assert.DoesNotContain(kc.Requests, r => r.Path.EndsWith("/execute-actions-email", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Invite_into_a_tenant_that_requires_mfa_makes_an_existing_account_without_otp_enrol()
+    {
+        var (admin, kc) = Create();
+        await admin.InviteAsync(new InviteIdentity("local@x.example", "Omar", "Saleh", "en", RequireTotp: true), default);
+        var update = kc.Requests.Single(r => r.Method == "PUT" && r.Path == "/admin/realms/epms/users/u1").Body!;
+        Assert.Contains("CONFIGURE_TOTP", update["requiredActions"]!.AsArray().Select(a => a!.GetValue<string>()));
+        var email = kc.Requests.Single(r => r.Path.EndsWith("/users/u1/execute-actions-email", StringComparison.Ordinal));
+        string[] steps = ["CONFIGURE_TOTP"];
+        Assert.Equal(steps, email.Body!.AsArray().Select(a => a!.GetValue<string>()));
+
+        // An account that already has OTP keeps it and gets no new step.
+        var (admin2, kc2) = Create();
+        await admin2.InviteAsync(new InviteIdentity("otp@x.example", "Lina", "Haddad", "en", RequireTotp: true), default);
+        Assert.DoesNotContain(kc2.Requests, r => r.Path.EndsWith("/execute-actions-email", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -157,6 +157,28 @@ internal static class IdentifyingFiles
     }
 
     public static bool Contains(byte[] data, string text) => data.AsSpan().IndexOf(Encoding.ASCII.GetBytes(text)) >= 0;
+
+    /// <summary>An iPhone-style HEIC header (ftyp box, brand heic) followed by an Exif item holding the secret.</summary>
+    public static byte[] Heic() => [0, 0, 0, 24, .. "ftypheic"u8.ToArray(), 0, 0, 0, 0, .. "mif1heic"u8.ToArray(), .. Encoding.ASCII.GetBytes("Exif\0\0" + Secret)];
+
+    public static byte[] Zip(params (string Name, string Text)[] parts)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, text) in parts)
+            {
+                using var w = new StreamWriter(zip.CreateEntry(name, CompressionLevel.Optimal).Open(), new UTF8Encoding(false));
+                w.Write(text);
+            }
+        return ms.ToArray();
+    }
+
+    public static string ReadEntry(byte[] zip, string name)
+    {
+        using var z = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
+        using var r = new StreamReader(z.GetEntry(name)!.Open());
+        return r.ReadToEnd();
+    }
 }
 
 public sealed class MetadataScrubberTests
@@ -246,6 +268,56 @@ public sealed class MetadataScrubberTests
 
         var text = Encoding.UTF8.GetBytes("plain notes");
         Assert.Equal((ScrubOutcome.Unsupported, "other"), (_scrubber.Scrub(text).Outcome, _scrubber.Scrub(text).Format));
+    }
+
+    [Fact]
+    public void Formats_that_keep_location_or_names_are_flagged_so_opted_in_uploads_fail_closed()
+    {
+        var heic = _scrubber.Scrub(IdentifyingFiles.Heic());
+        Assert.Equal(("heif", ScrubOutcome.Unsupported), (heic.Format, heic.Outcome));
+        Assert.True(heic.MayIdentify);
+        Assert.True(_scrubber.Scrub([.. "MM\0*"u8.ToArray(), 0, 0, 0, 8]).MayIdentify);                          // TIFF
+        Assert.True(_scrubber.Scrub([0, 0, 0, 20, .. "ftypqt  "u8.ToArray(), 0, 0, 0, 0]).MayIdentify);        // phone video
+        Assert.True(_scrubber.Scrub(Encoding.ASCII.GetBytes("%PDF-1.7\nbroken")).MayIdentify);                // failed rewrite
+        Assert.False(_scrubber.Scrub(Encoding.UTF8.GetBytes("name,amount\nx,1")).MayIdentify);               // plain data
+        Assert.False(_scrubber.Scrub(IdentifyingFiles.Jpeg(true)).MayIdentify);
+    }
+
+    [Fact]
+    public void Office_comments_tracked_changes_and_people_lose_their_authors()
+    {
+        const string w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        var docx = IdentifyingFiles.Zip(
+            ("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>"),
+            ("word/document.xml", $"<w:document xmlns:w=\"{w}\"><w:body><w:ins w:id=\"1\" w:author=\"{IdentifyingFiles.Secret}\"><w:r><w:t>new</w:t></w:r></w:ins></w:body></w:document>"),
+            ("word/comments.xml", $"<w:comments xmlns:w=\"{w}\"><w:comment w:id=\"0\" w:author=\"{IdentifyingFiles.Secret}\" w:initials=\"SQ\"><w:p/></w:comment></w:comments>"),
+            ("word/people.xml", "<w15:people xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\">"
+                + $"<w15:person w15:author=\"{IdentifyingFiles.Secret}\"><w15:presenceInfo w15:providerId=\"AD\" w15:userId=\"sara@nour.example\"/></w15:person></w15:people>"));
+        var r = _scrubber.Scrub(docx);
+        Assert.Equal(ScrubOutcome.Stripped, r.Outcome);
+        foreach (var part in new[] { "word/document.xml", "word/comments.xml", "word/people.xml" })
+        {
+            var text = IdentifyingFiles.ReadEntry(r.Content, part);
+            Assert.DoesNotContain(IdentifyingFiles.Secret, text);
+            Assert.DoesNotContain("sara@nour.example", text);
+        }
+        Assert.Contains("<w:t>new</w:t>", IdentifyingFiles.ReadEntry(r.Content, "word/document.xml")); // the change itself stays
+
+        var xlsx = IdentifyingFiles.Zip(
+            ("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>"),
+            ("xl/comments1.xml", $"<comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors><author>{IdentifyingFiles.Secret}</author></authors></comments>"));
+        Assert.DoesNotContain(IdentifyingFiles.Secret, IdentifyingFiles.ReadEntry(_scrubber.Scrub(xlsx).Content, "xl/comments1.xml"));
+    }
+
+    [Fact]
+    public void Office_package_that_expands_too_far_is_refused()
+    {
+        var bomb = IdentifyingFiles.Zip(
+            ("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>"),
+            ("word/media/blank.bin", new string('A', 8 * 1024 * 1024)));
+        var r = _scrubber.Scrub(bomb);
+        Assert.Equal(ScrubOutcome.Failed, r.Outcome);
+        Assert.True(r.MayIdentify);
     }
 
     [Fact]
