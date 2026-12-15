@@ -54,5 +54,4 @@ SRS: ATT-01…12, BR-03, BR-07, BR-16, BR-21, PRT-07. Contracts (doc 14): `IAtte
 
 ## Development hooks (Development only)
 
-- `POST /api/v1/att/{id}/dev/quiz-pass`: records a quiz pass until M11 ships the real quiz.
 - `POST /api/v1/att/dev/sweep?attestation=&days=`: shifts one request back by N days and runs the sweep now.
