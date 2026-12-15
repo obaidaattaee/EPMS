@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, FileText, ImageUp, Palette, ShieldAlert, Trash2 } from 'lucide-react';
+import { Check, FileText, Globe, ImageUp, Palette, ShieldAlert, Trash2 } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
 import { Button, Callout, Card, CardHeader, Field, Input, ScreenState, Select, TableSkeleton, toast, cn } from '@epms/ui';
@@ -19,7 +19,11 @@ function luminance(hex: string) {
 /** Contrast ratio of white text on the colour. */
 export const contrastOnWhite = (hex: string) => (/^#[0-9a-fA-F]{6}$/.test(hex) ? 1.05 / (luminance(hex) + 0.05) : 0);
 
-interface Form { logoFileId: string | null; primaryColor: string; fontLatin: string; fontArabic: string; watermarkTextEn: string; watermarkTextAr: string; exportFooterEn: string; exportFooterAr: string }
+interface Form {
+  logoFileId: string | null; primaryColor: string; fontLatin: string; fontArabic: string; watermarkTextEn: string; watermarkTextAr: string; exportFooterEn: string; exportFooterAr: string;
+  /** External-portal override (G-M09-2): '' / null = same as the tenant. */
+  externalLogoFileId: string | null; externalPrimaryColor: string;
+}
 
 export function BrandingPage() {
   const { t } = useTranslation();
@@ -33,44 +37,54 @@ export function BrandingPage() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [extPreview, setExtPreview] = useState<string | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const extFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (b) setForm({ logoFileId: b.logoFileId, primaryColor: b.primaryColor, fontLatin: b.fontLatin, fontArabic: b.fontArabic,
-      watermarkTextEn: b.watermarkTextEn ?? '', watermarkTextAr: b.watermarkTextAr ?? '', exportFooterEn: b.exportFooterEn ?? '', exportFooterAr: b.exportFooterAr ?? '' });
+      watermarkTextEn: b.watermarkTextEn ?? '', watermarkTextAr: b.watermarkTextAr ?? '', exportFooterEn: b.exportFooterEn ?? '', exportFooterAr: b.exportFooterAr ?? '',
+      externalLogoFileId: b.externalLogoFileId ?? null, externalPrimaryColor: b.externalPrimaryColor ?? '' });
   }, [b]);
   useEffect(() => () => { if (logoPreview) URL.revokeObjectURL(logoPreview); }, [logoPreview]);
+  useEffect(() => () => { if (extPreview) URL.revokeObjectURL(extPreview); }, [extPreview]);
 
   if (brand.isPending || (b && !form)) return <Page title={t('nav.branding')}><Card><TableSkeleton rows={6} cols={3} /></Card></Page>;
   if (brand.error || !b || !form) return <Page title={t('nav.branding')}><Card><ScreenState kind="error" traceId={brand.error?.traceId} onRetry={() => void brand.refetch()} /></Card></Page>;
 
   const ratio = contrastOnWhite(form.primaryColor);
   const colorOk = ratio >= 4.5;
-  const dirty = form.logoFileId !== b.logoFileId || form.primaryColor.toUpperCase() !== b.primaryColor.toUpperCase() || form.fontLatin !== b.fontLatin || form.fontArabic !== b.fontArabic
+  const extColorOk = !form.externalPrimaryColor.trim() || contrastOnWhite(form.externalPrimaryColor) >= 4.5;
+  const extDirty = (form.externalLogoFileId ?? null) !== (b.externalLogoFileId ?? null) || form.externalPrimaryColor.toUpperCase() !== (b.externalPrimaryColor ?? '').toUpperCase();
+  const dirty = extDirty || form.logoFileId !== b.logoFileId || form.primaryColor.toUpperCase() !== b.primaryColor.toUpperCase() || form.fontLatin !== b.fontLatin || form.fontArabic !== b.fontArabic
     || form.watermarkTextEn !== (b.watermarkTextEn ?? '') || form.watermarkTextAr !== (b.watermarkTextAr ?? '') || form.exportFooterEn !== (b.exportFooterEn ?? '') || form.exportFooterAr !== (b.exportFooterAr ?? '');
   const logo = logoPreview ?? (form.logoFileId === b.logoFileId ? b.logoUrl : null);
+  const extLogo = extPreview ?? (form.externalLogoFileId && form.externalLogoFileId === b.externalLogoFileId ? b.externalLogoUrl ?? null : null);
 
-  const upload = async (file: File) => {
+  const upload = async (file: File, external = false) => {
     setRejected(null);
     if (!['image/png', 'image/svg+xml'].includes(file.type) || file.size > 1_048_576) { setRejected(t('adm.br.logoRule')); return; }
     setUploading(true);
     try {
       const id = await uploadScanned(file, 'adm');
-      setLogoPreview(URL.createObjectURL(file));
-      setForm({ ...form, logoFileId: id });
+      if (external) { setExtPreview(URL.createObjectURL(file)); setForm({ ...form, externalLogoFileId: id }); }
+      else { setLogoPreview(URL.createObjectURL(file)); setForm({ ...form, logoFileId: id }); }
     } catch (e) { if (e instanceof FileRejectedError) setRejected(t('adm.br.logoRejected', { reason: e.reason })); else onError(e); } finally { setUploading(false); }
   };
 
   const save = async () => {
     if (!colorOk) { setErrors({ primaryColor: 'contrast' }); return; }
+    if (!extColorOk) { setErrors({ externalPrimaryColor: 'contrast' }); return; }
     setBusy(true);
     const opt = (s: string) => s.trim() || null;
     try {
       await api.put('/adm/branding', { logoFileId: form.logoFileId, primaryColor: form.primaryColor.toUpperCase(), fontLatin: form.fontLatin, fontArabic: form.fontArabic,
-        watermarkTextEn: opt(form.watermarkTextEn), watermarkTextAr: opt(form.watermarkTextAr), exportFooterEn: opt(form.exportFooterEn), exportFooterAr: opt(form.exportFooterAr) }, etag(b.version));
+        watermarkTextEn: opt(form.watermarkTextEn), watermarkTextAr: opt(form.watermarkTextAr), exportFooterEn: opt(form.exportFooterEn), exportFooterAr: opt(form.exportFooterAr),
+        externalLogoFileId: form.externalLogoFileId, externalPrimaryColor: opt(form.externalPrimaryColor.toUpperCase()) }, etag(b.version));
       setErrors({});
       setLogoPreview(null);
+      setExtPreview(null);
       toast.success(t('adm.br.saved'));
       await qc.invalidateQueries({ queryKey: ['adm', 'branding'] });
       await qc.invalidateQueries({ queryKey: [...BRANDING_QUERY_KEY] }); // the shell picks up the new look at once
@@ -79,7 +93,7 @@ export function BrandingPage() {
 
   return (
     <Page title={t('nav.branding')} subtitle={t('adm.br.sub')} actions={<>
-      <Button variant="ghost" disabled={!dirty || busy} onClick={() => { setForm(null); setLogoPreview(null); void brand.refetch(); }}>{t('adm.discard')}</Button>
+      <Button variant="ghost" disabled={!dirty || busy} onClick={() => { setForm(null); setLogoPreview(null); setExtPreview(null); void brand.refetch(); }}>{t('adm.discard')}</Button>
       <Button variant="primary" disabled={!dirty} loading={busy} onClick={() => void save()} data-testid="branding-save">{t('common.save')}</Button>
     </>}>
       <div className="grid xl:grid-cols-[1fr_420px] gap-4">
@@ -143,6 +157,43 @@ export function BrandingPage() {
               <Field label={t('adm.br.wmAr')} optionalLabel={t('common.optional')} error={err(errors.watermarkTextAr)}>{(id, d) => <Input id={id} aria-describedby={d} dir="rtl" lang="ar" value={form.watermarkTextAr} onChange={(e) => setForm({ ...form, watermarkTextAr: e.target.value })} />}</Field>
               <Field label={t('adm.br.footerEn')} optionalLabel={t('common.optional')} error={err(errors.exportFooterEn)}>{(id, d) => <Input id={id} aria-describedby={d} dir="ltr" value={form.exportFooterEn} onChange={(e) => setForm({ ...form, exportFooterEn: e.target.value })} />}</Field>
               <Field label={t('adm.br.footerAr')} optionalLabel={t('common.optional')} error={err(errors.exportFooterAr)}>{(id, d) => <Input id={id} aria-describedby={d} dir="rtl" lang="ar" value={form.exportFooterAr} onChange={(e) => setForm({ ...form, exportFooterAr: e.target.value })} />}</Field>
+            </div>
+          </Card>
+
+          {/* G-M09-2: external people (auditors, contractors) can see the partner portal with its own logo and accent colour. */}
+          <Card data-testid="external-branding">
+            <CardHeader title={t('adm.br.ext')} subtitle={t('adm.br.extSub')} icon={<Globe />} />
+            <div className="card-b flex flex-col gap-4">
+              <div className="flex items-center gap-4 flex-wrap">
+                <div className="w-40 h-20 rounded-xl border border-dashed border-[var(--border-strong)] grid place-items-center bg-[var(--surface-2)] overflow-hidden">
+                  {extLogo ? <img src={extLogo} alt={t('adm.br.extLogoAlt')} className="max-w-full max-h-full object-contain" /> : <span className="text-[12px] muted text-center px-2">{t('adm.br.extSame')}</span>}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <input ref={extFileRef} type="file" accept="image/png,image/svg+xml" className="sr-only" aria-label={t('adm.br.extUpload')} data-testid="ext-logo-file"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f, true); e.target.value = ''; }} />
+                  <div className="flex gap-2">
+                    <Button icon={<ImageUp />} loading={uploading} onClick={() => extFileRef.current?.click()}>{t('adm.br.extUpload')}</Button>
+                    {form.externalLogoFileId && <Button variant="ghost" icon={<Trash2 />} onClick={() => { setForm({ ...form, externalLogoFileId: null }); setExtPreview(null); }}>{t('adm.br.removeLogo')}</Button>}
+                  </div>
+                  {b.externalLogoStatus && b.externalLogoStatus !== 'clean' && form.externalLogoFileId === b.externalLogoFileId && <p className="help">{t('adm.br.logoScanning')}</p>}
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4 items-start">
+                <Field label={t('adm.br.extColor')} optionalLabel={t('common.optional')} help={t('adm.br.extColorHelp')}
+                  error={err(errors.externalPrimaryColor) ?? (!extColorOk ? t('adm.err.contrast') : undefined)}>{(id, d) => (
+                  <div className="flex gap-2 items-center">
+                    <input type="color" aria-label={t('adm.br.picker')} className="w-10 h-10 rounded-lg border border-[var(--border)] bg-transparent"
+                      value={/^#[0-9a-fA-F]{6}$/.test(form.externalPrimaryColor) ? form.externalPrimaryColor : form.primaryColor}
+                      onChange={(e) => setForm({ ...form, externalPrimaryColor: e.target.value.toUpperCase() })} />
+                    <Input id={id} aria-describedby={d} dir="ltr" className="font-mono" maxLength={7} value={form.externalPrimaryColor} placeholder={form.primaryColor} invalid={!extColorOk}
+                      onChange={(e) => setForm({ ...form, externalPrimaryColor: e.target.value })} data-testid="ext-color-input" />
+                    {form.externalPrimaryColor && <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, externalPrimaryColor: '' })}>{t('adm.br.extReset')}</Button>}
+                  </div>
+                )}</Field>
+                <div className="flex gap-2 items-center pt-6">
+                  <span className="chip nodot" style={{ background: form.externalPrimaryColor && extColorOk ? form.externalPrimaryColor : form.primaryColor, color: '#fff' }}>{t('adm.br.sample')}</span>
+                </div>
+              </div>
             </div>
           </Card>
         </div>

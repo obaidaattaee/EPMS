@@ -230,6 +230,9 @@ public sealed class BrandingSettings : ITenantOwned
     public string? WatermarkTextAr { get; set; }
     public string? ExportFooterEn { get; set; }
     public string? ExportFooterAr { get; set; }
+    /// <summary>External-portal override (G-M09-2): shown to external users instead of the tenant logo / colour when set.</summary>
+    public Guid? ExternalLogoFileId { get; set; }
+    public string? ExternalPrimaryColor { get; set; }
     public long Version { get; set; } = 1;
     public string? UpdatedBy { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }

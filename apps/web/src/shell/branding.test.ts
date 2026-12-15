@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandingCss, DEFAULT_BRANDING, type PublicBranding } from './branding';
+import { brandingCss, brandingFor, DEFAULT_BRANDING, type PublicBranding } from './branding';
 
 const base: PublicBranding = { logoUrl: null, primaryColor: DEFAULT_BRANDING.primaryColor, primaryColorDark: '#00ED64',
   fontLatin: DEFAULT_BRANDING.fontLatin, fontArabic: DEFAULT_BRANDING.fontArabic };
@@ -27,5 +27,22 @@ describe('tenant branding (ADM-06)', () => {
     const css = brandingCss({ ...base, primaryColor: 'red; } body { display:none', primaryColorDark: '#000000',
       fontLatin: "x'; } * { color: red", fontArabic: 'Almarai' });
     expect(css).toBe('');
+  });
+});
+
+describe('external-portal branding (G-M09-2)', () => {
+  const tenant: PublicBranding = { ...base, logoUrl: '/tenant.png', externalLogoUrl: '/portal.png', externalPrimaryColor: '#7C3AED', externalPrimaryColorDark: '#C4B5FD' };
+
+  it('gives external users the portal logo and colour, and everyone else the tenant look', () => {
+    expect(brandingFor(tenant, false)).toBe(tenant);
+    const ext = brandingFor(tenant, true);
+    expect(ext.logoUrl).toBe('/portal.png');
+    expect(brandingCss(ext)).toContain('--brand: #7C3AED');
+  });
+
+  it('falls back to the tenant logo and colour when no override is set', () => {
+    const ext = brandingFor({ ...base, logoUrl: '/tenant.png' }, true);
+    expect(ext.logoUrl).toBe('/tenant.png');
+    expect(ext.primaryColor).toBe(DEFAULT_BRANDING.primaryColor);
   });
 });

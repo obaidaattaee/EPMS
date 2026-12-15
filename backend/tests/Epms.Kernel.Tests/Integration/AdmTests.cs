@@ -206,6 +206,37 @@ public sealed class AdmTests(EpmsFixture f)
         Assert.Equal("Tajawal", pub.GetProperty("fontArabic").GetString());
     }
 
+    [Fact]
+    public async Task External_portal_branding_overrides_logo_and_colour_for_external_users()
+    {
+        // G-M09-2: an optional external-portal logo and colour, contrast-checked like the tenant colour and published to the shell.
+        var c = TestB(Admin);
+        var b = await Json(await c.GetAsync("/api/v1/adm/branding"));
+        var etag = $"\"v{b.GetProperty("version").GetInt64()}\"";
+        var body = new { primaryColor = b.GetProperty("primaryColor").GetString(), fontLatin = b.GetProperty("fontLatin").GetString(), fontArabic = b.GetProperty("fontArabic").GetString() };
+        var low = await c.SendAsync(Req(HttpMethod.Put, "/api/v1/adm/branding", new { body.primaryColor, body.fontLatin, body.fontArabic, externalPrimaryColor = "#66CCAA" }, etag));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, low.StatusCode);
+        Assert.Contains("externalPrimaryColor", await low.Content.ReadAsStringAsync());
+
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89];
+        var logo = await FilePipelineTests.UploadAsync(f, c, "portal.png", png, "image/png", "adm");
+        var ok = await Json(await c.SendAsync(Req(HttpMethod.Put, "/api/v1/adm/branding",
+            new { body.primaryColor, body.fontLatin, body.fontArabic, externalLogoFileId = logo, externalPrimaryColor = "#6d28d9" }, etag)));
+        Assert.Equal("#6D28D9", ok.GetProperty("externalPrimaryColor").GetString());
+        Assert.Equal(logo, ok.GetProperty("externalLogoFileId").GetGuid());
+        var pub = await f.Client(tenant: "test-b", user: null).GetFromJsonAsync<JsonElement>("/api/v1/adm/branding/public");
+        Assert.Equal("#6D28D9", pub.GetProperty("externalPrimaryColor").GetString());
+        Assert.False(string.IsNullOrEmpty(pub.GetProperty("externalPrimaryColorDark").GetString()));
+        Assert.False(string.IsNullOrEmpty(pub.GetProperty("externalLogoUrl").GetString()));
+        Assert.Equal(body.primaryColor, pub.GetProperty("primaryColor").GetString()); // the tenant look is unchanged
+
+        // Cleared again: external users see the tenant branding.
+        var cleared = await Json(await c.SendAsync(Req(HttpMethod.Put, "/api/v1/adm/branding", new { body.primaryColor, body.fontLatin, body.fontArabic },
+            $"\"v{ok.GetProperty("version").GetInt64()}\"")));
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("externalPrimaryColor").ValueKind);
+        Assert.Equal(1, await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'adm.branding.changed' AND (after->>'ExternalPrimaryColor' = '#6D28D9' OR after->>'externalPrimaryColor' = '#6D28D9')", f.TestB.Id, f.AppConnectionString));
+    }
+
     private static byte[] Workbook(IEnumerable<string?[]> rows)
     {
         using var wb = new XLWorkbook();

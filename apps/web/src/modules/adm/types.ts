@@ -52,6 +52,8 @@ export interface BrandingDto {
   logoFileId: string | null; logoUrl: string | null; logoStatus: string | null; primaryColor: string; primaryColorDark: string; fontLatin: string; fontArabic: string;
   watermarkTextEn: string | null; watermarkTextAr: string | null; exportFooterEn: string | null; exportFooterAr: string | null; version: number;
   palette: string[]; latinFonts: string[]; arabicFonts: string[]; subdomain: string;
+  /** External-portal override (G-M09-2); null = same as the tenant branding. */
+  externalLogoFileId?: string | null; externalLogoUrl?: string | null; externalLogoStatus?: string | null; externalPrimaryColor?: string | null; externalPrimaryColorDark?: string | null;
 }
 
 export interface ConfigVersionDto {

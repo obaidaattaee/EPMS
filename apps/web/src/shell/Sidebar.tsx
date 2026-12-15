@@ -37,7 +37,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const page = useRouterState({ select: (s) => pageKeyForPath(s.location.pathname) });
   const groups = visibleNav(permissions, flags);
   const tenantName = me ? (i18n.language === 'ar' ? me.tenant.nameAr : me.tenant.nameEn) : '';
-  const branding = useTenantBranding();
+  const branding = useTenantBranding(!!me?.user?.isExternal);
   const name = useDisplayName();
   const roleNames = useRoleNames();
   return (

@@ -15,13 +15,17 @@ namespace Epms.Modules.Adm.Application;
 
 public sealed record BrandingDto(Guid? LogoFileId, string? LogoUrl, string? LogoStatus, string PrimaryColor, string PrimaryColorDark, string FontLatin,
     string FontArabic, string? WatermarkTextEn, string? WatermarkTextAr, string? ExportFooterEn, string? ExportFooterAr, long Version,
-    IReadOnlyList<string> Palette, IReadOnlyList<string> LatinFonts, IReadOnlyList<string> ArabicFonts, string Subdomain);
-public sealed record PublicBrandingDto(string? LogoUrl, string PrimaryColor, string PrimaryColorDark, string FontLatin, string FontArabic);
+    IReadOnlyList<string> Palette, IReadOnlyList<string> LatinFonts, IReadOnlyList<string> ArabicFonts, string Subdomain,
+    Guid? ExternalLogoFileId = null, string? ExternalLogoUrl = null, string? ExternalLogoStatus = null, string? ExternalPrimaryColor = null,
+    string? ExternalPrimaryColorDark = null);
+/// <summary>The sign-in page and shell look; the External* values (G-M09-2) replace logo and colour for external users when set.</summary>
+public sealed record PublicBrandingDto(string? LogoUrl, string PrimaryColor, string PrimaryColorDark, string FontLatin, string FontArabic,
+    string? ExternalLogoUrl = null, string? ExternalPrimaryColor = null, string? ExternalPrimaryColorDark = null);
 public sealed record SaveBrandingRequest(Guid? LogoFileId, string PrimaryColor, string FontLatin, string FontArabic, string? WatermarkTextEn,
-    string? WatermarkTextAr, string? ExportFooterEn, string? ExportFooterAr);
+    string? WatermarkTextAr, string? ExportFooterEn, string? ExportFooterAr, Guid? ExternalLogoFileId = null, string? ExternalPrimaryColor = null);
 
 internal sealed record BrandingSnapshot(Guid? LogoFileId, string PrimaryColor, string FontLatin, string FontArabic, string? WatermarkTextEn,
-    string? WatermarkTextAr, string? ExportFooterEn, string? ExportFooterAr);
+    string? WatermarkTextAr, string? ExportFooterEn, string? ExportFooterAr, Guid? ExternalLogoFileId = null, string? ExternalPrimaryColor = null);
 
 /// <summary>Tenant branding (ADM-06): logo, contrast-checked colour, allow-listed fonts, export watermark and footer.</summary>
 public sealed class BrandingHandlers(
@@ -50,9 +54,11 @@ public sealed class BrandingHandlers(
         permissions.Require(AdmPermissions.ConfigOrg);
         var b = await RowAsync(ct);
         var logo = b.LogoFileId is { } id ? await files.GetAsync(id, ct) : null;
+        var ext = b.ExternalLogoFileId is { } eid ? await files.GetAsync(eid, ct) : null;
         return new BrandingDto(b.LogoFileId, logo?.Status == FileStatus.Clean ? logo.DownloadUrl : null, logo?.Status, b.PrimaryColor, Contrast.DarkVariant(b.PrimaryColor),
             b.FontLatin, b.FontArabic, b.WatermarkTextEn, b.WatermarkTextAr, b.ExportFooterEn, b.ExportFooterAr, b.Version, Contrast.Palette, LatinFonts, ArabicFonts,
-            $"{tenant.Tenant?.Slug}.epms.example");
+            $"{tenant.Tenant?.Slug}.epms.example", b.ExternalLogoFileId, ext?.Status == FileStatus.Clean ? ext.DownloadUrl : null, ext?.Status,
+            b.ExternalPrimaryColor, b.ExternalPrimaryColor is { } ec ? Contrast.DarkVariant(ec) : null);
     }
 
     /// <summary>The subset the sign-in page needs; no authentication. A logo shows only once it has been scanned clean.</summary>
@@ -60,7 +66,9 @@ public sealed class BrandingHandlers(
     {
         var b = await RowAsync(ct);
         var logo = b.LogoFileId is { } id ? await files.GetAsync(id, ct) : null;
-        return new PublicBrandingDto(logo?.Status == FileStatus.Clean ? logo.DownloadUrl : null, b.PrimaryColor, Contrast.DarkVariant(b.PrimaryColor), b.FontLatin, b.FontArabic);
+        var ext = b.ExternalLogoFileId is { } eid ? await files.GetAsync(eid, ct) : null;
+        return new PublicBrandingDto(logo?.Status == FileStatus.Clean ? logo.DownloadUrl : null, b.PrimaryColor, Contrast.DarkVariant(b.PrimaryColor), b.FontLatin, b.FontArabic,
+            ext?.Status == FileStatus.Clean ? ext.DownloadUrl : null, b.ExternalPrimaryColor, b.ExternalPrimaryColor is { } ec ? Contrast.DarkVariant(ec) : null);
     }
 
     public async Task<BrandingDto> SaveAsync(SaveBrandingRequest req, IfMatch ifMatch, CancellationToken ct)
@@ -73,23 +81,21 @@ public sealed class BrandingHandlers(
             {
                 ["primaryColor"] = [$"{Contrast.Ratio(color, Contrast.White):0.0}:1 < 4.5:1"],
             });
+        var extColor = string.IsNullOrWhiteSpace(req.ExternalPrimaryColor) ? null : req.ExternalPrimaryColor.Trim().ToUpperInvariant();
+        if (extColor is not null && !Contrast.IsHex(extColor)) throw new ValidationFailedException(new Dictionary<string, string[]> { ["externalPrimaryColor"] = ["#RRGGBB"] });
+        if (extColor is not null && Contrast.Ratio(extColor, Contrast.White) < Contrast.TextAa)
+            throw new EpmsProblemException(422, "contrast", new Dictionary<string, string[]>
+            {
+                ["externalPrimaryColor"] = [$"{Contrast.Ratio(extColor, Contrast.White):0.0}:1 < 4.5:1"],
+            });
         if (!LatinFonts.Contains(req.FontLatin)) throw new EpmsProblemException(422, "font_not_allowed", new Dictionary<string, string[]> { ["fontLatin"] = ["not_allowed"] });
         if (!ArabicFonts.Contains(req.FontArabic)) throw new EpmsProblemException(422, "font_not_allowed", new Dictionary<string, string[]> { ["fontArabic"] = ["not_allowed"] });
         foreach (var (k, v) in new[] { ("watermarkTextEn", req.WatermarkTextEn), ("watermarkTextAr", req.WatermarkTextAr), ("exportFooterEn", req.ExportFooterEn), ("exportFooterAr", req.ExportFooterAr) })
             if (v is { Length: > 120 }) throw new ValidationFailedException(new Dictionary<string, string[]> { [k] = ["max 120"] });
-        if (req.LogoFileId is { } logoId)
-        {
-            var f = await files.GetAsync(logoId, ct) ?? throw new EpmsProblemException(422, "invalid_logo");
-            if (!LogoTypes.Contains(f.ContentType) || f.Size > MaxLogoBytes) throw new EpmsProblemException(422, "invalid_logo");
-            if (f.Status != FileStatus.Clean) throw new EpmsProblemException(422, "logo_not_clean");
-            var (content, _, _) = await files.OpenReadAsync(logoId, ct);
-            await using (content)
-            {
-                using var buffer = new MemoryStream();
-                await content.CopyToAsync(buffer, ct);
-                if (!LogoSniffer.Matches(buffer.ToArray(), f.ContentType)) throw new EpmsProblemException(422, "invalid_logo");
-            }
-        }
+        var current = await RowAsync(ct);
+        // A logo is checked when it changes (an unchanged one was checked when it was saved).
+        if (req.LogoFileId is { } logoId && logoId != current.LogoFileId) await CheckLogoAsync(logoId, ct);
+        if (req.ExternalLogoFileId is { } extLogoId && extLogoId != current.ExternalLogoFileId) await CheckLogoAsync(extLogoId, ct);
         await uow.ExecuteAsync(async c =>
         {
             var row = await db.Brandings.FirstOrDefaultAsync(c);
@@ -99,6 +105,7 @@ public sealed class BrandingHandlers(
             row.LogoFileId = req.LogoFileId; row.PrimaryColor = color; row.FontLatin = req.FontLatin; row.FontArabic = req.FontArabic;
             row.WatermarkTextEn = Check.Trim(req.WatermarkTextEn); row.WatermarkTextAr = Check.Trim(req.WatermarkTextAr);
             row.ExportFooterEn = Check.Trim(req.ExportFooterEn); row.ExportFooterAr = Check.Trim(req.ExportFooterAr);
+            row.ExternalLogoFileId = req.ExternalLogoFileId; row.ExternalPrimaryColor = extColor;
             var after = Snapshot(row);
             if (before == after) return;
             row.Version++;
@@ -118,6 +125,7 @@ public sealed class BrandingHandlers(
         var before = Snapshot(row);
         row.LogoFileId = s.LogoFileId; row.PrimaryColor = s.PrimaryColor; row.FontLatin = s.FontLatin; row.FontArabic = s.FontArabic;
         row.WatermarkTextEn = s.WatermarkTextEn; row.WatermarkTextAr = s.WatermarkTextAr; row.ExportFooterEn = s.ExportFooterEn; row.ExportFooterAr = s.ExportFooterAr;
+        row.ExternalLogoFileId = s.ExternalLogoFileId; row.ExternalPrimaryColor = s.ExternalPrimaryColor;
         row.Version++;
         (row.UpdatedBy, row.UpdatedAt) = (me.UserId, clock.UtcNow);
         audit.Record("adm.branding.restored", "adm.branding", "branding", before, s);
@@ -125,7 +133,22 @@ public sealed class BrandingHandlers(
     }
 
     private static BrandingSnapshot Snapshot(BrandingSettings b) => new(b.LogoFileId, b.PrimaryColor, b.FontLatin, b.FontArabic, b.WatermarkTextEn,
-        b.WatermarkTextAr, b.ExportFooterEn, b.ExportFooterAr);
+        b.WatermarkTextAr, b.ExportFooterEn, b.ExportFooterAr, b.ExternalLogoFileId, b.ExternalPrimaryColor);
+
+    /// <summary>A logo must be a clean PNG or SVG of at most 1 MB whose bytes match its type.</summary>
+    private async Task CheckLogoAsync(Guid logoId, CancellationToken ct)
+    {
+        var f = await files.GetAsync(logoId, ct) ?? throw new EpmsProblemException(422, "invalid_logo");
+        if (!LogoTypes.Contains(f.ContentType) || f.Size > MaxLogoBytes) throw new EpmsProblemException(422, "invalid_logo");
+        if (f.Status != FileStatus.Clean) throw new EpmsProblemException(422, "logo_not_clean");
+        var (content, _, _) = await files.OpenReadAsync(logoId, ct);
+        await using (content)
+        {
+            using var buffer = new MemoryStream();
+            await content.CopyToAsync(buffer, ct);
+            if (!LogoSniffer.Matches(buffer.ToArray(), f.ContentType)) throw new EpmsProblemException(422, "invalid_logo");
+        }
+    }
 }
 
 /// <summary>Checks a logo's bytes, not its name: a PNG signature, or SVG markup without scripts or event handlers.</summary>

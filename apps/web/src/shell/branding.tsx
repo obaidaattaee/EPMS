@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApiQuery } from '@epms/api-client';
 
 /** `GET /adm/branding/public` (ADM-06): readable before sign-in, resolved from the tenant host. */
@@ -8,6 +8,17 @@ export interface PublicBranding {
   primaryColorDark: string;
   fontLatin: string;
   fontArabic: string;
+  /** External-portal override (G-M09-2): shown to external users instead of the tenant logo / colour when set. */
+  externalLogoUrl?: string | null;
+  externalPrimaryColor?: string | null;
+  externalPrimaryColorDark?: string | null;
+}
+
+/** The branding a viewer sees: external users get the portal logo and colour where the tenant set them (G-M09-2). */
+export function brandingFor(b: PublicBranding, external: boolean): PublicBranding {
+  if (!external) return b;
+  const color = b.externalPrimaryColor && b.externalPrimaryColorDark ? { primaryColor: b.externalPrimaryColor, primaryColorDark: b.externalPrimaryColorDark } : {};
+  return { ...b, ...color, logoUrl: b.externalLogoUrl ?? b.logoUrl };
 }
 
 /** The design-kit defaults (DESIGN.md); a tenant on these gets no overrides at all. */
@@ -57,12 +68,16 @@ function apply(css: string) {
   if (el.textContent !== css) el.textContent = css;
 }
 
-/** Loads the tenant branding and applies it to the whole document. Call once per surface (shell, sign-in page). */
-export function useTenantBranding(): PublicBranding | undefined {
+/**
+ * Loads the tenant branding and applies it to the whole document. Call once per surface (shell, sign-in page). `external` switches
+ * to the external-portal look (G-M09-2) for signed-in external users.
+ */
+export function useTenantBranding(external = false): PublicBranding | undefined {
   // The logo link is signed for 5 minutes; refetching after 4 keeps a fresh one for new <img> loads.
   const q = useApiQuery<PublicBranding>([...BRANDING_QUERY_KEY], '/adm/branding/public', { staleTime: 240_000, retry: false });
-  useEffect(() => { if (q.data) apply(brandingCss(q.data)); }, [q.data]);
-  return q.data;
+  const b = useMemo(() => (q.data ? brandingFor(q.data, external) : undefined), [q.data, external]);
+  useEffect(() => { if (b) apply(brandingCss(b)); }, [b]);
+  return b;
 }
 
 /** The tenant logo, or the given fallback when there is none or it fails to load. */
