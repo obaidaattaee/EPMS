@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: gap closure (`qa/gap-audit.md`) runs alongside M17: 23 of ~90 gaps fixed — all P1 (G-X-1, G-M04-1, G-M03-1) and P2 G-M00-1, G-M02-2, G-M05-1, G-M06-1, G-M07-1, G-M08-2, G-M11-1, G-M11-2, G-M12-1, G-M16-2. Next: remaining P2 (no network, no later module), then P3.
+Current: M17 Reporting & dashboards done (tag M17-done; browser walk-through and rpt.spec.ts run by the QA agent). Next: M18 Audit & evidence. gap closure (`qa/gap-audit.md`) runs alongside M17: 23 of ~90 gaps fixed — all P1 (G-X-1, G-M04-1, G-M03-1) and P2 G-M00-1, G-M02-2, G-M05-1, G-M06-1, G-M07-1, G-M08-2, G-M11-1, G-M11-2, G-M12-1, G-M16-2. Next: remaining P2 (no network, no later module), then P3.
 Updated: 2026-12-15
 
 ## Environment
@@ -28,7 +28,7 @@ Updated: 2026-12-15
 | M14 Exceptions & waivers | done | M14-done | qa/M14/qa-report.md | O1 demo dev-clock steps shift one exception's period by SQL (D-M14-4), O2 reject without comment is 422 (D-M14-2), O3 RP-05 dashboard and evidence packs arrive with M17/M18, webhooks with M20, O4 exc.spec needs a fresh seed |
 | M15 Frameworks & mapping | done | M15-done | qa/M15/qa-report.md | O1 controls not in global search yet (D-M15-12, M19), O2 load ran over ~20 published documents with 10,098 mappings rather than 5,000 documents, O3 dashboard readiness tile reads `ICoverageQuery` in M17 |
 | M16 Violation reporting | done | M16-done | qa/M16/qa-report.md | O1 OWASP ZAP baseline not run locally (R-M16-1, CI in M23), O2 EXIF stripping of reporter uploads (R-M16-2), O3 Violation trends chart reads `IViolationStats` in M17, O4 ITSM push with M20 connectors |
-| M17 Reporting & dashboards | todo | | | |
+| M17 Reporting & dashboards | done | M17-done | qa/M17/qa-report.md | O1 browser walk-through + Playwright rpt.spec.ts by the QA agent, O2 k6 at BRD scale not run (shared 6 GB Docker), O3 report "share with" picker and compliance/auditor home route, O4 activity feed polls (no SSE), O5 seed index ≈ 66 not 83 (D-M17-8) |
 | M18 Audit & evidence | todo | | | |
 | M19 Operator console & subscriptions | todo | | | |
 | M20 Integrations & public API | todo | | | |
@@ -245,6 +245,16 @@ Updated: 2026-12-15
 - D-M16-10: ITSM push (VIO-05) is a contract (`ICaseExportService`) and the field choice in settings; the button appears once M20 registers a connector (`422 itsm_not_configured` until then).
 - D-M16-12: Case-team RLS calls the session helpers through scalar sub-selects (`vio.team_cases()`, migration `0002_vio_rls_initplan.sql`) so Postgres evaluates them once per query, not once per row; threads are ordered by message id (UUIDv7) because anonymous times are rounded to the hour.
 - D-M16-11: Names in API responses (categories, documents) follow the screen's language (`Accept-Language`), not the user's saved preference, so a mixed session never shows Arabic options on an English screen.
+- D-M17-1: New keys `rpt.build` (saved reports) and `rpt.schedule` (schedules) for the Policy Admin and Compliance templates; `rpt.view` scopes map to reporting scopes all → org, team → team, own_docs → own, own → self, cases → violation counts. Existing tenants get the keys on a fresh seed or a role reset.
+- D-M17-2: rpt projects documents, attestations, approval steps, review cycles, sessions and the feed from module query contracts on events (no cross-schema reads, architecture test); exceptions, coverage and violations are read live through `IExceptionQuery`, `IFrameworkQuery`/`ICoverageQuery`, `IViolationStats` in the caller's scope.
+- D-M17-3: Contract additions in done modules: `IAttestationReader.ListForReportingAsync` (M10), `IApprovalReader.InstanceFactsAsync`/`DecidedTaskFactsAsync` (M08), M07 events `report.delivered`, `report.export_ready`, `report.attention_reminder` and the `report_export` deep link; kernel `CellSafety` (formula injection) shared with M14.
+- D-M17-4: The approval-SLA component uses all recorded steps when the period has none.
+- D-M17-5: Scheduled deliveries and large exports send a link to the recipient's own export (7 days), rendered as the recipient (scope, permissions, language); M07 has no attachment channel yet.
+- D-M17-6: A person who can't view a schedule's target is refused at save (`422 recipient_not_permitted`); group members who can't are skipped at delivery.
+- D-M17-7: Org trends overlay `rpt.metric_month` (11 seeded months from mock.js, then month-end snapshots or the `rpt.history` import); team/own trends come from facts.
+- D-M17-8: The index is computed from the live seed (attestation ≈ 46% because most M10 seed assignments are open), not forced to the mockup's 83; tests check the formula against an independent computation.
+- D-M17-9: Confidential/Restricted documents are named in widgets, drill-downs, datasets and exports only to people `IDocumentVisibility` allows; others see "Restricted document" (counts unchanged); feed items fail closed.
+- D-M17-10: Integration tests can lower the OpenSearch test heap with `EPMS_TEST_OPENSEARCH_HEAP=256m` (shared 6 GB Docker).
 
 - D-GAP-1: Speak-up evidence has identifying metadata removed after the virus scan (`IMetadataScrubber`, owner modules in `Files:ScrubMetadataModules`, default `vio`): JPEG/PNG/WebP losslessly (EXIF orientation kept), Office properties, PDFs rebuilt page by page. Allowlist, fail closed: reporter evidence is accepted only as JPEG/PNG/WebP, PDF, .docx/.xlsx/.pptx or plain UTF-8 text (not markup, RTF, vCard/vCalendar or exported e-mail; stored as `.txt`/`.csv` with a text content type); anything else (HEIC, TIFF, video, legacy .doc, ODF, RTF, archives, unknown) or a failed rewrite is rejected with `metadata_not_removable`. Investigators' evidence is uploaded as `vio.team` (case managers only), kept intact in any format, and the two kinds can't be swapped between report and case. Office comment and tracked-change authors are blanked; packages over 256 MB expanded or 200:1 are refused.
 - D-GAP-2: The disciplinary webhook secret is encrypted with the tenant DEK (`webhook_secret_enc`). Migration `att/0003` drops plain-text secrets (pre-production) and switches those webhook settings off until an admin re-enters the secret.
