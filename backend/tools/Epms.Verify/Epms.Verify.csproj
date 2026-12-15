@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- epms-verify: offline verification of EPMS evidence packs (M18, AUD-05). Publish single-file:
+       dotnet publish tools/Epms.Verify -c Release -r linux-x64 (or win-x64 / osx-arm64) with PublishSingleFile=true and SelfContained=true -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>epms-verify</AssemblyName>
+    <RootNamespace>EpmsVerify</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+</Project>

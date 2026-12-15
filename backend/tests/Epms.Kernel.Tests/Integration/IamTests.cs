@@ -296,7 +296,9 @@ public sealed class IamTests(EpmsFixture f)
             Assert.Equal(1, await f.ScalarAsync(Has("rpt.build"), t, f.AppConnectionString));
             Assert.Equal(1, await f.ScalarAsync(Has("rpt.schedule"), t, f.AppConnectionString));
             Assert.Equal(0, await f.ScalarAsync(Has("rpt.view"), t, f.AppConnectionString));
-            Assert.Equal(2, await f.ScalarAsync("SELECT template_version FROM iam.role WHERE template_key = 'compliance'", t, f.AppConnectionString));
+            // Upgraded to the current template version (2 added rpt.build/rpt.schedule; later versions add more).
+            Assert.Equal(f.Services.GetRequiredService<Epms.Modules.Iam.Infrastructure.TemplateData>().Version,
+                await f.ScalarAsync("SELECT template_version FROM iam.role WHERE template_key = 'compliance'", t, f.AppConnectionString));
             Assert.True(await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'iam.role.template_upgraded'", t, f.AppConnectionString) >= 1);
 
             // Idempotent: a second run changes nothing.
@@ -336,7 +338,8 @@ public sealed class IamTests(EpmsFixture f)
                 descriptionEn = role.GetProperty("descriptionEn").GetString(), descriptionAr = role.GetProperty("descriptionAr").GetString(), permissions = without,
             });
             Assert.True(put.IsSuccessStatusCode, await put.Content.ReadAsStringAsync());
-            Assert.Equal(2, await f.ScalarAsync($"SELECT template_version FROM iam.role WHERE id = '{id}'", t, f.AppConnectionString));
+            Assert.Equal(f.Services.GetRequiredService<Epms.Modules.Iam.Infrastructure.TemplateData>().Version,
+                await f.ScalarAsync($"SELECT template_version FROM iam.role WHERE id = '{id}'", t, f.AppConnectionString));
             await using (var scope = await f.TenantScope(f.TestB))
                 await scope.ServiceProvider.GetRequiredService<IReadOnlyList<Epms.Kernel.Modules.IModule>>()
                     .Single(m => m.GetType().Name == "IamModule").SeedAsync(scope.ServiceProvider, f.TestB, default);

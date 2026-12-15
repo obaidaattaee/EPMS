@@ -179,7 +179,7 @@ public static class RuleCompiler
 
 /// <summary>Who is asking: the inputs of the visibility rule.</summary>
 public sealed record Viewer(Guid UserId, bool IsExternal, IReadOnlySet<string> PublishedScopes, IReadOnlySet<string> DraftScopes,
-    IReadOnlyCollection<Guid> GroupIds)
+    IReadOnlyCollection<Guid> GroupIds, IReadOnlyList<Epms.Kernel.Security.ElevatedGrant>? Elevations = null)
 {
     /// <summary>ACL entries that name this viewer: the user, their groups, and their place in a publication audience (M09, <c>aud:</c>).</summary>
     public IReadOnlyList<string> Principals => [$"user:{UserId}", $"aud:{UserId}", .. GroupIds.Select(g => $"group:{g}")];
@@ -215,7 +215,32 @@ public static class VisibilityRule
         var classification = v.IsExternal
             ? assigned
             : DocRule.Any(DocRule.Not(DocRule.In(RuleFields.Classification, Classifications.Restricted)), assigned);
-        return DocRule.All(status, classification);
+        var rule = DocRule.All(status, classification);
+
+        // IAM-06 (M18): an active elevated-access grant adds read access to the published side of its documents — named ones, or those of its
+        // org units up to its classification ceiling — whatever the viewer's own scopes. Nothing else widens.
+        var elevated = Elevated(v.Elevations);
+        return elevated is null ? rule : DocRule.Any(rule, DocRule.All(DocRule.In(RuleFields.Status, DocumentStatuses.PublishedSide), elevated));
+    }
+
+    /// <summary>Classifications up to and including the ceiling (public &lt; internal &lt; confidential &lt; restricted).</summary>
+    public static string[] UpTo(string ceiling)
+    {
+        var i = Array.IndexOf(Classifications.All, ceiling);
+        return i < 0 ? [] : Classifications.All[..(i + 1)];
+    }
+
+    private static DocRule? Elevated(IReadOnlyList<Epms.Kernel.Security.ElevatedGrant>? grants)
+    {
+        if (grants is not { Count: > 0 }) return null;
+        var parts = new List<DocRule>();
+        foreach (var g in grants)
+        {
+            if (g.DocumentIds.Count > 0) parts.Add(DocRule.In(RuleFields.Id, [.. g.DocumentIds.Select(d => d.ToString())]));
+            if (g.OrgUnits.Count > 0 && UpTo(g.ClassificationCeiling) is { Length: > 0 } classes)
+                parts.Add(DocRule.All(DocRule.In(RuleFields.Department, [.. g.OrgUnits]), DocRule.In(RuleFields.Classification, classes)));
+        }
+        return parts.Count == 0 ? null : DocRule.Any([.. parts]);
     }
 }
 

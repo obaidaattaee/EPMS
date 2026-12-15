@@ -93,6 +93,11 @@ public static class NotificationEventCatalog
         Add("report.export_ready", NotificationCategories.System, "download", "t-green", "M17", ["report.name"]);
         Add("report.attention_reminder", NotificationCategories.Review, "bell-ring", "t-amber", "M17", ["count"]);
         Add("owner.transferred", NotificationCategories.System, "user-round-check", "t-teal", "M03", [.. Doc, "previous_owner.name"]);
+        // M18 audit and evidence: no document content; the pack name and dates only (the files are behind the signed link).
+        Add("audit.chain_broken", NotificationCategories.System, "link-2-off", "t-red", "M18", ["seq"]);
+        Add("evidence.pack_ready", NotificationCategories.System, "package-check", "t-green", "M18", ["pack.name"]);
+        Add("elevated.requested", NotificationCategories.System, "key-square", "t-violet", "M18", ["grantee.name", "requester.name", "days"]);
+        Add("elevated.granted", NotificationCategories.System, "key-square", "t-violet", "M18", ["ends_on"]);
     }
 
     /// <summary>Later modules add their own events at startup (idempotent by key).</summary>

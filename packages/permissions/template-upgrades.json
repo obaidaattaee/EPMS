@@ -8,6 +8,15 @@
         "policy_admin": { "rpt.build": "all", "rpt.schedule": "all" },
         "compliance": { "rpt.build": "all", "rpt.schedule": "all" }
       }
+    },
+    {
+      "version": 3,
+      "reason": "M18 audit export, read auditing and elevated access (D-M18-1)",
+      "grants": {
+        "tenant_admin": { "elevated.approve": "all" },
+        "compliance": { "audit.export": "all", "elevated.request": "all", "elevated.approve": "all" },
+        "auditor": { "audit.export": "all", "audit.reads_logged": "all", "elevated.request": "all" }
+      }
     }
   ]
 }

@@ -63,11 +63,13 @@ public static class KernelSetup
         services.TryAddScoped<IPrincipalResolver, TemplatePrincipalResolver>(); // replaced by the identity module
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IPermissionService, PermissionService>();
+        services.TryAddScoped<IElevatedAccessService, NoElevatedAccess>(); // replaced by M18
 
         // Audit & outbox (both are pre-commit hooks of the unit of work)
         services.AddScoped<PrivacyScope>();
         services.AddScoped<AuditWriter>();
         services.AddScoped<IAuditWriter>(sp => sp.GetRequiredService<AuditWriter>());
+        services.AddScoped<IAuditBackfill>(sp => sp.GetRequiredService<AuditWriter>());
         services.AddScoped<IPreCommitHook>(sp => sp.GetRequiredService<AuditWriter>());
         services.AddScoped<IAuditChainVerifier, AuditChainVerifier>();
         services.AddScoped<Outbox>();
@@ -177,6 +179,7 @@ public static class KernelSetup
         app.UseMiddleware<IdentitySourceMiddleware>();
         app.UseMiddleware<TenantResolutionMiddleware>();
         app.UseMiddleware<PrincipalMiddleware>();
+        app.UseMiddleware<ReadAuditMiddleware>();
         app.UseMiddleware<RequestGuardMiddleware>();
         app.UseMiddleware<PrivacyMiddleware>();
         app.UseMiddleware<RateLimitMiddleware>();

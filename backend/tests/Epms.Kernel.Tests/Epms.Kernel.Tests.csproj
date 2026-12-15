@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Epms.Host\Epms.Host.csproj" />
+    <ProjectReference Include="..\..\tools\Epms.Verify\Epms.Verify.csproj" />
   </ItemGroup>
 
   <ItemGroup>

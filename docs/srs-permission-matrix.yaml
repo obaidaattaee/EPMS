@@ -132,3 +132,13 @@ extensions:
     cells: ["–", "Y", "Y", "–", "–", "–", "–", "–", "–", "–"]
   - key: rpt.schedule             # M17: scheduled e-mail delivery of dashboards and reports (RPT-02)
     cells: ["–", "Y", "Y", "–", "–", "–", "–", "–", "–", "–"]
+  - key: audit.export             # M18 (D-M18-1): export audit search results (CSV / PDF)
+    cells: ["–", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]
+  - key: audit.cases              # M18: violation-case events in the explorer (default off for every template)
+    cells: ["–", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: audit.reads_logged       # M18 (AUD-04): every read of the holder is audited with actor_role = auditor
+    cells: ["–", "–", "–", "–", "–", "–", "–", "Y", "–", "–"]
+  - key: elevated.request         # M18 (IAM-06): request time-boxed elevated access
+    cells: ["–", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]
+  - key: elevated.approve         # M18 (IAM-06): approve / reject / revoke (Tenant Admin or Compliance; never the requester)
+    cells: ["Y", "–", "Y", "–", "–", "–", "–", "–", "–", "–"]

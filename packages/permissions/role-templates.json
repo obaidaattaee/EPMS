@@ -40,6 +40,11 @@
     "evidence.export",
     "audit.view",
     "audit.verify",
+    "audit.export",
+    "audit.cases",
+    "audit.reads_logged",
+    "elevated.request",
+    "elevated.approve",
     "config.documents",
     "config.org",
     "operator_access.approve",
@@ -60,6 +65,7 @@
     "tenant_admin": {
       "self.service": "all",
       "audit.view": "config_events",
+      "elevated.approve": "all",
       "config.org": "all",
       "operator_access.approve": "all",
       "users.manage": "all",
@@ -117,6 +123,9 @@
       "rpt.schedule": "all",
       "evidence.export": "all",
       "audit.view": "all",
+      "audit.export": "all",
+      "elevated.request": "all",
+      "elevated.approve": "all",
       "audit.verify": "all",
       "review.view": "all",
       "retention.legal_hold": "all",
@@ -185,6 +194,9 @@
       "rpt.view": "all",
       "evidence.export": "all",
       "audit.view": "all",
+      "audit.export": "all",
+      "audit.reads_logged": "all",
+      "elevated.request": "all",
       "audit.verify": "all",
       "review.view": "all",
       "retention.view": "all",
@@ -208,7 +220,7 @@
       "ai.qa": "asg"
     }
   },
-  "templateVersion": 2,
+  "templateVersion": 3,
   "templateMeta": {
     "tenant_admin": {
       "nameEn": "Tenant Administrator",

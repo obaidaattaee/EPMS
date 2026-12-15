@@ -25,6 +25,8 @@ public static class Scope
 public static class KernelPermissions
 {
     public const string AuditVerify = "audit.verify";
+    /// <summary>AUD-04: every read by a holder is audited with actor_role = auditor (seeded on the Auditor template).</summary>
+    public const string ReadsLogged = "audit.reads_logged";
     public const string ImportRun = "import.run";
     public const string SelfService = "self.service";
 }

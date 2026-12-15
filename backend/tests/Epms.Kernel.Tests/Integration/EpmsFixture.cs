@@ -47,6 +47,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
 
     public MutableClock Clock { get; } = new();
     public InMemoryObjectStore Store { get; } = new();
+    /// <summary>M18 anchors: a WORM store with the Object Lock contract (no overwrite, no delete before the lock date).</summary>
+    public Epms.Modules.Aud.Application.InMemoryWormStore Worm { get; } = new();
     public CapturingJobClient Jobs { get; } = new();
     public CapturingLogSink Logs { get; } = new();
     /// <summary>Outgoing HR webhook requests (M10 disciplinary channel); answered 200 without leaving the test.</summary>
@@ -120,6 +122,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             ["Notifications:WebUrl"] = "https://{tenant}.epms.test",
             ["Notifications:WebhookSecrets:test"] = "test-hook-secret",
             ["Notifications:VerifiedDomains:0"] = "test-b.example",
+            // M18: the demo packs are not generated during the shared seed (tests build their own).
+            ["Epms:Audit:SeedDemoPacks"] = "false",
         };
         foreach (var (k, v) in Settings) Environment.SetEnvironmentVariable(k.Replace(":", "__"), v);
 
@@ -142,6 +146,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<IClock>(Clock);
             s.RemoveAll<IObjectStore>();
             s.AddSingleton<IObjectStore>(Store);
+            s.RemoveAll<Epms.Modules.Aud.Application.IWormStore>();
+            s.AddSingleton<Epms.Modules.Aud.Application.IWormStore>(Worm);
             s.RemoveAll<IMalwareScanner>();
             s.AddSingleton<IMalwareScanner, EicarScanner>();
             s.RemoveAll<IBackgroundJobClient>();

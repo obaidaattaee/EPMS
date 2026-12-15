@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Epms.Modules.Lib.Application;
 
 /// <summary>Builds the <see cref="Viewer"/> (permissions, external flag, groups) for the current user or any user of the tenant.</summary>
-internal sealed class ViewerService(ICurrentUser me, IPrincipalResolver principals, IOrgDirectory org)
+internal sealed class ViewerService(ICurrentUser me, IPrincipalResolver principals, IOrgDirectory org, IElevatedAccessService elevated)
 {
     private Viewer? _current;
     private static readonly IReadOnlySet<string> None = new HashSet<string>();
@@ -23,7 +23,7 @@ internal sealed class ViewerService(ICurrentUser me, IPrincipalResolver principa
         var uid = CurrentUserId ?? throw new EpmsProblemException(401, "unauthenticated");
         var groups = (await org.GroupsOfUserAsync(uid, ct)).Select(g => g.Id).ToList();
         return _current = new Viewer(uid, me.IsExternal, Scopes(me.Permissions, LibPermissions.ViewPublished),
-            Scopes(me.Permissions, LibPermissions.ViewDrafts), groups);
+            Scopes(me.Permissions, LibPermissions.ViewDrafts), groups, await elevated.ActiveGrantsAsync(uid, ct));
     }
 
     public async Task<Viewer?> ForUserAsync(Guid userId, CancellationToken ct)
@@ -32,10 +32,12 @@ internal sealed class ViewerService(ICurrentUser me, IPrincipalResolver principa
         var p = await principals.ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, userId.ToString()), ct);
         if (p is null || p.Status != "active") return null;
         var groups = (await org.GroupsOfUserAsync(userId, ct)).Select(g => g.Id).ToList();
-        return new Viewer(userId, p.IsExternal, Scopes(p.Permissions, LibPermissions.ViewPublished), Scopes(p.Permissions, LibPermissions.ViewDrafts), groups);
+        return new Viewer(userId, p.IsExternal, Scopes(p.Permissions, LibPermissions.ViewPublished), Scopes(p.Permissions, LibPermissions.ViewDrafts), groups,
+            await elevated.ActiveGrantsAsync(userId, ct));
     }
 
-    /// <summary>Viewers of many users at once (active users only): one principal batch and one group batch.</summary>
+    /// <summary>Viewers of many users at once (active users only): one principal batch and one group batch. Elevated grants (IAM-06) are
+    /// personal read grants and are not applied to fan-out (notifications go to the audience the document already has).</summary>
     public async Task<IReadOnlyList<Viewer>> ForUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
     {
         var principalsById = await principals.ResolveManyAsync(userIds, ct);
