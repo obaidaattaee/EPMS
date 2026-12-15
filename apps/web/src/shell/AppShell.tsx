@@ -13,6 +13,7 @@ import { ModalHost } from './modals';
 import { useNotFoundShown } from '../pages/system';
 import { itemForPage, pageKeyForPath, visibleNav } from './nav';
 import { controlLabel, useControlSearch } from '../modules/cmp/search';
+import { ElevatedBanner } from '../modules/aud/ElevatedBanner';
 
 const SYSTEM_TITLES: Record<string, string> = { 'user-import': 'uimp.title', '403': 'state.noaccess.t', search: 'nav.search', profile: 'nav.profile', notifications: 'nav.notifications' };
 
@@ -67,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Sidebar mobileOpen={menu} onMobileOpenChange={setMenu} />
         <div className="lg:ps-[264px] min-h-screen flex flex-col">
           <Header title={title} onMenu={() => setMenu(true)} onOpenPalette={openPalette} theme={theme} />
+          <ElevatedBanner />
           <main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main>
         </div>
       </div>

@@ -26,10 +26,11 @@ import { ExceptionPage, excPages } from './modules/exc/routes';
 import { ControlPage, FrameworkImportPage, FrameworkPage, cmpPages } from './modules/cmp/routes';
 import { CasePage, FollowUpPage, PublicReportPage, vioPages } from './modules/vio/routes';
 import { rptPages } from './modules/rpt/routes';
+import { audPages } from './modules/aud/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages, ...vioPages, ...rptPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages, ...vioPages, ...rptPages, ...audPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };

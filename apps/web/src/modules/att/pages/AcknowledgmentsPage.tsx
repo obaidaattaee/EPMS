@@ -9,6 +9,7 @@ import { useFmt } from '../../adm/components';
 import { download } from '../../adm/lib';
 import { ATT_KEY, AttStatusChip, DueLabel } from '../lib';
 import type { MyItem, MySummary } from '../types';
+import { DownloadMyEvidence } from '../../aud/DownloadMyEvidence';
 
 /** My Acknowledgments (M10 §7.2): completion ring, tiles, per-month chart; Pending / History tabs; my evidence PDF. */
 export function AcknowledgmentsPage() {
@@ -33,7 +34,10 @@ export function AcknowledgmentsPage() {
     <div className="page">
       <div className="page-h">
         <div><h2 className="page-title">{t('nav.acknowledgments')}</h2><p className="page-sub">{t('att.my.sub')}</p></div>
-        <Button variant="primary" icon={<FileBadge />} disabled={busy} onClick={() => void exportMine()} data-testid="my-evidence">{t('att.my.evidence')}</Button>
+        <div className="flex gap-2 flex-wrap">
+          <DownloadMyEvidence />
+          <Button variant="primary" icon={<FileBadge />} disabled={busy} onClick={() => void exportMine()} data-testid="my-evidence">{t('att.my.evidence')}</Button>
+        </div>
       </div>
       <div className="grid lg:grid-cols-[320px_1fr] gap-4">
         <SummaryCard q={summary} />
