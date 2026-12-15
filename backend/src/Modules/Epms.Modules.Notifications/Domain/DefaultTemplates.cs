@@ -13,6 +13,9 @@ public static class DefaultTemplates
 {
     private static readonly Dictionary<string, (string TitleEn, string TitleAr, string BodyEn, string BodyAr)> Texts = new(StringComparer.Ordinal)
     {
+        ["auth.new_device"] = ("New sign-in to your account", "تسجيل دخول جديد إلى حسابك",
+            "Hello {{user.first_name}},\n\nYour {{tenant.name}} account was signed in from a device we haven't seen before: {{device}} ({{ip}}) at {{signed_in_at}}. If this wasn't you, change your password and tell your administrator.",
+            "مرحبًا {{user.first_name}}،\n\nسُجّل الدخول إلى حسابك في {{tenant.name}} من جهاز لم نره من قبل: {{device}} ({{ip}}) في {{signed_in_at}}. إن لم تكن أنت، غيّر كلمة المرور وأبلغ مسؤول النظام."),
         ["attestation.assigned"] = ("Action needed: acknowledge {{document.title}}", "إجراء مطلوب: الإقرار بـ {{document.title}}",
             "Hello {{user.first_name}},\n\nPlease read and acknowledge **{{document.title}}** ({{document.id}}) by {{due_date}}.",
             "مرحبًا {{user.first_name}}،\n\nيُرجى قراءة **{{document.title}}** ({{document.id}}) والإقرار بها قبل {{due_date}}."),

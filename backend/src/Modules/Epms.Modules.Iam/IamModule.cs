@@ -1,3 +1,4 @@
+using Epms.Kernel.Events;
 using Epms.Kernel.Imports;
 using Epms.Kernel.Modules;
 using Epms.Kernel.Security;
@@ -36,8 +37,17 @@ public sealed class IamModule : IModule
         var keycloakAdmin = configuration.GetSection(KeycloakAdminOptions.Section);
         services.Configure<KeycloakAdminOptions>(keycloakAdmin);
         services.AddHttpClient(KeycloakIdentityAdmin.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
-        if (keycloakAdmin.Get<KeycloakAdminOptions>()?.Enabled == true) services.TryAddScoped<IIdentityAdmin, KeycloakIdentityAdmin>();
-        else services.TryAddScoped<IIdentityAdmin, NoopIdentityAdmin>();
+        if (keycloakAdmin.Get<KeycloakAdminOptions>()?.Enabled == true)
+        {
+            services.TryAddScoped<IIdentityAdmin, KeycloakIdentityAdmin>();
+            services.TryAddScoped<IIdentityEvents, KeycloakIdentityAdmin>();
+        }
+        else
+        {
+            services.TryAddScoped<IIdentityAdmin, NoopIdentityAdmin>();
+            services.TryAddScoped<IIdentityEvents, NoIdentityEvents>();
+        }
+        services.AddScoped<LockoutSyncJob>();
         services.AddScoped<SessionService>();
         services.AddScoped<UserHandlers>();
         services.AddScoped<RoleHandlers>();
@@ -57,6 +67,7 @@ public sealed class IamModule : IModule
     {
         IamEndpoints.Map(app);
         BffEndpoints.Map(app);
+        app.ServiceProvider.GetRequiredService<IJobScheduler>().RecurringPerTenant<LockoutSyncJob>("iam.lockout-sync", "*/5 * * * *");
     }
 
     public Task SeedAsync(IServiceProvider services, TenantInfo tenant, CancellationToken ct) => IamSeeder.SeedAsync(services, tenant, ct);

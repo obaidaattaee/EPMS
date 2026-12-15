@@ -4450,5 +4450,15 @@
   "exc.reg.anyRisk": "أي مستوى خطورة",
   "exc.reg.anyDepartment": "أي إدارة",
   "exc.reg.documentCode": "رقم المستند",
-  "cmp.search.title": "الضوابط"
+  "cmp.search.title": "الضوابط",
+  "aut.ed.tableMenu": "خيارات الجدول",
+  "aut.ed.tbl.rowAbove": "إدراج صف أعلى",
+  "aut.ed.tbl.rowBelow": "إدراج صف أسفل",
+  "aut.ed.tbl.deleteRow": "حذف الصف",
+  "aut.ed.tbl.colBefore": "إدراج عمود قبل",
+  "aut.ed.tbl.colAfter": "إدراج عمود بعد",
+  "aut.ed.tbl.deleteCol": "حذف العمود",
+  "aut.ed.tbl.headerRow": "تشغيل/إيقاف صف العناوين",
+  "aut.ed.tbl.deleteTable": "حذف الجدول",
+  "ntf.ev.auth.new_device": "تسجيل دخول من جهاز آخر"
 }

@@ -37,8 +37,12 @@ public sealed class KeycloakAdminOptions
 /// One realm serves every tenant, so password and lockout settings are realm-wide (decision D-M01-4).
 /// </summary>
 public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<KeycloakAdminOptions> options, ITenantContext tenant,
-    ILogger<KeycloakIdentityAdmin> log) : IIdentityAdmin
+    ILogger<KeycloakIdentityAdmin> log) : IIdentityAdmin, IIdentityEvents
 {
+    /// <summary>Realm events EPMS reads back (lockouts for the auth.lockout audit, IAM-02); kept 30 days in Keycloak.</summary>
+    internal static readonly string[] LockoutEventTypes = ["USER_DISABLED_BY_TEMPORARY_LOCKOUT", "USER_DISABLED_BY_PERMANENT_LOCKOUT"];
+    internal static readonly string[] StoredEventTypes = ["LOGIN", "LOGIN_ERROR", .. LockoutEventTypes];
+
     internal const string HttpClientName = "keycloak-admin";
     private KeycloakAdminOptions O => options.Value;
     private string Admin => $"{O.Url!.TrimEnd('/')}/admin/realms/{O.Realm}";
@@ -54,6 +58,10 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
             ["failureFactor"] = p.LockoutAttempts,
             ["waitIncrementSeconds"] = p.LockoutMinutes * 60,
             ["maxFailureWaitSeconds"] = p.LockoutMinutes * 60,
+            // Stored sign-in events: the lockout sync reads them back (G-M01-3).
+            ["eventsEnabled"] = true,
+            ["eventsExpiration"] = 30 * 24 * 3600,
+            ["enabledEventTypes"] = new JsonArray([.. StoredEventTypes.Select(t => (JsonNode)t)]),
         };
         await SendAsync(c, HttpMethod.Put, Admin, realm, ct);
 
@@ -68,6 +76,27 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
         }
         foreach (var email in enrolTotp) await RequireTotpAsync(c, email, ct);
         log.LogInformation("Security policy v{Version} pushed to Keycloak ({Count} local users asked to enrol TOTP)", p.Version, enrolTotp.Count);
+    }
+
+    public async Task<IReadOnlyList<LockoutEvent>> LockoutsSinceAsync(DateTimeOffset since, CancellationToken ct)
+    {
+        using var c = await ClientAsync(ct);
+        var types = string.Join('&', LockoutEventTypes.Select(t => $"type={t}"));
+        // dateFrom is a day (yyyy-MM-dd); the exact cut is applied here.
+        var list = await Reach(() => c.GetFromJsonAsync<JsonArray>($"{Admin}/events?{types}&dateFrom={since.UtcDateTime:yyyy-MM-dd}&max=1000", ct), ct) ?? [];
+        return [.. ParseLockouts(list).Where(e => e.At >= since)];
+    }
+
+    internal static IEnumerable<LockoutEvent> ParseLockouts(JsonArray events)
+    {
+        foreach (var e in events.OfType<JsonObject>())
+        {
+            if (e["userId"]?.GetValue<string>() is not { Length: > 0 } sub || e["time"] is not JsonValue time) continue;
+            var type = e["type"]?.GetValue<string>();
+            if (type is null || !LockoutEventTypes.Contains(type)) continue;
+            yield return new LockoutEvent(sub, DateTimeOffset.FromUnixTimeMilliseconds(time.GetValue<long>()), e["ipAddress"]?.GetValue<string>(),
+                type == "USER_DISABLED_BY_PERMANENT_LOCKOUT");
+        }
     }
 
     /// <summary>Adds CONFIGURE_TOTP to a local account that has no OTP yet; people not in Keycloak yet are skipped.</summary>

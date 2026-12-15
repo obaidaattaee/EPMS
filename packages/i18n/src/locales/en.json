@@ -4258,5 +4258,15 @@
   "exc.reg.anyRisk": "Any risk",
   "exc.reg.anyDepartment": "Any department",
   "exc.reg.documentCode": "Document ID",
-  "cmp.search.title": "Controls"
+  "cmp.search.title": "Controls",
+  "aut.ed.tableMenu": "Table options",
+  "aut.ed.tbl.rowAbove": "Insert row above",
+  "aut.ed.tbl.rowBelow": "Insert row below",
+  "aut.ed.tbl.deleteRow": "Delete row",
+  "aut.ed.tbl.colBefore": "Insert column before",
+  "aut.ed.tbl.colAfter": "Insert column after",
+  "aut.ed.tbl.deleteCol": "Delete column",
+  "aut.ed.tbl.headerRow": "Header row on/off",
+  "aut.ed.tbl.deleteTable": "Delete table",
+  "ntf.ev.auth.new_device": "New sign-in from another device"
 }

@@ -48,6 +48,8 @@ public static class NotificationEventCatalog
         void Add(string key, string category, string icon, string tone, string owner, params string[] extra) =>
             Register(new NotificationEventDefinition(key, category, both, [.. Common, .. extra], icon, tone, owner));
 
+        // M01 IAM-02: a sign-in from a device not seen before (device label, IP and time only).
+        Add("auth.new_device", NotificationCategories.System, "monitor-smartphone", "t-amber", "M01", ["device", "ip", "signed_in_at"]);
         Add("attestation.assigned", NotificationCategories.Attestation, "pen-line", "t-navy", "M10", [.. Doc, "due_date"]);
         Add("attestation.reminder", NotificationCategories.Attestation, "alarm-clock", "t-amber", "M10", [.. Doc, "due_date", "days_left"]);
         Add("attestation.overdue_escalation", NotificationCategories.Attestation, "alarm-clock", "t-red", "M10", [.. Doc, "employee.name", "days_overdue"]);

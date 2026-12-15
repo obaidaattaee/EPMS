@@ -4,6 +4,7 @@ using Epms.Kernel.Api;
 using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
 using Epms.Kernel.Events;
+using Epms.Kernel.Notifications;
 using Epms.Kernel.Security;
 using Epms.Kernel.Tenancy;
 using Epms.Kernel.Time;
@@ -27,8 +28,15 @@ public sealed record SessionDto(Guid Id, string AuthMethod, string? DeviceLabel,
 
 /// <summary>Starts, reads, touches and revokes sessions (IAM-07). The DB row is the audit and UI mirror.</summary>
 public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis, IUnitOfWork uow, IAuditWriter audit, IOutbox outbox,
-    IClock clock, ITenantContext tenant, ICurrentUser me)
+    IClock clock, ITenantContext tenant, ICurrentUser me, INotifier notifier)
 {
+    /// <summary>
+    /// IAM-02 new-device notice: a sign-in from a device (browser + OS label, or the raw user agent when it has no label) the person never
+    /// signed in from before. The very first sign-in is not a "new device".
+    /// </summary>
+    internal static bool IsNewDevice(IReadOnlyCollection<(string? Label, string? UserAgent)> earlier, string? label, string? userAgent) =>
+        earlier.Count > 0 && !earlier.Any(e => label is not null ? e.Label == label : e.UserAgent == userAgent);
+
     internal static string Key(Guid id) => $"bff:sess:{id:N}";
     /// <summary>Why a session ended (kept a day so the device can say "signed out elsewhere").</summary>
     internal static string GoneKey(Guid id) => $"bff:gone:{id:N}";
@@ -50,6 +58,19 @@ public sealed class SessionService(IamDbContext db, IConnectionMultiplexer redis
         IReadOnlyList<Guid> evicted = [];
         await uow.ExecuteAsync(async c =>
         {
+            var label = DeviceLabel(userAgent);
+            var ua = Truncate(userAgent, 400);
+            var earlier = (await db.Sessions.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.CreatedAt).Take(200)
+                .Select(x => new { x.DeviceLabel, x.UserAgent }).ToListAsync(c)).Select(x => (x.DeviceLabel, x.UserAgent)).ToList();
+            if (IsNewDevice(earlier, label, ua))
+            {
+                audit.Record("auth.new_device", "iam.session", s.Id.ToString(), after: new { userId, device = label, ip = ip?.ToString() });
+                await notifier.RaiseAsync(new NotificationRequest("auth.new_device", [userId], Placeholders: new Dictionary<string, string>
+                {
+                    ["device"] = label ?? Truncate(userAgent, 120) ?? "?", ["ip"] = ip?.ToString() ?? "?",
+                    ["signed_in_at"] = now.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture),
+                }, DedupKey: $"new-device:{s.Id}"), c);
+            }
             db.Sessions.Add(new UserSession
             {
                 Id = s.Id, UserId = userId, AuthMethod = authMethod, IdpAlias = idpAlias, CreatedAt = now, LastSeenAt = now, Ip = ip,

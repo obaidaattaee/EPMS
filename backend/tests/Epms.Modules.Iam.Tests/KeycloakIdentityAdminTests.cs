@@ -124,6 +124,9 @@ public sealed class KeycloakIdentityAdminTests
         var realm = kc.Requests.Single(r => r.Method == "PUT" && r.Path == "/admin/realms/epms").Body!;
         Assert.Equal("length(14) and passwordHistory(10) and notUsername and notEmail", realm["passwordPolicy"]!.GetValue<string>());
         Assert.Equal(7, realm["failureFactor"]!.GetValue<int>());
+        // Lockout events are stored so EPMS can audit them (G-M01-3).
+        Assert.True(realm["eventsEnabled"]!.GetValue<bool>());
+        Assert.Contains("USER_DISABLED_BY_TEMPORARY_LOCKOUT", realm["enabledEventTypes"]!.AsArray().Select(x => x!.GetValue<string>()));
         Assert.Equal(1200, realm["maxFailureWaitSeconds"]!.GetValue<int>());
         // Never a realm default (it would hit brokered SSO users too).
         var totp = kc.Requests.Single(r => r.Method == "PUT" && r.Path.EndsWith("/CONFIGURE_TOTP", StringComparison.Ordinal)).Body!;
