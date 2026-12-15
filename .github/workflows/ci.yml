@@ -159,4 +159,8 @@ jobs:
           grep -q 'Epms__DevAuth: "false"' prod.rendered.yaml
           ! grep -q 'VITE_DEV_ROUTES: "true"' prod.rendered.yaml
           ! grep -qE '^\s*- (seed|start-dev)$' prod.rendered.yaml   # no demo seed, no Keycloak dev mode
+          # The preflight refuses the public development secrets from .env.example.
+          if docker compose -f compose.prod.yaml --env-file prod-ci.env run --rm --no-deps preflight; then
+            echo "preflight accepted the development secrets"; exit 1
+          fi
       - run: helm template epms deploy/helm/epms -f deploy/helm/epms/values-shared.yaml > /dev/null

@@ -50,8 +50,8 @@ docker compose down                       # stop (add -v to delete the data and 
 
 `compose.prod.yaml` reads the same `.env`, filled with production values:
 
-1. `cp .env.example .env`, replace every secret with a newly generated one (`openssl rand -base64 32` for the keys) and fill in the **Production** section: base domain, first tenant, Keycloak public URL, SMTP. `chmod 600 .env`.
-2. Put a TLS reverse proxy in front with a wildcard certificate: `https://*.<EPMS_BASE_DOMAIN>` → `127.0.0.1:8088` (web) and `KEYCLOAK_PUBLIC_URL` → `127.0.0.1:8089` (Keycloak). Forward the `X-Forwarded-*` headers and WebSocket upgrades (`/collab`).
+1. `cp .env.example .env`, replace every secret with the output of `scripts/new-secrets.sh`, and fill in the **Production** section: base domain, first tenant, Keycloak public URL, SMTP. `chmod 600 .env`. The stack refuses to start (`preflight`) while any secret is missing, short, or one of the public development values.
+2. Put a TLS reverse proxy in front with a wildcard certificate: `https://*.<EPMS_BASE_DOMAIN>` → `127.0.0.1:8088` (web) and `KEYCLOAK_PUBLIC_URL` → `127.0.0.1:8089` (Keycloak). Forward the `X-Forwarded-*` headers and WebSocket upgrades (`/collab`), and block `/admin` on the public Keycloak hostname: the admin console is served on `http://127.0.0.1:8089` only (reach it through an SSH tunnel).
 3. Start it:
 
 ```bash
