@@ -1,3 +1,4 @@
+import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useTranslation } from '@epms/i18n';
 import { ApiError } from '@epms/api-client';
@@ -22,7 +23,16 @@ export function ForbiddenPage() {
   return <Page><Card className="mt-6 max-w-xl mx-auto"><ScreenState kind="forbidden" homeHref="/tasks" /></Card></Page>;
 }
 
+/** Set while the 404 page is on screen, so the header and tab title say "Page not found" whatever the path looks like. */
+let notFoundShown = 0;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+export function useNotFoundShown(): boolean {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => notFoundShown > 0);
+}
+
 export function NotFoundPage() {
+  useEffect(() => { notFoundShown++; notify(); return () => { notFoundShown--; notify(); }; }, []);
   return <Page><Card className="mt-6 max-w-xl mx-auto"><ScreenState kind="notFound" action={<a className="btn btn-secondary btn-sm" href="/tasks">{useTranslation().t('state.home')}</a>} /></Card></Page>;
 }
 

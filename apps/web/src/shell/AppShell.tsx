@@ -10,12 +10,15 @@ import { useTheme } from '../lib/theme';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { ModalHost } from './modals';
+import { useNotFoundShown } from '../pages/system';
 import { itemForPage, pageKeyForPath, visibleNav } from './nav';
 
 const SYSTEM_TITLES: Record<string, string> = { 'user-import': 'uimp.title', '403': 'state.noaccess.t', search: 'nav.search', profile: 'nav.profile', notifications: 'nav.notifications' };
 
 export function usePageTitleKey(): string {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const notFound = useNotFoundShown();
+  if (notFound) return 'state.notfound.t';
   const [, first = '', second = ''] = path.split('/');
   if (first === 'dev') return second === 'sample' ? 'sample.title' : 'dk.title';
   if (pageKeyForPath(path) === 'document') return 'nav.library';
