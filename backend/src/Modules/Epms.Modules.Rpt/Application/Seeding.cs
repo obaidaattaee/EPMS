@@ -186,7 +186,7 @@ internal static class RptSeeder
         {
             Id = id, At = at, ActorId = actor, VerbKey = verb, Icon = icon, Tone = tone, ObjectType = "document", ObjectId = d?.DocumentId.ToString() ?? "",
             ObjectLabelEn = d?.TitleEn ?? d?.Code, ObjectLabelAr = d?.TitleAr ?? d?.TitleEn ?? d?.Code, ScopeDepartmentCode = d?.DepartmentCode, ScopeOwnerId = d?.OwnerId,
-            Classification = d?.Classification ?? "internal",
+            Classification = d?.Classification ?? "internal", DocumentId = d?.DocumentId,
         };
         await sp.GetRequiredService<IUnitOfWork>().ExecuteAsync(async c =>
         {

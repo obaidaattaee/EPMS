@@ -218,6 +218,8 @@ public sealed class ActivityItem : ITenantOwned
     public string? ScopeDepartmentCode { get; set; }
     public Guid? ScopeOwnerId { get; set; }
     public string Classification { get; set; } = "internal";
+    /// <summary>The document the item is about (visibility check for Confidential / Restricted items).</summary>
+    public Guid? DocumentId { get; set; }
 }
 
 public sealed class MetricMonth : ITenantOwned

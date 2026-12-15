@@ -6,6 +6,7 @@ using Epms.Kernel.Tenancy;
 using Epms.Kernel.Time;
 using Epms.Modules.Adm.Contracts;
 using Epms.Modules.Iam.Contracts;
+using Epms.Modules.Lib.Contracts;
 using Epms.Modules.Rpt.Contracts;
 using Epms.Modules.Rpt.Domain;
 using Epms.Modules.Rpt.Infrastructure;
@@ -229,4 +230,23 @@ internal sealed class AiSwitch(IFeatureFlags flags)
 internal sealed class TenantName(ITenantContext tenant)
 {
     public string For(string lang) => tenant.Tenant is { } t ? (lang == "ar" ? t.NameAr : t.NameEn) : "";
+}
+
+/// <summary>
+/// Per-document visibility for everything rpt shows by name (SDC-05, SDC-13, BR-11): Confidential and Restricted documents are shown by code
+/// and title only to people IDocumentVisibility lets see them; others get a redacted label. Counts are unaffected. Results are cached per request.
+/// </summary>
+internal sealed class DocGuard(IDocumentVisibility visibility)
+{
+    private readonly Dictionary<(Guid, Guid), bool> _seen = [];
+
+    public async Task<bool> CanSeeAsync(Guid userId, Guid? documentId, string? classification, CancellationToken ct)
+    {
+        if (classification is not null && !Classifications.ReadAudited(classification)) return true;
+        if (documentId is not { } id) return false; // fail closed: an audited item we can't tie to a document is never shown
+        if (_seen.TryGetValue((userId, id), out var ok)) return ok;
+        return _seen[(userId, id)] = await visibility.CanSeeAsync(userId, id, ct);
+    }
+
+    public static string Redacted(string lang) => lang == "ar" ? "وثيقة مقيّدة" : "Restricted document";
 }

@@ -154,7 +154,8 @@ internal sealed class FeedWriter(RptDbContext db)
         {
             Id = evt.EventId, At = evt.OccurredAt, ActorId = actor, VerbKey = verb, Icon = icon, Tone = tone, ObjectType = objectType, ObjectId = objectId,
             ObjectLabelEn = labelEn ?? doc?.TitleEn ?? doc?.Code, ObjectLabelAr = labelAr ?? doc?.TitleAr ?? doc?.TitleEn ?? doc?.Code,
-            ScopeDepartmentCode = doc?.DepartmentCode, ScopeOwnerId = doc?.OwnerId, Classification = doc?.Classification ?? "internal",
+            ScopeDepartmentCode = doc?.DepartmentCode, ScopeOwnerId = doc?.OwnerId, // Unknown document: treat as restricted so the item is checked (and hidden unless visible).
+            Classification = doc?.Classification ?? (documentId is null ? "internal" : "restricted"), DocumentId = documentId,
         });
         await db.SaveChangesAsync(ct);
     }

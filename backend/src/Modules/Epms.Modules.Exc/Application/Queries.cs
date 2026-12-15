@@ -203,12 +203,7 @@ internal sealed class ExceptionQueries(ExcDbContext db, ExcAccess access, IUserD
     }
 
     /// <summary>CSV cell: quoted when needed; formula-leading characters are neutralised (CSV injection).</summary>
-    internal static string Csv(string? v)
-    {
-        if (string.IsNullOrEmpty(v)) return "";
-        if (v[0] is '=' or '+' or '-' or '@' or '\t' or '\r') v = "'" + v;
-        return v.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
-    }
+    internal static string Csv(string? v) => Epms.Kernel.Imports.CellSafety.Csv(v);
 
     // ── Shared ──────────────────────────────────────────────────────────────────────────────────────────────────────
 

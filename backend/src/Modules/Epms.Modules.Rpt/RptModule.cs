@@ -27,6 +27,7 @@ public sealed class RptModule : IModule
         services.AddScoped<ScopeResolver>();
         services.AddScoped<RptSql>();
         services.AddScoped<Names>();
+        services.AddScoped<DocGuard>();
         services.AddScoped<WeightsReader>();
         services.AddScoped<Periods>();
         services.AddScoped<AiSwitch>();

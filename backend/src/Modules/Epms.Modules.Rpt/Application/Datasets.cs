@@ -24,7 +24,7 @@ internal sealed record DatasetSql(string From, Func<ReportScope, string> Base, s
 /// validated here (400 unknown_field); rows are always computed in the caller's reporting scope, never the report author's (RPT-03).
 /// </summary>
 internal sealed class DatasetRegistry(RptSql sql, ScopeResolver scopes, Periods periods, Names names, IFeatureFlags flags, IExceptionQuery exceptions,
-    IDocumentTypeCatalogue types) : IReportDataset
+    IDocumentTypeCatalogue types, DocGuard guard, RptDbContext db) : IReportDataset
 {
     private static DatasetField G(string key, string en, string ar) => new(key, en, ar, "text", true, false);
     private static DatasetField M(string key, string en, string ar, string type = "number") => new(key, en, ar, type, false, true);
@@ -79,7 +79,7 @@ internal sealed class DatasetRegistry(RptSql sql, ScopeResolver scopes, Periods 
             s => $"a.status <> 'cancelled' AND {RptSql.Att(s)}", "a.assigned_at",
             new Dictionary<string, (string, string)>
             {
-                ["department"] = ("a.department_code", "unit"), ["document"] = ("d.code", "text"),
+                ["department"] = ("a.department_code", "unit"), ["document"] = ("a.document_id::text", "document"),
                 ["month"] = ("to_char(date_trunc('month', a.assigned_at AT TIME ZONE @tz), 'YYYY-MM')", "text"), ["status"] = ("a.status", "text"),
                 ["line_manager"] = ("a.manager_id::text", "person"),
             },
@@ -119,7 +119,7 @@ internal sealed class DatasetRegistry(RptSql sql, ScopeResolver scopes, Periods 
             {
                 ["step"] = ("CASE WHEN @lang = 'ar' THEN w.step_name_ar ELSE w.step_name_en END", "text"), ["assignee"] = ("w.assignee_id::text", "person"),
                 ["month"] = ("to_char(date_trunc('month', w.decided_at AT TIME ZONE @tz), 'YYYY-MM')", "text"), ["decision"] = ("w.decision", "text"),
-                ["document"] = ("coalesce(d.code, w.subject_kind)", "text"),
+                ["document"] = ("coalesce(w.document_id::text, w.subject_kind)", "document"),
             },
             new Dictionary<string, string>
             {
@@ -196,6 +196,10 @@ internal sealed class DatasetRegistry(RptSql sql, ScopeResolver scopes, Periods 
         var truncated = groups.Count > limit;
         var kind = query.Source is "exceptions" or "ai_interactions" ? KindOf(query.GroupBy) : Sql[query.Source].Groups[query.GroupBy].Kind;
         var typeNames = kind == "type" ? (await types.ListAsync(true, ct)).ToDictionary(t => t.Code, t => s.Language == "ar" ? t.NameAr : t.NameEn) : [];
+        var docs = kind == "document"
+            ? await db.Documents.AsNoTracking().Where(d => groups.Select(g => g.Key).Contains(d.DocumentId.ToString()))
+                .ToDictionaryAsync(d => d.DocumentId.ToString(), d => (d.DocumentId, d.Code, d.Classification), ct)
+            : [];
         if (kind == "person") await names.PreloadAsync(groups.Select(g => Guid.TryParse(g.Key, out var id) ? id : Guid.Empty).Where(i => i != Guid.Empty), ct);
         var rows = new List<IReadOnlyDictionary<string, object?>>();
         foreach (var (key, values) in groups.Take(limit))
@@ -205,6 +209,10 @@ internal sealed class DatasetRegistry(RptSql sql, ScopeResolver scopes, Periods 
                 "unit" => await names.UnitAsync(key, s.Language, ct),
                 "person" => Guid.TryParse(key, out var id) ? (await names.PersonAsync(id, s.Language, ct))?.Name ?? "—" : "—",
                 "type" => typeNames.GetValueOrDefault(key, key),
+                // Codes of Confidential / Restricted documents only for people who may see them (SDC-05).
+                "document" => docs.TryGetValue(key, out var doc)
+                    ? await guard.CanSeeAsync(s.UserId, doc.DocumentId, doc.Classification, ct) ? doc.Code : DocGuard.Redacted(s.Language)
+                    : Guid.TryParse(key, out _) ? DocGuard.Redacted(s.Language) : key,
                 _ => key,
             };
             var row = new Dictionary<string, object?> { ["key"] = key, [query.GroupBy] = label };

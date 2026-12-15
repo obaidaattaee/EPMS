@@ -169,6 +169,30 @@ public sealed class ReportingRuleTests
     public void Brand_colour_in_the_pdf_css_is_a_plain_hex_or_the_default(string? input, string expected) => Assert.Equal(expected, ExportRenderer.SafeColor(input));
 
     [Fact]
+    public void Formula_cells_are_neutralised_in_csv_and_xlsx_but_numbers_are_not()
+    {
+        var doc = new ExportDocument("x", "en", [("=cmd", "@SUM(A1)")],
+            [new ExportTable("t", ["=HYPERLINK(\"http://evil\")", "n"], [["=1+1", -3], ["+44 20", 4.5m], ["-x", null], ["@a", 1], ["\tz", 2], ["plain", 0]])]);
+        var csv = Encoding.UTF8.GetString(ExportRenderer.Csv(doc)[3..]);
+        Assert.Contains("'=1+1,-3\r\n", csv, StringComparison.Ordinal);
+        Assert.Contains("'+44 20,4.5\r\n", csv, StringComparison.Ordinal);
+        Assert.Contains("'-x,\r\n", csv, StringComparison.Ordinal);
+        Assert.Contains("'@a,1\r\n", csv, StringComparison.Ordinal);
+        Assert.Contains("'\tz,2\r\n", csv, StringComparison.Ordinal);
+        Assert.Contains("plain,0\r\n", csv, StringComparison.Ordinal);
+        Assert.StartsWith("\"'=HYPERLINK(\"\"http://evil\"\")\",n", csv, StringComparison.Ordinal);
+        using var wb = new XLWorkbook(new MemoryStream(ExportRenderer.Xlsx(doc)));
+        var ws = wb.Worksheet("t");
+        Assert.Equal("'=1+1", ws.Cell(2, 1).GetString());
+        Assert.False(ws.Cell(2, 1).HasFormula);
+        Assert.Equal(-3, ws.Cell(2, 2).GetDouble());
+        Assert.StartsWith("'", ws.Cell(1, 1).GetString(), StringComparison.Ordinal);
+        Assert.Equal("'=cmd", wb.Worksheet("Filters").Cell(1, 1).GetString());
+        Assert.Equal("'=x", Epms.Kernel.Imports.CellSafety.Neutralize("=x"));
+        Assert.Equal("", Epms.Kernel.Imports.CellSafety.Neutralize(null));
+    }
+
+    [Fact]
     public void Export_cells_use_invariant_formats()
     {
         Assert.Equal("2026-03-01", ExportRenderer.Cell(new DateOnly(2026, 3, 1)));

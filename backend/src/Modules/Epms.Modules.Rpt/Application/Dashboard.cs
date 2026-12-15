@@ -39,7 +39,7 @@ public sealed record RemindResult(int Owners, int Documents);
 /// M14/M15 query contracts (themselves scoped to the caller). Org-scope trends overlay the monthly history (seed, imports, month-end snapshots).
 /// </summary>
 internal sealed class DashboardQueries(RptDbContext db, RptSql sql, RptAccess access, WeightsReader weights, Periods periods, Names names, AiSwitch ai,
-    IFeatureFlags flags, IFrameworkQuery frameworks, ICoverageQuery coverage, IExceptionQuery exceptions, IDocumentVisibility visibility, TenantName tenant,
+    IFeatureFlags flags, IFrameworkQuery frameworks, ICoverageQuery coverage, IExceptionQuery exceptions, DocGuard guard, TenantName tenant,
     Epms.Modules.Iam.Contracts.ISeparationOfDuties sod)
 {
     public const int Target = 90;
@@ -313,16 +313,17 @@ internal sealed class DashboardQueries(RptDbContext db, RptSql sql, RptAccess ac
         if (cursor is not null && long.TryParse(cursor.Split(':')[0], out var ticks)) before = new DateTimeOffset(ticks, TimeSpan.Zero);
         var rows = await sql.ListAsync($"""
             SELECT f.id, f.at, f.actor_id, f.verb_key, f.object_type, f.object_id, f.object_label_en, f.object_label_ar, f.icon, f.tone, f.classification,
-                   f.scope_owner_id
+                   f.scope_owner_id, f.document_id
             FROM rpt.activity_feed f WHERE {RptSql.Feed(s)} AND (@before::timestamptz IS NULL OR f.at < @before) ORDER BY f.at DESC LIMIT 40
             """, r => (Id: r.GetGuid(0), At: r.GetFieldValue<DateTimeOffset>(1), Actor: RptSql.Id(r, 2), Verb: r.GetString(3), Type: r.GetString(4),
-                Obj: r.GetString(5), En: RptSql.Str(r, 6), Ar: RptSql.Str(r, 7), Icon: r.GetString(8), Tone: r.GetString(9), Cls: r.GetString(10)),
+                Obj: r.GetString(5), En: RptSql.Str(r, 6), Ar: RptSql.Str(r, 7), Icon: r.GetString(8), Tone: r.GetString(9), Cls: r.GetString(10), Doc: RptSql.Id(r, 12)),
             ct, P(s, p, ("before", before)));
         await names.PreloadAsync(rows.Where(x => x.Actor is not null).Select(x => x.Actor!.Value), ct);
         var items = new List<ActivityDto>();
         foreach (var x in rows)
         {
-            if (Classifications.ReadAudited(x.Cls) && Guid.TryParse(x.Obj, out var docId) && !await visibility.CanSeeAsync(s.UserId, docId, ct)) continue;
+            // Fail closed: Confidential / Restricted items show only when the item names a document the viewer may see.
+            if (!await guard.CanSeeAsync(s.UserId, x.Doc, x.Cls, ct)) continue;
             items.Add(new ActivityDto(x.Id, x.At, await names.PersonAsync(x.Actor, s.Language, ct), x.Verb, x.Type, x.Obj, s.Language == "ar" ? x.Ar ?? x.En : x.En ?? x.Ar,
                 x.Icon, x.Tone));
             if (items.Count == 20) break;
@@ -340,25 +341,27 @@ internal sealed class DashboardQueries(RptDbContext db, RptSql sql, RptAccess ac
                        min(a.due_at) FILTER (WHERE a.status IN {RptSql.Open}) AS due
                 FROM rpt.fact_attestation a WHERE a.status IN {RptSql.Current} GROUP BY a.document_id)
             SELECT d.document_id, d.code, d.title_en, d.title_ar, d.owner_id, d.department_code, d.is_review_overdue, d.next_review_date,
-                   d.translation_status, att.done, att.total, att.due
+                   d.translation_status, att.done, att.total, att.due, d.classification
             FROM rpt.fact_document d LEFT JOIN att ON att.document_id = d.document_id
             WHERE d.status IN ('published', 'under_revision') AND {RptSql.Doc(s)}
               AND (d.is_review_overdue OR d.translation_status = 'outdated' OR (att.total > 0 AND att.done * 100 < att.total * 70))
             """, r => (Id: r.GetGuid(0), Code: r.GetString(1), En: RptSql.Str(r, 2), Ar: RptSql.Str(r, 3), Owner: r.GetGuid(4), Dept: r.GetString(5),
                 Overdue: r.GetBoolean(6), Next: r.IsDBNull(7) ? (DateOnly?)null : r.GetFieldValue<DateOnly>(7), Trans: r.GetString(8),
-                Done: RptSql.Int(r, 9), Total: RptSql.Int(r, 10), Due: r.IsDBNull(11) ? (DateTimeOffset?)null : r.GetFieldValue<DateTimeOffset>(11)), ct, P(s, p));
+                Done: RptSql.Int(r, 9), Total: RptSql.Int(r, 10), Due: r.IsDBNull(11) ? (DateTimeOffset?)null : r.GetFieldValue<DateTimeOffset>(11), Cls: r.GetString(12)), ct, P(s, p));
         await names.PreloadAsync(rows.Select(x => x.Owner), ct);
         var list = new List<AttentionRowDto>();
         foreach (var x in rows)
         {
-            var title = (s.Language == "ar" ? x.Ar ?? x.En : x.En ?? x.Ar) ?? x.Code;
+            var visible = await guard.CanSeeAsync(s.UserId, x.Id, x.Cls, ct);
+            var title = visible ? (s.Language == "ar" ? x.Ar ?? x.En : x.En ?? x.Ar) ?? x.Code : DocGuard.Redacted(s.Language);
+            var code = visible ? x.Code : "";
             var owner = await names.PersonAsync(x.Owner, s.Language, ct);
             var dept = await names.UnitAsync(x.Dept, s.Language, ct);
-            if (x.Overdue) list.Add(new AttentionRowDto(x.Id, x.Code, title, "review_overdue", x.Next, owner, dept, null));
+            if (x.Overdue) list.Add(new AttentionRowDto(x.Id, code, title, "review_overdue", x.Next, owner, dept, null));
             if (x.Total > 0 && x.Done * 100 < x.Total * 70)
-                list.Add(new AttentionRowDto(x.Id, x.Code, title, "attestation_below_70", x.Due is { } d ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(d, periods.Zone).DateTime) : null,
+                list.Add(new AttentionRowDto(x.Id, code, title, "attestation_below_70", x.Due is { } d ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(d, periods.Zone).DateTime) : null,
                     owner, dept, ComplianceIndex.Pct(x.Done, x.Total)));
-            if (x.Trans == "outdated") list.Add(new AttentionRowDto(x.Id, x.Code, title, "translation_outdated", null, owner, dept, null));
+            if (x.Trans == "outdated") list.Add(new AttentionRowDto(x.Id, code, title, "translation_outdated", null, owner, dept, null));
         }
         return list.OrderBy(r => r.Issue switch { "review_overdue" => 0, "attestation_below_70" => 1, _ => 2 }).ThenBy(r => r.Due ?? DateOnly.MaxValue).ToList();
     }

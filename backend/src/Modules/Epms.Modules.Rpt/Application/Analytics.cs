@@ -18,7 +18,7 @@ public sealed record DrillDto(string Section, string Widget, string Key, IReadOn
 
 /// <summary>The eight BRD dashboards RP-02…RP-10 (M17 §7.2) with drill-down. Computed in the caller's scope like every other report.</summary>
 internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Periods periods, Names names, AiSwitch ai, IExceptionQuery exceptions,
-    IFrameworkQuery frameworks, ICoverageQuery coverage, IViolationStats violations, IDocumentTypeCatalogue types,
+    IFrameworkQuery frameworks, ICoverageQuery coverage, IViolationStats violations, IDocumentTypeCatalogue types, DocGuard guard,
     Epms.Modules.Iam.Contracts.ISeparationOfDuties sod)
 {
     public static readonly string[] Sections = ["attestation", "reviews", "approvals", "exceptions", "coverage", "inventory", "violations", "activity"];
@@ -97,14 +97,19 @@ internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Period
         var heat = new WidgetDto("heatmap", ["department", "label", .. months.Select(Month)], heatRows, new Dictionary<string, object?> { ["months"] = months.Select(Month).ToList() });
 
         var lowest = await sql.ListAsync($"""
-            SELECT a.document_id, d.code, d.title_en, d.title_ar, count(*) FILTER (WHERE a.status = 'completed'), count(*)
+            SELECT a.document_id, d.code, d.title_en, d.title_ar, count(*) FILTER (WHERE a.status = 'completed'), count(*), d.classification
             FROM rpt.fact_attestation a JOIN rpt.fact_document d ON d.document_id = a.document_id
             WHERE a.status IN {RptSql.Current} AND d.status IN ('published', 'under_revision') AND {RptSql.Att(s)}
-            GROUP BY 1, 2, 3, 4 HAVING count(*) > 0
+            GROUP BY 1, 2, 3, 4, 7 HAVING count(*) > 0
             ORDER BY count(*) FILTER (WHERE a.status = 'completed')::numeric / count(*), d.code LIMIT 10
-            """, r => (Id: r.GetGuid(0), Code: r.GetString(1), En: RptSql.Str(r, 2), Ar: RptSql.Str(r, 3), Done: RptSql.Int(r, 4), Total: RptSql.Int(r, 5)), ct, P(s, p));
-        var low = new WidgetDto("lowest", ["documentId", "code", "title", "rate", "total"],
-            Rows(lowest, x => [x.Id, x.Code, (s.Language == "ar" ? x.Ar ?? x.En : x.En ?? x.Ar) ?? x.Code, ComplianceIndex.Pct(x.Done, x.Total), x.Total]));
+            """, r => (Id: r.GetGuid(0), Code: r.GetString(1), En: RptSql.Str(r, 2), Ar: RptSql.Str(r, 3), Done: RptSql.Int(r, 4), Total: RptSql.Int(r, 5), Cls: r.GetString(6)), ct, P(s, p));
+        var lowRows = new List<IReadOnlyList<object?>>();
+        foreach (var x in lowest)
+        {
+            var (code, title) = await NameAsync(s, x.Id, x.Cls, x.Code, x.En, x.Ar, ct);
+            lowRows.Add([x.Id, code, title, ComplianceIndex.Pct(x.Done, x.Total), x.Total]);
+        }
+        var low = new WidgetDto("lowest", ["documentId", "code", "title", "rate", "total"], lowRows);
         return new SectionDto("attestation", kpis, [heat, low], false, 0, aiOn);
     }
 
@@ -417,6 +422,12 @@ internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Period
         }
     }
 
+    /// <summary>Code and title of a document, redacted for a Confidential / Restricted one the viewer may not see (SDC-05, SDC-13).</summary>
+    private async Task<(string? Code, string Title)> NameAsync(ReportScope s, Guid id, string classification, string? code, string? en, string? ar, CancellationToken ct) =>
+        await guard.CanSeeAsync(s.UserId, id, classification, ct)
+            ? (code, (s.Language == "ar" ? ar ?? en : en ?? ar) ?? code ?? "")
+            : (null, DocGuard.Redacted(s.Language));
+
     private static Guid ParseId(string key) => Guid.TryParse(key, out var g) ? g : throw new EpmsProblemException(400, "drill_key_invalid");
 
     private async Task<DrillDto> AttestationRowsAsync(string section, string widget, string key, int page, ReportScope s, ReportPeriod p, string where,
@@ -427,17 +438,20 @@ internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Period
             r => RptSql.Int(r, 0), ct, ps);
         var rows = await sql.ListAsync($"""
             SELECT a.user_id, d.code, d.title_en, d.title_ar,
-                   CASE WHEN a.status IN ('assigned', 'in_progress') AND a.due_at < @now THEN 'overdue' ELSE a.status END, a.assigned_at, a.due_at, a.completed_at
+                   CASE WHEN a.status IN ('assigned', 'in_progress') AND a.due_at < @now THEN 'overdue' ELSE a.status END, a.assigned_at, a.due_at, a.completed_at,
+                   a.document_id, d.classification
             FROM rpt.fact_attestation a LEFT JOIN rpt.fact_document d ON d.document_id = a.document_id
             WHERE a.status IN {RptSql.Current} AND {where} AND {RptSql.Att(s)} ORDER BY a.due_at, a.attestation_id OFFSET @off LIMIT @lim
             """, r => (User: r.GetGuid(0), Code: RptSql.Str(r, 1), En: RptSql.Str(r, 2), Ar: RptSql.Str(r, 3), Status: r.GetString(4),
-                Assigned: r.GetFieldValue<DateTimeOffset>(5), Due: r.GetFieldValue<DateTimeOffset>(6), Done: r.IsDBNull(7) ? (DateTimeOffset?)null : r.GetFieldValue<DateTimeOffset>(7)),
+                Assigned: r.GetFieldValue<DateTimeOffset>(5), Due: r.GetFieldValue<DateTimeOffset>(6), Done: r.IsDBNull(7) ? (DateTimeOffset?)null : r.GetFieldValue<DateTimeOffset>(7), Doc: r.GetGuid(8), Cls: RptSql.Str(r, 9)),
             ct, ps);
         await names.PreloadAsync(rows.Select(x => x.User), ct);
         var list = new List<IReadOnlyList<object?>>();
         foreach (var x in rows)
-            list.Add([(await names.PersonAsync(x.User, s.Language, ct))?.Name ?? "—", x.Code, s.Language == "ar" ? x.Ar ?? x.En : x.En ?? x.Ar, x.Status,
-                x.Assigned, x.Due, x.Done]);
+        {
+            var (code, title) = await NameAsync(s, x.Doc, x.Cls ?? Lib.Contracts.Classifications.Restricted, x.Code, x.En, x.Ar, ct);
+            list.Add([(await names.PersonAsync(x.User, s.Language, ct))?.Name ?? "—", code, title, x.Status, x.Assigned, x.Due, x.Done]);
+        }
         return new DrillDto(section, widget, key, ["person", "document", "title", "status", "assigned", "due", "completed"], list, total, page, PageSize, "/team");
     }
 
@@ -447,15 +461,18 @@ internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Period
         var ps = P(s, p, [.. extra, ("off", (page - 1) * PageSize), ("lim", PageSize)]);
         var total = await sql.OneAsync($"SELECT count(*) FROM rpt.fact_document d WHERE {where} AND {RptSql.Doc(s)}", r => RptSql.Int(r, 0), ct, ps);
         var rows = await sql.ListAsync($"""
-            SELECT d.code, d.title_en, d.title_ar, d.status, d.owner_id, d.department_code, d.next_review_date, d.is_review_overdue
+            SELECT d.code, d.title_en, d.title_ar, d.status, d.owner_id, d.department_code, d.next_review_date, d.is_review_overdue, d.document_id, d.classification
             FROM rpt.fact_document d WHERE {where} AND {RptSql.Doc(s)} ORDER BY d.code OFFSET @off LIMIT @lim
             """, r => (Code: r.GetString(0), En: RptSql.Str(r, 1), Ar: RptSql.Str(r, 2), Status: r.GetString(3), Owner: r.GetGuid(4), Dept: r.GetString(5),
-                Next: r.IsDBNull(6) ? (DateOnly?)null : r.GetFieldValue<DateOnly>(6), Overdue: r.GetBoolean(7)), ct, ps);
+                Next: r.IsDBNull(6) ? (DateOnly?)null : r.GetFieldValue<DateOnly>(6), Overdue: r.GetBoolean(7), Doc: r.GetGuid(8), Cls: r.GetString(9)), ct, ps);
         await names.PreloadAsync(rows.Select(x => x.Owner), ct);
         var list = new List<IReadOnlyList<object?>>();
         foreach (var x in rows)
-            list.Add([x.Code, (s.Language == "ar" ? x.Ar ?? x.En : x.En ?? x.Ar) ?? x.Code, x.Status, (await names.PersonAsync(x.Owner, s.Language, ct))?.Name,
+        {
+            var (code, title) = await NameAsync(s, x.Doc, x.Cls, x.Code, x.En, x.Ar, ct);
+            list.Add([code, title, x.Status, (await names.PersonAsync(x.Owner, s.Language, ct))?.Name,
                 await names.UnitAsync(x.Dept, s.Language, ct), x.Next?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), x.Overdue]);
+        }
         var link = widget == "by_type" ? $"/documents?type={Uri.EscapeDataString(key)}" : widget == "status" ? $"/documents?status={Uri.EscapeDataString(key)}"
             : section == "reviews" ? "/reviews" : "/documents";
         return new DrillDto(section, widget, key, ["code", "title", "status", "owner", "department", "nextReview", "overdue"], list, total, page, PageSize, link);
@@ -467,12 +484,19 @@ internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Period
         var total = await sql.OneAsync($"SELECT count(*) FROM rpt.fact_workflow_step w WHERE w.assignee_id = @k AND w.decided_at >= @since AND {RptSql.Step(s)}",
             r => RptSql.Int(r, 0), ct, ps);
         var rows = await sql.ListAsync($"""
-            SELECT d.code, d.title_en, d.title_ar, w.step_name_en, w.step_name_ar, w.decision, w.hours, w.within_sla, w.decided_at
+            SELECT d.code, d.title_en, d.title_ar, w.step_name_en, w.step_name_ar, w.decision, w.hours, w.within_sla, w.decided_at, w.document_id, d.classification
             FROM rpt.fact_workflow_step w LEFT JOIN rpt.fact_document d ON d.document_id = w.document_id
             WHERE w.assignee_id = @k AND w.decided_at >= @since AND {RptSql.Step(s)} ORDER BY w.decided_at DESC OFFSET @off LIMIT @lim
-            """, r => (IReadOnlyList<object?>)[RptSql.Str(r, 0), s.Language == "ar" ? RptSql.Str(r, 2) ?? RptSql.Str(r, 1) : RptSql.Str(r, 1) ?? RptSql.Str(r, 2),
-                s.Language == "ar" ? r.GetString(4) : r.GetString(3), r.GetString(5), Math.Round(RptSql.Dec(r, 6) / 24m, 1), r.GetBoolean(7),
-                r.GetFieldValue<DateTimeOffset>(8)], ct, ps);
-        return new DrillDto(section, widget, key, ["document", "title", "step", "decision", "days", "withinSla", "decided"], rows, total, page, PageSize, "/approvals");
+            """, r => (Code: RptSql.Str(r, 0), En: RptSql.Str(r, 1), Ar: RptSql.Str(r, 2), Step: s.Language == "ar" ? r.GetString(4) : r.GetString(3),
+                Decision: r.GetString(5), Days: Math.Round(RptSql.Dec(r, 6) / 24m, 1), Sla: r.GetBoolean(7), At: r.GetFieldValue<DateTimeOffset>(8), Doc: RptSql.Id(r, 9),
+                Cls: RptSql.Str(r, 10)), ct, ps);
+        var list = new List<IReadOnlyList<object?>>();
+        foreach (var x in rows)
+        {
+            // Steps on exceptions have no document: their code/title stay empty.
+            var (code, title) = x.Doc is { } doc ? await NameAsync(s, doc, x.Cls ?? Lib.Contracts.Classifications.Restricted, x.Code ?? "", x.En, x.Ar, ct) : (null, null);
+            list.Add([code, title, x.Step, x.Decision, x.Days, x.Sla, x.At]);
+        }
+        return new DrillDto(section, widget, key, ["document", "title", "step", "decision", "days", "withinSla", "decided"], list, total, page, PageSize, "/approvals");
     }
 }

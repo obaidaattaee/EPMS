@@ -163,6 +163,44 @@ public sealed class RptTests(EpmsFixture f)
         await cmd.ExecuteNonQueryAsync();
     }
 
+    /// <summary>SDC-05 / SDC-13: Confidential and Restricted documents are named only to people who may see them; feed items fail closed.</summary>
+    [Fact]
+    public async Task Restricted_documents_are_never_named_to_people_who_cannot_see_them()
+    {
+        var restricted = await Scalar("SELECT document_id::text FROM rpt.fact_document WHERE classification = 'restricted' ORDER BY code LIMIT 1");
+        Assert.NotNull(restricted);
+        var docId = Guid.Parse(restricted!);
+        var title = (await Scalar($"SELECT coalesce(title_en, code) FROM rpt.fact_document WHERE document_id = '{docId}'"))!;
+        var code = (await Scalar($"SELECT code FROM rpt.fact_document WHERE document_id = '{docId}'"))!;
+        bool visible;
+        var lina = await UserId(Lina);
+        await using (var scope = await f.TenantScope(f.Nour))
+            visible = await scope.ServiceProvider.GetRequiredService<Epms.Modules.Lib.Contracts.IDocumentVisibility>().CanSeeAsync(lina, docId, default);
+        Assert.False(visible, "precondition: the auditor is not in the restricted document's audience (BR-11)");
+        var seen = Guid.NewGuid();
+        var orphan = Guid.NewGuid();
+        await Exec($"""
+            INSERT INTO rpt.activity_feed (tenant_id, id, at, verb_key, object_type, object_id, object_label_en, icon, tone, classification, document_id)
+            VALUES ('{f.Nour.Id}', '{seen}', now(), 'published', 'document', '{docId}', 'ZZ-RESTRICTED-LABEL', 'send', 't-green', 'restricted', '{docId}'),
+                   ('{f.Nour.Id}', '{orphan}', now(), 'mapped', 'control', 'CTRL-1', 'ZZ-ORPHAN-LABEL', 'map', 't-teal', 'restricted', NULL)
+            """);
+        try
+        {
+            var feed = (await Get(Lina, "/dashboard/activity")).GetRawText();
+            Assert.DoesNotContain("ZZ-ORPHAN-LABEL", feed); // no document: never shown (fail closed)
+            Assert.Equal(visible, feed.Contains("ZZ-RESTRICTED-LABEL", StringComparison.Ordinal));
+            var drill = await Get(Lina, "/analytics/inventory/drill?widget=by_classification&key=restricted");
+            var text = drill.GetRawText();
+            Assert.Equal(visible, text.Contains(code, StringComparison.Ordinal));
+            if (!visible) { Assert.DoesNotContain(title, text); Assert.Contains("Restricted document", text); }
+            var csv = await Json(await C(Lina).PostAsJsonAsync($"{R}/exports", new { target = "drill:inventory:by_classification:restricted", format = "csv" }));
+            await f.DrainJobsAsync();
+            var file = Encoding.UTF8.GetString(await (await C(Lina).GetAsync($"{R}/exports/{csv.GetProperty("id").GetGuid()}/file")).Content.ReadAsByteArrayAsync());
+            Assert.Equal(visible, file.Contains(code, StringComparison.Ordinal));
+        }
+        finally { await Exec($"DELETE FROM rpt.activity_feed WHERE id IN ('{seen}', '{orphan}')"); }
+    }
+
     [Fact]
     public async Task Owner_sees_only_documents_they_own()
     {

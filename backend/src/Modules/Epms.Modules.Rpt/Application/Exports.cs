@@ -46,7 +46,10 @@ internal sealed class ExportRenderer(IPdfRenderer pdf, IBranding branding, IFile
         _ => v.ToString() ?? "",
     };
 
-    private static string CsvEscape(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{s.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : s;
+    /// <summary>Text cells are neutralised against formula injection; numbers, dates and booleans are formatted, never prefixed.</summary>
+    private static string CsvCell(object? v) => v is string str ? Epms.Kernel.Imports.CellSafety.Csv(str) : Plain(Cell(v));
+
+    private static string Plain(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{s.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : s;
 
     public static byte[] Csv(ExportDocument doc)
     {
@@ -54,9 +57,9 @@ internal sealed class ExportRenderer(IPdfRenderer pdf, IBranding branding, IFile
         var single = doc.Tables.Count == 1;
         foreach (var t in doc.Tables)
         {
-            if (!single) sb.Append(CsvEscape(t.Title)).Append("\r\n");
-            sb.Append(string.Join(',', t.Columns.Select(CsvEscape))).Append("\r\n");
-            foreach (var r in t.Rows) sb.Append(string.Join(',', r.Select(v => CsvEscape(Cell(v))))).Append("\r\n");
+            if (!single) sb.Append(Epms.Kernel.Imports.CellSafety.Csv(t.Title)).Append("\r\n");
+            sb.Append(string.Join(',', t.Columns.Select(Epms.Kernel.Imports.CellSafety.Csv))).Append("\r\n");
+            foreach (var r in t.Rows) sb.Append(string.Join(',', r.Select(CsvCell))).Append("\r\n");
             if (!single) sb.Append("\r\n");
         }
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(sb.ToString())];
@@ -80,7 +83,7 @@ internal sealed class ExportRenderer(IPdfRenderer pdf, IBranding branding, IFile
         {
             var ws = wb.Worksheets.Add(SheetName(t.Title));
             ws.RightToLeft = rtl;
-            for (var c = 0; c < t.Columns.Count; c++) ws.Cell(1, c + 1).Value = t.Columns[c];
+            for (var c = 0; c < t.Columns.Count; c++) ws.Cell(1, c + 1).Value = Epms.Kernel.Imports.CellSafety.Neutralize(t.Columns[c]);
             ws.Row(1).Style.Font.Bold = true;
             for (var r = 0; r < t.Rows.Count; r++)
                 for (var c = 0; c < t.Rows[r].Count; c++) ws.Cell(r + 2, c + 1).Value = Value(t.Rows[r][c]);
@@ -88,7 +91,7 @@ internal sealed class ExportRenderer(IPdfRenderer pdf, IBranding branding, IFile
         }
         var f = wb.Worksheets.Add(SheetName(doc.Language == "ar" ? "عوامل التصفية" : "Filters"));
         f.RightToLeft = rtl;
-        for (var i = 0; i < doc.Filters.Count; i++) { f.Cell(i + 1, 1).Value = doc.Filters[i].Label; f.Cell(i + 1, 2).Value = doc.Filters[i].Value; }
+        for (var i = 0; i < doc.Filters.Count; i++) { f.Cell(i + 1, 1).Value = Epms.Kernel.Imports.CellSafety.Neutralize(doc.Filters[i].Label); f.Cell(i + 1, 2).Value = Epms.Kernel.Imports.CellSafety.Neutralize(doc.Filters[i].Value); }
         f.Column(1).Style.Font.Bold = true;
         f.Columns().AdjustToContents();
         using var ms = new MemoryStream();
@@ -99,7 +102,7 @@ internal sealed class ExportRenderer(IPdfRenderer pdf, IBranding branding, IFile
     private static XLCellValue Value(object? v) => v switch
     {
         null => Blank.Value,
-        string s => s,
+        string s => Epms.Kernel.Imports.CellSafety.Neutralize(s),
         bool b => b,
         int i => i,
         long l => l,
@@ -107,7 +110,7 @@ internal sealed class ExportRenderer(IPdfRenderer pdf, IBranding branding, IFile
         double d => d,
         DateTimeOffset d => d.UtcDateTime,
         DateOnly d => d.ToDateTime(TimeOnly.MinValue),
-        _ => Cell(v),
+        _ => Epms.Kernel.Imports.CellSafety.Neutralize(Cell(v)),
     };
 
     public const string DefaultColor = "#00684A";
