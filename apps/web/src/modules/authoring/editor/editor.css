@@ -40,6 +40,11 @@
 .epms-doc table { border-collapse: collapse; width: 100%; margin-block: 10px; table-layout: fixed; }
 .epms-doc th, .epms-doc td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; text-align: start; }
 .epms-doc th { background: var(--surface-2); font-weight: 600; }
+.epms-doc td, .epms-doc th { position: relative; }
+.epms-doc .tableWrapper { overflow-x: auto; }
+.epms-doc .column-resize-handle { position: absolute; inset-inline-end: -2px; inset-block: 0; width: 4px; background: var(--brand); pointer-events: none; }
+.epms-doc.resize-cursor { cursor: col-resize; }
+.epms-doc .selectedCell::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--brand) 12%, transparent); pointer-events: none; }
 .epms-doc .selectedCell { background: var(--brand-soft); }
 .epms-doc img { max-width: 100%; height: auto; border-radius: 8px; }
 .epms-doc .ProseMirror-selectednode img, .epms-doc img.ProseMirror-selectednode { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -69,3 +74,5 @@ html[dir="rtl"] .epms-doc .collaboration-carets__label { border-radius: 4px 4px 
 
 @media (prefers-reduced-motion: reduce) { .epms-doc .epms-flash { animation: none; } .epms-doc .epms-clause { transition: none; } }
 @media print { .epms-doc .epms-guidance, .epms-doc .epms-ai-bar, .epms-doc .epms-lock { display: none; } }
+/* Clause numbers are drag handles while editing (G-M04-4). */
+.epms-doc[contenteditable='true'] .epms-number[data-drag-handle] { cursor: grab; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { epmsExtensions, project, type JsonNode } from '@epms/editor';
-import { canMoveClause, moveClause } from './editor/move';
+import { canMoveClause, moveClause, moveClauseTo } from './editor/move';
 import { structureImportedHtml } from './editor/convert';
 import { fileSize, mentionParts, readingMinutes } from './lib';
 
@@ -80,6 +80,19 @@ describe('moving clauses', () => {
     expect(order(e)).toEqual(['1.1:c3-5', '1.2:c3-2', '2.1:c4-1']);
     expect(e.state.selection.$from.parent.textContent).toBe('Five'); // the caret follows the clause
     expect(canMoveClause(e.state, -1)).toBe(false); // never above the section heading
+    e.destroy();
+  });
+
+  it('drag and drop moves a clause before or after another, also into another section (G-M04-4)', () => {
+    const e = make();
+    const drop = (key: string, target: string, after: boolean) => { const tr = moveClauseTo(e.state, key, target, after); if (tr) e.view.dispatch(tr); return !!tr; };
+    expect(drop('c3-2', 'c3-5', true)).toBe(true);
+    expect(order(e)).toEqual(['1.1:c3-5', '1.2:c3-2', '2.1:c4-1']);
+    expect(drop('c4-1', 'c3-5', false)).toBe(true); // into the first section, before c3-5
+    expect(order(e)).toEqual(['1.1:c4-1', '1.2:c3-5', '1.3:c3-2']);
+    expect(drop('c3-5', 'c4-1', true)).toBe(false); // already right after it
+    expect(drop('c3-5', 'c3-5', false)).toBe(false);
+    expect(drop('c3-5', 'nope', false)).toBe(false);
     e.destroy();
   });
 });

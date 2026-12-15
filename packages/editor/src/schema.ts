@@ -147,7 +147,8 @@ export function epmsExtensions(o: EpmsExtensionOptions = {}): AnyExtension[] {
     CommentMark,
     Superscript,
     EpmsImage.configure({ inline: false, allowBase64: false }),
-    TableKit.configure({ table: { resizable: false } }),
+    // Column widths can be dragged in the editor (G-M04-3); widths are kept in the cells' colwidth attribute.
+    TableKit.configure({ table: { resizable: o.interactive ?? true, lastColumnResizable: false } }),
     ContentPlugins.configure({ interactive: o.interactive ?? true, guards: o.guards ?? {} }),
   ];
 }

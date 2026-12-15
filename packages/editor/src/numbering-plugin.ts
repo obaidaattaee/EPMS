@@ -27,6 +27,8 @@ export function numberDecorations(doc: PmNode): DecorationSet {
           el.contentEditable = 'false';
           el.setAttribute('aria-hidden', 'true');
           el.textContent = text;
+          // A clause number is also its drag handle (the web editor moves the clause on drop, G-M04-4).
+          if (child.type.name === 'clause') { el.draggable = true; el.dataset.dragHandle = 'clause'; }
           return el;
         }, { side: -1, key: `n-${text}`, ignoreSelection: true }),
       );

@@ -12,7 +12,7 @@ import { Button, DropdownMenu, Field, Input, Modal, toast, cn } from '@epms/ui';
 import { FileRejectedError, uploadScanned } from '../../adm/lib';
 import { EditorChrome, chromeKey, type ChromeContext } from './chrome';
 import { PendingComment } from './pending';
-import { ClauseMove, canMoveClause, moveClause } from './move';
+import { ClauseDrag, ClauseMove, canMoveClause, moveClause } from './move';
 import './editor.css';
 import type { Collab } from './useCollab';
 import type { JsonNode } from '@epms/editor';
@@ -81,7 +81,7 @@ export function PolicyEditor(p: PolicyEditorProps) {
 
   const extensions = useMemo(() => {
     const base = epmsExtensions({ collaboration: !!p.collab, guards: { onBlocked: (k) => cb.current.onBlocked(k) } }).filter((e) => e.name !== 'image');
-    const list = [...base, WebImage.configure({ inline: false, allowBase64: false }), EditorChrome.configure({ context: () => chrome.current }), PendingComment, ClauseMove];
+    const list = [...base, WebImage.configure({ inline: false, allowBase64: false }), EditorChrome.configure({ context: () => chrome.current }), PendingComment, ClauseMove, ClauseDrag];
     if (p.collab) {
       list.push(Collaboration.configure({ document: p.collab.doc, field: 'default' }));
       list.push(CollaborationCaret.configure({ provider: p.collab.provider, user: p.user }));
@@ -131,6 +131,21 @@ export function PolicyEditor(p: PolicyEditorProps) {
 
 type Block = 'clause' | 'paragraph' | 'h2' | 'h3';
 
+/** Row, column and header-row commands for the table around the cursor (G-M04-3). */
+export function tableActions(editor: Editor): { id: string; run: () => void }[] {
+  const c = () => editor.chain().focus();
+  return [
+    { id: 'rowAbove', run: () => c().addRowBefore().run() },
+    { id: 'rowBelow', run: () => c().addRowAfter().run() },
+    { id: 'deleteRow', run: () => c().deleteRow().run() },
+    { id: 'colBefore', run: () => c().addColumnBefore().run() },
+    { id: 'colAfter', run: () => c().addColumnAfter().run() },
+    { id: 'deleteCol', run: () => c().deleteColumn().run() },
+    { id: 'headerRow', run: () => c().toggleHeaderRow().run() },
+    { id: 'deleteTable', run: () => c().deleteTable().run() },
+  ];
+}
+
 function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void }) {
   const { t } = useTranslation();
   const [linkOpen, setLinkOpen] = useState(false);
@@ -152,7 +167,7 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
       bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'),
       quote: e.isActive('blockquote'), sup: e.isActive('superscript'), link: e.isActive('link'), dir: (e.getAttributes('clause').dir as string | undefined) ?? 'auto',
       inClause: e.isActive('clause'), canUndo: e.can().undo(), canRedo: e.can().redo(), hasSelection: !e.state.selection.empty,
-      canUp: canMoveClause(e.state, -1), canDown: canMoveClause(e.state, 1),
+      canUp: canMoveClause(e.state, -1), canDown: canMoveClause(e.state, 1), inTable: e.isActive('table'), headerRow: e.isActive('tableHeader'),
     }),
   });
 
@@ -213,6 +228,10 @@ function Toolbar({ editor, onComment }: { editor: Editor; onComment: () => void 
         <B label={t('aut.ed.bullet')} keys="Mod+Shift+8" active={s.bullet} on={() => editor.chain().focus().toggleBulletList().run()}><List /></B>
         <B label={t('aut.ed.ordered')} keys="Mod+Shift+7" active={s.ordered} on={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered /></B>
         <B label={t('aut.ed.table')} on={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} testId="tb-table"><Table /></B>
+        {s.inTable && (
+          <DropdownMenu align="start" trigger={<button type="button" className="icon-btn on" aria-label={t('aut.ed.tableMenu')} title={t('aut.ed.tableMenu')} data-testid="tb-table-menu"><span className="ic" aria-hidden><Table /></span></button>}
+            sections={[{ label: t('aut.ed.tableMenu'), items: tableActions(editor).map((a) => ({ id: a.id, label: t(`aut.ed.tbl.${a.id}`), onSelect: a.run })) }]} />
+        )}
         <B label={t('aut.ed.image')} on={() => fileInput.current?.click()}><ImagePlus /></B>
         <B label={t('aut.ed.link')} active={s.link} on={() => { setHref((editor.getAttributes('link').href as string | undefined) ?? 'https://'); setLinkOpen(true); }}><Link2 /></B>
         <B label={t('aut.ed.quote')} keys="Mod+Shift+B" active={s.quote} on={() => editor.chain().focus().toggleBlockquote().run()}><Quote /></B>
