@@ -88,6 +88,28 @@ public interface IImporter
     Task<ImportApplyResult> ApplyAsync(IReadOnlyList<ImportRow> chunk, CancellationToken ct);
 }
 
+/// <summary>Parsers for cell values that passed the field type check, shared by importers.</summary>
+public static class ImportValues
+{
+    /// <summary>A Boolean cell (true/false, yes/no, 1/0, نعم/لا); null when empty.</summary>
+    public static bool? Bool(string? raw) => raw?.Trim().ToLowerInvariant() switch
+    {
+        "true" or "yes" or "1" or "نعم" => true,
+        "false" or "no" or "0" or "لا" => false,
+        _ => null,
+    };
+
+    /// <summary>A list cell separated by ; , or the Arabic semicolon, trimmed, without empty items.</summary>
+    public static IReadOnlyList<string> List(string? raw) =>
+        (raw ?? "").Split([';', ',', '؛', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public static DateOnly? Date(string? raw) =>
+        DateOnly.TryParse(raw, CultureInfo.InvariantCulture, out var d) ? d : null;
+
+    public static int? Int(string? raw) =>
+        int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+}
+
 internal static class FieldChecks
 {
     public static RowError? Check(ImportField f, string? raw)

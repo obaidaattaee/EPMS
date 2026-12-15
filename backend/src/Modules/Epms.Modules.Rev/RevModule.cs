@@ -34,6 +34,8 @@ public sealed class RevModule : IModule
         services.AddScoped<IReviewQuery>(sp => sp.GetRequiredService<ReviewService>());
         services.AddScoped<OwnershipService>();
         services.AddScoped<RetentionService>();
+        services.AddScoped<Epms.Kernel.Imports.IImporter, ScheduleImporter>();
+        services.AddScoped<Epms.Kernel.Imports.IImporter, LegalHoldImporter>();
         services.AddScoped<IRetentionQuery>(sp => sp.GetRequiredService<RetentionService>());
         services.AddScoped<LifecycleEvents>();
         services.AddScoped<Epms.Kernel.Tasks.ITaskSource, ReviewTaskSource>();

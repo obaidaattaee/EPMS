@@ -43,6 +43,7 @@ public sealed class CmpModule : IModule
         services.AddScoped<EvidenceExport>();
         services.AddScoped<IImporter, FrameworkImporter>();
         services.AddScoped<IImporter, MappingImporter>();
+        services.AddScoped<IImporter, EquivalenceImporter>();
         services.AddScoped<PublicationEffects>();
         services.AddScoped<CoverageSnapshotJob>();
     }

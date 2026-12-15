@@ -82,9 +82,15 @@ public sealed partial class DocSetupHandlers(
         return new TemplateOptionsDto(await Of("workflow"), await Of("content"));
     }
 
-    public async Task<DocumentTypeDto> SaveTypeAsync(string? code, SaveDocumentTypeRequest req, IfMatch ifMatch, CancellationToken ct)
+    public Task<DocumentTypeDto> SaveTypeAsync(string? code, SaveDocumentTypeRequest req, IfMatch ifMatch, CancellationToken ct)
     {
         permissions.Require(AdmPermissions.ConfigDocuments);
+        return SaveTypeCoreAsync(code, req, ifMatch, ct);
+    }
+
+    /// <summary>Save without the permission check (the importer: the pipeline checked config.documents when the import started).</summary>
+    internal async Task<DocumentTypeDto> SaveTypeCoreAsync(string? code, SaveDocumentTypeRequest req, IfMatch ifMatch, CancellationToken ct)
+    {
         var errors = new Dictionary<string, string[]>();
         var newCode = (req.Code ?? "").Trim();
         if (!TypeCode().IsMatch(newCode)) errors["code"] = ["2–4 uppercase letters"];
@@ -140,6 +146,7 @@ public sealed partial class DocSetupHandlers(
                 await history.RecordAsync(ConfigAreas.DocTypes, row.Code, after, created ? $"Document type {row.Code} added" : $"Document type {row.Code} updated",
                     created ? $"أُضيف نوع الوثيقة {row.Code}" : $"عُدّل نوع الوثيقة {row.Code}", c);
             }
+            await db.SaveChangesAsync(c); // visible to the read below when this joins an outer transaction (the importer)
             return row;
         }, ct);
         return await TypeAsync(saved.Code, ct);
@@ -167,9 +174,14 @@ public sealed partial class DocSetupHandlers(
         return changed;
     }
 
-    public async Task<DocumentTypeDto> SetTypeActiveAsync(string code, bool active, IfMatch ifMatch, CancellationToken ct)
+    public Task<DocumentTypeDto> SetTypeActiveAsync(string code, bool active, IfMatch ifMatch, CancellationToken ct)
     {
         permissions.Require(AdmPermissions.ConfigDocuments);
+        return SetTypeActiveCoreAsync(code, active, ifMatch, ct);
+    }
+
+    internal async Task<DocumentTypeDto> SetTypeActiveCoreAsync(string code, bool active, IfMatch ifMatch, CancellationToken ct)
+    {
         await uow.ExecuteAsync(async c =>
         {
             var row = await db.DocumentTypes.FirstOrDefaultAsync(t => t.Code == code, c) ?? throw new NotFoundException("unknown_document_type");
@@ -182,6 +194,7 @@ public sealed partial class DocSetupHandlers(
             outbox.Publish(new DocumentTypeChanged(code, active ? "activated" : "deactivated"));
             await history.RecordAsync(ConfigAreas.DocTypes, code, TypeSnap(row), active ? $"Document type {code} reactivated" : $"Document type {code} deactivated",
                 active ? $"أُعيد تفعيل نوع الوثيقة {code}" : $"عُطّل نوع الوثيقة {code}", c);
+            await db.SaveChangesAsync(c);
         }, ct);
         return await TypeAsync(code, ct);
     }
@@ -226,9 +239,15 @@ public sealed partial class DocSetupHandlers(
             f.AppliesToTypeCodes, f.Sort, f.Active, inUse.GetValueOrDefault(f.Key), f.Version)).ToList();
     }
 
-    public async Task<MetadataFieldDto> SaveFieldAsync(Guid? id, SaveMetadataFieldRequest req, IfMatch ifMatch, CancellationToken ct)
+    public Task<MetadataFieldDto> SaveFieldAsync(Guid? id, SaveMetadataFieldRequest req, IfMatch ifMatch, CancellationToken ct)
     {
         permissions.Require(AdmPermissions.ConfigDocuments);
+        return SaveFieldCoreAsync(id, req, ifMatch, ct);
+    }
+
+    /// <summary>Save without the permission check (the importer).</summary>
+    internal async Task<MetadataFieldDto> SaveFieldCoreAsync(Guid? id, SaveMetadataFieldRequest req, IfMatch ifMatch, CancellationToken ct)
+    {
         var errors = new Dictionary<string, string[]>();
         Check.Names(req.LabelEn, req.LabelAr, errors, "labelEn", "labelAr");
         if (!MetadataFieldTypes.All.Contains(req.Type)) errors["type"] = ["unknown"];
@@ -280,14 +299,20 @@ public sealed partial class DocSetupHandlers(
             outbox.Publish(new MetadataSchemaChanged(row.Key, created ? "created" : "updated"));
             await history.RecordAsync(ConfigAreas.Metadata, row.Key, after, created ? $"Field {row.LabelEn} added" : $"Field {row.LabelEn} updated",
                 created ? $"أُضيف الحقل {row.LabelAr}" : $"عُدّل الحقل {row.LabelAr}", c);
+            await db.SaveChangesAsync(c); // visible to the read below when this joins an outer transaction (the importer)
             return row;
         }, ct);
         return (await FieldsAsync(true, ct)).First(f => f.Id == saved.Id);
     }
 
-    public async Task<MetadataFieldDto> SetFieldActiveAsync(Guid id, bool active, IfMatch ifMatch, CancellationToken ct)
+    public Task<MetadataFieldDto> SetFieldActiveAsync(Guid id, bool active, IfMatch ifMatch, CancellationToken ct)
     {
         permissions.Require(AdmPermissions.ConfigDocuments);
+        return SetFieldActiveCoreAsync(id, active, ifMatch, ct);
+    }
+
+    internal async Task<MetadataFieldDto> SetFieldActiveCoreAsync(Guid id, bool active, IfMatch ifMatch, CancellationToken ct)
+    {
         await uow.ExecuteAsync(async c =>
         {
             var row = await db.MetadataFields.FirstOrDefaultAsync(f => f.Id == id, c) ?? throw new NotFoundException();
@@ -300,6 +325,7 @@ public sealed partial class DocSetupHandlers(
             outbox.Publish(new MetadataSchemaChanged(row.Key, active ? "activated" : "deactivated"));
             await history.RecordAsync(ConfigAreas.Metadata, row.Key, FieldSnap(row), active ? $"Field {row.LabelEn} reactivated" : $"Field {row.LabelEn} deactivated",
                 active ? $"أُعيد تفعيل الحقل {row.LabelAr}" : $"عُطّل الحقل {row.LabelAr}", c);
+            await db.SaveChangesAsync(c);
         }, ct);
         return (await FieldsAsync(true, ct)).First(f => f.Id == id);
     }

@@ -71,3 +71,10 @@ Status: **awaiting product owner**, 4 Dec 2026. Writing the module prompts surfa
 | E1 | Tenant branding colour | The tenant colour applies only to the logo tile, PDF and email accents. App buttons stay EPMS green. |
 | E2 | Bilingual inputs the mockup shows as single fields (workflow step names, quiz questions) | Add EN/AR fields |
 | E3 | Clause selection in the exception form (mockup: free text) | Clause picker |
+
+## F. Decisions from the gap audit (`qa/gap-audit.md`)
+| # | Topic | Decision | Module |
+|---|---|---|---|
+| F1 | SDC-24 importer for legacy **version history** (G-X-1) | ✅ **Won't fix.** Published versions are immutable, hash-sealed and carry an EPMS approval record (BR-01, M05). Importing earlier versions would create approval evidence EPMS never saw. Legacy documents arrive as drafts with their current file (`lib.documents`, B3); an older file that must be kept is attached to that draft in the editor, where it stays with the document's history. | M05 |
+| F2 | SDC-24 importer for **scheduled publications** (G-X-1) | ✅ **Won't fix.** A publication can only be scheduled for a version EPMS approved (BR-01), with an audience and attestation settings chosen in the publish wizard; a legacy system has no such versions. The effective date of a legacy document is imported with it (`lib.documents`), and the review schedule with `rev.schedules`. | M09 |
+| F3 | Workflow templates import (G-X-1) | Imported templates land as **drafts** (`wf.templates`): an administrator simulates and publishes them, so an import never changes the route of approvals in flight (WF-11). | M08 |

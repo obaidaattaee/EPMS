@@ -59,6 +59,9 @@ public sealed class AdmModule : IModule
         services.AddScoped<IImporter, JobTitleImporter>();
         services.AddScoped<IImporter, GroupImporter>();
         services.AddScoped<IImporter, TaxonomyImporter>();
+        services.AddScoped<IImporter, HolidayImporter>();
+        services.AddScoped<IImporter, DocumentTypeImporter>();
+        services.AddScoped<IImporter, MetadataFieldImporter>();
 
         services.AddScoped<ImportCompletedHistoryHandler>();
         services.AddScoped<HeadDeactivatedHandler>();

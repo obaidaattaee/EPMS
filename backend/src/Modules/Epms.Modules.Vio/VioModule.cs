@@ -43,6 +43,7 @@ public sealed class VioModule : IModule
         services.AddScoped<SettingsService>();
         services.AddScoped<IViolationStats, ViolationStats>();
         services.AddScoped<ICaseExportService, CaseExportService>();
+        services.AddScoped<Epms.Kernel.Imports.IImporter, CategoryImporter>();
     }
 
     public void RegisterEvents(EventRegistry registry) { }

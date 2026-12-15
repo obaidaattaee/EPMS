@@ -30,6 +30,7 @@ public sealed class LocModule : IModule
         services.AddScoped<IReaderLanguage>(sp => sp.GetRequiredService<TranslationService>());
         services.AddScoped<ITranslationCommands>(sp => sp.GetRequiredService<TranslationService>());
         services.AddScoped<ISubmitCheckProvider, TranslationSubmitChecks>();
+        services.AddScoped<Epms.Kernel.Imports.IImporter, TranslationImporter>();
         services.AddScoped<MasterChangeHandler>();
         services.AddScoped<LocSyncJob>();
     }

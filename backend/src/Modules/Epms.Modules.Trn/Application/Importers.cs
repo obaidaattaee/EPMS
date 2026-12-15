@@ -215,3 +215,164 @@ internal sealed class LmsCompletionImporter(LmsService lms, TrnDbContext db, IDo
         return new ImportApplyResult(created, 0, unchanged);
     }
 }
+
+/// <summary>
+/// Learning aids (TRN-01, SDC-24, <c>trn.learning_aids</c>): the summary, highlights and FAQ of a document version (blank version: the working one).
+/// One row per item: kind "summary" replaces the summary, "highlight" adds a bullet (an existing identical bullet is unchanged), "faq" upserts by
+/// English question. Edit rights on each version are checked like the question importer; limits are the editor's.
+/// </summary>
+internal sealed class LearningAidImporter(TrnAccess access, TrnDbContext db, IDocumentCatalogue docs, IVersionQueries versions, Epms.Kernel.Audit.IAuditWriter audit)
+    : IImporter, IImportBatchRules, IImportAuthorizer
+{
+    private const string Summary = "summary", Highlight = "highlight", Faq = "faq";
+
+    public string Key => "trn.learning_aids";
+    public string LabelEn => "Learning aids (summary, highlights, FAQ)";
+    public string LabelAr => "مواد التعلّم (الملخص والنقاط والأسئلة الشائعة)";
+    public string Permission => "doc.edit";
+
+    public ImportSchema Schema { get; } = new(
+    [
+        new ImportField("document_code", "Document ID", "معرّف الوثيقة", true, ImportFieldType.Text, "POL-IT-0012", 40),
+        new ImportField("version", "Version (blank: the working version)", "الإصدار (فارغ: إصدار العمل)", false, ImportFieldType.Text, "4.0", 20),
+        new ImportField("kind", "Kind (summary, highlight, faq)", "النوع (summary أو highlight أو faq)", true, ImportFieldType.Text, Faq, 20),
+        new ImportField("question_en", "FAQ question (English)", "سؤال الأسئلة الشائعة (إنجليزي)", false, ImportFieldType.Text, "Can I use my own laptop?", LearningRules.FaqTextMax),
+        new ImportField("question_ar", "FAQ question (Arabic)", "سؤال الأسئلة الشائعة (عربي)", false, ImportFieldType.Text, "هل يمكنني استخدام حاسوبي الشخصي؟", LearningRules.FaqTextMax),
+        new ImportField("text_en", "Text or answer (English)", "النص أو الإجابة (إنجليزي)", true, ImportFieldType.Text, "Only with the company VPN.", LearningRules.FaqTextMax),
+        new ImportField("text_ar", "Text or answer (Arabic)", "النص أو الإجابة (عربي)", false, ImportFieldType.Text, "فقط عبر الشبكة الافتراضية للشركة.", LearningRules.FaqTextMax),
+    ]);
+
+    private static string Kind(ImportRow r) => (r.Get("kind") ?? "").ToLowerInvariant();
+
+    public IReadOnlyList<RowError> Validate(ImportRow row)
+    {
+        var errors = new List<RowError>();
+        var kind = Kind(row);
+        if (kind is not (Summary or Highlight or Faq))
+            errors.Add(new RowError("kind", "kind_invalid", "Kind must be summary, highlight or faq.", "يجب أن يكون النوع summary أو highlight أو faq."));
+        if (kind == Faq && row.Get("question_en") is null)
+            errors.Add(new RowError("question_en", "text_required", "An FAQ needs an English question.", "السؤال الشائع يحتاج سؤالًا بالإنجليزية."));
+        var max = kind switch { Summary => LearningRules.SummaryMax, Highlight => LearningRules.HighlightMax, _ => LearningRules.FaqTextMax };
+        if ((row.Get("text_en")?.Length ?? 0) > max || (row.Get("text_ar")?.Length ?? 0) > max)
+            errors.Add(new RowError("text_en", "too_long", $"The text is longer than {max} characters.", $"النص أطول من {max} حرفًا."));
+        return errors;
+    }
+
+    public string NaturalKey(ImportRow row) => $"{row.Get("document_code")?.ToUpperInvariant()}|{row.Get("version")}|{Kind(row)}|" + Kind(row) switch
+    {
+        Faq => row.Get("question_en"),
+        Highlight => row.Get("text_en"),
+        _ => "",
+    };
+
+    private Task<(DocumentInfo? Doc, DocumentVersionInfo? Version)> ResolveAsync(ImportRow row, CancellationToken ct) =>
+        ImportVersions.ResolveAsync(docs, versions, row.Get("document_code"), row.Get("version"), true, ct);
+
+    public async Task AuthorizeAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct)
+    {
+        var seen = new HashSet<Guid>();
+        foreach (var row in rows)
+            if ((await ResolveAsync(row, ct)).Version is { } v && seen.Add(v.Id)) await access.EditorAsync(v.Id, ct);
+    }
+
+    public async Task<IReadOnlyList<(int RowNo, RowError Error)>> ValidateBatchAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct)
+    {
+        var errors = new List<(int, RowError)>();
+        var perVersion = new Dictionary<Guid, (int Highlights, int Faqs)>();
+        foreach (var row in rows)
+        {
+            var (d, v) = await ResolveAsync(row, ct);
+            if (d is null) { errors.Add((row.RowNo, new RowError("document_code", "document_not_found", "No document with this ID.", "لا توجد وثيقة بهذا المعرّف."))); continue; }
+            if (v is null) { errors.Add((row.RowNo, new RowError("version", "version_not_found", "The document has no such version.", "لا يوجد هذا الإصدار للوثيقة."))); continue; }
+            if (TrnAccess.RequiresArabic(d) && row.Get("text_ar") is null || TrnAccess.RequiresArabic(d) && Kind(row) == Faq && row.Get("question_ar") is null)
+                errors.Add((row.RowNo, new RowError("text_ar", "missing_translation", "This document is kept in Arabic too: give the Arabic text.", "هذه الوثيقة تُحفظ بالعربية أيضًا: أدخل النص العربي.")));
+            if (!perVersion.ContainsKey(v.Id))
+            {
+                var aids = await db.LearningAids.AsNoTracking().Where(a => a.VersionId == v.Id && a.Source != AidSources.Ai).ToListAsync(ct);
+                perVersion[v.Id] = (LearningRules.FromBullets(aids.FirstOrDefault(a => a.Kind == AidKinds.Highlights)?.TextEn).Count, aids.Count(a => a.Kind == AidKinds.Faq));
+            }
+        }
+        foreach (var g in rows.GroupBy(r => (Doc: r.Get("document_code")?.ToUpperInvariant(), V: r.Get("version"))))
+        {
+            var (_, v) = await ResolveAsync(g.First(), ct);
+            if (v is null || !perVersion.TryGetValue(v.Id, out var have)) continue;
+            if (have.Highlights + g.Count(r => Kind(r) == Highlight) > LearningRules.HighlightsMax)
+                foreach (var r in g.Where(r => Kind(r) == Highlight))
+                    errors.Add((r.RowNo, new RowError("kind", "too_many", $"A version has at most {LearningRules.HighlightsMax} highlights.", $"للإصدار {LearningRules.HighlightsMax} نقاط على الأكثر.")));
+            if (have.Faqs + g.Count(r => Kind(r) == Faq) > LearningRules.FaqMax)
+                foreach (var r in g.Where(r => Kind(r) == Faq))
+                    errors.Add((r.RowNo, new RowError("kind", "too_many", $"A version has at most {LearningRules.FaqMax} FAQs.", $"للإصدار {LearningRules.FaqMax} سؤالًا شائعًا على الأكثر.")));
+        }
+        return errors;
+    }
+
+    private async Task<RowOutcome> OutcomeAsync(ImportRow row, Guid versionId, CancellationToken ct)
+    {
+        var aids = await db.LearningAids.AsNoTracking().Where(a => a.VersionId == versionId && !(a.Source == AidSources.Ai && a.AcceptedBy == null)).ToListAsync(ct);
+        var (en, ar) = (row.Get("text_en")!, row.Get("text_ar"));
+        switch (Kind(row))
+        {
+            case Summary:
+                var s = aids.FirstOrDefault(a => a.Kind == AidKinds.Summary);
+                return s is null ? RowOutcome.Create : s.TextEn == en && s.TextAr == ar ? RowOutcome.Unchanged : RowOutcome.Update;
+            case Highlight:
+                var h = aids.FirstOrDefault(a => a.Kind == AidKinds.Highlights);
+                return h is not null && LearningRules.FromBullets(h.TextEn).Contains(en) ? RowOutcome.Unchanged : RowOutcome.Create;
+            default:
+                var q = row.Get("question_en");
+                var f = aids.FirstOrDefault(a => a.Kind == AidKinds.Faq && a.QEn == q);
+                return f is null ? RowOutcome.Create : f.QAr == row.Get("question_ar") && f.TextEn == en && f.TextAr == ar ? RowOutcome.Unchanged : RowOutcome.Update;
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<string, RowOutcome>> ClassifyAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct)
+    {
+        var result = new Dictionary<string, RowOutcome>();
+        foreach (var row in rows)
+            result[NaturalKey(row)] = (await ResolveAsync(row, ct)).Version is { } v ? await OutcomeAsync(row, v.Id, ct) : RowOutcome.Create;
+        return result;
+    }
+
+    public async Task<ImportApplyResult> ApplyAsync(IReadOnlyList<ImportRow> chunk, CancellationToken ct)
+    {
+        int created = 0, updated = 0, unchanged = 0;
+        foreach (var row in chunk)
+        {
+            var (d, v) = await ResolveAsync(row, ct);
+            if (d is null || v is null) throw new EpmsProblemException(422, "import_reference_not_found");
+            var outcome = await OutcomeAsync(row, v.Id, ct);
+            if (outcome == RowOutcome.Unchanged) { unchanged++; continue; }
+            var (en, ar) = (row.Get("text_en")!, row.Get("text_ar"));
+            var aids = await db.LearningAids.Where(a => a.VersionId == v.Id && !(a.Source == AidSources.Ai && a.AcceptedBy == null)).ToListAsync(ct);
+            switch (Kind(row))
+            {
+                case Summary:
+                    var s = aids.FirstOrDefault(a => a.Kind == AidKinds.Summary);
+                    if (s is null) db.LearningAids.Add(s = new LearningAid { Id = Guid.CreateVersion7(), VersionId = v.Id, Kind = AidKinds.Summary, Source = AidSources.Human });
+                    s.TextEn = en; s.TextAr = ar;
+                    break;
+                case Highlight:
+                    var h = aids.FirstOrDefault(a => a.Kind == AidKinds.Highlights);
+                    if (h is null) db.LearningAids.Add(h = new LearningAid { Id = Guid.CreateVersion7(), VersionId = v.Id, Kind = AidKinds.Highlights, Source = AidSources.Human });
+                    h.TextEn = LearningRules.ToBullets([.. LearningRules.FromBullets(h.TextEn), en]);
+                    if (ar is not null) h.TextAr = LearningRules.ToBullets([.. LearningRules.FromBullets(h.TextAr), ar]);
+                    break;
+                default:
+                    var q = row.Get("question_en");
+                    var f = aids.FirstOrDefault(a => a.Kind == AidKinds.Faq && a.QEn == q);
+                    if (f is null)
+                        db.LearningAids.Add(f = new LearningAid
+                        {
+                            Id = Guid.CreateVersion7(), VersionId = v.Id, Kind = AidKinds.Faq, Source = AidSources.Human, QEn = q,
+                            Order = aids.Where(a => a.Kind == AidKinds.Faq).Select(a => a.Order).DefaultIfEmpty(-1).Max() + 1,
+                        });
+                    f.QAr = row.Get("question_ar"); f.TextEn = en; f.TextAr = ar;
+                    break;
+            }
+            await db.SaveChangesAsync(ct);
+            audit.Record("trn.learning.imported", "ver.version", v.Id.ToString(), null, new { document = d.Code, version = v.DisplayLabel, kind = Kind(row) });
+            if (outcome == RowOutcome.Create) created++; else updated++;
+        }
+        return new ImportApplyResult(created, updated, unchanged);
+    }
+}

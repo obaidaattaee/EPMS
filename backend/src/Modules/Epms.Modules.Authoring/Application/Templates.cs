@@ -77,7 +77,8 @@ internal sealed class TemplateService(AutDbContext db, IUnitOfWork uow, IPermiss
         return await SaveVersionAsync(current.TypeCode, current, r, ct);
     }
 
-    private async Task<TemplateInfo> SaveVersionAsync(string typeCode, Template? previous, SaveTemplateRequest r, CancellationToken ct)
+    /// <summary>Saves the next template version of a type (no permission check: callers check config.documents, the importer through the pipeline).</summary>
+    internal async Task<TemplateInfo> SaveVersionAsync(string typeCode, Template? previous, SaveTemplateRequest r, CancellationToken ct)
     {
         var sections = Validate(r);
         return await uow.ExecuteAsync(async c =>

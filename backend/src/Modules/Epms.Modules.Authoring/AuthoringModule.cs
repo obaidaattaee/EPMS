@@ -33,6 +33,7 @@ public sealed class AuthoringModule : IModule
         services.AddScoped<TemplateService>();
         services.AddScoped<ITemplateCatalog>(sp => sp.GetRequiredService<TemplateService>());
         services.AddScoped<ILinkedTemplateSource>(sp => sp.GetRequiredService<TemplateService>());
+        services.AddScoped<Epms.Kernel.Imports.IImporter, TemplateImporter>();
         services.AddScoped<ContentService>();
         services.AddScoped<IClauseEditor>(sp => sp.GetRequiredService<ContentService>());
         services.AddScoped<ISubmitReadiness>(sp => sp.GetRequiredService<ContentService>());

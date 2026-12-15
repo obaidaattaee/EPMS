@@ -112,7 +112,7 @@ internal sealed class SettingsService(VioDbContext db, VioScope scope, VioAccess
         return (en, ar);
     }
 
-    private static string Slug(string s)
+    internal static string Slug(string s)
     {
         var chars = s.ToLowerInvariant().Select(ch => char.IsAsciiLetterOrDigit(ch) ? ch : '_').ToArray();
         var slug = string.Join('_', new string(chars).Split('_', StringSplitOptions.RemoveEmptyEntries));

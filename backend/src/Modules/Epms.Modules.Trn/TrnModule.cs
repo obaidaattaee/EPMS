@@ -35,6 +35,7 @@ public sealed class TrnModule : IModule
         services.AddScoped<LmsService>();
         services.AddScoped<IImporter, QuestionImporter>();
         services.AddScoped<IImporter, LmsCompletionImporter>();
+        services.AddScoped<IImporter, LearningAidImporter>();
         services.AddScoped<IQuizGate, QuizGate>();
         services.AddScoped<IKnowledgeCheck, KnowledgeCheck>();
         services.AddScoped<IQuizDraftSink, QuizDraftSink>();

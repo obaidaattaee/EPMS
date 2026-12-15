@@ -48,6 +48,8 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<InboxService>();
         services.AddScoped<PreferenceService>();
         services.AddScoped<TemplateService>();
+        services.AddScoped<Epms.Kernel.Imports.IImporter, TemplateImporter>();
+        services.AddScoped<Epms.Kernel.Imports.IImporter, PreferenceImporter>();
         services.AddScoped<DeliveryLogService>();
         services.AddScoped<SenderDomainService>();
         services.AddScoped<WebhookService>();

@@ -173,6 +173,16 @@ public sealed class TimeRuleHandlers(
     public async Task<CalendarDto> AddHolidayAsync(CreateHolidayRequest req, CancellationToken ct)
     {
         permissions.Require(AdmPermissions.ConfigDocuments);
+        await AddHolidayCoreAsync(req, ct);
+        return await CalendarAsync(req.From.Year, ct);
+    }
+
+    /// <summary>
+    /// Adds a holiday, or replaces the one with <paramref name="existingId"/>, without the permission check (the importer). Same validation and
+    /// config history as the admin page.
+    /// </summary>
+    internal async Task AddHolidayCoreAsync(CreateHolidayRequest req, CancellationToken ct, Guid? existingId = null)
+    {
         var errors = new Dictionary<string, string[]>();
         Check.Names(req.NameEn, req.NameAr, errors);
         if (req.To < req.From) errors["to"] = ["before_from"];
@@ -183,16 +193,17 @@ public sealed class TimeRuleHandlers(
             var cal = await db.Calendars.FirstOrDefaultAsync(c);
             if (cal is null) { cal = new CalendarSettings(); db.Calendars.Add(cal); }
             var before = await SnapshotAsync(cal, c);
+            if (existingId is { } replaced && await db.Holidays.FirstOrDefaultAsync(x => x.Id == replaced, c) is { } old) db.Holidays.Remove(old);
             db.Holidays.Add(new Holiday
             {
                 Id = Guid.CreateVersion7(), NameEn = req.NameEn.Trim(), NameAr = req.NameAr.Trim(), DateFrom = req.From, DateTo = req.To,
                 RecurringHijri = req.RecurringHijri, Year = req.From.Year, CreatedAt = clock.UtcNow,
             });
             await db.SaveChangesAsync(c);
-            await ChangedAsync(cal, before, await SnapshotAsync(cal, c), $"Holiday {req.NameEn.Trim()} added", $"أُضيفت العطلة {req.NameAr.Trim()}", c);
+            await ChangedAsync(cal, before, await SnapshotAsync(cal, c), existingId is null ? $"Holiday {req.NameEn.Trim()} added" : $"Holiday {req.NameEn.Trim()} updated",
+                existingId is null ? $"أُضيفت العطلة {req.NameAr.Trim()}" : $"عُدّلت العطلة {req.NameAr.Trim()}", c);
         }, ct);
         cache.Invalidate(tenant.TenantId);
-        return await CalendarAsync(req.From.Year, ct);
     }
 
     public async Task<CalendarDto> DeleteHolidayAsync(Guid id, CancellationToken ct)
