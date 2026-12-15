@@ -92,3 +92,13 @@ After `M18-done`, the security review raised three findings. All are fixed in `e
 | S3 | Medium | `epms-verify` accepted duplicate or unsafe entry names | Duplicates (case-insensitive, `./` and backslash normalised), absolute names, `.`/`..` segments and backslashes are refused before anything is trusted | `Epms_verify_rejects_duplicate_and_unsafe_entry_names` (crafted ZIPs) |
 
 Retest on `HEAD` plus the fix: `Epms.Modules.Aud.Tests` 36 / 36, `Epms.Architecture.Tests` 10 / 10, `AudTests` + `ImportPipelineTests` + `IamTests` 35 / 35.
+
+Follow-ups on `e48ad02`, fixed in `e605d39` (each with a test):
+
+| # | Severity | Finding | Fix | Test |
+|---|---|---|---|---|
+| S4 | Medium | The middleware's "page 1" rule (cursor key present) could differ from the explorer's (cursor decodes) for empty, whitespace or invalid cursors | One rule: the explorer flags the request (`HttpContext.Items`) when it writes its own read event; the middleware logs whenever the flag is absent | `Empty_whitespace_and_invalid_cursors_are_logged_exactly_once` |
+| S5 | Medium | `legacy.`-prefixed case events escaped the case-visibility filter | `CaseEvents`: one prefix-aware case rule for the SQL filter (explorer, actions list, exports, pack audit extracts) and the drawer check; the importer refuses case rows unless the importing user holds `audit.cases`. Other Aud visibility filters checked: the Tenant Admin's config-family prefixes don't include `legacy.` (legacy rows stay hidden from that scope); pack audit extracts select only object ids of documents the requester can see, so a legacy row about a restricted document follows the same rule | `Legacy_case_events_stay_hidden_and_need_audit_cases_to_import`, `Case_events_are_recognised_in_live_and_legacy_form` |
+
+Retest on `HEAD` plus the fix: `Epms.Modules.Aud.Tests` 43 / 43, `Epms.Architecture.Tests` 10 / 10, `AudTests` + `VioTests` 27 / 27.
+
