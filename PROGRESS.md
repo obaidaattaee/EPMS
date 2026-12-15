@@ -1,5 +1,5 @@
 # EPMS build progress
-Current: gap closure before M17 (`qa/gap-audit.md`): 11 of ~90 gaps fixed (G-BUILD-1, G-DEV-1, G-M16-1, G-M10-1, G-M01-1, G-M01-2, G-M02-1, G-X-1 with G-M08-1/G-M15-2/G-M16-3). Next: P1 G-M03-1 (attachment text), G-M04-1 (framework template), then P2/P3. M17 starts after the list is closed.
+Current: gap closure (`qa/gap-audit.md`) runs alongside M17: 23 of ~90 gaps fixed — all P1 (G-X-1, G-M04-1, G-M03-1) and P2 G-M00-1, G-M02-2, G-M05-1, G-M06-1, G-M07-1, G-M08-2, G-M11-1, G-M11-2, G-M12-1, G-M16-2. Next: remaining P2 (no network, no later module), then P3.
 Updated: 2026-12-15
 
 ## Environment

@@ -30,43 +30,43 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M01-2 | "Reset MFA" flips a local flag; the Keycloak OTP credential is not removed. | `Users.cs` ResetMfaAsync, `IIdentityAdmin` | fixed (uncommitted): OTP credentials removed, `CONFIGURE_TOTP` required, Keycloak + EPMS sessions ended; SSO users → 422 `mfa_managed_by_idp`; tests written | |
 | G-M02-1 | Tenant branding (logo, primary colour, font) is never applied in the shell or on the login page; `/adm/branding/public` has no caller. | `shell/Sidebar.tsx`, `LoginPage.tsx` | fixed (uncommitted): `useTenantBranding` applies colour (light/dark) and fonts as CSS variables; logo in sidebar and sign-in; Branding save refreshes it; unit test. Fonts other than Figtree/Almarai still need their @fontsource packages (G-M02-5, needs network) | |
 | G-X-1 | SDC-24 "every data type importable": no importer in Authoring (doc templates), Notifications (templates, preferences), Versions (legacy history), Loc (translations), Workflow (templates, delegations), Pub (scheduled publications), Rev (schedules, legal holds), Vio (categories); missing in Adm (holidays, document types, metadata fields), Cmp (equivalences), Trn (learning aids). | module registrations | fixed 31907c1: 14 importers (`adm.holidays`, `adm.document_types`, `adm.metadata_fields`, `aut.templates`, `ntf.templates`, `ntf.preferences`, `loc.translations`, `wf.templates` (as drafts), `wf.delegations`, `rev.schedules`, `rev.legal_holds`, `vio.categories`, `cmp.equivalences`, `trn.learning_aids`); `ImporterCoverageTests` (13 tests: dry-run errors, commit, unchanged re-run). Legacy version history and scheduled publications: won't fix (docs/15 F1, F2) |
-| G-M04-1 | "From a framework template" still hard-disabled though M15 is done (AUT-09). | `NewDocumentPage.tsx`, `Drafts.cs` 409 `option_unavailable` | open |
-| G-M03-1 | Word/PDF attachments and bulk-imported documents are not text-indexed although M04 has OpenXML/PdfPig extraction (LIB-05). OCR of scanned PDFs stays with M23 (Tika image). | `Lib/Application/Importer.cs` ExtractText | open |
+| G-M04-1 | "From a framework template" still hard-disabled though M15 is done (AUT-09). | `NewDocumentPage.tsx`, `Drafts.cs` 409 `option_unavailable` | fixed e4e5743: `start=framework` builds a section per domain and a clause per control, mapped as partial coverage when the author may map (`IFrameworkTemplateSource`, M15); wizard framework + domain pickers (`FrameworkTemplateTests`) |
+| G-M03-1 | Word/PDF attachments and bulk-imported documents are not text-indexed although M04 has OpenXML/PdfPig extraction (LIB-05). OCR of scanned PDFs stays with M23 (Tika image). | `Lib/Application/Importer.cs` ExtractText | fixed e4e5743: draft attachments (`aut.attachment.extracted_text`, migration 0005) and bulk-import files go through the OpenXML/PdfPig extractor (`IAttachmentTextExtractor`); `AttachmentTextTests`, `RulesTests.Word_and_pdf_sources_go_through_the_extractor`. The search-hit assertion couldn't be confirmed locally (OpenSearch test container OOM-killed in the shared 6 GB Docker); OCR stays with M23 |
 
 ## P2 — Medium
 
 | ID | Gap | Status |
 |---|---|---|
-| G-M00-1 | No test that every table with `tenant_id` has RLS enabled + forced + a policy (migration lists are hand-written). | open |
+| G-M00-1 | No test that every table with `tenant_id` has RLS enabled + forced + a policy (migration lists are hand-written). | fixed e4e5743 (`RlsCoverageTests.Every_table_with_tenant_id_has_forced_rls_and_a_policy`, passes with no exceptions) |
 | G-M00-2 | OpenAPI baseline `docs/api/openapi.json` is stale (no lib/iam/adm/… paths) and oasdiff only runs on PRs while work is pushed to `main`. | open |
 | G-M00-3 | CI never pushes multi-arch images or packages the Helm chart on `main` (US-14). | open |
 | G-M01-3 | IAM-02: no `auth.lockout` audit, new-device notice not raised, e-mail OTP and realm SMTP not configured. | open |
 | G-M01-4 | IdP certificate expiry never recorded or alerted; no SAML test IdP. | open |
 | G-M01-5 | Saved calendar preference (Gregorian/Hijri) is not applied by a shared date formatter (also M02-US-08). | open |
 | G-M02-5 | Five allow-listed fonts (Inter, Roboto, IBM Plex Sans Arabic, Tajawal, Noto Kufi Arabic) can be chosen but are not bundled, so they fall back to Figtree/Almarai. Add the @fontsource packages, loaded only for tenants that pick them. | open (needs network for `pnpm add`) |
-| G-M02-2 | `Wf.TemplateChanged` not consumed → workflow changes missing from config history (ADM-10). | open |
+| G-M02-2 | `Wf.TemplateChanged` not consumed → workflow changes missing from config history (ADM-10). | fixed e4e5743: publishing a workflow template records a read-only entry in the Workflow area via `IConfigHistoryRecorder` (`CleanupTests.A_published_workflow_template_appears_in_the_configuration_history`) |
 | G-M04-2 | Reviewers on an open M08 task can't add inline comments (409 `version_locked`). | open |
 | G-M04-3 | Tables: no resize, no add/remove row/column, no header row. | open |
 | G-M04-4 | Clauses can't be dragged (only Move up/down). | open |
-| G-M05-1 | `Lib.DocumentDeleted` not consumed → orphan version/authoring/translation rows after a draft delete. | open |
+| G-M05-1 | `Lib.DocumentDeleted` not consumed → orphan version/authoring/translation rows after a draft delete. | fixed e4e5743: Versions, Authoring and Loc handle `Lib.DocumentDeleted` (`CleanupTests.Deleting_a_draft_removes_its_versions_content_and_translations`) |
 | G-M05-2 | Per-clause "Changed by {editor} · {time}" chip missing. | open |
-| G-M06-1 | No UI to add a translation language (wizard / edit details). | open |
+| G-M06-1 | No UI to add a translation language (wizard / edit details). | fixed e4e5743: Edit details toggles the second language (PATCH languages); editor view returns languages (`DocumentLanguagesTests`, `authoring.test.ts`) |
 | G-M06-2 | Translation grid is a plain textarea → inline marks (bold, links, footnotes) lost in translations. | open |
-| G-M07-1 | 13-month delivery retention not enforced (no purge job). | open |
+| G-M07-1 | 13-month delivery retention not enforced (no purge job). | fixed e4e5743: daily `ntf.delivery-retention` job (`CleanupTests.Deliveries_older_than_13_months_are_purged_except_queued_ones`) |
 | G-M07-2 | SPF/DKIM verification is a configured-domain stand-in (no DNS lookup). | open |
 | G-M08-1 | (in G-X-1) workflow templates and delegations importers. | fixed 31907c1 (`Workflow_templates_import_as_drafts_and_never_publish`, `Delegations_import_with_the_screen_rules`) |
-| G-M08-2 | Designer can't set "chain" escalation or "reassign on escalation" (backend supports both). | open |
+| G-M08-2 | Designer can't set "chain" escalation or "reassign on escalation" (backend supports both). | fixed e4e5743: escalation target "named chain" (up to 5 levels) and "move the task" checkbox (`wf.test.ts` escalation editing) |
 | G-M08-3 | R-M08-1 / R-M11-1: decision bursts p95 1.9 s / 11.3 s on the serialized per-tenant audit chain. | open |
 | G-M09-2 | External-portal branding override (logo/accent) missing. | open |
-| G-M11-1 | LMS "required before acknowledgment" stored but not enforced by the attestation gate. | open |
-| G-M11-2 | Quiz builder: questions can't be reordered. | open |
-| G-M12-1 | Document page "Request an exception" quick action does nothing; quick actions ignore feature flags. | open |
+| G-M11-1 | LMS "required before acknowledgment" stored but not enforced by the attestation gate. | fixed e4e5743: `ITrainingGate` (M11) — panel lists `training`, acknowledge refused with 422 `training_not_completed` (`TrainingGateTests`) |
+| G-M11-2 | Quiz builder: questions can't be reordered. | fixed e4e5743: move up/down per question (`trn.test.ts` question order) |
+| G-M12-1 | Document page "Request an exception" quick action does nothing; quick actions ignore feature flags. | fixed e4e5743: quick actions open `section=exceptions&modal=add` / `section=reports&modal=report` and need the plan flag (`prt.test.ts` quick actions) |
 | G-M12-4 | No cached task feed / count (§5); every badge refresh re-runs the fan-out (root cause of R-M12-1). | open |
 | G-M13-1 | "Remind owners" has no row selection, reminds non-overdue rows, cuts at 200, no confirm above 50. | open |
 | G-M14-1 | Exception supporting attachments: table exists, no API/UI. | open |
 | G-M14-2 | Exceptions register: no pagination; Department/Document/Risk filters missing in UI. | open |
 | G-M15-1 | Controls not in global search (prompt §4); deferral to M19 has no owner in the M19 prompt. | open |
-| G-M16-2 | Vio validation errors are English sentences shown raw (also on the Arabic public page). | open |
+| G-M16-2 | Vio validation errors are English sentences shown raw (also on the Arabic public page). | fixed e4e5743: field errors are codes, translated on the internal and public form (`VioTests.Report_validation_and_permission`) |
 
 ## P3 — Low
 
