@@ -25,6 +25,8 @@ export interface ClauseInfo { stableKey: string; number: string; isHeading: bool
 export interface SubmitCheck { key: string; ok: boolean }
 export interface EditorView {
   document: EditorDocument; version: EditorVersion; variant: EditorVariant; clauses: ClauseInfo[]; canEdit: boolean; canManage: boolean;
+  /** Editors, and reviewers with an open approval task on the version (G-M04-2): may add inline comments. */
+  canComment?: boolean;
   readOnlyReason: string | null; flags: Record<string, boolean>; collabUrl: string; collabDocument: string; submitChecks: SubmitCheck[]; maxAttachmentMb: number; allowDocxConvert: boolean;
 }
 export interface CollabToken { token: string; documentName: string; url: string; expiresAt: string; color: string }

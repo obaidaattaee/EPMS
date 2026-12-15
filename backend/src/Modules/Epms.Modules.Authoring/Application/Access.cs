@@ -1,5 +1,6 @@
 using Epms.Kernel.Api;
 using Epms.Kernel.Security;
+using Epms.Modules.Authoring.Contracts;
 using Epms.Modules.Lib.Contracts;
 using Epms.Modules.Versions.Contracts;
 
@@ -10,7 +11,7 @@ namespace Epms.Modules.Authoring.Application;
 /// (the draft's author and co-authors, D-M04-2). The version must be an open draft of a document that isn't retired or archived.
 /// Read: see <see cref="CanViewAsync"/>.
 /// </summary>
-internal sealed class AutAccess(ICurrentUser me, IPermissionService permissions, IDocumentCatalogue docs)
+internal sealed class AutAccess(ICurrentUser me, IPermissionService permissions, IDocumentCatalogue docs, IVersionReviewers reviewers)
 {
     public Guid Me => Guid.TryParse(me.UserId, out var id) ? id : throw new EpmsProblemException(401, "unauthenticated");
 
@@ -34,6 +35,7 @@ internal sealed class AutAccess(ICurrentUser me, IPermissionService permissions,
     {
         if (v?.CanBeEditedBy(Me) ?? false) return true;
         if (await docs.GetForUserAsync(d.Id, ct) is null) return false;
+        if (v is { IsDraft: false } && await reviewers.IsOpenReviewerAsync(v.Id, Me, ct)) return true;
         if (v is null) return true;
         return permissions.HasAnyScope(LibPermissions.ViewDrafts, Scope.All)
             || (permissions.HasAnyScope(LibPermissions.ViewDrafts, Scope.Own, Scope.OwnDocs) && d.OwnerId == Me)
@@ -45,6 +47,17 @@ internal sealed class AutAccess(ICurrentUser me, IPermissionService permissions,
     {
         var d = await docs.GetAsync(documentId, ct) ?? throw new NotFoundException("document_not_found");
         return await CanViewAsync(d, v, ct) ? d : throw new NotFoundException("document_not_found");
+    }
+
+    /// <summary>Inline comments: whoever may edit the draft, and reviewers with an open task on a version in review (G-M04-2).</summary>
+    public async Task<bool> CanCommentAsync(DocumentInfo d, DocumentVersionInfo v, CancellationToken ct) =>
+        CanEdit(d, v) || (!v.IsDraft && d.Status is not (DocumentStatuses.Retired or DocumentStatuses.Archived) && await reviewers.IsOpenReviewerAsync(v.Id, Me, ct));
+
+    public async Task<DocumentInfo> CommentableAsync(Guid documentId, DocumentVersionInfo v, CancellationToken ct)
+    {
+        var d = await ViewableAsync(documentId, v, ct);
+        if (await CanCommentAsync(d, v, ct)) return d;
+        throw v.IsDraft ? new EpmsProblemException(403, "forbidden") : new EpmsProblemException(409, "version_locked");
     }
 
     public async Task<DocumentInfo> EditableAsync(Guid documentId, DocumentVersionInfo? v, CancellationToken ct)

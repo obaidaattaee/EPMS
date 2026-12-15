@@ -136,3 +136,17 @@ public interface IFrameworkTemplateSource
     /// <summary>Maps each clause to its control (coverage "partial"); returns how many were mapped (0 when the caller may not map).</summary>
     Task<int> MapDraftAsync(Guid documentId, IReadOnlyList<FrameworkClauseLink> links, CancellationToken ct);
 }
+
+/// <summary>
+/// M08 → M04 (G-M04-2): whether a person holds an open approval task (or its delegation) on a version under review. Reviewers may read the
+/// version and comment inline; they never edit it. Without M08 nobody does.
+/// </summary>
+public interface IVersionReviewers
+{
+    Task<bool> IsOpenReviewerAsync(Guid versionId, Guid userId, CancellationToken ct);
+}
+
+internal sealed class NoVersionReviewers : IVersionReviewers
+{
+    public Task<bool> IsOpenReviewerAsync(Guid versionId, Guid userId, CancellationToken ct) => Task.FromResult(false);
+}

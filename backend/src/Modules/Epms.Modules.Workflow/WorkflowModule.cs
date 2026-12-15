@@ -25,6 +25,7 @@ public sealed class WorkflowModule : IModule
         RegisterErrors();
         services.AddDbContext<WfDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
         services.AddScoped<IApprovalSubject, DocumentVersionSubject>();
+        services.AddScoped<Epms.Modules.Authoring.Contracts.IVersionReviewers, VersionReviewers>();
         services.AddScoped<AssigneeResolver>();
         services.AddScoped<WfNotifier>();
         services.AddScoped<ApprovalEngine>();

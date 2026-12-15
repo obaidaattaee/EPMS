@@ -73,3 +73,14 @@ internal sealed class ApprovalReader(WfDbContext db) : IApprovalReader
     private static ApprovalTaskInfo Map(WfTask t, StepRun r) =>
         new(t.Id, t.Code, t.InstanceId, r.NameEn, r.NameAr, t.AssigneeId, t.DelegatedFrom, t.Status, t.DueAt, t.Decision, t.DecidedAt);
 }
+
+/// <summary>M04 inline comments by reviewers (G-M04-2): an open task, assigned or delegated, on a running instance for this version.</summary>
+internal sealed class VersionReviewers(WfDbContext db) : Epms.Modules.Authoring.Contracts.IVersionReviewers
+{
+    public Task<bool> IsOpenReviewerAsync(Guid versionId, Guid userId, CancellationToken ct) =>
+        (from t in db.Tasks.AsNoTracking()
+         join i in db.Instances.AsNoTracking() on t.InstanceId equals i.Id
+         where i.SubjectKind == SubjectKinds.DocumentVersion && i.SubjectId == versionId && t.Status == TaskStatuses.Open
+            && (t.AssigneeId == userId || t.DelegatedFrom == userId)
+         select t.Id).AnyAsync(ct);
+}

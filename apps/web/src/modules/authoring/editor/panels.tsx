@@ -150,14 +150,14 @@ export function CommentsPanel({ view, draft, onDraftSaved, onDraftCancel, onJump
       {!threads.isPending && !open.length && !draft && (
         <div className="text-center py-6 text-[13px] muted"><MessageSquare className="ic block mx-auto mb-2" aria-hidden />{t('aut.cm.empty')}</div>
       )}
-      {open.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canEdit} L={L} ago={ago} />)}
+      {open.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canComment ?? view.canEdit} L={L} ago={ago} />)}
       {resolved.length > 0 && (
         <button type="button" className="text-[12.5px] c-brand font-semibold text-start" aria-expanded={showResolved} onClick={() => setShowResolved((v) => !v)}>
           {t(showResolved ? 'aut.cm.hideResolved' : 'aut.cm.showResolved', { n: resolved.length })}
         </button>
       )}
-      {showResolved && resolved.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canEdit} L={L} ago={ago} />)}
-      {!draft && view.canEdit && <p className="text-[12px] muted">{t('aut.cm.howTo')}</p>}
+      {showResolved && resolved.map((th) => <Thread key={th.id} th={th} onJump={onJump} onChanged={refresh} canComment={view.canComment ?? view.canEdit} L={L} ago={ago} />)}
+      {!draft && (view.canComment ?? view.canEdit) && <p className="text-[12px] muted">{t('aut.cm.howTo')}</p>}
     </div>
   );
 }
@@ -326,7 +326,7 @@ export function DetailsPanel({ view, onChanged }: { view: EditorView; onChanged:
     [t('aut.det.department'), lbl.dept(d.departmentCode)],
     [t('aut.det.category'), category ? lbl.L(category.nameEn, category.nameAr) : '—'],
     [t('aut.det.classification'), t(`lib.cls.${d.classification}`)],
-    [t('aut.det.master'), d.masterLanguage === 'ar' ? 'العربية' : 'English'],
+    [t('aut.det.master'), t(`lib.lang.${d.masterLanguage}`, { defaultValue: d.masterLanguage })],
     [t('aut.det.review'), d.reviewFrequencyMonths ? t('aut.new.reviewEvery', { n: d.reviewFrequencyMonths }) : '—'],
     [t('aut.det.audience'), t('aut.det.audienceLater')],
   ];

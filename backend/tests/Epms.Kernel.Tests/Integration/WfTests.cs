@@ -111,6 +111,36 @@ public sealed class WfTests(EpmsFixture f)
         (await C(Omar).GetFromJsonAsync<JsonElement>($"/api/v1/ver/versions/{versionId}")).GetProperty("version").GetProperty("status").GetString()!;
 
     [Fact]
+    public async Task Reviewers_with_an_open_task_comment_inline_on_the_locked_version()
+    {
+        // G-M04-2: Faisal holds WT-2291 (Legal review) on POL-IT-0012's version in review.
+        const string Aut = "/api/v1/aut";
+        var view = await Json(await C(Faisal).GetAsync($"{Aut}/editor/POL-IT-0012"));
+        Assert.NotEqual("draft", view.GetProperty("version").GetProperty("status").GetString());
+        Assert.False(view.GetProperty("canEdit").GetBoolean());
+        Assert.True(view.GetProperty("canComment").GetBoolean());
+        var variantId = view.GetProperty("variant").GetProperty("id").GetGuid();
+        var clauseKey = view.GetProperty("clauses").EnumerateArray().First(c => !c.GetProperty("isHeading").GetBoolean()).GetProperty("stableKey").GetString();
+
+        var thread = await Json(await C(Faisal).PostAsJsonAsync($"{Aut}/variants/{variantId}/threads", new { clauseKey, quote = "review", body = "Legal: please cite the regulation." }));
+        try
+        {
+            // Compliance can read the version but holds no task on it: still locked. An employee can't see it at all.
+            Assert.False((await Json(await C(Omar).GetAsync($"{Aut}/editor/POL-IT-0012"))).GetProperty("canComment").GetBoolean());
+            Assert.Equal("version_locked", Code(await Problem(await C(Omar).PostAsJsonAsync($"{Aut}/variants/{variantId}/threads",
+                new { clauseKey, quote = "x", body = "x" }), HttpStatusCode.Conflict)));
+            await Problem(await C(Employee).PostAsJsonAsync($"{Aut}/variants/{variantId}/threads", new { clauseKey, quote = "x", body = "x" }), HttpStatusCode.NotFound);
+            // The author sees the reviewer's thread.
+            Assert.Contains((await Json(await C(Author).GetAsync($"{Aut}/variants/{variantId}/threads"))).EnumerateArray(),
+                t => t.GetProperty("id").GetGuid() == thread.GetProperty("id").GetGuid());
+        }
+        finally
+        {
+            await C(Faisal).DeleteAsync($"{Aut}/comments/{thread.GetProperty("comments")[0].GetProperty("id").GetGuid()}");
+        }
+    }
+
+    [Fact]
     public async Task Seeded_approvals_show_in_the_approvers_inbox_and_stay_hidden_from_others()
     {
         var mine = await Json(await C(Faisal).GetAsync($"{Wf}/tasks/mine"));

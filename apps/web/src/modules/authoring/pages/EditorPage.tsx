@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/react';
-import { ArrowLeft, CloudCheck, CloudOff, Download, Eye, FileUp, Loader2, Lock, RefreshCw, TriangleAlert, Wand2, WifiOff } from 'lucide-react';
+import { ArrowLeft, MessageSquarePlus, CloudCheck, CloudOff, Download, Eye, FileUp, Loader2, Lock, RefreshCw, TriangleAlert, Wand2, WifiOff } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, ApiError, useApiQuery } from '@epms/api-client';
 import { project, wordCount, type JsonNode } from '@epms/editor';
@@ -207,6 +207,12 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
               ? <div className="p-10 flex flex-col gap-3" aria-busy="true"><span className="sr-only">{t('aut.ed.connecting')}</span>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-4 w-full" />)}</div>
               : null
           )}
+          {!uploaded && !editable && view.canComment && (
+            // Reviewers on an open approval task comment on the locked version (G-M04-2): select text, then this button.
+            <div className="flex justify-end px-4 pt-3">
+              <Button size="sm" variant="secondary" icon={<MessageSquarePlus />} onClick={() => editor && onComment(editor)} data-testid="review-comment">{t('aut.ed.comment')}</Button>
+            </div>
+          )}
           {!uploaded && (!editable || collab?.ready) && (
             <div lang={contentLang}>
               <PolicyEditor key={collab ? `c-${view.variant.id}-${view.variant.collabEpoch}` : `r-${view.variant.id}`} content={view.variant.content} collab={editable ? collab : null}
@@ -231,7 +237,7 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
           <div role="tabpanel" aria-label={t(sidePanels.find((x) => x.id === panel)?.labelKey ?? `aut.p.${panel}`)}>
             {sidePanels.filter((x) => x.id === panel).map((x) => <x.component key={x.id} view={view} editor={editor} />)}
             {panel === 'comments' && <CommentsPanel view={view} draft={draft} refreshKey={commentsTick}
-              onDraftSaved={(_pending, id) => { if (editor) anchorThread(editor, id); setDraft(null); }}
+              onDraftSaved={(_pending, id) => { if (editor && editable) anchorThread(editor, id); else if (editor) setPending(editor, null); setDraft(null); }}
               onDraftCancel={() => { if (editor) setPending(editor, null); setDraft(null); }}
               onJump={onJump} notifyOthers={() => collab?.provider.sendStateless(JSON.stringify({ type: 'comments' }))} />}
             {panel === 'files' && <FilesPanel view={view} />}

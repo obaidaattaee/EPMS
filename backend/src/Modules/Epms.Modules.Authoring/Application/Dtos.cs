@@ -20,7 +20,7 @@ public sealed record EditorVariant(Guid Id, string Language, bool IsMaster, Json
 
 public sealed record EditorView(EditorDocument Document, EditorVersion Version, EditorVariant Variant, IReadOnlyList<ClauseInfo> Clauses, bool CanEdit,
     bool CanManage, string? ReadOnlyReason, IReadOnlyDictionary<string, bool> Flags, string CollabUrl, string CollabDocument, IReadOnlyList<SubmitCheck> SubmitChecks,
-    int MaxAttachmentMb, bool AllowDocxConvert);
+    int MaxAttachmentMb, bool AllowDocxConvert, bool CanComment = false);
 
 public sealed record DraftMeta(string? TitleEn, string? TitleAr, Guid? CategoryId, string? DepartmentCode, Guid? OwnerId, string? Classification,
     string? MasterLanguage, int? ReviewFrequencyMonths, IReadOnlyList<string>? FrameworkIds, JsonObject? Custom);

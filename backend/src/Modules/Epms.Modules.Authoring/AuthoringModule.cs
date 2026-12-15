@@ -14,6 +14,7 @@ using Epms.Modules.Versions.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Epms.Modules.Authoring;
 
@@ -29,6 +30,7 @@ public sealed class AuthoringModule : IModule
         services.AddDbContext<AutDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
 
         services.AddScoped<AutAccess>();
+        services.TryAddScoped<IVersionReviewers, NoVersionReviewers>();
         services.AddScoped<SettingsService>();
         services.AddScoped<TemplateService>();
         services.AddScoped<ITemplateCatalog>(sp => sp.GetRequiredService<TemplateService>());

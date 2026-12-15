@@ -77,7 +77,8 @@ internal sealed class ContentService(AutDbContext db, IUnitOfWork uow, AutAccess
                 variant.SavedAt, P(variant.SavedBy), variant.Etag, variant.CollabEpoch),
             await ClausesAsync(variant.Id, ct), canEdit, access.CanManage(d), reason,
             new Dictionary<string, bool> { [AutFlags.Suggestions] = await flags.IsEnabledAsync(AutFlags.Suggestions, ct) },
-            _o.CollabUrl, CollabDocumentName(variant.Id), [.. Checks(d, content), .. await ExtraChecksAsync(v.Id, ct)], cfg.MaxAttachmentMb, cfg.AllowDocxConvert);
+            _o.CollabUrl, CollabDocumentName(variant.Id), [.. Checks(d, content), .. await ExtraChecksAsync(v.Id, ct)], cfg.MaxAttachmentMb, cfg.AllowDocxConvert,
+            await access.CanCommentAsync(d, v, ct));
     }
 
     internal async Task<IReadOnlyList<ClauseInfo>> ClausesAsync(Guid variantId, CancellationToken ct) =>

@@ -156,12 +156,12 @@ internal sealed class CommentService(AutDbContext db, IUnitOfWork uow, AutAccess
         return b;
     }
 
-    /// <summary>Read: anyone who can see the document. Write: whoever may edit the draft (M08 adds assigned reviewers).</summary>
+    /// <summary>Read: anyone who can see the document. Write: whoever may edit the draft, and reviewers with an open M08 task on the version.</summary>
     private async Task<(ContentVariant, DocumentInfo, DocumentVersionInfo)> LoadAsync(Guid variantId, bool write, CancellationToken ct)
     {
         var variant = await db.Variants.AsNoTracking().FirstOrDefaultAsync(v => v.Id == variantId, ct) ?? throw new NotFoundException("no_variant");
         var v = await versions.GetAsync(variant.VersionId, ct) ?? throw new NotFoundException();
-        var d = write ? await access.EditableAsync(variant.DocumentId, v, ct) : await access.ViewableAsync(variant.DocumentId, v, ct);
+        var d = write ? await access.CommentableAsync(variant.DocumentId, v, ct) : await access.ViewableAsync(variant.DocumentId, v, ct);
         return (variant, d, v);
     }
 }
