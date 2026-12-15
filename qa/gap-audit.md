@@ -42,7 +42,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M00-3 | CI never pushes multi-arch images or packages the Helm chart on `main` (US-14). | open |
 | G-M01-3 | IAM-02: no `auth.lockout` audit, new-device notice not raised, e-mail OTP and realm SMTP not configured. | open |
 | G-M01-4 | IdP certificate expiry never recorded or alerted; no SAML test IdP. | open |
-| G-M01-5 | Saved calendar preference (Gregorian/Hijri) is not applied by a shared date formatter (also M02-US-08). | open |
+| G-M01-5 | Saved calendar preference (Gregorian/Hijri) is not applied by a shared date formatter (also M02-US-08). | fixed 86f542d: `useFmt` (shared formatter, 44 screens) reads the person's calendar preference; full dates show Gregorian, Umm al-Qura Hijri or both, partial chart labels stay Gregorian (`lib/dates.test.ts`) |
 | G-M02-5 | Five allow-listed fonts (Inter, Roboto, IBM Plex Sans Arabic, Tajawal, Noto Kufi Arabic) can be chosen but are not bundled, so they fall back to Figtree/Almarai. Add the @fontsource packages, loaded only for tenants that pick them. | open (needs network for `pnpm add`) |
 | G-M02-2 | `Wf.TemplateChanged` not consumed → workflow changes missing from config history (ADM-10). | fixed e4e5743: publishing a workflow template records a read-only entry in the Workflow area via `IConfigHistoryRecorder` (`CleanupTests.A_published_workflow_template_appears_in_the_configuration_history`) |
 | G-M04-2 | Reviewers on an open M08 task can't add inline comments (409 `version_locked`). | open |
@@ -62,9 +62,9 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M11-2 | Quiz builder: questions can't be reordered. | fixed e4e5743: move up/down per question (`trn.test.ts` question order) |
 | G-M12-1 | Document page "Request an exception" quick action does nothing; quick actions ignore feature flags. | fixed e4e5743: quick actions open `section=exceptions&modal=add` / `section=reports&modal=report` and need the plan flag (`prt.test.ts` quick actions) |
 | G-M12-4 | No cached task feed / count (§5); every badge refresh re-runs the fan-out (root cause of R-M12-1). | open |
-| G-M13-1 | "Remind owners" has no row selection, reminds non-overdue rows, cuts at 200, no confirm above 50. | open |
-| G-M14-1 | Exception supporting attachments: table exists, no API/UI. | open |
-| G-M14-2 | Exceptions register: no pagination; Department/Document/Risk filters missing in UI. | open |
+| G-M13-1 | "Remind owners" has no row selection, reminds non-overdue rows, cuts at 200, no confirm above 50. | fixed 2c9cab0: row checkboxes; with no selection only overdue rows are reminded; batches of 200 instead of a cut; confirm above 50 owners (`rev.test.ts` Remind owners plan) |
+| G-M14-1 | Exception supporting attachments: table exists, no API/UI. | fixed be9b5ca: `POST/DELETE /exceptions/{id}/attachments`, download at `GET /exceptions/{key}/attachments/{fileId}` (same visibility as the detail page), own clean `exc` uploads only, editable while draft/pending, audited; "Supporting evidence" section on the detail page (`ExcTests.Supporting_evidence_is_attached_by_the_requester_and_read_by_people_who_see_the_exception`) |
+| G-M14-2 | Exceptions register: no pagination; Department/Document/Risk filters missing in UI. | fixed be9b5ca: "Load more" paging (50 per page) and Risk / Department / Document filters kept in the URL (`exc.test.ts` register filters) |
 | G-M15-1 | Controls not in global search (prompt §4); deferral to M19 has no owner in the M19 prompt. | open |
 | G-M16-2 | Vio validation errors are English sentences shown raw (also on the Arabic public page). | fixed e4e5743: field errors are codes, translated on the internal and public form (`VioTests.Report_validation_and_permission`) |
 
@@ -109,7 +109,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M12-6 | "Mapped to frameworks" card lacks colour dot and control count. | open |
 | G-M12-7 | Library export; Arabic dates in Recent updates. | open |
 | G-M13-3 | R-M13-1: first sweep after bulk load uses one transaction per document. | open |
-| G-M13-4 | Hijri date in heatmap tooltips. | open |
+| G-M13-4 | Hijri date in heatmap tooltips. | fixed 86f542d: heatmap tooltips use the shared formatter, so they carry the Hijri date for hijri/both (`lib/dates.test.ts`) |
 | G-M13-5 | Documents list: amber next-review marker, attestation column hard-coded "—". | open |
 | G-M14-3 | Exception detail: "Request information", draft save/edit in UI. | open |
 | G-M14-4 | Exception settings/routing not in config history (ADM-10). | open |
