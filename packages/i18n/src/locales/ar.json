@@ -4421,5 +4421,16 @@
   "ntf.ev.violation.received": "بلاغ جديد عن مخالفة",
   "ntf.ev.violation.assigned": "إسناد قضية إليك",
   "ntf.ev.violation.reporter_message": "رسالة جديدة من المُبلِّغ",
-  "ntf.ev.violation.status_changed": "تغيّر حالة البلاغ"
+  "ntf.ev.violation.status_changed": "تغيّر حالة البلاغ",
+  "rev.remindSelected_zero": "تذكير ملاك المحدد",
+  "rev.remindSelected_one": "تذكير مالك مراجعة واحدة",
+  "rev.remindSelected_two": "تذكير ملاك مراجعتين",
+  "rev.remindSelected_few": "تذكير ملاك {{count}} مراجعات",
+  "rev.remindSelected_many": "تذكير ملاك {{count}} مراجعة",
+  "rev.remindSelected_other": "تذكير ملاك {{count}} مراجعة",
+  "rev.remindOverdueHint": "يذكّر ملاك كل المراجعات المتأخرة. حدّد صفوفًا لتذكير ملاك بعينهم.",
+  "rev.selectAll": "تحديد كل المراجعات",
+  "rev.selectRow": "تحديد {{code}}",
+  "rev.remindConfirmT": "تذكير عدد كبير من الملاك؟",
+  "rev.remindConfirmB": "سيصل تذكير إلى {{owners}} مالكًا لـ {{cycles}} مراجعة. يُستثنى من ذُكّر اليوم."
 }

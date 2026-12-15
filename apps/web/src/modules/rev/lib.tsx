@@ -8,9 +8,29 @@ import { Button, Callout, Chip, Field, Input, Modal, RadioCards, Textarea, toast
 import { useApiErrorToast, useBilingual } from '../iam/lib';
 import { useFmt } from '../adm/components';
 import { useNum } from '../pub/lib';
-import type { OutcomeResult, ReviewOutcome } from './types';
+import type { OutcomeResult, ReviewOutcome, ReviewRow } from './types';
 
 export const REV_KEY = ['rev'] as const;
+
+/** The API takes at most this many cycles per Remind call (M13 §5); larger sets go in several calls. */
+export const REMIND_BATCH = 200;
+/** Above this many distinct owners, Remind owners asks first (M13 §7.1). */
+export const REMIND_CONFIRM_ABOVE = 50;
+
+/** A row can be reminded when its cycle is open and no outcome is pending. */
+export const isRemindable = (r: ReviewRow) => !!r.cycleId && !r.pendingOutcome;
+
+/**
+ * What Remind owners acts on (M13 §7.1): the selected rows, or — with nothing selected — every overdue row. Returns the cycle ids in
+ * batches of {@link REMIND_BATCH} and the number of distinct owners (for the confirm step).
+ */
+export function remindPlan(rows: readonly ReviewRow[], selected: ReadonlySet<string>): { batches: string[][]; cycles: number; owners: number } {
+  const pick = rows.filter((r) => isRemindable(r) && (selected.size ? selected.has(r.cycleId!) : r.daysLeft < 0));
+  const ids = pick.map((r) => r.cycleId!);
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += REMIND_BATCH) batches.push(ids.slice(i, i + REMIND_BATCH));
+  return { batches, cycles: ids.length, owners: new Set(pick.map((r) => r.owner?.id ?? `-${r.cycleId}`)).size };
+}
 
 /** "d90" → 90; other stages → null. */
 export const stageDays = (stage: string) => (/^d(\d+)$/.exec(stage) ? Number(stage.slice(1)) : null);

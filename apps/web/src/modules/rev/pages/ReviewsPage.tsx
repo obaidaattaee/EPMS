@@ -4,12 +4,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { BellRing, CalendarClock, CalendarRange, CircleCheck, Flag, ListTodo, Search, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
-import { Avatar, Button, Card, CardHeader, Input, KpiSkeleton, KpiTile, ScreenState, Skeleton, TableSkeleton, toast } from '@epms/ui';
+import { Avatar, Button, Card, CardHeader, Checkbox, Input, KpiSkeleton, KpiTile, ScreenState, Skeleton, TableSkeleton, toast } from '@epms/ui';
 import { useApiErrorToast, useBilingual } from '../../iam/lib';
-import { useFmt } from '../../adm/components';
+import { ConfirmModal, useFmt } from '../../adm/components';
 import { useNum } from '../../pub/lib';
 import { HeatLegend, Heatmap, heatCells } from '../Heatmap';
-import { DueText, OutcomeModal, REV_KEY, StageChip, type OutcomeTarget } from '../lib';
+import { DueText, OutcomeModal, REMIND_CONFIRM_ABOVE, REV_KEY, StageChip, isRemindable, remindPlan, type OutcomeTarget } from '../lib';
 import type { CalendarDay, RemindResult, ReviewKpis, ReviewList, ReviewRow } from '../types';
 
 type RevSearch = { modal?: string; cycle?: string; date?: string };
@@ -29,6 +29,8 @@ export function ReviewsPage() {
   const search = useSearch({ from: '/$page' }) as RevSearch;
   const [needle, setNeedle] = useState('');
   const [reminding, setReminding] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [confirming, setConfirming] = useState(false);
   const set = (patch: Partial<RevSearch>) => void navigate({ to: '/$page', params: { page: 'reviews' }, search: (s: RevSearch) => ({ ...s, ...patch }), replace: true });
 
   const params = new URLSearchParams();
@@ -52,16 +54,29 @@ export function ReviewsPage() {
 
   const k = kpis.data;
   const rows = list.data?.items ?? [];
-  const remindable = rows.filter((r) => r.cycleId && !r.pendingOutcome);
+  const remindable = rows.filter(isRemindable);
+  // Selection survives refetches only for rows still on screen.
+  const shownSelected = useMemo(() => new Set([...selected].filter((id) => remindable.some((r) => r.cycleId === id))), [selected, remindable]);
+  const plan = remindPlan(rows, shownSelected);
+  const allChecked = remindable.length > 0 && remindable.every((r) => shownSelected.has(r.cycleId!));
+  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAll = () => setSelected(allChecked ? new Set() : new Set(remindable.map((r) => r.cycleId!)));
   const remind = async () => {
+    setConfirming(false);
     setReminding(true);
     try {
-      const r = await api.post<RemindResult>('/reviews/remind', { cycleIds: remindable.slice(0, 200).map((x) => x.cycleId) });
-      if (r.sent === 0) toast.info(t('rev.remindedNone'));
-      else toast.success(t('rev.reminded', { count: r.sent, already: num(r.alreadyReminded) }));
+      let sent = 0, already = 0;
+      for (const cycleIds of plan.batches) {
+        const r = await api.post<RemindResult>('/reviews/remind', { cycleIds });
+        sent += r.sent; already += r.alreadyReminded;
+      }
+      if (sent === 0) toast.info(t('rev.remindedNone'));
+      else toast.success(t('rev.reminded', { count: sent, already: num(already) }));
+      setSelected(new Set());
       await qc.invalidateQueries({ queryKey: REV_KEY });
     } catch (e) { onError(e); } finally { setReminding(false); }
   };
+  const onRemind = () => (plan.owners > REMIND_CONFIRM_ABOVE ? setConfirming(true) : void remind());
   const trend = (v: number) => ({ dir: v > 0 ? 'up' as const : v < 0 ? 'down' as const : 'flat' as const, text: `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v))}`, tone: v === 0 ? undefined : v > 0 ? 'bad' as const : 'good' as const });
   const offsets = k?.offsets ?? [];
 
@@ -103,8 +118,11 @@ export function ReviewsPage() {
           </div>
           {search.date && <Button size="sm" variant="ghost" icon={<X />} onClick={() => set({ date: undefined })} data-testid="rev-clear-date">{t('rev.list.clearDay')}</Button>}
           <div className="flex-1" />
-          {list.data?.canRemind && remindable.length > 0 && (
-            <Button size="sm" variant="secondary" icon={<BellRing />} loading={reminding} onClick={() => void remind()} data-testid="rev-remind">{t('rev.remind')}</Button>
+          {list.data?.canRemind && plan.cycles > 0 && (
+            <Button size="sm" variant="secondary" icon={<BellRing />} loading={reminding} onClick={onRemind} data-testid="rev-remind"
+              title={shownSelected.size ? undefined : t('rev.remindOverdueHint')}>
+              {shownSelected.size ? t('rev.remindSelected', { count: shownSelected.size }) : t('rev.remind')}
+            </Button>
           )}
         </div>
         {list.error ? <ScreenState kind="error" traceId={list.error.traceId} onRetry={() => void list.refetch()} />
@@ -114,6 +132,9 @@ export function ReviewsPage() {
                 <div className="tbl-wrap">
                   <table className="tbl" data-testid="rev-table">
                     <thead><tr>
+                      {list.data?.canRemind && (
+                        <th className="w-10"><Checkbox label={<span className="sr-only">{t('rev.selectAll')}</span>} checked={allChecked} onChange={toggleAll} disabled={remindable.length === 0} data-testid="rev-select-all" /></th>
+                      )}
                       <th>{t('rev.col.document')}</th><th className="hidden md:table-cell">{t('rev.col.owner')}</th><th className="hidden lg:table-cell">{t('rev.col.department')}</th>
                       <th className="hidden sm:table-cell">{t('rev.col.next')}</th><th className="hidden md:table-cell">{t('rev.col.stage')}</th><th><span className="sr-only">{t('common.actions')}</span></th>
                     </tr></thead>
@@ -124,6 +145,8 @@ export function ReviewsPage() {
                 </div>
               )}
       </Card>
+      <ConfirmModal open={confirming} title={t('rev.remindConfirmT')} body={t('rev.remindConfirmB', { owners: num(plan.owners), cycles: num(plan.cycles) })}
+        confirmLabel={t('rev.remind')} busy={reminding} onConfirm={() => void remind()} onClose={() => setConfirming(false)} />
       {target && <OutcomeModal target={target} onClose={() => set({ modal: undefined, cycle: undefined })} />}
     </div>
   );
@@ -131,6 +154,9 @@ export function ReviewsPage() {
   function Row({ r, onRecord }: { r: ReviewRow; onRecord: () => void }) {
     return (
       <tr data-testid="rev-row" data-code={r.code}>
+        {list.data?.canRemind && (
+          <td>{isRemindable(r) && <Checkbox label={<span className="sr-only">{t('rev.selectRow', { code: r.code })}</span>} checked={shownSelected.has(r.cycleId!)} onChange={() => toggle(r.cycleId!)} data-testid="rev-select" />}</td>
+        )}
         <td className="max-w-[150px] sm:max-w-[320px]">
           <Link to="/documents/$code" params={{ code: r.code }} className="strong truncate block hover:underline">{L(r.titleEn, r.titleAr)}</Link>
           <div className="id">{r.code}</div>

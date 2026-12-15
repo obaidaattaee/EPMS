@@ -4233,5 +4233,12 @@
   "ntf.ev.violation.received": "New concern reported",
   "ntf.ev.violation.assigned": "Case assigned to you",
   "ntf.ev.violation.reporter_message": "New message from a reporter",
-  "ntf.ev.violation.status_changed": "Report status changed"
+  "ntf.ev.violation.status_changed": "Report status changed",
+  "rev.remindSelected_one": "Remind the owner of {{count}} selected",
+  "rev.remindSelected_other": "Remind owners of {{count}} selected",
+  "rev.remindOverdueHint": "Reminds the owners of every overdue review. Select rows to remind specific owners.",
+  "rev.selectAll": "Select all reviews",
+  "rev.selectRow": "Select {{code}}",
+  "rev.remindConfirmT": "Remind many owners?",
+  "rev.remindConfirmB": "{{owners}} owners of {{cycles}} reviews will get a reminder. Owners already reminded today are skipped."
 }
