@@ -40,11 +40,12 @@ internal sealed class SnapshotService(RptDbContext db, DashboardQueries dash, Rp
             [("reviews_on_time", "")] = ComplianceIndex.Pct(r.OnTime, r.Total),
             [("coverage", "")] = ComplianceIndex.Pct(c.Mapped, c.Controls),
             [("sla", "")] = w.Total == 0 ? 100 : ComplianceIndex.Pct(w.Within, w.Total),
-            [("approval_days", "")] = await dash.AvgDaysToApproveAsync(org, new ReportPeriod("m", periods.StartOf(month), periods.Now), ct),
             [("overdue_reviews", "")] = await sql.OneAsync("SELECT count(*) FROM rpt.fact_document d WHERE d.is_review_overdue AND d.status IN ('published', 'under_revision')", x => RptSql.Int(x, 0), ct),
             [("published_total", "")] = await sql.OneAsync("SELECT count(*) FROM rpt.fact_document d WHERE d.status IN ('published', 'under_revision')", x => RptSql.Int(x, 0), ct),
             [("mau", "")] = await sql.OneAsync("SELECT count(DISTINCT s.user_id) FROM rpt.fact_session s WHERE s.at >= @since", x => RptSql.Int(x, 0), ct, ("since", periods.Now.AddDays(-30))),
         };
+        // No approval activity this month: no snapshot rather than a misleading 0 days (FS-M17-4).
+        if (await dash.AvgDaysToApproveAsync(org, new ReportPeriod("m", periods.StartOf(month), periods.Now), ct) is { } days) values[("approval_days", "")] = days;
         foreach (var d in await sql.ListAsync($"""
             SELECT a.department_code, count(*) FILTER (WHERE a.status = 'completed'), count(*) FROM rpt.fact_attestation a
             WHERE a.status IN {RptSql.Current} AND a.assigned_at >= @start GROUP BY 1
@@ -191,9 +192,9 @@ internal static class RptSeeder
         await sp.GetRequiredService<IUnitOfWork>().ExecuteAsync(async c =>
         {
             foreach (var a in acks)
-                db.Feed.Add(Item(Stable($"feed:att:{a.AttestationId}"), a.CompletedAt!.Value, a.UserId, "acknowledged", "check-circle-2", "t-green", docs.GetValueOrDefault(a.DocumentId)));
+                db.Feed.Add(Item(FeedIds.Attestation(a.AttestationId), a.CompletedAt!.Value, a.UserId, "acknowledged", "check-circle-2", "t-green", docs.GetValueOrDefault(a.DocumentId)));
             foreach (var s in steps)
-                db.Feed.Add(Item(Stable($"feed:step:{s.TaskId}"), s.DecidedAt, s.AssigneeId, "decided." + s.Decision, "stamp", s.Decision == "approve" ? "t-green" : "t-amber",
+                db.Feed.Add(Item(FeedIds.Step(s.TaskId), s.DecidedAt, s.AssigneeId, "decided." + s.Decision, "stamp", s.Decision == "approve" ? "t-green" : "t-amber",
                     docs.GetValueOrDefault(s.DocumentId!.Value)));
             foreach (var d in published)
                 db.Feed.Add(Item(Stable($"feed:pub:{d.DocumentId}"), d.PublishedAt!.Value, null, "published", "send", "t-green", d));

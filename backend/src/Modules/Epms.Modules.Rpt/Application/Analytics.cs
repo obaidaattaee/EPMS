@@ -187,7 +187,13 @@ internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Period
             """, r => (r.GetFieldValue<DateOnly>(0), RptSql.Int(r, 1), Math.Round(RptSql.Dec(r, 2), 1)), ct, P(s, p, ("start", start))))
             .ToDictionary(x => x.Item1, x => (x.Item2, x.Item3));
         var approvedSpark = await dash.SeriesAsync(s, "approved", months, m => perMonth.TryGetValue(m, out var v) ? v.Item1 : 0, null, ct);
-        var cycle = await dash.SeriesAsync(s, "approval_days", months, m => perMonth.TryGetValue(m, out var v) ? v.Item2 : null, null, ct);
+        // Months without a finished approval use the approval-step turnaround, like the dashboard KPI (FS-M17-4).
+        var stepDays = (await sql.ListAsync($"""
+            SELECT date_trunc('month', w.decided_at AT TIME ZONE @tz)::date, avg(w.hours) / 24.0
+            FROM rpt.fact_workflow_step w WHERE w.subject_kind = 'document_version' AND w.decided_at >= @start AND {RptSql.Step(s)} GROUP BY 1
+            """, r => (r.GetFieldValue<DateOnly>(0), Math.Round(RptSql.Dec(r, 1), 1)), ct, P(s, p, ("start", start)))).ToDictionary(x => x.Item1, x => x.Item2);
+        var cycle = await dash.SeriesAsync(s, "approval_days", months,
+            m => perMonth.TryGetValue(m, out var v) ? v.Item2 : stepDays.TryGetValue(m, out var d) ? d : null, null, ct);
         var sla = await sql.OneAsync($"""
             SELECT count(*) FILTER (WHERE w.within_sla), count(*) FROM rpt.fact_workflow_step w WHERE w.decided_at >= @since AND {RptSql.Step(s)}
             """, r => (RptSql.Int(r, 0), RptSql.Int(r, 1)), ct, P(s, p, ("since", since90)));
@@ -233,9 +239,11 @@ internal sealed class AnalyticsQueries(RptSql sql, DashboardQueries dash, Period
         var open = list.Where(e => e.Status is "approved" or "pending").ToList();
         var avgAge = open.Count == 0 ? 0 : Math.Round((decimal)open.Average(e => (periods.Now - e.CreatedAt).TotalDays), 0);
         var spark = k.SparkActive.Select(x => (decimal)x).ToList();
+        // "Open" = approved and in force + awaiting a decision, the same definition as the dashboard KPI (FS-M17-7).
+        if (spark.Count > 0) spark[^1] = k.Active + k.Pending;
         var kpis = new List<KpiDto>
         {
-            new("open", k.Active, "count", Trend(spark, upIsBad: true), spark, "/exceptions"),
+            new("open", k.Active + k.Pending, "count", Trend(spark, upIsBad: true), spark, "/exceptions"),
             new("expiring30", k.Expiring30, "count", null, [], "/exceptions"),
             new("expired", k.Expired, "count", null, [], "/exceptions?status=expired"),
             new("avg_age", avgAge, "days", null, [], "/exceptions"),

@@ -26,7 +26,8 @@ public sealed class AttModule : IModule
     {
         RegisterErrors();
         services.AddDbContext<AttDbContext>((sp, o) => ModuleDbContextOptions.Configure(o, sp));
-        services.AddHttpClient<EvidencePdf>(c => c.Timeout = TimeSpan.FromSeconds(90));
+        services.AddHttpClient<EvidencePdf>(c => c.Timeout = TimeSpan.FromSeconds(90))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(5) });
         services.AddScoped<IPdfRenderer>(sp => sp.GetRequiredService<EvidencePdf>());
         services.AddHttpClient("att-webhook", c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddScoped<AttNotifier>();

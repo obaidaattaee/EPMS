@@ -33,7 +33,7 @@ internal sealed class LifecycleEvents(RevDbContext db, IUnitOfWork uow, Schedule
             {
                 open.Status = CycleStatuses.Completed; open.Outcome = open.PendingOutcome ?? (evt.ChangeClass == "major" ? Outcomes.Major : Outcomes.Minor);
                 open.PendingOutcome = null; open.CompletedAt = clock.UtcNow; open.DecidedAt ??= open.CompletedAt; open.Version++;
-                outbox.Publish(new ReviewCompleted(evt.DocumentId, open.Id, open.Outcome, s?.NextReviewDate));
+                outbox.Publish(new ReviewCompleted(evt.DocumentId, open.Id, open.Outcome, s?.NextReviewDate) { ActorId = open.DecidedBy ?? evt.ActorId });
             }
             else if (open.PendingOutcome is null) { open.Status = CycleStatuses.Cancelled; open.Version++; }
             await db.SaveChangesAsync(c);
@@ -50,7 +50,7 @@ internal sealed class LifecycleEvents(RevDbContext db, IUnitOfWork uow, Schedule
                 if (open.PendingOutcome == Outcomes.Retire && open.RetirementId == evt.RetirementId)
                 {
                     open.Status = CycleStatuses.Completed; open.Outcome = Outcomes.Retire; open.PendingOutcome = null; open.CompletedAt = clock.UtcNow;
-                    outbox.Publish(new ReviewCompleted(evt.DocumentId, open.Id, Outcomes.Retire, null));
+                    outbox.Publish(new ReviewCompleted(evt.DocumentId, open.Id, Outcomes.Retire, null) { ActorId = open.DecidedBy });
                 }
                 else open.Status = CycleStatuses.Cancelled;
                 open.Version++;

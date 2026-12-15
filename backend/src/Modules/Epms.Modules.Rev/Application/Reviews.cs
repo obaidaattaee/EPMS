@@ -240,7 +240,7 @@ internal sealed class ReviewService(RevDbContext db, IUnitOfWork uow, RevAccess 
                 await db.SaveChangesAsync(c);
                 var s = await schedules.AnchorAsync(d.Id, today, c);
                 nextDate = s?.NextReviewDate; months = s?.FrequencyMonths ?? 0;
-                outbox.Publish(new ReviewCompleted(d.Id, row.Id, Outcomes.NoChange, nextDate));
+                outbox.Publish(new ReviewCompleted(d.Id, row.Id, Outcomes.NoChange, nextDate) { ActorId = me });
             }
             else
             {

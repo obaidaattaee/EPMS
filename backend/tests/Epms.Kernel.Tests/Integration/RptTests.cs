@@ -265,7 +265,11 @@ public sealed class RptTests(EpmsFixture f)
         var exc = await Get(Omar, "/analytics/exceptions");
         var kpis = await Json(await C(Omar).GetAsync("/api/v1/exceptions/kpis"));
         var open = exc.GetProperty("kpis").EnumerateArray().First(k => k.GetProperty("key").GetString() == "open").GetProperty("value").GetInt32();
-        Assert.Equal(kpis.GetProperty("active").GetInt32(), open);
+        // FS-M17-7: "open" = approved and in force + awaiting a decision, the same number the dashboard shows.
+        Assert.Equal(kpis.GetProperty("active").GetInt32() + kpis.GetProperty("pending").GetInt32(), open);
+        var dashOpen = (await Get(Omar, "/dashboard/summary")).GetProperty("kpis").EnumerateArray()
+            .First(k => k.GetProperty("key").GetString() == "open_exceptions").GetProperty("value").GetInt32();
+        Assert.Equal(dashOpen, open);
         // Violations: counts only.
         var vio = await Get(Omar, "/analytics/violations");
         Assert.All(vio.GetProperty("widgets").EnumerateArray(), w => Assert.DoesNotContain("case", string.Join(',', w.GetProperty("columns").EnumerateArray().Select(c => c.GetString()))));
@@ -339,6 +343,79 @@ public sealed class RptTests(EpmsFixture f)
         await Problem(await C(Khalid).PostAsJsonAsync($"{R}/exports", new { target = "analytics:attestation", format = "csv" }), HttpStatusCode.Forbidden);
         Assert.Equal(HttpStatusCode.Accepted, (await C(Khalid).PostAsJsonAsync($"{R}/exports", new { target = "dashboard", format = "csv" })).StatusCode);
         await f.DrainJobsAsync();
+    }
+
+    [Fact]
+    public async Task Approval_days_is_never_a_fake_zero_and_falls_back_to_step_turnaround()
+    {
+        // FS-M17-4: no finished approvals in a period used to read as "0 days". Now: finished cycles, else the step turnaround the Approvals page
+        // uses, else null ("—").
+        await CatchUpAsync();
+        var org = new ReportScope(Epms.Modules.Rpt.Contracts.ReportScopes.Org, Guid.Empty, [], "en");
+        await using var scope = await f.TenantScope(f.Nour);
+        var dash = scope.ServiceProvider.GetRequiredService<DashboardQueries>();
+        var future = new Epms.Modules.Rpt.Domain.ReportPeriod("custom", DateTimeOffset.UtcNow.AddYears(5), DateTimeOffset.UtcNow.AddYears(6));
+        Assert.Null(await dash.AvgDaysToApproveAsync(org, future, default));
+
+        var all = new Epms.Modules.Rpt.Domain.ReportPeriod("custom", DateTimeOffset.UtcNow.AddYears(-20), DateTimeOffset.UtcNow.AddYears(1));
+        var cycles = await Count("SELECT count(*) FROM rpt.fact_workflow_instance WHERE status = 'approved' AND subject_kind = 'document_version' AND ended_at IS NOT NULL");
+        var steps = await Count("SELECT count(*) FROM rpt.fact_workflow_step WHERE subject_kind = 'document_version'");
+        Assert.True(steps > 0, "the seed decides approval steps");
+        Assert.Equal(0, await Count("SELECT count(*) FROM rpt.fact_workflow_step WHERE hours < 0"));
+        var expectedCenti = cycles > 0
+            ? await Count("SELECT round(avg(extract(epoch FROM ended_at - started_at) / 86400.0) * 10) FROM rpt.fact_workflow_instance WHERE status = 'approved' AND subject_kind = 'document_version' AND ended_at IS NOT NULL")
+            : await Count("SELECT round(avg(hours) / 24.0 * 10) FROM rpt.fact_workflow_step WHERE subject_kind = 'document_version'");
+        var got = await dash.AvgDaysToApproveAsync(org, all, default);
+        Assert.NotNull(got);
+        Assert.InRange((long)Math.Round(got!.Value * 10) - expectedCenti, -1, 1);
+    }
+
+    [Fact]
+    public async Task Feed_has_one_row_per_decision_and_names_the_publisher_and_reviewer()
+    {
+        // FS-M17-6: the seed backfill and the live TaskDecided event used different ids, so one decision showed twice.
+        // FS-M17-5: published/reviewed items carried no actor.
+        await CatchUpAsync();
+        await using var scope = await f.TenantScope(f.Nour);
+        var h = scope.ServiceProvider.GetRequiredService<RptProjectionHandler>();
+        var db = scope.ServiceProvider.GetRequiredService<Epms.Modules.Rpt.Infrastructure.RptDbContext>();
+        var step = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstAsync(
+            db.Steps.Where(x => x.DocumentId != null && x.Decision == "approve"));
+        await h.HandleAsync(new Epms.Modules.Workflow.Contracts.TaskDecided(step.TaskId, step.InstanceId, "approve", step.AssigneeId, false), default);
+        await h.HandleAsync(new Epms.Modules.Workflow.Contracts.TaskDecided(step.TaskId, step.InstanceId, "approve", step.AssigneeId, false), default);
+        Assert.Equal(1, await Count($"SELECT count(*) FROM rpt.activity_feed WHERE id = '{FeedIds.Step(step.TaskId)}'"));
+
+        var reem = await UserId(Reem);
+        var doc = step.DocumentId!.Value;
+        var published = new Epms.Modules.Pub.Contracts.VersionPublished(Guid.NewGuid(), doc, Guid.NewGuid(), ["en"], "minor", false, false) { ActorId = reem };
+        await h.HandleAsync(published, default);
+        Assert.Equal(1, await Count($"SELECT count(*) FROM rpt.activity_feed WHERE id = '{published.EventId}' AND actor_id = '{reem}' AND verb_key = 'published'"));
+        var reviewed = new Epms.Modules.Rev.Contracts.ReviewCompleted(doc, Guid.NewGuid(), "no_change", null) { ActorId = reem };
+        await h.HandleAsync(reviewed, default);
+        Assert.Equal(1, await Count($"SELECT count(*) FROM rpt.activity_feed WHERE id = '{reviewed.EventId}' AND actor_id = '{reem}' AND verb_key = 'reviewed'"));
+        await Count($"DELETE FROM rpt.activity_feed WHERE id IN ('{published.EventId}', '{reviewed.EventId}'); DELETE FROM rpt.fact_review_cycle WHERE cycle_id = '{reviewed.CycleId}'; SELECT 1");
+    }
+
+    [Fact]
+    public async Task Pdf_export_fails_fast_with_pdf_unavailable_when_the_converter_is_down()
+    {
+        // FS-M17-2: Gotenberg unreachable → the job ends "failed" with a clear code on its first run (no endless "running").
+        var config = f.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        var url = config["Epms:Aut:GotenbergUrl"];
+        config["Epms:Aut:GotenbergUrl"] = "http://127.0.0.1:9";
+        try
+        {
+            var accepted = await C(Omar).PostAsJsonAsync($"{R}/exports", new { target = "dashboard", format = "pdf", period = "qtr" });
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            var id = (await Json(accepted)).GetProperty("id").GetGuid();
+            var started = DateTimeOffset.UtcNow;
+            await f.DrainJobsAsync();
+            Assert.True(DateTimeOffset.UtcNow - started < TimeSpan.FromSeconds(30));
+            var job = await Get(Omar, $"/exports/{id}");
+            Assert.Equal("failed", job.GetProperty("status").GetString());
+            Assert.Equal("pdf_unavailable", job.GetProperty("error").GetString());
+        }
+        finally { config["Epms:Aut:GotenbergUrl"] = url; }
     }
 
     [Fact]

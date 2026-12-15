@@ -188,7 +188,7 @@ public sealed class ExportJobRunner(AutDbContext db, IUnitOfWork uow, IDocumentC
         catch (Exception e) when (e is not OperationCanceledException)
         {
             log.LogWarning(e, "Export {ExportId} failed", id);
-            await SetAsync(id, j => { j.Status = "failed"; j.Error = "export_failed"; j.FinishedAt = clock.UtcNow; }, CancellationToken.None);
+            await SetAsync(id, j => { j.Status = "failed"; j.Error = e is Infrastructure.PdfUnavailableException ? "pdf_unavailable" : "export_failed"; j.FinishedAt = clock.UtcNow; }, CancellationToken.None);
         }
     }
 

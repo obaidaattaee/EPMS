@@ -110,7 +110,11 @@ public interface IPublishing
 
 [IntegrationEvent("Pub.VersionPublished")]
 public sealed record VersionPublished(Guid PublicationId, Guid DocumentId, Guid VersionId, IReadOnlyList<string> Languages, string ChangeClass, bool Silent,
-    bool AttestationRequired) : IntegrationEvent;
+    bool AttestationRequired) : IntegrationEvent
+{
+    /// <summary>Who published (null for a system go-live without a requester); for activity feeds (FS-M17-5).</summary>
+    public Guid? ActorId { get; init; }
+}
 [IntegrationEvent("Pub.VersionSuperseded")]
 public sealed record VersionSuperseded(Guid PublicationId, Guid DocumentId, Guid VersionId, Guid SupersededByPublicationId) : IntegrationEvent;
 [IntegrationEvent("Pub.PublicationScheduled")]

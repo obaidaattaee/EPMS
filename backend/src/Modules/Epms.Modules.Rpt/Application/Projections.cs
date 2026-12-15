@@ -125,7 +125,8 @@ internal sealed class Projector(RptDbContext db, IDocumentCatalogue docs, IVersi
                 (t.InstanceId, t.SubjectKind, doc, doc is { } x ? owners.GetValueOrDefault(x) : null, t.StepNameEn, t.StepNameAr, t.AssigneeId);
             (row.CreatedAt, row.DecidedAt, row.DueAt, row.Decision, row.SodDisabled, row.FastTrack) =
                 (t.CreatedAt, t.DecidedAt, t.DueAt, t.Decision, t.SodDisabled, t.FastTrack);
-            row.Hours = Math.Round((decimal)(t.DecidedAt - t.CreatedAt).TotalHours, 2);
+            // Never negative: seeded or imported tasks can carry a decision time before the task row was written (FS-M17-4).
+            row.Hours = Math.Max(0, Math.Round((decimal)(t.DecidedAt - t.CreatedAt).TotalHours, 2));
             row.WithinSla = t.DueAt is not { } due || t.DecidedAt <= due;
         }
         await db.SaveChangesAsync(ct);
@@ -142,17 +143,28 @@ internal sealed class Projector(RptDbContext db, IDocumentCatalogue docs, IVersi
     }
 }
 
+/// <summary>Stable feed ids shared by the live handlers and the seed backfill.</summary>
+internal static class FeedIds
+{
+    public static Guid Of(string text) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+    public static Guid Step(Guid taskId) => Of($"feed:step:{taskId}");
+    public static Guid Attestation(Guid attestationId) => Of($"feed:att:{attestationId}");
+}
+
 /// <summary>Writes one live-activity row per source event (keyed by the event id: a redelivery adds nothing).</summary>
 internal sealed class FeedWriter(RptDbContext db)
 {
     public async Task AddAsync(IntegrationEvent evt, Guid? actor, string verb, string icon, string tone, Guid? documentId, string objectType, string objectId,
-        string? labelEn, string? labelAr, CancellationToken ct)
+        string? labelEn, string? labelAr, CancellationToken ct, Guid? id = null)
     {
-        if (await db.Feed.AnyAsync(f => f.Id == evt.EventId, ct)) return;
+        // Items about one source row (a decision, an acknowledgment) are keyed by that row, so the seed backfill and the live event can't both
+        // add it (FS-M17-6); other items by the event id.
+        var key = id ?? evt.EventId;
+        if (await db.Feed.AnyAsync(f => f.Id == key, ct)) return;
         var doc = documentId is { } d ? await db.Documents.AsNoTracking().FirstOrDefaultAsync(x => x.DocumentId == d, ct) : null;
         db.Feed.Add(new ActivityItem
         {
-            Id = evt.EventId, At = evt.OccurredAt, ActorId = actor, VerbKey = verb, Icon = icon, Tone = tone, ObjectType = objectType, ObjectId = objectId,
+            Id = key, At = evt.OccurredAt, ActorId = actor, VerbKey = verb, Icon = icon, Tone = tone, ObjectType = objectType, ObjectId = objectId,
             ObjectLabelEn = labelEn ?? doc?.TitleEn ?? doc?.Code, ObjectLabelAr = labelAr ?? doc?.TitleAr ?? doc?.TitleEn ?? doc?.Code,
             ScopeDepartmentCode = doc?.DepartmentCode, ScopeOwnerId = doc?.OwnerId, // Unknown document: treat as restricted so the item is checked (and hidden unless visible).
             Classification = doc?.Classification ?? (documentId is null ? "internal" : "restricted"), DocumentId = documentId,
@@ -200,7 +212,7 @@ internal sealed class RptProjectionHandler(Projector p, FeedWriter feed, RptDbCo
     public Task HandleAsync(VersionPublished e, CancellationToken ct) => Run(async c =>
     {
         await Doc(e.DocumentId, c);
-        if (!e.Silent) await feed.AddAsync(e, null, "published", "send", "t-green", e.DocumentId, "document", e.DocumentId.ToString(), null, null, c);
+        if (!e.Silent) await feed.AddAsync(e, e.ActorId, "published", "send", "t-green", e.DocumentId, "document", e.DocumentId.ToString(), null, null, c);
     }, ct);
     public Task HandleAsync(DocumentRetired e, CancellationToken ct) => Run(async c =>
     {
@@ -227,14 +239,15 @@ internal sealed class RptProjectionHandler(Projector p, FeedWriter feed, RptDbCo
             await db.SaveChangesAsync(c);
         }
         await Doc(e.DocumentId, c);
-        await feed.AddAsync(e, null, "reviewed", "calendar-check", "t-teal", e.DocumentId, "document", e.DocumentId.ToString(), null, null, c);
+        await feed.AddAsync(e, e.ActorId, "reviewed", "calendar-check", "t-teal", e.DocumentId, "document", e.DocumentId.ToString(), null, null, c);
     }, ct);
 
     public Task HandleAsync(AttAssigned e, CancellationToken ct) => Run(c => p.RefreshAttestationsAsync(e.DocumentId, null, c), ct);
     public Task HandleAsync(AttCompleted e, CancellationToken ct) => Run(async c =>
     {
         await p.RefreshAttestationsAsync(null, [e.AttestationId], c);
-        await feed.AddAsync(e, e.UserId, "acknowledged", "check-circle-2", "t-green", e.DocumentId, "document", e.DocumentId.ToString(), null, null, c);
+        await feed.AddAsync(e, e.UserId, "acknowledged", "check-circle-2", "t-green", e.DocumentId, "document", e.DocumentId.ToString(), null, null, c,
+            FeedIds.Attestation(e.AttestationId));
     }, ct);
     public Task HandleAsync(AttDeclined e, CancellationToken ct) => Run(c => p.RefreshAttestationsAsync(null, [e.AttestationId], c), ct);
     public Task HandleAsync(AttOverdue e, CancellationToken ct) => Run(c => p.RefreshAttestationsAsync(null, e.AttestationIds, c), ct);
@@ -247,7 +260,7 @@ internal sealed class RptProjectionHandler(Projector p, FeedWriter feed, RptDbCo
         var inst = await db.Instances.AsNoTracking().FirstOrDefaultAsync(i => i.InstanceId == e.InstanceId, c);
         if (inst?.DocumentId is { } doc && e.Decision is Decisions.Approve or Decisions.Reject or Decisions.Return)
             await feed.AddAsync(e, e.DecidedBy, "decided." + e.Decision, "stamp", e.Decision == Decisions.Approve ? "t-green" : "t-amber", doc, "document",
-                doc.ToString(), null, null, c);
+                doc.ToString(), null, null, c, FeedIds.Step(e.TaskId));
     }, ct);
     public Task HandleAsync(InstanceApproved e, CancellationToken ct) => Run(c => p.RefreshWorkflowAsync(e.InstanceId, c), ct);
     public Task HandleAsync(InstanceRejected e, CancellationToken ct) => Run(c => p.RefreshWorkflowAsync(e.InstanceId, c), ct);

@@ -37,7 +37,11 @@ public sealed record ReviewDue(Guid DocumentId, Guid CycleId, string Stage, Guid
 public sealed record ReviewEscalated(Guid DocumentId, Guid CycleId, IReadOnlyList<Guid> ToUserIds) : IntegrationEvent;
 
 [IntegrationEvent("Rev.ReviewCompleted")]
-public sealed record ReviewCompleted(Guid DocumentId, Guid CycleId, string Outcome, DateOnly? NextReviewDate) : IntegrationEvent;
+public sealed record ReviewCompleted(Guid DocumentId, Guid CycleId, string Outcome, DateOnly? NextReviewDate) : IntegrationEvent
+{
+    /// <summary>Who recorded the outcome; for activity feeds (FS-M17-5).</summary>
+    public Guid? ActorId { get; init; }
+}
 
 [IntegrationEvent("Rev.OwnershipTransferred")]
 public sealed record OwnershipTransferred(IReadOnlyList<Guid> DocumentIds, Guid FromUserId, Guid ToUserId, string Reason) : IntegrationEvent;

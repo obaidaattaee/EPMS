@@ -45,12 +45,22 @@ internal sealed class GotenbergRenderer(HttpClient http, IOptions<AutOptions> op
 
     private async Task<byte[]> PostAsync(string path, MultipartFormDataContent form, CancellationToken ct)
     {
-        using var response = await http.PostAsync(Url(path), form, ct);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Gotenberg {path} returned {(int)response.StatusCode}");
-        return await response.Content.ReadAsByteArrayAsync(ct);
+        HttpResponseMessage response;
+        try { response = await http.PostAsync(Url(path), form, ct); }
+        // Converter unreachable or too slow: a clear code the export job and UI surface (FS-M17-2).
+        catch (HttpRequestException e) { throw new PdfUnavailableException($"Gotenberg {path} unreachable", e); }
+        catch (TaskCanceledException e) when (!ct.IsCancellationRequested) { throw new PdfUnavailableException($"Gotenberg {path} timed out", e); }
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Gotenberg {path} returned {(int)response.StatusCode}");
+            return await response.Content.ReadAsByteArrayAsync(ct);
+        }
     }
 }
+
+/// <summary>The PDF converter can't be reached; exports fail with <c>pdf_unavailable</c>.</summary>
+public sealed class PdfUnavailableException(string message, Exception inner) : Exception(message, inner);
 
 /// <summary>The brand fonts (OFL) embedded in the assembly, inlined as data URIs so exports render offline and identically.</summary>
 public static class ExportFonts

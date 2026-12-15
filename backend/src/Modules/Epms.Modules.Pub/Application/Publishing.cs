@@ -263,7 +263,7 @@ internal sealed class PublishingService(PubDbContext db, IUnitOfWork uow, IPermi
     /// <summary>After the audience is written: the frozen event for M10/M15/M20, the notifications (unless silent) and external access.</summary>
     public async Task AnnounceAsync(Publication p, DocumentInfo d, IReadOnlyCollection<Guid> members, CancellationToken ct)
     {
-        outbox.Publish(new VersionPublished(p.Id, p.DocumentId, p.VersionId, p.Languages, p.ChangeClass, p.Silent, p.AttestationRequired));
+        outbox.Publish(new VersionPublished(p.Id, p.DocumentId, p.VersionId, p.Languages, p.ChangeClass, p.Silent, p.AttestationRequired) { ActorId = p.PublishedBy ?? p.RequestedBy });
         if (!p.Silent) await notify.PublishedAsync(d, p, members, ct);
         p.NotifiedAt = clock.UtcNow;
         var people = await audience.PeopleAsync(ct);

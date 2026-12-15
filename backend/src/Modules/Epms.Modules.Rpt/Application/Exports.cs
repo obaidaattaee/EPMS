@@ -19,6 +19,7 @@ using Epms.Modules.Rpt.Domain;
 using Epms.Modules.Rpt.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Epms.Modules.Rpt.Application;
 
@@ -381,7 +382,7 @@ public sealed record ExportArgs(Guid JobId);
 public sealed record RenderedFile(Guid FileId, string Name, int Rows);
 
 /// <summary>Worker job: renders one export as its requester (their scope, permissions and language), stores the file, notifies for large exports.</summary>
-internal sealed class ExportJobRunner(RptDbContext db, RunAs runAs, IUnitOfWork uow, IClock clock) : ITenantJob
+internal sealed class ExportJobRunner(RptDbContext db, RunAs runAs, IUnitOfWork uow, IClock clock, ILogger<ExportJobRunner> log) : ITenantJob
 {
     /// <summary>Over this many rows the requester also gets a notification with the link (M17-US-05).</summary>
     public const int NotifyAboveRows = 50_000;
@@ -409,7 +410,13 @@ internal sealed class ExportJobRunner(RptDbContext db, RunAs runAs, IUnitOfWork 
         }
         catch (EpmsProblemException e)
         {
-            await SetAsync(job.Id, j => { j.Status = "failed"; j.Error = e.Code; }, ct);
+            await SetAsync(job.Id, j => { j.Status = "failed"; j.Error = e.Code; }, CancellationToken.None);
+        }
+        // Anything else (renderer down, storage error) ends the job as failed instead of leaving it "running" while the worker retries (FS-M17-2).
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning(e, "Report export {ExportId} failed", job.Id);
+            await SetAsync(job.Id, j => { j.Status = "failed"; j.Error = "export_failed"; }, CancellationToken.None);
         }
     }
 

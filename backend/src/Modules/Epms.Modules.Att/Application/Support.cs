@@ -87,9 +87,15 @@ internal sealed class EvidencePdf(HttpClient http, IConfiguration config) : Cont
         foreach (var (k, v) in new[] { ("paperWidth", "8.27"), ("paperHeight", "11.7"), ("marginTop", "0.6"), ("marginBottom", "0.7"), ("marginLeft", "0.5"),
                      ("marginRight", "0.5"), ("printBackground", "true") })
             form.Add(new StringContent(v), k);
-        using var response = await http.PostAsync(url, form, ct);
-        if (!response.IsSuccessStatusCode) throw new EpmsProblemException(503, "pdf_unavailable");
-        return await response.Content.ReadAsByteArrayAsync(ct);
+        try
+        {
+            using var response = await http.PostAsync(url, form, ct);
+            if (!response.IsSuccessStatusCode) throw new EpmsProblemException(503, "pdf_unavailable");
+            return await response.Content.ReadAsByteArrayAsync(ct);
+        }
+        // Converter unreachable (DNS, refused) or too slow: fail fast with a clear code instead of letting the job retry for minutes (FS-M17-2).
+        catch (HttpRequestException) { throw new EpmsProblemException(503, "pdf_unavailable"); }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new EpmsProblemException(503, "pdf_unavailable"); }
     }
 
     private static void Add(MultipartFormDataContent form, string name, string content)

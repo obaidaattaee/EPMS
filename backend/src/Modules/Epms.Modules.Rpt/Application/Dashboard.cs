@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Epms.Modules.Rpt.Application;
 
 public sealed record TrendDto(string Dir, decimal Delta, string Tone);
-public sealed record KpiDto(string Key, decimal Value, string Unit, TrendDto? Trend, IReadOnlyList<decimal> Spark, string Href);
+public sealed record KpiDto(string Key, decimal? Value, string Unit, TrendDto? Trend, IReadOnlyList<decimal> Spark, string Href);
 public sealed record HeroStatDto(string Key, int Value);
 public sealed record ScopeDto(string Kind, IReadOnlyList<string> Available, string TenantName, string? UnitName);
 public sealed record SummaryDto(ScopeDto Scope, string Period, int Index, decimal? IndexTrend, IndexWeights Weights, IReadOnlyList<HeroStatDto> Hero,
@@ -26,7 +26,7 @@ public sealed record DepartmentBarDto(string Key, string Label, int Completed, i
     decimal OverduePct);
 public sealed record DomainShareDto(string Name, int Pct);
 public sealed record FrameworkReadinessDto(Guid Id, string Short, string Name, string Color, int Mapped, int Controls, int Pct, int Gaps, IReadOnlyList<DomainShareDto> Domains);
-public sealed record PipelineDto(int Draft, int InReview, int Approved, int Published, decimal AvgDaysToApprove, int StepsWithinSlaPct, int FastTrackInFlight,
+public sealed record PipelineDto(int Draft, int InReview, int Approved, int Published, decimal? AvgDaysToApprove, int StepsWithinSlaPct, int FastTrackInFlight,
     bool SodDisabled, int SelfApproved);
 public sealed record RiskMatrixDto(bool Hidden, IReadOnlyList<RiskCell> Cells);
 public sealed record ActivityDto(Guid Id, DateTimeOffset At, PersonRef? Actor, string Verb, string ObjectType, string ObjectId, string? Label, string Icon, string Tone);
@@ -190,6 +190,13 @@ internal sealed class DashboardQueries(RptDbContext db, RptSql sql, RptAccess ac
             GROUP BY 1
             """, r => (r.GetFieldValue<DateOnly>(0), Math.Round(RptSql.Dec(r, 1), 1)), ct, P(s, p, ("start", start)));
         var cycles = cycle.ToDictionary(x => x.Item1, x => x.Item2);
+        // Months without a finished approval fall back to the approval-step turnaround (FS-M17-4), as the Approvals page measures it.
+        foreach (var (m, d) in await sql.ListAsync($"""
+            SELECT date_trunc('month', w.decided_at AT TIME ZONE @tz)::date, avg(w.hours) / 24.0
+            FROM rpt.fact_workflow_step w WHERE w.subject_kind = 'document_version' AND w.decided_at >= @start AND {RptSql.Step(s)}
+            GROUP BY 1
+            """, r => (r.GetFieldValue<DateOnly>(0), Math.Round(RptSql.Dec(r, 1), 1)), ct, P(s, p, ("start", start))))
+            cycles.TryAdd(m, d);
         var avgDays = await AvgDaysToApproveAsync(s, p, ct);
         var daySpark = await SeriesAsync(s, "approval_days", months, m => cycles.TryGetValue(m, out var v) ? v : null, avgDays, ct);
         list.Add(new KpiDto("approval_days", avgDays, "days", Trend(daySpark, upIsBad: true), daySpark, "/analytics?section=approvals"));
@@ -203,11 +210,23 @@ internal sealed class DashboardQueries(RptDbContext db, RptSql sql, RptAccess ac
         return list;
     }
 
-    public async Task<decimal> AvgDaysToApproveAsync(ReportScope s, ReportPeriod p, CancellationToken ct) =>
-        Math.Round(await sql.OneAsync($"""
-            SELECT coalesce(avg(extract(epoch FROM w.ended_at - w.started_at) / 86400.0), 0) FROM rpt.fact_workflow_instance w
+    /// <summary>
+    /// Average days to approve in the period: submission → final approval of document versions that finished in it. When none finished, the
+    /// average approval-step turnaround (task → decision) of steps decided in it, so the KPI agrees with the Approvals page; null when neither
+    /// happened (shown as "—", never as 0 days) (FS-M17-4).
+    /// </summary>
+    public async Task<decimal?> AvgDaysToApproveAsync(ReportScope s, ReportPeriod p, CancellationToken ct)
+    {
+        var cycle = await sql.OneAsync($"""
+            SELECT avg(extract(epoch FROM w.ended_at - w.started_at) / 86400.0) FROM rpt.fact_workflow_instance w
             WHERE w.status = 'approved' AND w.subject_kind = 'document_version' AND w.ended_at >= @from AND w.ended_at < @to AND {RptSql.Instance(s)}
-            """, r => RptSql.Dec(r, 0), ct, P(s, p)), 1);
+            """, r => r.IsDBNull(0) ? (decimal?)null : RptSql.Dec(r, 0), ct, P(s, p));
+        cycle ??= await sql.OneAsync($"""
+            SELECT avg(w.hours) / 24.0 FROM rpt.fact_workflow_step w
+            WHERE w.subject_kind = 'document_version' AND w.decided_at >= @from AND w.decided_at < @to AND {RptSql.Step(s)}
+            """, r => r.IsDBNull(0) ? (decimal?)null : RptSql.Dec(r, 0), ct, P(s, p));
+        return cycle is { } d ? Math.Round(d, 1) : null;
+    }
 
     /// <summary>
     /// 12 monthly points, oldest first. The current month is the live value; earlier months come from the computed series, and for the org scope
