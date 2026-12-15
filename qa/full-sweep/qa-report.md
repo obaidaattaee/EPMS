@@ -26,6 +26,8 @@ Date: 2026-12-16 · Build: `main` @ 75361d9 (live dev Compose stack, dotnet watc
 
 **Blocker/Critical:** FS-M03-1 (and FS-M08-1, same root cause) — one missing migration takes out reading, publishing, submitting and acknowledging. Applying `Authoring/Migrations/0005_attachment_text.sql` (re-run `migrate`) should unblock M03/M08/M09/M10/M11/M12; those flows need a retest afterwards. FS-ENV-1 mitigated by a0de93b.
 
+**Retest 2026-12-16 (see the section at the end):** FS-M03-1 and FS-M08-1 fixed; M09 publish, M10 acknowledge, M10 My Team reminders, M12 Read, M07 preferences pass. New: FS-ENV-3 Blocker (in-flight `aud.elevated_access` missing → every document 500), FS-ENV-2 Critical (Vite serves stale locales: all M17 text raw keys), FS-M17-1 Critical (existing tenant roles lack `rpt.build`/`rpt.schedule`: no report builder or schedule), Majors FS-M04-3, FS-M17-2/3/4.
+
 ## Not tested / limits
 - **Sweep 2 (17:05–17:55 UTC) blocked flows:** reading any document with attachments, publish wizard (M09), submit for approval (M04/M08), employee read-proof → quiz → acknowledge (M10/M11/M12) — all by FS-M03-1. Retest after the migration is applied.
 - Not walked for time / data safety: M09 retire + undo, M10 My Team reminders (manager persona), M07 preferences save and digest, M02 import dry run and template downloads (downloads need the user's approval), M15 framework import wizard (file upload), M01 MFA enrolment/TOTP for the external user, line manager and external personas, Mailpit reminder/escalation e-mails after clock advance (no dev clock UI used).
@@ -154,3 +156,79 @@ Sign-in: login page → work e-mail → Keycloak local form → `/tasks` as Reem
 - Note for FS-M04-1: submitting now requires every mandatory template section to have text (the generated revision history excepted). Integration and e2e helpers write the sections of new drafts.
 - `WfTests.A_leavers_open_tasks_move_to_the_fallback` (pre-existing failure, expected 1 got 2–3): test isolation, not a double reassignment. The leaver handler moves each open task once; the assertion counted every `assignee_left` audit event for Nawaf in the shared database, which includes tasks other tests left open for the OPS head. Now scoped to the test's own task (f43bea5); WfTests + ExcTests green under the lock.
 - Still open: FS-M01-6, FS-M16-2 (see rows). FS-M03-1 migration retest is with the orchestrator.
+
+---
+
+## Retest 2026-12-16
+
+Date: 2026-12-16 (18:30–19:10 UTC) · Build: `main` @ 81a7b82 + uncommitted work of other agents (live dev stack, `dotnet watch` restarted the API 4 times during the session; every 500 was retried after the restart before filing) · Browser: Chrome (claude-in-chrome) · Personas: Reem (policy admin), Omar (compliance), Khalid (line manager), Noura (author), Lina (auditor), Sara (employee, Arabic).
+
+| Item | Result | Evidence / notes |
+|---|---|---|
+| FS-M03-1 document content 500 | **Fixed** | `GET /lib/documents/{POL-IT-0012, POL-IS-0001, STD-IS-0004, PRC-IT-0014}/content` → 200; POL-IT-0012 renders clauses, Attachments tab lists "Acceptable use quick guide.pdf" and "Approved software list.xlsx" |
+| FS-M08-1 submit for approval 500 | **Fixed** | Reem: PRC-IT-0014 New version → filled 5 clauses → Submit (minor, effective 15 Jan 2027, summary) → `POST /wf/submissions` 201; v2.1 "In review", editor locked ("editing is locked until the workflow returns it"), route Owner manager approval (Yousef Al-Malki) → Compliance review (Omar) |
+| M08 approver approves (new submission) | Not completed | First step is Yousef Al-Malki, who has no dev account; Omar's inbox shows 0 documents until step 1 is decided. Approve on an existing task passed in the previous sweep (WT-2295) |
+| M09 publish wizard | **Pass** | PRC-IT-0014 v2.0: Timing (publish now, translations current) → Audience (Everyone, 2,480, department breakdown) → Attestation (require acknowledgment, scroll to end + 1 min, due 14 days) → Review (">500 people" confirmation checkbox gates the button) → "Published! 2,480 acknowledgment tasks are being created", Versions tab v2.0 Published |
+| M09 retire + undo | **Blocked** | Retire PRC-IS-0007 → `POST /pub/documents/{id}/retire` 200 and "Document retired. You can undo for 10 minutes" toast, but the page then fails (FS-ENV-3); Undo could not be verified. FS-M09-2 |
+| M10 employee acknowledges (Sara, AR) | **Pass** | My Tasks → اقرأ on the overdue Acceptable Use Policy → content loads → scroll to end 100 % + minimum reading time → أقر بذلك → confirmation dialog with checkbox → `POST /att/{id}/acknowledge` 200, panel "تم الإقرار — شكرًا لك". (First attempt 500 during an API restart, retried.) FS-M10-1 observation |
+| M10 My Team reminders (Khalid) | **Pass** | `/team`: 185 members, 53 % (matches the manager dashboard), bell on a row → modal with personal note → `POST /att/team/remind` 200, toast "Reminder sent to 1 person" |
+| M11 take a quiz (employee) | Not testable | No published version carries a quiz (the 2-question quiz is on POL-IT-0012 v4.0, still a draft; `trn/documents/{id}/learning` returns no training for every published document) |
+| M12 Read button from My Tasks | **Pass** | Read opens `/documents/POL-IT-0012` with the content (previously FS-M03-1) |
+| M07 notification preferences (Sara) | **Pass** | Preferences tab: turn off e-mail for review reminders → Save → `PUT /ntf/preferences` 200 → reload shows it off; turned back on and saved |
+
+### Findings (retest)
+
+| ID | Severity | Persona | URL | Steps | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|---|
+| FS-ENV-3 | Blocker (in-flight, schema drift) | any | `/documents/PRC-IS-0007` (every document) | After 19:02Z open any document | Document loads | "We couldn't load this" + trace id; `GET /lib/documents/*`, `/lib/catalog`, `/pub/documents/{id}/status` → 500 | api log `42P01: relation "aud.elevated_access" does not exist`; new uncommitted module `backend/src/Modules/Epms.Modules.Aud/` (+ `Kernel/Migrations/0005_audit_indexes.sql`) is loaded but its migration is not applied. Same pattern as FS-M03-1: ship code and migration together / re-run `migrate` |
+| FS-M04-3 | Major | Policy admin | `/documents/PRC-IT-0014/edit` | In a new version, click just after a locked section heading (lock icon, e.g. "2. Scope") and type | Locked template headings can't be edited; text goes into the clause | The text is appended to the heading ("ScopeIt applies to all employees…") and the outline shows it; only Undo restores it | screenshot, outline entries "ScopeIt applies…", "Procedure stepsThe line m…" |
+| FS-M08-3 | Minor | Policy admin | Submit for approval dialog (POL-IT-0015) | Open Submit on a draft with missing metadata | Blockers name the field label | "Fill in the required field "regulatory_reference"" / ""risk_rating"" — raw field keys. (The 5× `aut.check.section_empty` lines in the same box are FS-ENV-2) | screenshot |
+| FS-M09-1 | Minor | Policy admin | `/documents/PRC-IT-0014` | Submit v2.1 for approval while v2.0 is published | Banner says a new version is in review; v2.0 stays in force | Banner "This document is not published. Only people working on it can see it." although v2.0 is published and effective | screenshot |
+| FS-M09-2 | Minor | Policy admin | Retire dialog, PRC-IS-0007 | Open Retire on a document nobody is assigned | No warning, or a neutral note | Red warning "0 people have this document assigned. Open acknowledgments will be cancelled…" | screenshot |
+| FS-M10-1 | Observation | Employee | `/documents/POL-IT-0012` | Read with the panel open | Stable minimum reading time | Target shown as 1:00, then 3:00, then 1:00 across reloads (frontend was hot-reloading); the timer only advances while the pointer moves (idle time not counted — fine if intended, but nothing tells the reader) | zoom screenshots |
+
+## M17 Reporting & dashboards
+
+Demo script (prompt §10) mapped to seed personas: compliance = Omar, auditor = Lina, line manager = Khalid (Finance), owner = Noura, policy admin = Reem, employee = Sara.
+
+| Area | Result | Notes |
+|---|---|---|
+| `/dashboard` org (Reem, Omar) | Pass with defects | Hero index 68 with 4 rings (42 / 96 / 77 / 83 %), 5 KPIs with sparklines, 12-month trend with 90 % target, status donut (draft 3, in review 2, published 22, under revision 2, retired 1, archived 3 = Documents page tiles), department bars, pipeline, risk matrix, live activity, Needs attention (14). Frameworks widget for Omar only (CSCF 72 %, PDP 77 %, Internal IT 85 % = M15). **All labels are raw keys (FS-ENV-2)** |
+| Period switch | Pass | 30d / Quarter / YTD refetch all 8 widgets with `period=` (network), URL keeps `?period=qtr`, KPI hrefs carry the period |
+| Drill-down | Pass | Finance chip → drawer with person/document rows (`drill?widget=departments`) → Export CSV 202 → job → file 200. Analytics heatmap Finance × Nov → drawer |
+| KPI click-throughs | Pass with defect | Open exceptions → `/exceptions?period=qtr` (4 active + 4 awaiting = 8); status links go to `/documents?status=…` but don't filter (FS-M17-3) |
+| Export PDF | **Fail (env)** | FS-M17-2: job stays `running` 20+ min (Gotenberg not running) |
+| Export CSV / XLSX | Pass | Drill CSV and Analytics XLSX: 202 → status → `/file` 200 within 2 s |
+| Needs attention remind | Pass | Omar: row bell → `POST /dashboard/remind` 200, toast |
+| `/analytics` 8 sections | Pass with defects | Attestation (heatmap + drill), Reviews, Approvals, Exceptions (donut + bubble + trend), Coverage (radar), Inventory, Violations (counts only, no drill), Activity (hour × weekday heatmap). All endpoints 200 in < 100 ms |
+| `/reports` | **Fail** | List of 4 saved reports, view drawer (chart), PDF/XLSX per row. **No "New report" / schedule for compliance or policy admin** (FS-M17-1) — builder, live preview, save and schedule could not be walked |
+| Manager scope (Khalid) | Pass | "My team" title, team chart by person, no frameworks/risk/analytics/reports; `/analytics` and `/reports` show "Not available for your role"; API: analytics 403, `scope=org` 403 `scope_not_allowed`, frameworks 403, saved 403 |
+| Owner scope (Noura) | Pass | "own" title, 3 published, 1,149 acks |
+| Auditor (Lina) | Pass | Dashboard + analytics + reports visible, Export PDF present, no remind/schedule controls; `POST /dashboard/remind` 403 |
+| Employee (Sara) | Pass | `/dashboard`, `/analytics`, `/reports` → "Not available for your role"; summary/analytics/saved 403 |
+| Arabic RTL | Pass with defects | `dir=rtl`, layout mirrored, Arabic month names on the trend axis; FS-M17-10 |
+| Light/dark | Pass | Both themes readable; hero stays dark by design |
+| Phone width (390 px iframe) | Pass with defects | No horizontal overflow; FS-M17-8/9 |
+| Console / network | Defects | FS-M17-11; no failed API calls apart from FS-ENV-3 and API restarts |
+
+### Findings (M17)
+
+| ID | Severity | Persona | URL | Steps | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|---|
+| FS-ENV-2 | Critical (dev env) | everyone | `/dashboard`, `/analytics`, `/reports`, submit dialog | Open any M17 page | English/Arabic labels | Every M17 string is a raw key (`rpt.scope.orgTitle`, `rpt.kpi.published`, `rpt.p.qtr`, `rpt.exportPdf`, `rpt.verb.*` …) and the M04 blocker `aut.check.section_empty`. The keys are in `packages/i18n/src/locales/en.json`/`ar.json` on disk and in the container (302 `rpt.` keys), but Vite keeps serving an older transform of `/@fs/repo/packages/i18n/src/locales/en.json?import` (185 KB, 0 `rpt.` keys) even with a cache-busting query; touching the files did not invalidate it (`EPMS_WATCH_POLL=false`). Restart the `web` container (or enable polling) — a production build is not affected, but nothing M17 is readable in dev | `fetch('/@fs/repo/packages/i18n/src/locales/en.json?import&t=…')` → 0 `rpt.` matches |
+| FS-M17-1 | Critical | Compliance (Omar), policy admin (Reem) | `/reports` | Open Reports as compliance | "New report" and schedule controls (`rpt.build`, `rpt.schedule` = Y for these roles in `docs/srs-permission-matrix.yaml`) | No New report button; `GET /me` permissions contain only `rpt.view`; `POST /reports/saved` → 403 forbidden. The Nour tenant's roles were seeded before the new keys existed (`RoleTemplates` is "seed data only"), so existing tenants never get them. Demo steps 5–6 (builder, live preview, save, weekly schedule) are unreachable | `/api/v1/me` |
+| FS-M17-2 | Major | Policy admin | `/dashboard` → Export PDF | Click Export PDF | Job finishes, or fails within seconds with "PDF service unavailable" | Job `01a27b05-f367…` stays `status: running` for 20+ min, button spinner, no message; worker retries 10× (`gotenberg:3000` name not known — `docs` profile not started) | `GET /reports/exports/{id}`, api log |
+| FS-M17-3 | Major | Policy admin | `/dashboard` → status donut / pipeline links | Click "Published 22" | `/documents?status=published` lists the 22 published documents | Documents page ignores `?status=` and lists all 33 | screenshot |
+| FS-M17-4 | Major | Compliance | `/dashboard` vs `/approvals` | Compare "Approval days" KPI with Approvals "Average turnaround" | Same order of magnitude | Dashboard KPI 0 (−5.2) and Analytics › Approvals cycle line falls to 0 in Dec; Approvals page says 13.3 d. Omar approved two documents today | screenshots |
+| FS-M17-5 | Minor | Policy admin | `/dashboard` live activity | Publish PRC-IT-0014, look at Live activity | "Reem Al-Dosari published Access Management Procedure" | `actor: null` → empty "·" avatar and no name for `published` and `reviewed` events | `GET /reports/dashboard/activity` |
+| FS-M17-6 | Minor | Policy admin | `/dashboard` live activity | — | One entry per decision | "Omar Al-Zahrani approved Backup & Recovery Standard" listed twice (ids `01a27ad4…` and `4bf16252…`, 1 ms apart) | activity JSON |
+| FS-M17-7 | Minor | Compliance | `/dashboard` vs `/analytics?section=exceptions` | Compare open exceptions | Same definition | Dashboard "Open exceptions 8" (active + awaiting) vs Analytics "open 4" | screenshots |
+| FS-M17-8 | Minor | all | `/dashboard` | Look at trend and status charts (desktop and 390 px) | Clean charts | ECharts' own legend is drawn inside the plot in addition to the card legend and overlaps the status donut ring; the partial-month Dec attestation value falls below the 50 % axis floor so the line runs out of the plot | screenshots |
+| FS-M17-9 | Minor | all | `/dashboard` departments | Desktop and 390 px | Full labels | "ormation Technology" clipped on desktop; at 390 px the department names overlap the bars. Manager variant draws one bar per person (185 bars, duplicate-looking names) with no top-N/paging | screenshots |
+| FS-M17-10 | Minor | Compliance (AR) | `/dashboard` | Switch to Arabic | Signed deltas read "+4", "−1"; names localised | Delta chips show "4+", "1−", "5.2−", "858+" (no LTR isolation); framework names truncated at the start ("…ntrols Framework (sample)"); department names stay English in the Arabic UI | screenshot |
+| FS-M17-11 | Minor | all | `/dashboard` | Open DevTools console | No errors | `[ECharts] Component title is used but not imported` (TitleComponent not registered) | console |
+| FS-M17-12 | Minor | Auditor | `/reports` → view "Overdue attestations by manager" | Open the report | Readable axis | Rotated x-axis labels overlap the legend | screenshot |
+
+### Not tested (M17)
+- Report builder, live preview, save, schedule weekly to "Line managers", schedule runner and Mailpit deliveries (FS-M17-1).
+- PDF content in EN/AR (FS-M17-2; downloads not opened by instruction).
