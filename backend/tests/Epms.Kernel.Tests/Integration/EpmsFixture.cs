@@ -47,6 +47,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public InMemoryObjectStore Store { get; } = new();
     public CapturingJobClient Jobs { get; } = new();
     public CapturingLogSink Logs { get; } = new();
+    /// <summary>Outgoing HR webhook requests (M10 disciplinary channel); answered 200 without leaving the test.</summary>
+    public CapturedRequests Webhooks { get; } = new();
     public RecordingIdentityAdmin IdentityAdmin { get; } = new();
     public CapturingMail Mail { get; } = new();
     public IReadOnlyDictionary<string, string?> Settings { get; private set; } = new Dictionary<string, string?>();
@@ -151,6 +153,7 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<Epms.Modules.Notifications.Application.IEmailTransport>(Mail);
             // M12: a controllable My Tasks source (slow / failing) for the partial-feed tests.
             s.AddScoped<Epms.Kernel.Tasks.ITaskSource, ProbeTaskSource>();
+            s.AddHttpClient("att-webhook").ConfigurePrimaryHttpMessageHandler(() => new CapturingHandler(Webhooks));
         });
     }
 
@@ -284,4 +287,34 @@ public sealed class RecordingIdentityAdmin : Epms.Modules.Iam.Application.IIdent
     public Task UpsertIdentityProviderAsync(Epms.Modules.Iam.Domain.IdpConnection idp, Epms.Modules.Iam.Application.SaveIdpRequest request, CancellationToken ct) =>
         Record($"idp:{idp.KeycloakAlias}");
     public Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct) => Record($"idp-enabled:{alias}:{enabled}");
+    public Task InviteAsync(Epms.Modules.Iam.Application.InviteIdentity i, CancellationToken ct) =>
+        Record($"invite:{i.Email}:{i.FirstName}|{i.LastName}:{i.Locale}:totp={i.RequireTotp}");
+    public async Task<Epms.Modules.Iam.Application.MfaResetResult> ResetMfaAsync(string email, CancellationToken ct)
+    {
+        await Record($"mfa-reset:{email}");
+        return SharedAccounts.Contains(email) ? Epms.Modules.Iam.Application.MfaResetResult.SharedAccount : Epms.Modules.Iam.Application.MfaResetResult.Reset;
+    }
+    /// <summary>E-mails whose Keycloak account another tenant also uses.</summary>
+    public ConcurrentBag<string> SharedAccounts { get; } = [];
+}
+
+public sealed record CapturedRequest(string Url, string Body, IReadOnlyDictionary<string, string> Headers);
+
+public sealed class CapturedRequests
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<CapturedRequest> _items = new();
+    public IReadOnlyList<CapturedRequest> Items => [.. _items];
+    internal void Add(CapturedRequest r) => _items.Enqueue(r);
+}
+
+/// <summary>Records each request and answers 200 (a new handler per client lifetime; the store is shared).</summary>
+public sealed class CapturingHandler(CapturedRequests store) : HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+        store.Add(new CapturedRequest(request.RequestUri!.ToString(), body,
+            request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase)));
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+    }
 }

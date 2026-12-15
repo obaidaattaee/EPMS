@@ -1,6 +1,6 @@
 # EPMS build progress
-Current: M16 done (tag M16-done). Next: M17 · Reporting and dashboards (`prompts/M17-reporting-and-dashboards.md`).
-Updated: 2026-12-14
+Current: gap closure before M17 (`qa/gap-audit.md`): 7 of ~90 gaps fixed (G-BUILD-1, G-DEV-1, G-M16-1, G-M10-1, G-M01-1, G-M01-2, G-M02-1). Next: run the integration + frontend suites on a stable connection, then P1 gaps (G-X-1 importers, G-M04-1, G-M03-1). M17 starts after the list is closed.
+Updated: 2026-12-15
 
 ## Environment
 - Prerequisites: ✅ except free disk (26 GB on C:, 60 GB recommended) — see qa/env-check.txt
@@ -246,11 +246,18 @@ Updated: 2026-12-14
 - D-M16-12: Case-team RLS calls the session helpers through scalar sub-selects (`vio.team_cases()`, migration `0002_vio_rls_initplan.sql`) so Postgres evaluates them once per query, not once per row; threads are ordered by message id (UUIDv7) because anonymous times are rounded to the hour.
 - D-M16-11: Names in API responses (categories, documents) follow the screen's language (`Accept-Language`), not the user's saved preference, so a mixed session never shows Arabic options on an English screen.
 
+- D-GAP-1: Speak-up evidence has identifying metadata removed after the virus scan (`IMetadataScrubber`, owner modules in `Files:ScrubMetadataModules`, default `vio`): JPEG/PNG/WebP losslessly (EXIF orientation kept), Office properties, PDFs rebuilt page by page. A file that can't be rewritten is kept as uploaded and the outcome is audited.
+- D-GAP-2: The disciplinary webhook secret is encrypted with the tenant DEK (`webhook_secret_enc`). Migration `att/0003` drops plain-text secrets (pre-production) and switches those webhook settings off until an admin re-enters the secret.
+- D-GAP-3: Invitations create the local Keycloak account (organization = tenant slug, locale = tenant default) and send Keycloak's `execute-actions-email` (password, verify e-mail, TOTP when the policy requires MFA; link valid 7 days) inside the invite transaction. Imports send them only when "Send invitations" is ticked, one `InvitationJob` per new local user after the chunk commits.
+- D-GAP-4: One realm serves every tenant, so MFA reset only touches a Keycloak account owned by this tenant alone (409 `mfa_shared_account` otherwise) and refuses SSO-managed users (422 `mfa_managed_by_idp`).
+- D-GAP-5: Tenant branding is applied as CSS variables in one injected style sheet (`--brand*` light and dark, `--font-sans`, `--font-arabic`); the green CTA `--primary` is never tenant-themed.
+
 ## Substitutes in use (need real credentials before go-live)
 - E-mail: Mailpit over SMTP in development (`Notifications:Provider=smtp`). Production needs a Postmark server token (`Notifications:PostmarkToken`) or SMTP relay credentials per region, and the provider's webhook secret (`Notifications:WebhookSecrets:<provider>`).
 - Sender-domain verification: a configured-domains verifier (`Notifications:VerifiedDomains`) stands in for live SPF/DKIM DNS lookups (D-M07-6).
 
 ## Known risks
+- R-GAP-1: The gap-fix commit of 2026-12-15 passed the backend build and every unit test in Docker, but its integration tests (Testcontainers) and the frontend typecheck/lint/unit tests were not run yet (slow connection). Run them before building on it.
 - R-M16-1: OWASP ZAP baseline on `/speak-up/*` not run locally (no ZAP image, disk); add it to the CI security job (M23).
 - R-M16-2: Reporter uploads keep EXIF / document metadata, which can identify the reporter; strip it in the file pipeline.
 - R-M16-3: Reverse-proxy and WAF access logs must exclude the speak-up paths (deployment guide, M23).

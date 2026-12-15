@@ -150,6 +150,7 @@ export function FollowUpPage() {
                   <Button size="sm" disabled={busy} onClick={() => fileInput.current?.click()} data-testid="vio-pub-add-evidence"><Upload className="ic" aria-hidden />{t('vio.pub.addEvidence')}</Button>
                   <Button size="sm" variant="primary" disabled={busy || !message.trim()} onClick={() => void send()} data-testid="vio-pub-send">{t('vio.case.send')}</Button>
                 </div>
+                <p className="text-[12px] muted">{t('vio.form.evidenceHelp')}</p>
                 <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden data-testid="vio-pub-file" onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
               </div>
             )}

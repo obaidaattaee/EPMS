@@ -96,10 +96,10 @@ export function ReportForm({ isPublic, initialDoc, forceAnonymous, onCancel, onD
         {(id, d) => <Textarea id={id} aria-describedby={d} rows={5} maxLength={DESC_MAX} value={description} invalid={!!errors.description}
           onChange={(e) => setDescription(e.target.value)} placeholder={t('vio.form.whatPh')} data-testid="vio-what" />}
       </Field>
-      <Field label={t('vio.form.evidence')}>
-        {(id) => (
+      <Field label={t('vio.form.evidence')} help={t('vio.form.evidenceHelp')}>
+        {(id, d) => (
           <div>
-            <button type="button" id={id} onClick={() => fileInput.current?.click()} data-testid="vio-drop"
+            <button type="button" id={id} aria-describedby={d} onClick={() => fileInput.current?.click()} data-testid="vio-drop"
               onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}
               className="w-full border-2 border-dashed border-[var(--border-strong)] rounded-xl p-5 text-center text-[13px] muted hover:border-[var(--brand)]">
               <Upload className="ic mx-auto mb-1" aria-hidden />{t('vio.form.drop')}

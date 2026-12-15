@@ -21,6 +21,12 @@ public sealed class KeycloakAdminOptions
     public string Realm { get; set; } = "epms";
     public string ClientId { get; set; } = "epms-admin";
     public string? ClientSecret { get; set; }
+    /// <summary>Client the invitation link returns to, and the tenant sign-in page pattern ({tenant} = slug), e.g. http://{tenant}.localhost:5173/login.
+    /// Each URL must be a valid redirect URI of that client. Unset: Keycloak ends on its own "account updated" page.</summary>
+    public string InviteClientId { get; set; } = "epms-bff";
+    public string? InviteRedirectUrl { get; set; }
+    /// <summary>How long the invitation link stays valid.</summary>
+    public int InviteLifespanHours { get; set; } = 168;
     public bool Enabled => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(ClientSecret);
 }
 
@@ -152,6 +158,92 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
         await SendAsync(c, HttpMethod.Put, instance, current, ct);
     }
 
+    public async Task InviteAsync(InviteIdentity invite, CancellationToken ct)
+    {
+        using var c = await ClientAsync(ct);
+        var slug = tenant.Tenant!.Slug;
+        var user = await FindUserAsync(c, invite.Email, ct);
+        List<string> actions;
+        if (user is null)
+        {
+            actions = ["UPDATE_PASSWORD", "VERIFY_EMAIL"];
+            if (invite.RequireTotp) actions.Add("CONFIGURE_TOTP");
+            var id = await CreateAsync(c, new JsonObject
+            {
+                ["username"] = invite.Email,
+                ["email"] = invite.Email,
+                ["firstName"] = invite.FirstName,
+                ["lastName"] = invite.LastName,
+                ["enabled"] = true,
+                ["emailVerified"] = false,
+                ["attributes"] = new JsonObject { ["organization"] = new JsonArray(slug), ["locale"] = new JsonArray(invite.Locale) },
+                ["requiredActions"] = new JsonArray([.. actions.Select(a => (JsonNode)a)]),
+            }, ct);
+            user = new JsonObject { ["id"] = id };
+        }
+        else
+        {
+            // Already has an account (another tenant, or invited before): add this tenant, never touch the password.
+            var attributes = user["attributes"]?.AsObject() ?? [];
+            var orgs = attributes["organization"]?.AsArray().Select(o => o!.GetValue<string>()).ToList() ?? [];
+            if (!orgs.Contains(slug, StringComparer.OrdinalIgnoreCase))
+            {
+                attributes["organization"] = new JsonArray([.. orgs.Append(slug).Select(o => (JsonNode)o)]);
+                user["attributes"] = attributes.DeepClone();
+                await SendAsync(c, HttpMethod.Put, $"{Admin}/users/{user["id"]!.GetValue<string>()}", user, ct);
+            }
+            actions = user["requiredActions"]?.AsArray().Select(a => a!.GetValue<string>()).ToList() ?? [];
+        }
+        // Someone who already set up their account just signs in; only pending set-up steps get an e-mail.
+        if (actions.Count == 0) { log.LogInformation("Invited user already has an active account; no set-up e-mail"); return; }
+        var query = $"lifespan={O.InviteLifespanHours * 3600}";
+        if (!string.IsNullOrWhiteSpace(O.InviteRedirectUrl))
+            query += $"&client_id={Uri.EscapeDataString(O.InviteClientId)}&redirect_uri={Uri.EscapeDataString(O.InviteRedirectUrl.Replace("{tenant}", slug, StringComparison.Ordinal))}";
+        await SendAsync(c, HttpMethod.Put, $"{Admin}/users/{user["id"]!.GetValue<string>()}/execute-actions-email?{query}",
+            new JsonArray([.. actions.Select(a => (JsonNode)a)]), ct);
+        log.LogInformation("Invitation e-mail requested from Keycloak ({Actions})", string.Join(",", actions));
+    }
+
+    public async Task<MfaResetResult> ResetMfaAsync(string email, CancellationToken ct)
+    {
+        using var c = await ClientAsync(ct);
+        if (await FindUserAsync(c, email, ct) is not { } user) return MfaResetResult.NoAccount;
+        var orgs = user["attributes"]?["organization"]?.AsArray().Select(o => o!.GetValue<string>()).ToList() ?? [];
+        if (orgs.Count != 1 || !orgs[0].Equals(tenant.Tenant!.Slug, StringComparison.OrdinalIgnoreCase))
+        {
+            log.LogWarning("MFA reset refused: the account is not owned by this tenant alone ({Count} organizations)", orgs.Count);
+            return MfaResetResult.SharedAccount;
+        }
+        var id = user["id"]!.GetValue<string>();
+        var creds = await c.GetFromJsonAsync<JsonArray>($"{Admin}/users/{id}/credentials", ct) ?? [];
+        foreach (var otp in creds.Where(x => x?["type"]?.GetValue<string>() == "otp"))
+            await SendAsync(c, HttpMethod.Delete, $"{Admin}/users/{id}/credentials/{otp!["id"]!.GetValue<string>()}", null, ct);
+        var actions = user["requiredActions"]?.AsArray().Select(a => a!.GetValue<string>()).ToList() ?? [];
+        if (!actions.Contains("CONFIGURE_TOTP"))
+        {
+            user["requiredActions"] = new JsonArray([.. actions.Append("CONFIGURE_TOTP").Select(a => (JsonNode)a)]);
+            await SendAsync(c, HttpMethod.Put, $"{Admin}/users/{id}", user, ct);
+        }
+        await SendAsync(c, HttpMethod.Post, $"{Admin}/users/{id}/logout", null, ct);
+        log.LogInformation("MFA reset in Keycloak: {Count} OTP credential(s) removed, enrolment required, sessions ended", creds.Count(x => x?["type"]?.GetValue<string>() == "otp"));
+        return MfaResetResult.Reset;
+    }
+
+    private async Task<JsonObject?> FindUserAsync(HttpClient c, string email, CancellationToken ct)
+    {
+        var found = await c.GetFromJsonAsync<JsonArray>($"{Admin}/users?email={Uri.EscapeDataString(email)}&exact=true&briefRepresentation=false", ct) ?? [];
+        return found.FirstOrDefault() as JsonObject;
+    }
+
+    /// <summary>POST /users answers 201 with the new id in Location; 409 means another account already uses the e-mail or username.</summary>
+    private async Task<string> CreateAsync(HttpClient c, JsonObject body, CancellationToken ct)
+    {
+        using var res = await c.PostAsJsonAsync($"{Admin}/users", body, ct);
+        if (res.StatusCode == HttpStatusCode.Conflict) throw new EpmsProblemException(409, "email_taken");
+        if (!res.IsSuccessStatusCode || res.Headers.Location is null) throw Unavailable($"POST /users {(int)res.StatusCode}");
+        return res.Headers.Location.Segments[^1];
+    }
+
     private async Task<HttpClient> ClientAsync(CancellationToken ct)
     {
         var c = http.CreateClient(HttpClientName);
@@ -163,9 +255,9 @@ public sealed class KeycloakIdentityAdmin(IHttpClientFactory http, IOptions<Keyc
         return c;
     }
 
-    private static async Task<JsonNode?> SendAsync(HttpClient c, HttpMethod method, string url, JsonNode body, CancellationToken ct)
+    private static async Task<JsonNode?> SendAsync(HttpClient c, HttpMethod method, string url, JsonNode? body, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
+        using var req = new HttpRequestMessage(method, url) { Content = body is null ? null : JsonContent.Create(body) };
         using var res = await c.SendAsync(req, ct);
         if (res.StatusCode == HttpStatusCode.BadRequest && url.EndsWith("/import-config", StringComparison.Ordinal))
             throw new ValidationFailedException(new Dictionary<string, string[]> { ["metadataUrl"] = ["unreachable"] });

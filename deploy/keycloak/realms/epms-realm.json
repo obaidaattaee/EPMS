@@ -48,7 +48,9 @@
         "http://nour.localhost:5173/bff/callback",
         "http://nour.localhost:8080/bff/callback",
         "http://test-b.localhost:5173/bff/callback",
-        "http://test-b.localhost:8080/bff/callback"
+        "http://test-b.localhost:8080/bff/callback",
+        "http://nour.localhost:5173/login",
+        "http://test-b.localhost:5173/login"
       ],
       "webOrigins": [
         "+"
@@ -622,5 +624,14 @@
         }
       }
     ]
+  },
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@epms.localhost",
+    "fromDisplayName": "EPMS",
+    "ssl": "false",
+    "starttls": "false",
+    "auth": "false"
   }
 }

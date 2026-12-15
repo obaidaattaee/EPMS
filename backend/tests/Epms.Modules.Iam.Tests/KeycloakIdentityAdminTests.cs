@@ -16,6 +16,7 @@ public sealed class KeycloakIdentityAdminTests
     private sealed class FakeKeycloak : HttpMessageHandler
     {
         public List<(string Method, string Path, JsonNode? Body)> Requests { get; } = [];
+        public List<string> Urls { get; } = [];
         public HashSet<string> KnownIdps { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
@@ -23,8 +24,15 @@ public sealed class KeycloakIdentityAdminTests
             var path = req.RequestUri!.AbsolutePath;
             var text = req.Content is null ? null : await req.Content.ReadAsStringAsync(ct);
             JsonNode? body = null;
-            if (!string.IsNullOrEmpty(text) && text.TrimStart().StartsWith('{')) body = JsonNode.Parse(text);
+            if (!string.IsNullOrEmpty(text) && (text.TrimStart().StartsWith('{') || text.TrimStart().StartsWith('['))) body = JsonNode.Parse(text);
             Requests.Add((req.Method.Method, path, body));
+            Urls.Add($"{req.Method.Method} {req.RequestUri.PathAndQuery}");
+            if (req.Method == HttpMethod.Post && path.EndsWith("/users", StringComparison.Ordinal))
+            {
+                var created = new HttpResponseMessage(HttpStatusCode.Created);
+                created.Headers.Location = new Uri($"http://kc:8080/admin/realms/epms/users/new1");
+                return created;
+            }
             string? json = path switch
             {
                 _ when path.EndsWith("/openid-connect/token", StringComparison.Ordinal) => """{"access_token":"t"}""",
@@ -33,10 +41,14 @@ public sealed class KeycloakIdentityAdminTests
                 _ when path.EndsWith("/users", StringComparison.Ordinal) && req.RequestUri.Query.Contains("local%40x.example") =>
                     """[{"id":"u1","requiredActions":[]}]""",
                 _ when path.EndsWith("/users", StringComparison.Ordinal) && req.RequestUri.Query.Contains("otp%40x.example") =>
-                    """[{"id":"u2","requiredActions":[]}]""",
+                    """[{"id":"u2","requiredActions":[],"attributes":{"organization":["nour"]}}]""",
+                _ when path.EndsWith("/users", StringComparison.Ordinal) && req.RequestUri.Query.Contains("shared%40x.example") =>
+                    """[{"id":"u3","requiredActions":[],"attributes":{"organization":["nour","acme"]}}]""",
+                _ when path.EndsWith("/users", StringComparison.Ordinal) && req.RequestUri.Query.Contains("other%40x.example") =>
+                    """[{"id":"u4","requiredActions":[],"attributes":{"organization":["acme"]}}]""",
                 _ when path.EndsWith("/users", StringComparison.Ordinal) => "[]",
                 _ when path.EndsWith("/users/u1/credentials", StringComparison.Ordinal) => """[{"type":"password"}]""",
-                _ when path.EndsWith("/users/u2/credentials", StringComparison.Ordinal) => """[{"type":"password"},{"type":"otp"}]""",
+                _ when path.EndsWith("/users/u2/credentials", StringComparison.Ordinal) => """[{"id":"c1","type":"password"},{"id":"c2","type":"otp"}]""",
                 _ when path.EndsWith("/identity-provider/import-config", StringComparison.Ordinal) =>
                     """{"authorizationUrl":"https://idp.example/auth","tokenUrl":"https://idp.example/token","issuer":"https://idp.example"}""",
                 _ when path.EndsWith("/mappers", StringComparison.Ordinal) && req.Method == HttpMethod.Get => "[]",
@@ -62,10 +74,10 @@ public sealed class KeycloakIdentityAdminTests
         public void Set(TenantInfo tenant) => Tenant = tenant;
     }
 
-    private static (KeycloakIdentityAdmin Admin, FakeKeycloak Kc) Create()
+    private static (KeycloakIdentityAdmin Admin, FakeKeycloak Kc) Create(string? inviteRedirect = null)
     {
         var kc = new FakeKeycloak();
-        var opts = Options.Create(new KeycloakAdminOptions { Url = "http://kc:8080", ClientSecret = "s" });
+        var opts = Options.Create(new KeycloakAdminOptions { Url = "http://kc:8080", ClientSecret = "s", InviteRedirectUrl = inviteRedirect });
         return (new KeycloakIdentityAdmin(new Factory(kc), opts, new FixedTenant(), NullLogger<KeycloakIdentityAdmin>.Instance), kc);
     }
 
@@ -117,5 +129,79 @@ public sealed class KeycloakIdentityAdminTests
 
         await admin.SetIdentityProviderEnabledAsync("oidc-2", false, default);
         Assert.False(kc.Requests.Last(r => r.Method == "PUT").Body!["enabled"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Invite_creates_the_tenant_account_and_emails_the_setup_steps()
+    {
+        var (admin, kc) = Create("http://{tenant}.localhost:5173/login");
+        await admin.InviteAsync(new InviteIdentity("new@x.example", "Ahmed", "Al-Salem", "ar", RequireTotp: true), default);
+
+        var created = kc.Requests.Single(r => r.Method == "POST" && r.Path == "/admin/realms/epms/users").Body!;
+        Assert.Equal("new@x.example", created["username"]!.GetValue<string>());
+        Assert.False(created["emailVerified"]!.GetValue<bool>());
+        Assert.Equal("nour", created["attributes"]!["organization"]![0]!.GetValue<string>());
+        Assert.Equal("ar", created["attributes"]!["locale"]![0]!.GetValue<string>());
+        Assert.Null(created["credentials"]); // no password is ever set by the admin
+        string[] steps = ["UPDATE_PASSWORD", "VERIFY_EMAIL", "CONFIGURE_TOTP"];
+        Assert.Equal(steps, created["requiredActions"]!.AsArray().Select(a => a!.GetValue<string>()));
+
+        var email = kc.Requests.Single(r => r.Path == "/admin/realms/epms/users/new1/execute-actions-email");
+        Assert.Equal("PUT", email.Method);
+        Assert.Equal(steps, email.Body!.AsArray().Select(a => a!.GetValue<string>()));
+        var url = kc.Urls.Single(u => u.Contains("/execute-actions-email", StringComparison.Ordinal));
+        Assert.Contains("lifespan=604800", url);
+        Assert.Contains("client_id=epms-bff", url);
+        Assert.Contains($"redirect_uri={Uri.EscapeDataString("http://nour.localhost:5173/login")}", url);
+    }
+
+    [Fact]
+    public async Task Invite_without_totp_policy_asks_only_for_password_and_email()
+    {
+        var (admin, kc) = Create();
+        await admin.InviteAsync(new InviteIdentity("new@x.example", "Lina", "", "en", RequireTotp: false), default);
+        var email = kc.Requests.Single(r => r.Path.EndsWith("/execute-actions-email", StringComparison.Ordinal));
+        string[] steps = ["UPDATE_PASSWORD", "VERIFY_EMAIL"];
+        Assert.Equal(steps, email.Body!.AsArray().Select(a => a!.GetValue<string>()));
+        Assert.DoesNotContain(kc.Urls, u => u.Contains("redirect_uri", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Invite_of_an_existing_account_adds_the_tenant_and_never_resets_its_password()
+    {
+        var (admin, kc) = Create();
+        await admin.InviteAsync(new InviteIdentity("local@x.example", "Omar", "Saleh", "en", RequireTotp: true), default);
+
+        Assert.DoesNotContain(kc.Requests, r => r.Method == "POST" && r.Path == "/admin/realms/epms/users");
+        var update = kc.Requests.Single(r => r.Method == "PUT" && r.Path == "/admin/realms/epms/users/u1").Body!;
+        Assert.Equal("nour", update["attributes"]!["organization"]![0]!.GetValue<string>());
+        Assert.DoesNotContain(kc.Requests, r => r.Path.EndsWith("/execute-actions-email", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Reset_mfa_removes_otp_requires_enrolment_and_ends_sessions()
+    {
+        var (admin, kc) = Create();
+        Assert.Equal(MfaResetResult.Reset, await admin.ResetMfaAsync("otp@x.example", default));
+
+        Assert.Contains(kc.Requests, r => r.Method == "DELETE" && r.Path == "/admin/realms/epms/users/u2/credentials/c2");
+        Assert.DoesNotContain(kc.Requests, r => r.Method == "DELETE" && r.Path.EndsWith("/credentials/c1", StringComparison.Ordinal)); // password kept
+        var update = kc.Requests.Single(r => r.Method == "PUT" && r.Path == "/admin/realms/epms/users/u2").Body!;
+        Assert.Contains("CONFIGURE_TOTP", update["requiredActions"]!.AsArray().Select(a => a!.GetValue<string>()));
+        Assert.Contains(kc.Requests, r => r.Method == "POST" && r.Path == "/admin/realms/epms/users/u2/logout");
+
+        var (other, kc2) = Create();
+        Assert.Equal(MfaResetResult.NoAccount, await other.ResetMfaAsync("nobody@x.example", default));
+        Assert.DoesNotContain(kc2.Requests, r => r.Method is "DELETE" or "PUT");
+    }
+
+    [Theory]
+    [InlineData("shared@x.example")] // also used by another organization
+    [InlineData("other@x.example")]  // belongs to another organization only
+    public async Task Reset_mfa_never_touches_an_account_another_tenant_uses(string email)
+    {
+        var (admin, kc) = Create();
+        Assert.Equal(MfaResetResult.SharedAccount, await admin.ResetMfaAsync(email, default));
+        Assert.DoesNotContain(kc.Requests, r => r.Method is "DELETE" or "PUT" || r.Path.EndsWith("/logout", StringComparison.Ordinal));
     }
 }

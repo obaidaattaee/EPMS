@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle2, Cloud, Download, FileSpreadsheet, FileUp, KeyRound, Network, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, headersFor, request, useApiQuery } from '@epms/api-client';
-import { Button, Callout, Card, Field, IconButton, Input, ProgressBar, ScreenState, Select, Stepper, cn } from '@epms/ui';
+import { Button, Callout, Card, Checkbox, Field, IconButton, Input, ProgressBar, ScreenState, Select, Stepper, cn } from '@epms/ui';
 import { Page } from '../../../pages/system';
 import { useApiErrorToast, useBilingual } from '../lib';
 import type { RoleDto, UnitDto } from '../types';
@@ -25,7 +25,7 @@ interface ImportJob { id: string; status: string; mapping: Record<string, string
 interface RowError { rowNo: number; column: string | null; code: string; message: string }
 type RuleField = 'department' | 'job_title' | 'employment_type';
 interface Rule { field: RuleField; value: string; roles: string[] }
-interface ImportOptions { defaultRoles: string[]; rules: Rule[]; existing: 'update' | 'skip' }
+interface ImportOptions { defaultRoles: string[]; rules: Rule[]; existing: 'update' | 'skip'; sendInvitations: boolean }
 // Employment types of the user record (Domain.EmploymentTypes), not role keys.
 // eslint-disable-next-line epms/no-role-checks
 const EMPLOYMENT = ['employee', 'contractor', 'intern', 'external'] as const;
@@ -61,7 +61,7 @@ export function UserImportPage() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<'done' | 'failed' | null>(null);
-  const [opts, setOpts] = useState<ImportOptions>({ defaultRoles: [], rules: [], existing: 'update' });
+  const [opts, setOpts] = useState<ImportOptions>({ defaultRoles: [], rules: [], existing: 'update', sendInvitations: false });
   const info = useApiQuery<ImporterInfo[]>(['kernel', 'importers'], '/kernel/importers', { staleTime: 600_000 });
   const fields = info.data?.find((i) => i.key === IMPORTER)?.fields ?? [];
 
@@ -322,9 +322,13 @@ function RulesStep({ opts, onChange }: { opts: ImportOptions; onChange: (o: Impo
 function ExistingField({ opts, onChange }: { opts: ImportOptions; onChange: (o: ImportOptions) => void }) {
   const { t } = useTranslation();
   return (
-    <Field label={t('uimp.rules.existingLabel')} help={t('uimp.rules.existingD')}>{(id, describedBy) => (
-      <Select id={id} aria-describedby={describedBy} value={opts.existing} onChange={(e) => onChange({ ...opts, existing: e.target.value as ImportOptions['existing'] })}
-        data-testid="uimp-existing" options={[{ value: 'update', label: t('uimp.rules.ex.update') }, { value: 'skip', label: t('uimp.rules.ex.skip') }]} />
-    )}</Field>
+    <>
+      <Field label={t('uimp.rules.existingLabel')} help={t('uimp.rules.existingD')}>{(id, describedBy) => (
+        <Select id={id} aria-describedby={describedBy} value={opts.existing} onChange={(e) => onChange({ ...opts, existing: e.target.value as ImportOptions['existing'] })}
+          data-testid="uimp-existing" options={[{ value: 'update', label: t('uimp.rules.ex.update') }, { value: 'skip', label: t('uimp.rules.ex.skip') }]} />
+      )}</Field>
+      <Checkbox label={t('uimp.rules.invite')} checked={opts.sendInvitations} data-testid="uimp-invite"
+        onChange={(e) => onChange({ ...opts, sendInvitations: e.target.checked })} />
+    </>
   );
 }

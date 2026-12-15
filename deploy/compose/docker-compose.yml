@@ -4,6 +4,10 @@
 # Open http://nour.localhost:5173  ·  API docs http://nour.localhost:8080/docs  ·  Grafana http://localhost:3000
 name: epms
 
+# One backend image (epms-backend:dev) runs migrate, api and worker. Each of them declares the same build so Compose
+# builds it locally instead of trying to pull it from a registry (BuildKit reuses the cached layers).
+x-backend-build: &backend-build { context: ../.., dockerfile: backend/Dockerfile }
+
 x-backend-env: &backend-env
   ASPNETCORE_ENVIRONMENT: Development
   ASPNETCORE_URLS: http://+:8080
@@ -18,6 +22,7 @@ x-backend-env: &backend-env
   Epms__Oidc__ClientSecret: ${KEYCLOAK_BFF_SECRET}
   Epms__KeycloakAdmin__Url: http://keycloak:8080
   Epms__KeycloakAdmin__ClientSecret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+  Epms__KeycloakAdmin__InviteRedirectUrl: http://{tenant}.localhost:5173/login
   Epms__Oidc__SecureCookies: "false"
   Epms__Files__S3Endpoint: http://seaweedfs:8333
   Epms__Files__S3AccessKey: ${S3_ACCESS_KEY}
@@ -90,7 +95,8 @@ services:
       retries: 20
 
   clamav:
-    image: clamav/clamav:stable
+    # The Debian variant of the official image is multi-arch (amd64 + arm64); clamav/clamav:stable is amd64 only.
+    image: clamav/clamav-debian:stable
     ports: ["3310:3310"]
     volumes: [clamdb:/var/lib/clamav]
     healthcheck:
@@ -165,7 +171,7 @@ services:
     ports: ["1025:1025", "8025:8025"]
 
   migrate:
-    build: { context: ../.., dockerfile: backend/Dockerfile }
+    build: *backend-build
     image: epms-backend:dev
     command: ["seed"]
     environment:
@@ -177,6 +183,7 @@ services:
     restart: "no"
 
   api:
+    build: *backend-build
     image: epms-backend:dev
     environment:
       <<: *backend-env
@@ -192,6 +199,7 @@ services:
       retries: 30
 
   worker:
+    build: *backend-build
     image: epms-backend:dev
     environment:
       <<: *backend-env

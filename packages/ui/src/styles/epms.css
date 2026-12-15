@@ -117,7 +117,7 @@
 @layer components {
 html, body { background: var(--bg); color: var(--text); }
 body { font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; }
-html[lang="ar"] body { font-family: 'Almarai', 'Figtree', system-ui, sans-serif; }
+html[lang="ar"] body { font-family: var(--font-arabic, 'Almarai'), 'Almarai', 'Figtree', system-ui, sans-serif; } /* --font-arabic: tenant branding */
 code, kbd, .mono { font-family: 'Source Code Pro', 'SF Mono', Menlo, Consolas, monospace; }
 .num, .tbl td.num { font-variant-numeric: tabular-nums; }
 .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }

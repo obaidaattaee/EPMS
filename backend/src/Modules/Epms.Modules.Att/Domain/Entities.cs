@@ -102,7 +102,8 @@ public sealed class DisciplinarySetting : ITenantOwned
     public int ThresholdDays { get; set; } = 30;
     public string Channel { get; set; } = DisciplinaryChannels.Notification;
     public string? WebhookUrl { get; set; }
-    public string? WebhookSecret { get; set; }
+    /// <summary>HMAC secret for the webhook, encrypted with the tenant DEK: key id (16 bytes) + AES-GCM blob. Never returned by the API.</summary>
+    public byte[]? WebhookSecretEnc { get; set; }
     public long Version { get; set; } = 1;
 }
 

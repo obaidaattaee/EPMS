@@ -5,6 +5,7 @@ using Epms.Kernel.Api;
 using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
 using Epms.Kernel.Events;
+using Epms.Kernel.Files;
 using Epms.Kernel.Security;
 using Epms.Kernel.Tenancy;
 using Epms.Kernel.Time;
@@ -25,7 +26,7 @@ public sealed record DisciplinarySettingRequest(bool Enabled, int ThresholdDays,
 /// configured channel (a notification to compliance and the line manager, an HMAC-signed webhook with retries, or the M20 HR integration event).
 /// </summary>
 internal sealed class DisciplinaryService(AttDbContext db, IUnitOfWork uow, IPermissionService permissions, IClock clock, IOutbox outbox,
-    IJobScheduler jobs, ITenantContext tenant, IAuditWriter audit, IUserDirectory users, AttNotifier notify)
+    IJobScheduler jobs, ITenantContext tenant, IAuditWriter audit, IUserDirectory users, AttNotifier notify, ITenantKeyring keyring)
 {
     public const string Declined = "declined", Overdue = "overdue_threshold";
 
@@ -58,7 +59,7 @@ internal sealed class DisciplinaryService(AttDbContext db, IUnitOfWork uow, IPer
             else if (body.Version is { } v && v != s.Version) throw new EpmsProblemException(409, "version_conflict");
             else s.Version++;
             s.Enabled = body.Enabled; s.ThresholdDays = body.ThresholdDays; s.Channel = body.Channel; s.WebhookUrl = body.WebhookUrl?.Trim();
-            if (!string.IsNullOrWhiteSpace(body.WebhookSecret)) s.WebhookSecret = body.WebhookSecret.Trim();
+            if (!string.IsNullOrWhiteSpace(body.WebhookSecret)) s.WebhookSecretEnc = await WebhookSecrets.EncryptAsync(keyring, body.WebhookSecret.Trim(), c);
             await db.SaveChangesAsync(c);
             audit.Record("att.disciplinary.saved", "adm.document_type", typeCode, before, Dto(s));
             return Dto(s);
@@ -66,7 +67,7 @@ internal sealed class DisciplinaryService(AttDbContext db, IUnitOfWork uow, IPer
     }
 
     private static DisciplinarySettingDto Dto(DisciplinarySetting s) =>
-        new(s.TypeCode, s.Enabled, s.ThresholdDays, s.Channel, s.WebhookUrl, !string.IsNullOrEmpty(s.WebhookSecret), s.Version);
+        new(s.TypeCode, s.Enabled, s.ThresholdDays, s.Channel, s.WebhookUrl, s.WebhookSecretEnc is { Length: > 0 }, s.Version);
 
     public async Task<DisciplinarySetting?> SettingAsync(string typeCode, CancellationToken ct) =>
         await db.DisciplinarySettings.AsNoTracking().FirstOrDefaultAsync(x => x.TypeCode == typeCode && x.Enabled, ct);
@@ -104,7 +105,7 @@ internal sealed class DisciplinaryService(AttDbContext db, IUnitOfWork uow, IPer
 
 /// <summary>Posts the case to the tenant webhook, signed with HMAC-SHA256 (header X-Epms-Signature: sha256=...). Retries 5 times with backoff.</summary>
 internal sealed class DisciplinaryWebhookJob(AttDbContext db, IUnitOfWork uow, IHttpClientFactory http, IClock clock, IJobScheduler jobs, ITenantContext tenant,
-    IDocumentCatalogue docs)
+    IDocumentCatalogue docs, ITenantKeyring keyring)
     : ITenantJob
 {
     public sealed record Args(Guid CaseId, int Attempt);
@@ -128,7 +129,8 @@ internal sealed class DisciplinaryWebhookJob(AttDbContext db, IUnitOfWork uow, I
                 @event = "attestation.disciplinary", caseId = c.Id, trigger = c.Trigger, attestationId = a.Id, userId = a.UserId, documentId = a.DocumentId,
                 version = a.VersionLabel, dueAt = a.DueAt, status = a.Status, createdAt = c.CreatedAt,
             });
-            var signature = Sign(setting.WebhookSecret ?? "", body);
+            var secret = setting.WebhookSecretEnc is { Length: > 0 } enc ? await WebhookSecrets.DecryptAsync(keyring, enc, ct) : "";
+            var signature = Sign(secret, body);
             try
             {
                 using var req = new HttpRequestMessage(HttpMethod.Post, setting.WebhookUrl) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
@@ -155,4 +157,20 @@ internal sealed class DisciplinaryWebhookJob(AttDbContext db, IUnitOfWork uow, I
 
     public static string Sign(string secret, string body) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body)));
+}
+
+/// <summary>The webhook secret at rest: AES-GCM with the tenant DEK, key id in front so key rotation never strands it (NFR-SEC-03).</summary>
+internal static class WebhookSecrets
+{
+    public static async Task<byte[]> EncryptAsync(ITenantKeyring keyring, string secret, CancellationToken ct)
+    {
+        var (id, key) = await keyring.CurrentAsync(ct);
+        return [.. id.ToByteArray(), .. Crypto.Encrypt(key, Encoding.UTF8.GetBytes(secret))];
+    }
+
+    public static async Task<string> DecryptAsync(ITenantKeyring keyring, byte[] blob, CancellationToken ct)
+    {
+        var key = await keyring.GetAsync(new Guid(blob.AsSpan(0, 16)), ct);
+        return Encoding.UTF8.GetString(Crypto.Decrypt(key, blob[16..]));
+    }
 }

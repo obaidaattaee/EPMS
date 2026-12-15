@@ -67,6 +67,31 @@ public sealed class FilePipelineTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Speak_up_uploads_lose_identifying_metadata_and_other_modules_keep_theirs()
+    {
+        var c = f.Client();
+        var photo = Unit.IdentifyingFiles.Jpeg(withMetadata: true);
+
+        var vio = await UploadAsync(f, c, "IMG_0042.jpg", photo, "image/jpeg", owner: "vio");
+        var info = await c.GetFromJsonAsync<JsonElement>($"/api/v1/kernel/files/{vio}");
+        Assert.Equal("clean", info.GetProperty("status").GetString());
+        var stored = await c.GetByteArrayAsync(info.GetProperty("downloadUrl").GetString());
+        Assert.False(Unit.IdentifyingFiles.Contains(stored, Unit.IdentifyingFiles.Secret));
+        Assert.Equal(Unit.IdentifyingFiles.ScanData, stored[^Unit.IdentifyingFiles.ScanData.Length..]);
+        // Size and hash describe what is stored; the audit says metadata was stripped, without any of it.
+        Assert.Equal(stored.Length, info.GetProperty("size").GetInt64());
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stored)), info.GetProperty("sha256").GetString());
+        Assert.Equal(1, await f.ScalarAsync(
+            $"SELECT count(*) FROM kernel.audit_event WHERE action = 'kernel.file.scanned' AND object_id = '{vio}' AND after_json::text LIKE '%stripped%'", f.Nour.Id));
+        Assert.Equal(0, await f.ScalarAsync(
+            $"SELECT count(*) FROM kernel.audit_event a WHERE a::text LIKE '%{Unit.IdentifyingFiles.Secret}%'", f.Nour.Id));
+
+        var sample = await UploadAsync(f, c, "IMG_0043.jpg", photo, "image/jpeg", owner: "sample");
+        var sampleInfo = await c.GetFromJsonAsync<JsonElement>($"/api/v1/kernel/files/{sample}");
+        Assert.Equal(photo, await c.GetByteArrayAsync(sampleInfo.GetProperty("downloadUrl").GetString()));
+    }
+
+    [Fact]
     public async Task Clean_pdf_becomes_downloadable_encrypted_and_link_expires()
     {
         var c = f.Client();

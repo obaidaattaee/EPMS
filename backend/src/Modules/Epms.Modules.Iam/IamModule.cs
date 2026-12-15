@@ -44,6 +44,7 @@ public sealed class IamModule : IModule
         services.AddScoped<PolicyHandlers>();
         services.AddScoped<MeHandlers>();
         services.AddScoped<IImporter, UserImporter>();
+        services.AddScoped<InvitationJob>();
         services.Configure<OidcOptions>(configuration.GetSection(OidcOptions.Section));
         services.AddHttpClient("oidc", c => c.Timeout = TimeSpan.FromSeconds(10));
         services.TryAddSingleton<OidcClient>();

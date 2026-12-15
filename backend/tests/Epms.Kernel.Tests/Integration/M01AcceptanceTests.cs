@@ -144,6 +144,48 @@ public sealed class M01AcceptanceTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Invitation_sets_up_the_local_account_and_reset_mfa_reaches_the_identity_provider()
+    {
+        var admin = f.Client(user: "u09");
+        var unit = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/org-units"))[0].GetProperty("code").GetString();
+        var email = $"ahmed.alsalem.{Guid.NewGuid():N}@nour.example";
+
+        // Keycloak down: nothing is saved, so the admin can simply retry.
+        f.IdentityAdmin.Refuse = true;
+        try
+        {
+            var refused = await admin.PostAsJsonAsync("/api/v1/iam/users/invitations", new { nameEn = "Ahmed Al-Salem", email, orgUnitCode = unit });
+            Assert.Equal(HttpStatusCode.BadGateway, refused.StatusCode);
+        }
+        finally { f.IdentityAdmin.Refuse = false; }
+        Assert.Equal(0, await f.ScalarAsync($"SELECT count(*) FROM iam.\"user\" WHERE email = '{email}'", f.Nour.Id));
+
+        var invited = await admin.PostAsJsonAsync("/api/v1/iam/users/invitations", new { nameEn = "Ahmed Al-Salem", email, orgUnitCode = unit });
+        Assert.Equal(HttpStatusCode.Created, invited.StatusCode);
+        var user = await invited.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("invited", user.GetProperty("status").GetString());
+        Assert.Contains(f.IdentityAdmin.Calls, c => c.StartsWith($"invite:{email}:Ahmed|Al-Salem:", StringComparison.Ordinal));
+
+        var id = user.GetProperty("id").GetString()!;
+        (await admin.PostAsync($"/api/v1/iam/users/{id}/reset-mfa", null)).EnsureSuccessStatusCode();
+        Assert.Contains($"mfa-reset:{email}", f.IdentityAdmin.Calls);
+
+        // An account another organization also uses is refused (one realm serves every tenant).
+        f.IdentityAdmin.SharedAccounts.Add(email);
+        var shared = await admin.PostAsync($"/api/v1/iam/users/{id}/reset-mfa", null);
+        Assert.Equal(HttpStatusCode.Conflict, shared.StatusCode);
+        Assert.Equal("mfa_shared_account", (await shared.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+
+        // An SSO user's second factor belongs to their IdP: refused with a clear code, nothing sent to Keycloak.
+        var sso = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/iam/users?source=sso&limit=1")).GetProperty("items")[0];
+        var before = f.IdentityAdmin.Calls.Count;
+        var refusedSso = await admin.PostAsync($"/api/v1/iam/users/{sso.GetProperty("id").GetString()}/reset-mfa", null);
+        Assert.Equal((HttpStatusCode)422, refusedSso.StatusCode);
+        Assert.Equal("mfa_managed_by_idp", (await refusedSso.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(before, f.IdentityAdmin.Calls.Count);
+    }
+
+    [Fact]
     public async Task Role_policy_and_idp_changes_write_one_audit_event_each()
     {
         var admin = f.Client("test-b", "u09");

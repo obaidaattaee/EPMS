@@ -389,9 +389,11 @@ internal sealed class FileService(
     }
 }
 
-/// <summary>Scans a quarantined upload; clean → encrypt with the tenant DEK and publish FileScanned; virus → reject.</summary>
+/// <summary>Scans a quarantined upload; clean → remove identifying metadata when the owner module opts in (R-M16-2),
+/// encrypt with the tenant DEK and publish FileScanned; virus → reject.</summary>
 public sealed class FileScanJob(
     DbSession session, IUnitOfWork uow, ITenantContext tenant, IObjectStore store, IMalwareScanner scanner,
+    IMetadataScrubber scrubber, IOptions<KernelOptions> options,
     ITenantKeyring keyring, IOutbox outbox, IAuditWriter audit, ILogger<FileScanJob> logger) : ITenantJob
 {
     public sealed record Args(Guid FileId);
@@ -416,7 +418,7 @@ public sealed class FileScanJob(
         var raw = await store.GetAsync(qKey, ct);
         if (raw is null)
         {
-            await DecideAsync(fileId, false, "missing_upload", null, null, ownerModule, ownerRef, ct);
+            await DecideAsync(fileId, false, "missing_upload", null, null, null, null, ownerModule, ownerRef, ct);
             return;
         }
 
@@ -425,26 +427,38 @@ public sealed class FileScanJob(
         {
             logger.LogWarning("File {FileId} rejected by malware scan", fileId);
             await store.DeleteAsync(qKey, ct);
-            await DecideAsync(fileId, false, "malware_detected", null, null, ownerModule, ownerRef, ct);
+            await DecideAsync(fileId, false, "malware_detected", null, null, null, null, ownerModule, ownerRef, ct);
             return;
+        }
+
+        var stored = raw;
+        string? scrubbed = null;
+        if (options.Value.Files.ScrubModules.Contains(ownerModule))
+        {
+            var result = scrubber.Scrub(raw);
+            (stored, scrubbed) = (result.Content, result.Outcome);
+            if (result.Outcome == ScrubOutcome.Failed)
+                logger.LogWarning("File {FileId} ({Format}) kept as uploaded: its metadata could not be removed", fileId, result.Format);
         }
 
         await uow.ExecuteAsync(async c =>
         {
             var (keyId, key) = await keyring.CurrentAsync(c);
-            await store.PutAsync(FileService.StorageKey(tenantId, fileId), Crypto.Encrypt(key, raw), c);
-            await DecideCoreAsync(fileId, true, null, keyId, SHA256.HashData(raw), ownerModule, ownerRef, c);
+            await store.PutAsync(FileService.StorageKey(tenantId, fileId), Crypto.Encrypt(key, stored), c);
+            await DecideCoreAsync(fileId, true, null, keyId, SHA256.HashData(stored), stored.LongLength, scrubbed, ownerModule, ownerRef, c);
         }, ct);
         await store.DeleteAsync(qKey, ct);
     }
 
-    private Task DecideAsync(Guid fileId, bool clean, string? reason, Guid? keyId, byte[]? sha, string ownerModule, string? ownerRef, CancellationToken ct) =>
-        uow.ExecuteAsync(c => DecideCoreAsync(fileId, clean, reason, keyId, sha, ownerModule, ownerRef, c), ct);
+    private Task DecideAsync(Guid fileId, bool clean, string? reason, Guid? keyId, byte[]? sha, long? size, string? scrubbed,
+        string ownerModule, string? ownerRef, CancellationToken ct) =>
+        uow.ExecuteAsync(c => DecideCoreAsync(fileId, clean, reason, keyId, sha, size, scrubbed, ownerModule, ownerRef, c), ct);
 
-    private async Task DecideCoreAsync(Guid fileId, bool clean, string? reason, Guid? keyId, byte[]? sha, string ownerModule, string? ownerRef, CancellationToken ct)
+    private async Task DecideCoreAsync(Guid fileId, bool clean, string? reason, Guid? keyId, byte[]? sha, long? size, string? scrubbed,
+        string ownerModule, string? ownerRef, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand("""
-            UPDATE kernel.file_object SET status = $2, reject_reason = $3, dek_ref = $4, sha256 = $5
+            UPDATE kernel.file_object SET status = $2, reject_reason = $3, dek_ref = $4, sha256 = $5, size = COALESCE($6, size)
             WHERE id = $1 AND status = 'quarantined'
             """, session.Connection, session.Transaction);
         cmd.Parameters.Add(new NpgsqlParameter { Value = fileId });
@@ -452,10 +466,11 @@ public sealed class FileScanJob(
         cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)reason ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
         cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)keyId ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Uuid });
         cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)sha ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Bytea });
+        cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)size ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Bigint });
         if (await cmd.ExecuteNonQueryAsync(ct) == 0) return;
         if (clean)
         {
-            audit.Record(AuditAction.FileScanned, "file", fileId.ToString());
+            audit.Record(AuditAction.FileScanned, "file", fileId.ToString(), after: scrubbed is null ? null : new { metadata = scrubbed });
             outbox.Publish(new FileScanned(fileId, ownerModule, ownerRef));
         }
         else

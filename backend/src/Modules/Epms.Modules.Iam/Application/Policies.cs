@@ -212,11 +212,33 @@ public interface IIdentityAdmin
     Task ApplySecurityPolicyAsync(SecurityPolicy policy, IReadOnlyList<string> enrolTotp, CancellationToken ct);
     Task UpsertIdentityProviderAsync(IdpConnection idp, SaveIdpRequest request, CancellationToken ct);
     Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct);
+    /// <summary>Creates (or extends to this tenant) the local account of an invited user and e-mails the set-up link:
+    /// set a password meeting the policy, verify the e-mail and, when the policy asks, enrol TOTP (M01-US-05, IAM-02).</summary>
+    Task InviteAsync(InviteIdentity invite, CancellationToken ct);
+    /// <summary>Removes the account's OTP credentials, asks for TOTP enrolment at the next sign-in and ends its sessions —
+    /// only when the account belongs to this tenant alone. One realm serves every tenant, so a tenant admin must never be able
+    /// to strip the second factor of an account another organization also uses (that would let a password holder re-enrol).</summary>
+    Task<MfaResetResult> ResetMfaAsync(string email, CancellationToken ct);
 }
+
+public enum MfaResetResult
+{
+    /// <summary>OTP removed, enrolment required, sessions ended.</summary>
+    Reset,
+    /// <summary>No local account yet (the invitation wasn't accepted): nothing to reset.</summary>
+    NoAccount,
+    /// <summary>The account is also used by another organization (or none): refused, the platform operator handles it.</summary>
+    SharedAccount,
+}
+
+/// <summary>What the identity provider needs to set up an invited local user.</summary>
+public sealed record InviteIdentity(string Email, string FirstName, string LastName, string Locale, bool RequireTotp);
 
 internal sealed class NoopIdentityAdmin : IIdentityAdmin
 {
     public Task ApplySecurityPolicyAsync(SecurityPolicy policy, IReadOnlyList<string> enrolTotp, CancellationToken ct) => Task.CompletedTask;
     public Task UpsertIdentityProviderAsync(IdpConnection idp, SaveIdpRequest request, CancellationToken ct) => Task.CompletedTask;
     public Task SetIdentityProviderEnabledAsync(string alias, bool enabled, CancellationToken ct) => Task.CompletedTask;
+    public Task InviteAsync(InviteIdentity invite, CancellationToken ct) => Task.CompletedTask;
+    public Task<MfaResetResult> ResetMfaAsync(string email, CancellationToken ct) => Task.FromResult(MfaResetResult.NoAccount);
 }

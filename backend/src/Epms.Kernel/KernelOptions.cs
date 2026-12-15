@@ -30,6 +30,10 @@ public sealed class FilesOptions
     public int DownloadUrlMinutes { get; set; } = 5;
     /// <summary>Public base URL of the API, used to build signed upload/download links.</summary>
     public string PublicBaseUrl { get; set; } = "";
+    /// <summary>Owner modules whose uploads have identifying metadata removed after the scan (EXIF/GPS, authors).
+    /// Unset means the speak-up channel only (R-M16-2). Not a list default, so configuration replaces it instead of appending.</summary>
+    public string[]? ScrubMetadataModules { get; set; }
+    internal IReadOnlyCollection<string> ScrubModules => ScrubMetadataModules ?? ["vio"];
 }
 
 public sealed class SearchOptions

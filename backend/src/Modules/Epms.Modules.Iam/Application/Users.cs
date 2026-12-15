@@ -3,6 +3,7 @@ using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
 using Epms.Kernel.Events;
 using Epms.Kernel.Security;
+using Epms.Kernel.Tenancy;
 using Epms.Kernel.Time;
 using Epms.Modules.Iam.Contracts;
 using Epms.Modules.Iam.Domain;
@@ -37,7 +38,8 @@ internal sealed record UserCursor(string Name, Guid Id);
 /// <summary>User administration (M01 §6, §7.2).</summary>
 public sealed class UserHandlers(
     IamDbContext db, IUnitOfWork uow, IAuditWriter audit, IOutbox outbox, IPermissionService permissions, ICurrentUser me,
-    IClock clock, IamCache cache, TemplateData templates, SessionService sessions, IEnumerable<IOrgUnitSource> orgUnits)
+    IClock clock, IamCache cache, TemplateData templates, SessionService sessions, IEnumerable<IOrgUnitSource> orgUnits,
+    IIdentityAdmin identity, ITenantContext tenant)
 {
     internal static readonly string[] AdminKeys = [IamPermissions.ConfigOrg, IamPermissions.UsersManage];
 
@@ -132,6 +134,8 @@ public sealed class UserHandlers(
             audit.Record("iam.user.invited", "iam.user", user.Id.ToString(), after: Snapshot(user, roleIds));
             outbox.Publish(new UserProvisioned(user.Id, AuthSource.Local));
             outbox.Publish(new RolesChanged([user.Id], roleIds));
+            // The local account and its set-up e-mail, inside the transaction: if Keycloak refuses, the invite isn't saved (502).
+            await identity.InviteAsync(await Invitations.BuildAsync(db, user, tenant, c), c);
             return user;
         }, ct);
         await cache.BumpAsync(ct);
@@ -203,12 +207,18 @@ public sealed class UserHandlers(
         await uow.ExecuteAsync(async c =>
         {
             var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, c) ?? throw new NotFoundException();
+            // SSO users' second factor belongs to their own IdP; forcing Keycloak TOTP on them was QA-04.
+            if (user.AuthSource != AuthSource.Local) throw new EpmsProblemException(422, "mfa_managed_by_idp");
+            var result = await identity.ResetMfaAsync(user.Email, c);
+            if (result == MfaResetResult.SharedAccount) throw new EpmsProblemException(409, "mfa_shared_account");
             user.MarkMfa(false);
             user.Touch(clock.UtcNow);
-            audit.Record("iam.user.mfa_reset", "iam.user", user.Id.ToString(), before: new { mfa = true }, after: new { mfa = false });
+            audit.Record("iam.user.mfa_reset", "iam.user", user.Id.ToString(), before: new { mfa = true }, after: new { mfa = false, identityProvider = result == MfaResetResult.Reset ? "reset" : "no_account" });
             outbox.Publish(new UserUpdated(user.Id, ["mfa"]));
         }, ct);
+        await sessions.RevokeAllForUserAsync(id, "mfa_reset", ct);
     }
+
 
     /// <summary>Applies a status change with the last-admin guard. Returns true when sessions must be revoked.</summary>
     private async Task<bool> ChangeStatusAsync(User user, string status, CancellationToken ct)

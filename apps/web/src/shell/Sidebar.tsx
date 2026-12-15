@@ -8,6 +8,7 @@ import { useApiQuery } from '@epms/api-client';
 import { pageKeyForPath, visibleNav } from './nav';
 import type { NavItem } from './nav-types';
 import { badgeText, useNavBadgePath } from './badges';
+import { TenantLogo, useTenantBranding } from './branding';
 
 /** Count badge of a nav item, polled every 60 s while its source is registered. */
 function NavBadge({ path, labelKey }: { path: string; labelKey: string }) {
@@ -36,12 +37,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const page = useRouterState({ select: (s) => pageKeyForPath(s.location.pathname) });
   const groups = visibleNav(permissions, flags);
   const tenantName = me ? (i18n.language === 'ar' ? me.tenant.nameAr : me.tenant.nameEn) : '';
+  const branding = useTenantBranding();
   const name = useDisplayName();
   const roleNames = useRoleNames();
   return (
     <>
       <div className="flex items-center gap-3 px-5 h-16 shrink-0 border-b border-white/5">
-        <div className="w-9 h-9 rounded-xl grid place-items-center bg-primary" aria-hidden><ShieldCheck className="text-teal-deep w-5 h-5" /></div>
+        <TenantLogo branding={branding} alt="" className="w-9 h-9 rounded-xl object-contain bg-white p-1 shrink-0"
+          fallback={<div className="w-9 h-9 rounded-xl grid place-items-center bg-primary" aria-hidden><ShieldCheck className="text-teal-deep w-5 h-5" /></div>} />
         <div className="min-w-0">
           <div className="text-white font-bold text-[15px] leading-tight">{t('app.name')}</div>
           {/* External people get the partner portal brand (PUB-06): an identity attribute, not a role. */}

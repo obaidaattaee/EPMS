@@ -9,6 +9,7 @@ import { useApiErrorToast } from '../../iam/lib';
 import { useErrText } from '../components';
 import { etag, fieldErrorsOf, FileRejectedError, uploadScanned } from '../lib';
 import type { BrandingDto } from '../types';
+import { BRANDING_QUERY_KEY } from '../../../shell/branding';
 
 /** WCAG relative luminance of a #RRGGBB colour. */
 function luminance(hex: string) {
@@ -72,6 +73,7 @@ export function BrandingPage() {
       setLogoPreview(null);
       toast.success(t('adm.br.saved'));
       await qc.invalidateQueries({ queryKey: ['adm', 'branding'] });
+      await qc.invalidateQueries({ queryKey: [...BRANDING_QUERY_KEY] }); // the shell picks up the new look at once
     } catch (ex) { const fe = fieldErrorsOf(ex); if (fe) setErrors(fe); else onError(ex); } finally { setBusy(false); }
   };
 

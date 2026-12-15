@@ -5,6 +5,7 @@ import { applyLang, useTranslation } from '@epms/i18n';
 import { useApiQuery } from '@epms/api-client';
 import { Button, Callout, Field, Input, Skeleton } from '@epms/ui';
 import { useTheme } from '../../../lib/theme';
+import { TenantLogo, useTenantBranding } from '../../../shell/branding';
 import type { LoginOptionsDto } from '../types';
 
 const ERRORS = new Set(['tenant_mismatch', 'unknown_user', 'account_inactive', 'ip_not_allowed', 'idp_error', 'idp_unavailable', 'login_expired', 'session_expired', 'signed_out_elsewhere']);
@@ -32,6 +33,7 @@ export function LoginPage() {
   const { t, i18n } = useTranslation();
   const search = useSearch({ strict: false }) as LoginSearch;
   const theme = useTheme();
+  const branding = useTenantBranding();
   const ar = i18n.language === 'ar';
   const opts = useApiQuery<LoginOptionsDto>(['login-options'], '/bff/login-options', { staleTime: 300_000 });
   const [email, setEmail] = useState('');
@@ -84,7 +86,8 @@ export function LoginPage() {
 
         <div className="w-full max-w-[460px] mx-auto my-auto py-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-2xl grid place-items-center text-white font-bold bg-[#00684A]" aria-hidden>{tenantName.slice(0, 1)}</div>
+            <TenantLogo branding={branding} alt="" className="w-12 h-12 rounded-2xl object-contain bg-white p-1.5 border border-[var(--border)] shrink-0"
+              fallback={<div className="w-12 h-12 rounded-2xl grid place-items-center text-white font-bold bg-brand" aria-hidden>{tenantName.slice(0, 1)}</div>} />
             <div>
               <div className="text-[13px] muted">{t('login.welcome')}</div>
               {opts.isPending ? <Skeleton className="h-5 w-40 mt-1" /> : <div className="font-bold text-[17px]" data-testid="tenant-name">{tenantName}</div>}

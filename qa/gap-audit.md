@@ -1,0 +1,132 @@
+# Gap audit — M00 … M16 (before M17)
+
+Date: 2026-12-15 · baseline `b5ffe30` (M16-done)
+
+Why: before continuing with M17, every done module was re-checked against its prompt (§9 acceptance criteria, §13 DoD), the hard rules (SDC-01…24) and the deferred items in `PROGRESS.md` and the QA reports. The code was read, not the QA reports' claims. Each gap below is verified again in the code when it is fixed.
+
+Rules for this list:
+- **Close now** = a gap in a done module that needs no later module. All of them are fixed before M17 starts.
+- **Deferred** = needs a module that doesn't exist yet (M17–M23) or a person (owner sign-off, usability study). Listed at the end with the module that takes it.
+- Status: `open` → `fixed <commit>` (with the test that proves it) or `won't fix` (with the decision recorded in `docs/15-open-decisions.md`).
+
+Severity: **High** = a user-visible feature or security property the module promised doesn't work · **Medium** = partial feature, missing rule (SDC), or missing test of a promised property · **Low** = polish, small spec drift, docs.
+
+## P0 — build and security
+
+| ID | Sev | Gap | Status |
+|---|---|---|---|
+| G-BUILD-1 | High | Backend build fails: `Microsoft.Bcl.Cryptography` 10.0.2 (transitive) hits CVE-2026-128145 / GHSA-jhxf-6qff-p2jg (.NET DoS) and `TreatWarningsAsErrors` turns NU1903 into an error. CI on `main` is red for every new run. | fixed (uncommitted): 10.0.16 pins in `Directory.Packages.props`; build green with `-warnaserror` |
+| G-M16-1 | High | R-M16-2: reporter evidence keeps EXIF (GPS, camera serial) and document metadata (author), which can identify an anonymous reporter. | fixed (uncommitted): `IMetadataScrubber` in the scan job for opted-in owner modules (`vio`); 8 unit tests green; integration test written, run pending |
+| G-DEV-1 | High | `docker compose up` fails on Apple Silicon: `clamav/clamav:stable` is amd64-only, and `api`/`worker` reference `epms-backend:dev` without a build, so Compose tries to pull it from Docker Hub (CI hid it by running `compose build` first). Fix: `clamav/clamav-debian:stable` (multi-arch) and a shared `build` anchor on migrate/api/worker. | fixed (uncommitted, `compose config` OK) |
+| G-M10-1 | Medium | Disciplinary webhook secret stored in plain text (`att.disciplinary_setting.webhook_secret`). | fixed (uncommitted): `webhook_secret_enc` (tenant DEK), migration `0003`; integration test written, run pending |
+
+## P1 — High
+
+| ID | Gap | Evidence | Status |
+|---|---|---|---|
+| G-M01-1 | An invited user can never sign in: invite writes the DB row only (no Keycloak user, no invitation e-mail). D3 is closable now that M07 exists. | `Iam/Application/Users.cs` InviteAsync | fixed (uncommitted): Keycloak account + `execute-actions-email` (password, verify e-mail, TOTP per policy) inside the invite transaction; import option "Send invitations" → `InvitationJob` per new local user; realm SMTP → Mailpit; adapter unit tests + integration test written | |
+| G-M01-2 | "Reset MFA" flips a local flag; the Keycloak OTP credential is not removed. | `Users.cs` ResetMfaAsync, `IIdentityAdmin` | fixed (uncommitted): OTP credentials removed, `CONFIGURE_TOTP` required, Keycloak + EPMS sessions ended; SSO users → 422 `mfa_managed_by_idp`; tests written | |
+| G-M02-1 | Tenant branding (logo, primary colour, font) is never applied in the shell or on the login page; `/adm/branding/public` has no caller. | `shell/Sidebar.tsx`, `LoginPage.tsx` | fixed (uncommitted): `useTenantBranding` applies colour (light/dark) and fonts as CSS variables; logo in sidebar and sign-in; Branding save refreshes it; unit test. Fonts other than Figtree/Almarai still need their @fontsource packages (G-M02-5, needs network) | |
+| G-X-1 | SDC-24 "every data type importable": no importer in Authoring (doc templates), Notifications (templates, preferences), Versions (legacy history), Loc (translations), Workflow (templates, delegations), Pub (scheduled publications), Rev (schedules, legal holds), Vio (categories); missing in Adm (holidays, document types, metadata fields), Cmp (equivalences), Trn (learning aids). | module registrations | open |
+| G-M04-1 | "From a framework template" still hard-disabled though M15 is done (AUT-09). | `NewDocumentPage.tsx`, `Drafts.cs` 409 `option_unavailable` | open |
+| G-M03-1 | Word/PDF attachments and bulk-imported documents are not text-indexed although M04 has OpenXML/PdfPig extraction (LIB-05). OCR of scanned PDFs stays with M23 (Tika image). | `Lib/Application/Importer.cs` ExtractText | open |
+
+## P2 — Medium
+
+| ID | Gap | Status |
+|---|---|---|
+| G-M00-1 | No test that every table with `tenant_id` has RLS enabled + forced + a policy (migration lists are hand-written). | open |
+| G-M00-2 | OpenAPI baseline `docs/api/openapi.json` is stale (no lib/iam/adm/… paths) and oasdiff only runs on PRs while work is pushed to `main`. | open |
+| G-M00-3 | CI never pushes multi-arch images or packages the Helm chart on `main` (US-14). | open |
+| G-M01-3 | IAM-02: no `auth.lockout` audit, new-device notice not raised, e-mail OTP and realm SMTP not configured. | open |
+| G-M01-4 | IdP certificate expiry never recorded or alerted; no SAML test IdP. | open |
+| G-M01-5 | Saved calendar preference (Gregorian/Hijri) is not applied by a shared date formatter (also M02-US-08). | open |
+| G-M02-5 | Five allow-listed fonts (Inter, Roboto, IBM Plex Sans Arabic, Tajawal, Noto Kufi Arabic) can be chosen but are not bundled, so they fall back to Figtree/Almarai. Add the @fontsource packages, loaded only for tenants that pick them. | open (needs network for `pnpm add`) |
+| G-M02-2 | `Wf.TemplateChanged` not consumed → workflow changes missing from config history (ADM-10). | open |
+| G-M04-2 | Reviewers on an open M08 task can't add inline comments (409 `version_locked`). | open |
+| G-M04-3 | Tables: no resize, no add/remove row/column, no header row. | open |
+| G-M04-4 | Clauses can't be dragged (only Move up/down). | open |
+| G-M05-1 | `Lib.DocumentDeleted` not consumed → orphan version/authoring/translation rows after a draft delete. | open |
+| G-M05-2 | Per-clause "Changed by {editor} · {time}" chip missing. | open |
+| G-M06-1 | No UI to add a translation language (wizard / edit details). | open |
+| G-M06-2 | Translation grid is a plain textarea → inline marks (bold, links, footnotes) lost in translations. | open |
+| G-M07-1 | 13-month delivery retention not enforced (no purge job). | open |
+| G-M07-2 | SPF/DKIM verification is a configured-domain stand-in (no DNS lookup). | open |
+| G-M08-1 | (in G-X-1) workflow templates and delegations importers. | open |
+| G-M08-2 | Designer can't set "chain" escalation or "reassign on escalation" (backend supports both). | open |
+| G-M08-3 | R-M08-1 / R-M11-1: decision bursts p95 1.9 s / 11.3 s on the serialized per-tenant audit chain. | open |
+| G-M09-2 | External-portal branding override (logo/accent) missing. | open |
+| G-M11-1 | LMS "required before acknowledgment" stored but not enforced by the attestation gate. | open |
+| G-M11-2 | Quiz builder: questions can't be reordered. | open |
+| G-M12-1 | Document page "Request an exception" quick action does nothing; quick actions ignore feature flags. | open |
+| G-M12-4 | No cached task feed / count (§5); every badge refresh re-runs the fan-out (root cause of R-M12-1). | open |
+| G-M13-1 | "Remind owners" has no row selection, reminds non-overdue rows, cuts at 200, no confirm above 50. | open |
+| G-M14-1 | Exception supporting attachments: table exists, no API/UI. | open |
+| G-M14-2 | Exceptions register: no pagination; Department/Document/Risk filters missing in UI. | open |
+| G-M15-1 | Controls not in global search (prompt §4); deferral to M19 has no owner in the M19 prompt. | open |
+| G-M16-2 | Vio validation errors are English sentences shown raw (also on the Arabic public page). | open |
+
+## P3 — Low
+
+| ID | Gap | Status |
+|---|---|---|
+| G-M00-4 | Licence gate misses BUSL and NuGet; image scan only covers the backend image. | open |
+| G-M00-5 | No alert rule for parked jobs / outbox lag. | open |
+| G-M00-6 | Cross-tenant sweep uses real tenant-A ids only for `/sample`. | open |
+| G-M01-6 | Users: no CSV export / saved views / KPI sparkline; no `tenant create` CLI. | open |
+| G-M02-3 | Unit head leaver: admins not notified. | open |
+| G-M02-4 | Locations / job titles / taxonomy importers lack commit + idempotent re-run tests. | open |
+| G-M04-6 | Callout kind picker (note/warning). | open |
+| G-M04-7 | `<bdi>` isolation of numbers/codes inside Arabic text. | open |
+| G-M04-8 | Details tab shows Audience as "Set when publishing" though M09 exists. | open |
+| G-M04-9 | Editor slot registry has no `toolbar` area (for M22). | open |
+| G-M04-10 | Master-language value hard-coded in the Details tab. | open |
+| G-M04-11 | 12 MB .docx preview timing and screen-reader smoke never run. | open |
+| G-M05-3 | Hash mismatch is logged/audited but not alerted. | open |
+| G-M06-3 | Approval task: no "Arabic translation: out of date (n)" header. | open |
+| G-M06-4 | `Pub.VersionPublished`, `Lib.DocumentMetadataChanged` not consumed by Loc (decide or add). | open |
+| G-M07-3 | Arabic e-mail dates pre-formatted by callers. | open |
+| G-M07-4 | Notification bell polls every 60 s instead of SSE. | open |
+| G-M07-5 | E-mail provider is global, not per region. | open |
+| G-M08-4 | `Adm.OrgMembershipChanged` (movers, BR-18) not consumed by Workflow. | open |
+| G-M08-5 | `wf.spec` lacks SoD-lock and Delegate-modal tests. | open |
+| G-M08-6 | Admin can't manage another user's delegations in the UI. | open |
+| G-M08-7 | Approval summary lacks "N people to re-attest". | open |
+| G-M08-8 | Free-form designer replaced by structured lanes (D-M08-1) — owner decision. | open |
+| G-M09-3 | Arabic scheduled chip repeats "الإصدار". | open |
+| G-M09-4 | Publish done screen shows schedule in browser time zone. | open |
+| G-M09-5 | `Adm.OrgUnitChanged`, `Wf.InstanceApproved` not consumed by Pub. | open |
+| G-M09-6 | Done screen: notification progress + "Track attestation" target. | open |
+| G-M10-2 | AcknowledgePanel missing from `/dev/design-kit`. | open |
+| G-M10-3 | `Att/README.md` documents a removed endpoint. | open |
+| G-M11-3 | Long quiz question cut off on a phone. | open |
+| G-M11-4 | "Generate with AI" shown disabled instead of hidden when the flag is off. | open |
+| G-M12-2 | Document page ignores `?tab=`. | open |
+| G-M12-3 | Content language not kept in `?lang=`. | open |
+| G-M12-5 | Phone sticky Acknowledge bar / sheet missing. | open |
+| G-M12-6 | "Mapped to frameworks" card lacks colour dot and control count. | open |
+| G-M12-7 | Library export; Arabic dates in Recent updates. | open |
+| G-M13-3 | R-M13-1: first sweep after bulk load uses one transaction per document. | open |
+| G-M13-4 | Hijri date in heatmap tooltips. | open |
+| G-M13-5 | Documents list: amber next-review marker, attestation column hard-coded "—". | open |
+| G-M14-3 | Exception detail: "Request information", draft save/edit in UI. | open |
+| G-M14-4 | Exception settings/routing not in config history (ADM-10). | open |
+| G-M15-2 | Equivalences importer (part of G-X-1). | open |
+| G-M15-3 | 5,000-document coverage performance check not run. | open |
+| G-M16-3 | Vio categories importer (part of G-X-1). | open |
+| G-M16-4 | No investigator `ITaskSource` ("new cases to triage"). | open |
+| G-E2E-1 | att/trn/prt/rev/exc specs need a fresh seed; make each spec create its own data. | open |
+| G-DOC-1 | Root `README.md` still says "no backend and no database" and only explains the mockup; it has no dev-stack instructions. | open |
+| G-PROC-1 | `qa/<module>/plan.md` missing for M02–M16 (master goal step A). Write as-built plans. | open |
+
+## Deferred (not closable before the module that owns it)
+
+| Item | Owner |
+|---|---|
+| Approval / exception / violation / coverage dashboards and tiles; `IReviewQuery`, `IRetentionQuery`, `IViolationStats`, `ICoverageQuery` consumers | M17 |
+| Evidence packs, hash-drift into evidence | M18 |
+| Per-tenant password and lockout policy (M01 D2), tenant onboarding | M19 |
+| Teams/Slack/push, one-tap decisions, SCIM/HR sync, LTI 1.3, SharePoint/Drive import, ITSM push, webhooks | M20 / M21 |
+| AI drafting, translation, "What changed", question generation, assistant entries | M22 |
+| OCR (Tika image), ZAP in CI, WAF log exclusion, collab scale-out, dedicated E2E tenant, offline Compose run, Helm on kind, web JS budget, server sizing (R-M10-1, R-M12-1 pool) | M23 |
+| Suggestion mode (licence decision D-2), owner sign-offs, human usability study | people |

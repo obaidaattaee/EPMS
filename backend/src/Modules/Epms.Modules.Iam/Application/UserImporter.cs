@@ -1,7 +1,10 @@
 using Epms.Kernel.Api;
 using Epms.Kernel.Audit;
+using Epms.Kernel.Data;
+using Epms.Kernel.Events;
 using Epms.Kernel.Imports;
 using Epms.Kernel.Security;
+using Epms.Kernel.Tenancy;
 using Epms.Modules.Iam.Contracts;
 using Epms.Modules.Iam.Domain;
 using Epms.Modules.Iam.Infrastructure;
@@ -13,14 +16,17 @@ namespace Epms.Modules.Iam.Application;
 /// Import options for users (wizard step 4): default roles for every row, rules such as "department = FIN → manager",
 /// and what to do with users that already exist ("update" or "skip").
 /// </summary>
-public sealed record UserImportOptions(IReadOnlyList<string>? DefaultRoles, IReadOnlyList<UserImportRule>? Rules, string? Existing);
+/// <param name="SendInvitations">New local accounts get the set-up e-mail (M01 §8: only when ticked).</param>
+public sealed record UserImportOptions(IReadOnlyList<string>? DefaultRoles, IReadOnlyList<UserImportRule>? Rules, string? Existing,
+    bool? SendInvitations = null);
 
 /// <summary>When <see cref="Field"/> (department, job_title or employment_type) equals <see cref="Value"/>, grant <see cref="Roles"/>.</summary>
 public sealed record UserImportRule(string Field, string Value, IReadOnlyList<string> Roles);
 
 /// <summary>Bulk users importer (M01-US-05, SDC-24). Upserts by email; the kernel handles files, dry run and chunks.</summary>
 public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning, IAuditWriter audit, IPermissionService permissions,
-    ICurrentUser me, IamCache cache, TemplateData templates, ImportContext context) : IImporter, IImportAuthorizer
+    ICurrentUser me, IamCache cache, TemplateData templates, ImportContext context, IUnitOfWork uow, IJobScheduler jobs, ITenantContext tenant)
+    : IImporter, IImportAuthorizer
 {
     private UserImportOptions Options => context.OptionsAs<UserImportOptions>() ?? new(null, null, null);
     private bool SkipExisting => string.Equals(Options.Existing, "skip", StringComparison.OrdinalIgnoreCase);
@@ -103,6 +109,11 @@ public sealed class UserImporter(IamDbContext db, IUserProvisioning provisioning
                 RowRoles(r) is { Count: > 0 } roles ? roles : null), ct);
             if (res.Created) created++; else if (res.Changed) updated++; else unchanged++;
             await db.SaveChangesAsync(ct);
+            if (res.Created && Options.SendInvitations == true)
+            {
+                var (tenantId, userId) = (tenant.TenantId, res.UserId);
+                uow.AfterCommit(() => jobs.EnqueueForTenant<InvitationJob>(tenantId, $"iam:invite:{userId}", new InvitationJob.Args(userId)));
+            }
         }
         audit.Record("iam.user.imported", "iam.user", "bulk", after: new { created, updated, unchanged });
         await cache.BumpAsync(ct);

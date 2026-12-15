@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Epms.Kernel.Events;
+using Epms.Modules.Att.Application;
 using Epms.Modules.Versions.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -267,6 +268,44 @@ public sealed class AttTests(EpmsFixture f)
             Assert.Equal("webhook_url_invalid", Code(bad));
             // Only people who configure document types may change it.
             await Problem(await C(Sara).PutAsJsonAsync($"{Att}/disciplinary/POL", new { enabled = false, thresholdDays = 30, channel = "notification" }), HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            var now = await Json(await C(Reem).GetAsync($"{Att}/disciplinary/POL"));
+            await Json(await C(Reem).PutAsJsonAsync($"{Att}/disciplinary/POL", new { enabled = false, thresholdDays = 30, channel = "notification", version = now.GetProperty("version").GetInt64() }));
+        }
+    }
+
+    [Fact]
+    public async Task Webhook_secret_is_stored_encrypted_and_still_signs_the_hr_case()
+    {
+        var secret = $"hr-hook-{Guid.NewGuid():N}";
+        var url = $"https://hr.example/hooks/{Guid.NewGuid():N}";
+        var (_, docId, v1) = await ApprovedAsync("Attestation Webhook Policy");
+        await PublishAsync(v1, [Unit("FIN")]);
+        var id = (await PanelAsync(docId)).GetProperty("id").GetGuid();
+        var before = await Json(await C(Reem).GetAsync($"{Att}/disciplinary/POL"));
+        var saved = await Json(await C(Reem).PutAsJsonAsync($"{Att}/disciplinary/POL", new
+        {
+            enabled = true, thresholdDays = 30, channel = "webhook", webhookUrl = url, webhookSecret = secret,
+            version = before.GetProperty("version").GetInt64() == 0 ? (long?)null : before.GetProperty("version").GetInt64(),
+        }));
+        try
+        {
+            // The API only says a secret exists; the table holds no readable copy of it.
+            Assert.True(saved.GetProperty("hasSecret").GetBoolean());
+            Assert.DoesNotContain(secret, saved.GetRawText());
+            await Expect(1, "SELECT count(*) FROM att.disciplinary_setting WHERE type_code = 'POL' AND length(webhook_secret_enc) > 16");
+            await Expect(0, $"SELECT count(*) FROM att.disciplinary_setting s WHERE s::text LIKE '%{secret}%' OR encode(s.webhook_secret_enc, 'escape') LIKE '%{secret}%'");
+            await Expect(0, $"SELECT count(*) FROM kernel.audit_event a WHERE a::text LIKE '%{secret}%'");
+
+            await Problem(await C(Sara).PostAsJsonAsync($"{Att}/{id}/decline", new { reason = "Clause 3.4 conflicts with tools my team needs" }), HttpStatusCode.NoContent);
+            await DispatchAsync();
+            var hook = Assert.Single(f.Webhooks.Items, r => r.Url == url);
+            Assert.Equal($"sha256={DisciplinaryWebhookJob.Sign(secret, hook.Body)}", hook.Headers["X-Epms-Signature"]);
+            Assert.Contains(id.ToString(), hook.Body);
+            Assert.DoesNotContain(secret, hook.Body);
+            await Expect(1, $"SELECT count(*) FROM att.disciplinary_case WHERE attestation_id = '{id}' AND status = 'sent'");
         }
         finally
         {

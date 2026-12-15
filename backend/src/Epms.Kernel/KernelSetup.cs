@@ -101,6 +101,7 @@ public static class KernelSetup
         });
         services.AddSingleton<IObjectStore, S3ObjectStore>();
         services.AddSingleton<IMalwareScanner, ClamAvScanner>();
+        services.AddSingleton<IMetadataScrubber, MetadataScrubber>();
         services.AddSingleton<UrlSigner>();
         services.AddScoped<ITenantKeyring, TenantKeyring>();
         services.AddScoped<IFileService, FileService>();

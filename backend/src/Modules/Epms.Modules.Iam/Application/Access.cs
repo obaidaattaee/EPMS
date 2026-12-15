@@ -142,6 +142,8 @@ internal static class IamErrors
 {
     public static void Register()
     {
+        ErrorCatalog.Register("mfa_shared_account", "This sign-in account is also used by another organization, so its second factor can't be reset from here. Ask the platform operator.", "حساب الدخول هذا مستخدم أيضًا لدى جهة أخرى، لذا لا يمكن إعادة تعيين عامل التحقق الثاني من هنا. تواصل مع مشغّل المنصة.");
+        ErrorCatalog.Register("mfa_managed_by_idp", "This person signs in through your identity provider, which manages their second factor. Reset it there.", "يسجّل هذا الشخص الدخول عبر مزوّد الهوية الخاص بجهتك، وهو من يدير عامل التحقق الثاني. أعد تعيينه هناك.");
         ErrorCatalog.Register("last_admin", "This change would leave the organization without an administrator.", "سيترك هذا التغيير الجهة بلا مسؤول نظام.");
         ErrorCatalog.Register("role_in_use", "This role is still assigned to users. Remove it from them first.", "هذا الدور ما زال مُسندًا لمستخدمين. أزله منهم أولًا.");
         ErrorCatalog.Register("scope_not_allowed", "This scope isn't allowed for the permission.", "هذا النطاق غير مسموح لهذه الصلاحية.");
