@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Eye, Files, Languages, Plus, Trash2, UploadCloud } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
@@ -8,11 +8,11 @@ import { Button, Card, CardHeader, Chip, IconButton, OverdueFlag, ScreenState, S
 import { Page } from '../../../pages/system';
 import { useApiErrorToast } from '../../iam/lib';
 import { ConfirmModal, useFmt } from '../../adm/components';
-import { CategoryTile, DocLink, qs, useCatalog, useLabels } from '../lib';
+import { CategoryTile, DOC_STATUSES, DocLink, qs, statusFromSearch, useCatalog, useLabels } from '../lib';
 import { FilterSelect, SavedViewsMenu, Toolbar, useDebounced, type Filters } from '../components';
 import type { DocumentListItem } from '../types';
 
-const STATUSES: LifecycleStatus[] = ['draft', 'in_review', 'approved', 'published', 'under_revision', 'retired', 'archived'];
+const STATUSES = DOC_STATUSES as readonly LifecycleStatus[];
 const BAR: Record<string, string> = {
   draft: '#A8B3BC', in_review: '#E9A100', approved: '#016BF8', published: '#00A35C', under_revision: '#7B3FF2', retired: '#5C6C7A', archived: '#3D4F5B',
 };
@@ -28,7 +28,14 @@ export function DocumentsPage() {
   const onError = useApiErrorToast();
   const catalog = useCatalog();
   const cat = catalog.data;
-  const [f, setF] = useState<Filters>({});
+  // The status filter lives in the URL (`?status=published`), so dashboard links filter and tiles update the address (FS-M17-3).
+  const urlStatus = statusFromSearch(useSearch({ strict: false }) as { status?: unknown });
+  const [f, setF] = useState<Filters>(() => (urlStatus ? { status: urlStatus } : {} as Filters));
+  useEffect(() => { setF((x) => ((x.status ?? '') === urlStatus ? x : { ...x, status: urlStatus })); }, [urlStatus]);
+  useEffect(() => {
+    const want = f.status ?? '';
+    if (want !== urlStatus) void navigate({ to: '/$page', params: { page: 'documents' }, search: want ? { status: want } : {}, replace: true });
+  }, [f.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [del, setDel] = useState<DocumentListItem | null>(null);

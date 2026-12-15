@@ -8,7 +8,7 @@ import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
 import { Avatar, Button, Callout, Card, CardHeader, Chart, Chip, Funnel, Gauge, IconButton, KpiSkeleton, KpiTile, Ring, RiskMatrix, toast, type ChartTheme } from '@epms/ui';
 import { useApiErrorToast } from '../../iam/lib';
-import { C, DataAlt, DrillDrawer, PERIODS, RPT_KEY, STATUS_COLOR, WidgetCard, WidgetState, qs, useExport, useFmt, useReportParams, type DrillTarget } from '../lib';
+import { C, DataAlt, DrillDrawer, PERIODS, RPT_KEY, STATUS_COLOR, WidgetCard, WidgetState, qs, signedDelta, useExport, useFmt, useReportParams, type DrillTarget } from '../lib';
 import type { ActivityItem, AttentionRow, DepartmentBar, FrameworkReadiness, KpiDto, Pipeline, RiskMatrixDto, StatusCount, SummaryDto, TrendSeries } from '../types';
 
 const KPI_ICON: Record<string, { icon: React.ReactNode; tone: 'navy' | 'green' | 'red' | 'amber' | 'violet' | 'sky' }> = {
@@ -22,12 +22,12 @@ export function KpiLink({ k, period, prefix = 'rpt.kpi' }: { k: KpiDto; period: 
   const { t } = useTranslation();
   const f = useFmt();
   const meta = KPI_ICON[k.key] ?? { icon: <Activity />, tone: 'navy' as const };
-  const value = k.unit === 'pct' ? f.pct(k.value) : f.num(k.value);
+  const value = k.value === null ? '—' : k.unit === 'pct' ? f.pct(k.value) : f.num(k.value);
   const sep = k.href.includes('?') ? '&' : '?';
   return (
-    <a href={`${k.href}${sep}period=${period}`} className="block rounded-xl focus-visible:outline-2" data-testid={`rpt-kpi-${k.key}`} data-value={k.value}>
+    <a href={`${k.href}${sep}period=${period}`} className="block rounded-xl focus-visible:outline-2" data-testid={`rpt-kpi-${k.key}`} data-value={k.value ?? ''}>
       <KpiTile label={t(`${prefix}.${k.key}`)} value={value} icon={meta.icon} tone={meta.tone} spark={k.spark.length > 1 ? k.spark : undefined}
-        trend={k.trend ? { dir: k.trend.dir, text: `${k.trend.delta > 0 ? '+' : k.trend.delta < 0 ? '−' : ''}${f.num(Math.abs(k.trend.delta))}`,
+        trend={k.trend ? { dir: k.trend.dir, text: signedDelta(k.trend.delta, f.num),
           tone: k.trend.tone === 'neutral' ? undefined : k.trend.tone } : undefined} />
     </a>
   );
@@ -73,7 +73,7 @@ export function DashboardPage() {
     return {
       grid: { left: 40, right: 16, top: 16, bottom: 28 }, tooltip: { trigger: 'axis' },
       xAxis: { type: 'category', data: d.months.map(f.month), inverse: th.rtl, axisLabel: { color: th.muted }, axisLine: { lineStyle: { color: th.grid } } },
-      yAxis: { type: 'value', min: 50, max: 100, position: th.rtl ? 'right' : 'left', axisLabel: { color: th.muted, formatter: '{value}%' }, splitLine: { lineStyle: { color: th.grid } } },
+      yAxis: { type: 'value', min: (v: { min: number }) => Math.min(50, Math.floor(v.min / 10) * 10), max: 100, position: th.rtl ? 'right' : 'left', axisLabel: { color: th.muted, formatter: '{value}%' }, splitLine: { lineStyle: { color: th.grid } } },
       series: [
         { name: t('rpt.trend.att'), type: 'line', smooth: true, showSymbol: false, data: d.attestation, lineStyle: { width: 3, color: C.greenDark }, itemStyle: { color: C.greenDark },
           areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(0,104,74,.25)' }, { offset: 1, color: 'rgba(0,104,74,0)' }] } },
@@ -99,9 +99,9 @@ export function DashboardPage() {
     const bar = (name: string, key: 'completedPct' | 'inProgressPct' | 'overduePct', color: string) =>
       ({ name, type: 'bar', stack: 'a', barWidth: 16, data: items.map((d) => d[key]), itemStyle: { color } });
     return {
-      grid: { left: th.rtl ? 16 : 120, right: th.rtl ? 120 : 16, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: number) => `${v}%` },
+      grid: { left: 8, right: 8, top: 8, bottom: 24, containLabel: true }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: number) => `${v}%` },
       xAxis: { type: 'value', max: 100, inverse: th.rtl, axisLabel: { color: th.muted, formatter: '{value}%' }, splitLine: { lineStyle: { color: th.grid } } },
-      yAxis: { type: 'category', inverse: true, position: th.rtl ? 'right' : 'left', data: items.map((d) => d.label), axisLabel: { color: th.text }, axisTick: { show: false }, axisLine: { show: false } },
+      yAxis: { type: 'category', inverse: true, position: th.rtl ? 'right' : 'left', data: items.map((d) => d.label), axisLabel: { color: th.text, width: 140, overflow: 'truncate' }, axisTick: { show: false }, axisLine: { show: false } },
       series: [bar(t('rpt.att.completed'), 'completedPct', C.green), bar(t('rpt.att.inProgress'), 'inProgressPct', C.amber), bar(t('rpt.att.overdue'), 'overduePct', C.red)],
     };
   }, [depts.data, t]);
@@ -249,7 +249,7 @@ export function DashboardPage() {
                 { key: 'published', label: t('rpt.st.published'), count: p.published, color: C.green, icon: <Send />, href: '/documents?status=published' },
               ]} />
               <div className="grid grid-cols-3 gap-2 mt-5 text-center">
-                <div className="p-2.5 rounded-xl bg-[var(--surface-2)]"><div className="font-bold text-[18px] num">{f.num(p.avgDaysToApprove)}</div><div className="text-[11px] muted">{t('rpt.pipe.avgDays')}</div></div>
+                <div className="p-2.5 rounded-xl bg-[var(--surface-2)]"><div className="font-bold text-[18px] num">{p.avgDaysToApprove === null ? '—' : f.num(p.avgDaysToApprove)}</div><div className="text-[11px] muted">{t('rpt.pipe.avgDays')}</div></div>
                 <div className="p-2.5 rounded-xl bg-[var(--surface-2)]"><div className="font-bold text-[18px] num c-success">{f.pct(p.stepsWithinSlaPct)}</div><div className="text-[11px] muted">{t('rpt.pipe.sla')}</div></div>
                 <div className="p-2.5 rounded-xl bg-[var(--surface-2)]"><div className="font-bold text-[18px] num c-warning">{f.num(p.fastTrackInFlight)}</div><div className="text-[11px] muted">{t('rpt.pipe.fast')}</div></div>
               </div>

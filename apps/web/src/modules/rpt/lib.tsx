@@ -121,7 +121,7 @@ export function useExport() {
         await new Promise((r) => setTimeout(r, i < 5 ? 600 : 1500));
         job = await api.get<ExportJob>(`/reports/exports/${job.id}`);
       }
-      if (job.status !== 'ready') { toast.error(t('rpt.export.failed')); return; }
+      if (job.status !== 'ready') { toast.error(t(job.error === 'pdf_unavailable' ? 'rpt.export.pdfUnavailable' : 'rpt.export.failed')); return; }
       await download(`/reports/exports/${job.id}/file`, job.fileName ?? `export.${format}`);
       toast.success(t('rpt.export.ready'));
     } catch (e) { onError(e); } finally { setBusy(false); }
@@ -192,3 +192,9 @@ export function WidgetCard({ title, sub, icon, tone, actions, children, classNam
     </Card>
   );
 }
+
+/** A signed KPI delta ("+4", "−1"), isolated left-to-right so Arabic doesn't render it as "4+" (FS-M17-10). */
+export function signedDelta(delta: number, num: (n: number) => string): string {
+  return `\u2066${delta > 0 ? '+' : delta < 0 ? '−' : ''}${num(Math.abs(delta))}\u2069`;
+}
+

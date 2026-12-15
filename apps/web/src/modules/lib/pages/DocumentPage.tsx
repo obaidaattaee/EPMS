@@ -71,7 +71,10 @@ function DocumentLoaded({ d, uiLang }: { d: DocumentDetail; uiLang: 'en' | 'ar' 
     <Page>
       <DocumentHeader d={d} lang={lang} onLang={setRequested} reader={reader} />
       {doc.status === 'retired' && <Callout icon={<Archive />} className="mt-3"><span data-testid="retired-banner">{t('lib.doc.retiredBanner')}</span></Callout>}
-      {!['published', 'retired'].includes(doc.status) && <Callout icon={<FileText />} className="mt-3">{t('lib.doc.draftBanner')}</Callout>}
+      {/* Under revision: a published version stays in force while the next one is prepared (FS-M09-1). */}
+      {doc.status === 'under_revision'
+        ? <Callout icon={<FileText />} className="mt-3"><span data-testid="revision-banner">{t('lib.doc.revisionBanner', { v: doc.versionLabel ?? '' })}</span></Callout>
+        : !['published', 'retired'].includes(doc.status) && <Callout icon={<FileText />} className="mt-3">{t('lib.doc.draftBanner')}</Callout>}
 
       <div className="grid xl:grid-cols-[1fr_320px] gap-4 mt-4">
         <Card className="min-w-0">

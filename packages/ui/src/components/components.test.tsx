@@ -6,7 +6,7 @@ import {
   AiLabel, Avatar, AvatarStack, Badge, Button, Callout, Card, CardBody, CardHeader, Checkbox, Chip, CHIP_TONES, CitationChip, Combobox,
   CommandPalette, DataTable, DiffInline, pageWindow, Drawer, DropdownMenu, Field, Heatmap, IconButton, Input, KpiTile, Modal, OverdueFlag, PillTabs,
   ProgressBar, RadioCards, Ring, RiskMatrix, ScreenState, Select, Sparkline, StackedBar, StatusChip, STATUS_TONES, Stepper, Switch, Tabs,
-  Tag, Textarea, Timeline, Tooltip, Tracker, initials, type ColumnDef, type LifecycleStatus,
+  Tag, Textarea, Timeline, Toaster, Tooltip, Tracker, initials, themedOption, toast, type ColumnDef, type LifecycleStatus,
 } from '../index';
 
 describe('Button / IconButton', () => {
@@ -266,5 +266,35 @@ describe('pageWindow', () => {
     expect(pageWindow(0, 10)).toEqual([0, 1, -1, 9]);
     expect(pageWindow(5, 10)).toEqual([0, -1, 4, 5, 6, -1, 9]);
     expect(pageWindow(9, 10)).toEqual([0, -1, 8, 9]);
+  });
+});
+
+describe('Toast undo (FS-M09-3)', () => {
+  it('runs the undo action even after the dialog that started it was unmounted while open', async () => {
+    // jsdom has no pointer capture (sonner uses it on pointerdown).
+    Element.prototype.setPointerCapture ??= () => {};
+    Element.prototype.releasePointerCapture ??= () => {};
+    Element.prototype.hasPointerCapture ??= () => false;
+    const onUndo = vi.fn();
+    const { rerender } = render(<><Toaster dir="ltr" /><Modal open onOpenChange={() => {}} title="Retire" closeLabel="Close">body</Modal></>);
+    // The page behind the modal re-renders into another state (e.g. an error screen) and the dialog disappears without closing.
+    rerender(<><Toaster dir="ltr" /></>);
+    toast.info('Document retired. You can undo for 10 minutes', { duration: 9000, undo: { label: 'Undo', onUndo } });
+    const button = await screen.findByRole('button', { name: 'Undo' });
+    expect(getComputedStyle(document.body).pointerEvents).not.toBe('none');
+    await userEvent.click(button);
+    expect(onUndo).toHaveBeenCalledOnce();
+  });
+});
+
+describe('themedOption (FS-M17-8)', () => {
+  const th = { dark: false, rtl: false, text: '#000', muted: '#666', grid: '#eee', surface: '#fff', font: 'Figtree' };
+  it('adds no legend unless the chart asks for one', () => {
+    expect(themedOption(th, { series: [] })).not.toHaveProperty('legend');
+  });
+  it('styles a legend the chart asks for', () => {
+    const o = themedOption(th, { legend: { bottom: 0 } }) as { legend: { bottom: number; icon: string } };
+    expect(o.legend.bottom).toBe(0);
+    expect(o.legend.icon).toBe('circle');
   });
 });

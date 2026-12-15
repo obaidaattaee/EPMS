@@ -115,10 +115,13 @@ function RetireModal({ detail, affected, onClose, onDone }: { detail: DocumentDe
         {err && <div data-testid="retire-error"><Callout icon={<AlertTriangle className="c-danger" />}>{err}</Callout></div>}
         <Field label={t('pub.r.reason')} required>{(id) => <Textarea id={id} rows={3} value={reason} placeholder={t('pub.r.reasonPh')} onChange={(e) => setReason(e.target.value)} data-testid="retire-reason" />}</Field>
         <Field label={t('pub.r.effective')} required>{(id) => <Input id={id} type="date" min={today} value={effective} onChange={(e) => setEffective(e.target.value)} data-testid="retire-date" />}</Field>
-        <div className="p-3 rounded-xl bg-[var(--danger-soft)] text-[13px] flex gap-2" data-testid="retire-affected">
-          <AlertTriangle className="ic c-danger shrink-0" aria-hidden />
-          <span>{t('pub.r.affected', { count: affected, n: num(affected) })}</span>
-        </div>
+        {/* Nobody assigned: a neutral note, not a red warning (FS-M09-2). */}
+        {affected === 0
+          ? <div className="p-3 rounded-xl bg-[var(--surface-2)] text-[13px] muted" data-testid="retire-affected">{t('pub.r.affectedNone')}</div>
+          : <div className="p-3 rounded-xl bg-[var(--danger-soft)] text-[13px] flex gap-2" data-testid="retire-affected">
+              <AlertTriangle className="ic c-danger shrink-0" aria-hidden />
+              <span>{t('pub.r.affected', { count: affected, n: num(affected) })}</span>
+            </div>}
         {mass && <Checkbox className="text-[13px] font-semibold" label={t('pub.r.massC', { n: num(affected) })} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} data-testid="retire-mass" />}
       </div>
     </Modal>

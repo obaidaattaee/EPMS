@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import en from '../../../../../packages/i18n/src/locales/en.json';
 import ar from '../../../../../packages/i18n/src/locales/ar.json';
-import { CHART_COLORS, pctColor, pctInk, qs, STATUS_COLOR } from './lib';
+import { CHART_COLORS, pctColor, pctInk, qs, signedDelta, STATUS_COLOR } from './lib';
 import { SECTIONS } from './pages/AnalyticsPage';
 
 describe('reporting helpers', () => {
@@ -32,5 +32,14 @@ describe('reporting helpers', () => {
     const rptKeys = Object.keys(e).filter((k) => k.startsWith('rpt.'));
     expect(rptKeys.length).toBeGreaterThan(250);
     for (const k of rptKeys) expect(a[k], k).toBeTruthy();
+  });
+});
+
+describe('signedDelta (FS-M17-10)', () => {
+  it('keeps the sign before the number in any direction', () => {
+    const num = (n: number) => String(n);
+    expect(signedDelta(4, num)).toBe('⁦+4⁩');
+    expect(signedDelta(-5.2, num)).toBe('⁦−5.2⁩');
+    expect(signedDelta(0, num)).toBe('⁦0⁩');
   });
 });

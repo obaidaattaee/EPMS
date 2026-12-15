@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Highlighted } from './highlight';
-import { qs } from './lib';
+import { qs, statusFromSearch } from './lib';
 import { allDocumentPanels, documentPanels, registerDocumentPanel } from './slots';
 import { pageKeyForPath } from '../../shell/nav';
 
@@ -61,3 +61,17 @@ describe('document panel registry', () => {
     expect(allDocumentPanels()).toBe(allDocumentPanels()); // stable between changes
   });
 });
+
+describe('statusFromSearch (FS-M17-3)', () => {
+  it('reads a lifecycle status from ?status= including underscored ones', () => {
+    expect(statusFromSearch({ status: 'published' })).toBe('published');
+    expect(statusFromSearch({ status: 'in_review' })).toBe('in_review');
+    expect(statusFromSearch({ status: 'under_revision' })).toBe('under_revision');
+  });
+  it('ignores unknown or missing values', () => {
+    expect(statusFromSearch({})).toBe('');
+    expect(statusFromSearch({ status: 'bogus' })).toBe('');
+    expect(statusFromSearch({ status: 3 })).toBe('');
+  });
+});
+

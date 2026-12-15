@@ -28,6 +28,14 @@ export function useLabels() {
 }
 
 /** Query string from a filter object, skipping empty values. */
+/** The lifecycle statuses the Documents workspace filters by. */
+export const DOC_STATUSES = ['draft', 'in_review', 'approved', 'published', 'under_revision', 'retired', 'archived'] as const;
+
+/** `?status=` on the Documents workspace (dashboard drill-throughs, FS-M17-3): a known lifecycle status, otherwise no filter. */
+export function statusFromSearch(search: { status?: unknown }): string {
+  return typeof search.status === 'string' && (DOC_STATUSES as readonly string[]).includes(search.status) ? search.status : '';
+}
+
 export function qs(params: Record<string, string | number | boolean | null | undefined | string[]>) {
   const u = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {

@@ -31,8 +31,9 @@ export function ResultView({ result, chart, defs }: { result: DatasetResult; cha
   const option = useCallback((th: ChartTheme) => chart === 'doughnut'
     ? { tooltip: { trigger: 'item' }, legend: { bottom: 0, type: 'scroll', textStyle: { color: th.muted } },
         series: [{ type: 'pie', radius: ['48%', '75%'], center: ['50%', '45%'], label: { show: false }, data: result.rows.map((r, i) => ({ name: cats[i], value: Number(r[measures[0] ?? ''] ?? 0) })) }] }
-    : { grid: { left: 44, right: 16, top: 24, bottom: 56 }, tooltip: { trigger: 'axis' }, legend: { bottom: 0, textStyle: { color: th.muted } },
-        xAxis: { type: 'category', inverse: th.rtl, data: cats, axisLabel: { color: th.muted, interval: 0, rotate: cats.length > 8 ? 35 : 0 } },
+    // Long or many categories rotate; the legend moves to the top so rotated labels never run into it (FS-M17-12).
+    : { grid: { left: 44, right: 16, top: 36, bottom: 8, containLabel: true }, tooltip: { trigger: 'axis' }, legend: { top: 0, type: 'scroll', textStyle: { color: th.muted } },
+        xAxis: { type: 'category', inverse: th.rtl, data: cats, axisLabel: { color: th.muted, interval: 0, rotate: cats.length > 8 ? 35 : 0, width: 120, overflow: 'truncate' } },
         yAxis: { type: 'value', position: th.rtl ? 'right' : 'left', axisLabel: { color: th.muted }, splitLine: { lineStyle: { color: th.grid } } },
         series: measures.map((m, i) => ({ name: label(m), type: chart === 'line' ? 'line' : 'bar', smooth: true, data: result.rows.map((r) => r[m]), itemStyle: { color: CHART_COLORS[i % CHART_COLORS.length] } })) },
   [result, chart, cats, measures, label]);

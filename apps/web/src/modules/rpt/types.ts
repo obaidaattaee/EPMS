@@ -2,7 +2,7 @@ export type PeriodKey = '30d' | 'qtr' | 'ytd';
 export type ScopeKind = 'org' | 'team' | 'own';
 
 export interface TrendDto { dir: 'up' | 'down' | 'flat'; delta: number; tone: 'good' | 'bad' | 'neutral' }
-export interface KpiDto { key: string; value: number; unit: 'count' | 'pct' | 'days' | 'hours'; trend: TrendDto | null; spark: number[]; href: string }
+export interface KpiDto { key: string; /** null: nothing measured in the period (shown as —). */ value: number | null; unit: 'count' | 'pct' | 'days' | 'hours'; trend: TrendDto | null; spark: number[]; href: string }
 export interface PersonRef { id: string; name: string; initials: string; color: string }
 export interface DashboardCaps { remind: boolean; schedule: boolean; export: boolean; frameworks: boolean; exceptions: boolean; ai: boolean; analytics: boolean; weights: boolean }
 export interface SummaryDto {
@@ -16,7 +16,7 @@ export interface TrendSeries { months: string[]; attestation: (number | null)[];
 export interface StatusCount { status: string; count: number }
 export interface DepartmentBar { key: string; label: string; completed: number; inProgress: number; overdue: number; total: number; completedPct: number; inProgressPct: number; overduePct: number }
 export interface FrameworkReadiness { id: string; short: string; name: string; color: string; mapped: number; controls: number; pct: number; gaps: number; domains: { name: string; pct: number }[] }
-export interface Pipeline { draft: number; inReview: number; approved: number; published: number; avgDaysToApprove: number; stepsWithinSlaPct: number; fastTrackInFlight: number; sodDisabled: boolean; selfApproved: number }
+export interface Pipeline { draft: number; inReview: number; approved: number; published: number; avgDaysToApprove: number | null; stepsWithinSlaPct: number; fastTrackInFlight: number; sodDisabled: boolean; selfApproved: number }
 export interface RiskMatrixDto { hidden: boolean; cells: { likelihood: number; impact: number; count: number }[] }
 export interface ActivityItem { id: string; at: string; actor: PersonRef | null; verb: string; objectType: string; objectId: string; label: string | null; icon: string; tone: string }
 export interface AttentionRow { documentId: string; code: string; title: string; issue: 'review_overdue' | 'attestation_below_70' | 'translation_outdated'; due: string | null; owner: PersonRef | null; department: string; rate: number | null }

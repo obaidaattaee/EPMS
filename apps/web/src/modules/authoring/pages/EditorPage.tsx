@@ -171,7 +171,7 @@ function EditorScreen({ view, refetch }: { view: EditorView; refetch: () => void
       await collab?.saveNow();
       const url = await runExport({ documentId: d.id, versionId: view.version.id, lang, format });
       window.location.assign(url);
-    } catch (e) { if (e instanceof ApiError) onError(e); else toast.error(t('aut.exp.failed')); }
+    } catch (e) { if (e instanceof ApiError) onError(e); else toast.error(t(e instanceof Error && e.message === 'pdf_unavailable' ? 'aut.exp.pdfUnavailable' : 'aut.exp.failed')); }
   };
 
   const outline = stats.rows.length ? stats.rows.filter((r) => r.heading) : view.clauses.filter((c) => c.isHeading).map((c) => ({ key: c.stableKey, number: c.number, text: c.textPlain, heading: true, section: c.sectionKey }));

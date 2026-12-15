@@ -14,16 +14,23 @@ import { useSession } from '../../lib/session';
 import { PersonLine } from './components';
 import { submitFailure, WF_KEY } from './lib';
 import type { DelegationView, LatestApproval, SimulationResult, SubmissionPreview } from './types';
+import type { DocumentDetail } from '../lib/types';
 
 const CHANGE_CLASSES = ['major', 'minor', 'editorial'] as const;
 export const MIN_JUSTIFICATION = 20;
 
 /** Label of a submission blocker code from the API ("check:metadata", "metadata:owner_unit", "effective_date_missing"). */
-export function useBlockerLabel(clauses?: EditorPanelProps['view']['clauses']) {
+export function useBlockerLabel(clauses?: EditorPanelProps['view']['clauses'], fields?: readonly { key: string; labelEn: string; labelAr: string }[]) {
   const { t } = useTranslation();
+  const L = useBilingual();
   return (code: string) => {
     if (code.startsWith('check:')) return checkLabel(t, code.slice(6), clauses);
-    if (code.startsWith('metadata:')) return t('wf.blk.metadata', { field: code.slice(9) });
+    if (code.startsWith('metadata:')) {
+      // The custom field's label in the reader's language, not its key (FS-M08-3).
+      const key = code.slice(9);
+      const f = fields?.find((x) => x.key === key);
+      return t('wf.blk.metadata', { field: f ? L(f.labelEn, f.labelAr) : key });
+    }
     return t(`wf.blk.${code}`);
   };
 }
@@ -55,7 +62,8 @@ function SubmitDialog({ versionId, documentCode, clauses, onClose }: { versionId
   const qc = useQueryClient();
   const navigate = useNavigate();
   const onError = useApiErrorToast();
-  const blockerLabel = useBlockerLabel(clauses);
+  const doc = useApiQuery<DocumentDetail>(['lib', 'doc', documentCode], `/lib/documents/${encodeURIComponent(documentCode)}`, { retry: false });
+  const blockerLabel = useBlockerLabel(clauses, doc.data?.custom);
   const [changeClass, setChangeClass] = useState<string>('');
   const [fast, setFast] = useState(false);
   const qs = `versionId=${versionId}${changeClass ? `&changeClass=${changeClass}` : ''}&fastTrack=${fast}`;
