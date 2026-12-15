@@ -106,6 +106,8 @@ extensions:
     cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
   - key: security.manage
     cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
+  - key: integrations.manage    # M20 (D-M20-2): connectors, API clients, webhooks, SCIM, HR sync, directories
+    cells: ["Y", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
   - key: import.run             # M00 import centre
     cells: ["Y", "Y", "–", "–", "–", "–", "–", "–", "–", "–"]
   - key: audit.verify           # M00 audit chain verify

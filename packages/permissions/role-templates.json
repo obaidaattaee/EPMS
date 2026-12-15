@@ -54,6 +54,7 @@
     "roles.manage",
     "sod.policy.manage",
     "security.manage",
+    "integrations.manage",
     "import.run",
     "review.view",
     "review.record_any",
@@ -74,6 +75,7 @@
       "roles.manage": "all",
       "sod.policy.manage": "all",
       "security.manage": "all",
+      "integrations.manage": "all",
       "import.run": "all"
     },
     "policy_admin": {
@@ -221,7 +223,7 @@
       "ai.qa": "asg"
     }
   },
-  "templateVersion": 3,
+  "templateVersion": 4,
   "templateMeta": {
     "tenant_admin": {
       "nameEn": "Tenant Administrator",

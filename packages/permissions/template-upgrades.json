@@ -17,6 +17,13 @@
         "compliance": { "audit.export": "all", "elevated.request": "all", "elevated.approve": "all" },
         "auditor": { "audit.export": "all", "audit.reads_logged": "all", "elevated.request": "all" }
       }
+    },
+    {
+      "version": 4,
+      "reason": "M20 integrations: connectors, API clients, webhooks, SCIM, HR sync and directory connectors (D-M20-2)",
+      "grants": {
+        "tenant_admin": { "integrations.manage": "all" }
+      }
     }
   ]
 }
