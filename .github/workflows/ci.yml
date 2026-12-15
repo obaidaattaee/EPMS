@@ -22,20 +22,26 @@ jobs:
         with: { name: backend-tests, path: TestResults }
 
   openapi-diff:
-    if: github.event_name == 'pull_request'
+    # PRs: against the base branch's spec. Pushes (work lands on main directly): against the baseline committed with the change, so a
+    # breaking change fails unless docs/api/openapi.json was regenerated in the same commit (G-M00-2).
     needs: e2e
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.base_ref }}", path: base }
+        with: { ref: "${{ github.event_name == 'pull_request' && github.base_ref || github.sha }}", path: base }
       - uses: actions/download-artifact@v4
         with: { name: openapi }
-      - name: Breaking-change check against the base branch spec (docs/api/openapi.json)
+      - name: Breaking-change check against the baseline spec (docs/api/openapi.json)
         uses: oasdiff/oasdiff-action/breaking@main
         with:
           base: base/docs/api/openapi.json
           revision: openapi.json
           fail-on: ERR
+      - name: Changes not yet in the committed baseline (report only)
+        uses: oasdiff/oasdiff-action/changelog@main
+        with:
+          base: base/docs/api/openapi.json
+          revision: openapi.json
 
   frontend:
     runs-on: ubuntu-latest
@@ -168,3 +174,56 @@ jobs:
             echo "preflight accepted the development secrets"; exit 1
           fi
       - run: helm template epms deploy/helm/epms -f deploy/helm/epms/values-shared.yaml > /dev/null
+
+  publish:
+    # US-14: every green push to main publishes multi-arch release images (amd64 + arm64) and the Helm chart to GHCR (G-M00-3).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, e2e, security, images, helm]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    strategy:
+      matrix:
+        include:
+          - { name: epms-backend, dockerfile: backend/Dockerfile }
+          - { name: epms-web, dockerfile: apps/web/Dockerfile }
+          - { name: epms-collab, dockerfile: apps/collab/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Image name (GHCR needs lower case)
+        id: meta
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # Release images: VITE_DEV_ROUTES keeps its Dockerfile default (false), so no dev pages or identity switcher.
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image }}:main
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  helm-package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Package the chart for this commit (images tagged with the commit sha)
+        run: |
+          base=$(grep '^version:' deploy/helm/epms/Chart.yaml | awk '{print $2}')
+          helm package deploy/helm/epms --version "${base}-main.${GITHUB_RUN_NUMBER}" --app-version "${GITHUB_SHA}" -d dist
+      - name: Push to GHCR (OCI)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push dist/epms-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+      - uses: actions/upload-artifact@v4
+        with: { name: helm-chart, path: dist/*.tgz }
