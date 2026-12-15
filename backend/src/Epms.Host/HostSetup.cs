@@ -159,7 +159,8 @@ internal sealed class DevOnlyDashboardAuth : IDashboardAuthorizationFilter
 }
 
 /// <summary>
-/// Readiness: Valkey, OpenSearch, S3 and Keycloak reachability (Postgres has its own check).
+/// Readiness: Valkey, S3 and Keycloak reachability (Postgres has its own check). OpenSearch is optional: when it is down the
+/// result is Degraded (still HTTP 200, so the instance keeps taking traffic) and search answers from the database.
 /// Probes run in parallel with a short timeout, and the result is cached briefly so frequent probes
 /// (load balancers, k8s, load tests) never fan out to every dependency on each call.
 /// </summary>
@@ -168,6 +169,8 @@ internal sealed class ReadyCheck(IConnectionMultiplexer redis, IOpenSearchClient
     IWebHostEnvironment env) : IHealthCheck
 {
     internal static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(2);
+    /// <summary>Dependencies whose outage degrades the product but doesn't stop it.</summary>
+    internal static readonly HashSet<string> Optional = ["opensearch"];
 
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default) =>
         cache.GetAsync(clock.UtcNow, ProbeAllAsync);
@@ -188,7 +191,9 @@ internal sealed class ReadyCheck(IConnectionMultiplexer redis, IOpenSearchClient
 
         await Task.WhenAll(probes.Select(p => p.Task));
         var data = probes.ToDictionary(p => p.Name, p => (object)(p.Task.Result ? "up" : "down"));
-        return probes.All(p => p.Task.Result) ? HealthCheckResult.Healthy("ready", data) : HealthCheckResult.Unhealthy("not ready", data: data);
+        var required = probes.Where(p => !Optional.Contains(p.Name)).ToList();
+        if (!required.All(p => p.Task.Result)) return HealthCheckResult.Unhealthy("not ready", data: data);
+        return probes.All(p => p.Task.Result) ? HealthCheckResult.Healthy("ready", data) : HealthCheckResult.Degraded("ready without optional services", data: data);
     }
 
     private static async Task<bool> Guarded(Func<CancellationToken, Task<bool>> probe, CancellationToken ct)

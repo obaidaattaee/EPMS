@@ -22,30 +22,50 @@ internal sealed class LegacyContentProvider(LibDbContext db) : ILegacyContentPro
     }
 }
 
-/// <summary>Builds and writes search entries (IDocumentIndexer). Search failures never fail the business write; the entry is rebuilt later.</summary>
+/// <summary>
+/// Builds and writes search entries (IDocumentIndexer). Search is optional: a failure never fails the business write. The
+/// document is queued in lib.search_backlog and re-indexed by <see cref="LibSearchCatchUpJob"/> once search is back.
+/// </summary>
 internal sealed class LibIndexer(LibDbContext db, LibSearchIndex index, IPublishedContentProvider content, IEnumerable<IDraftContentProvider> drafts,
-    ILogger<LibIndexer> log) : IDocumentIndexer
+    SearchCircuit circuit, Epms.Kernel.Tenancy.ITenantContext tenant, ILogger<LibIndexer> log) : IDocumentIndexer
 {
     public async Task ReindexAsync(Guid documentId, CancellationToken ct)
     {
-        try
-        {
-            await EnsureAsync(ct);
-            var d = await db.Documents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == documentId, ct);
-            if (d is null) { await index.DeleteAsync(documentId, ct); return; }
-            await index.IndexAsync(await BuildAsync(d, ct), ct);
-        }
+        if (circuit.IsOpen) { await QueueAsync(documentId, ct); return; }
+        try { await ReindexOrThrowAsync(documentId, ct); }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            log.LogWarning(e, "Re-indexing document {DocumentId} failed; it will be rebuilt with the index", documentId);
+            circuit.Trip();
+            log.LogWarning(e, "Search unavailable: document {DocumentId} queued for re-indexing", documentId);
+            await QueueAsync(documentId, ct);
         }
+    }
+
+    /// <summary>Writes (or removes) one document's entry; throws when search is unreachable.</summary>
+    internal async Task ReindexOrThrowAsync(Guid documentId, CancellationToken ct)
+    {
+        await EnsureAsync(ct);
+        var d = await db.Documents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == documentId, ct);
+        if (d is null) { await index.DeleteAsync(documentId, ct); return; }
+        await index.IndexAsync(await BuildAsync(d, ct), ct);
     }
 
     public async Task DeleteAsync(Guid documentId, CancellationToken ct)
     {
+        if (circuit.IsOpen) { await QueueAsync(documentId, ct); return; }
         try { await index.DeleteAsync(documentId, ct); }
-        catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning(e, "Removing {DocumentId} from search failed", documentId); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            circuit.Trip();
+            log.LogWarning(e, "Search unavailable: removal of {DocumentId} queued", documentId);
+            await QueueAsync(documentId, ct); // re-indexing a deleted document removes its entry
+        }
     }
+
+    /// <summary>Raw insert, so it never flushes the caller's tracked changes.</summary>
+    private async Task QueueAsync(Guid documentId, CancellationToken ct) =>
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO lib.search_backlog (tenant_id, document_id) VALUES ({tenant.TenantId}, {documentId}) ON CONFLICT DO NOTHING", ct);
 
     public Task EnsureAsync(CancellationToken ct) => index.EnsureAsync(LoadAllAsync, ct);
 
@@ -120,5 +140,60 @@ internal sealed class DocumentControlTags(LibDbContext db, IDocumentIndexer inde
         var ctl = controlCodes.Distinct().Order(StringComparer.Ordinal).ToList();
         var n = await db.Documents.Where(d => d.Id == documentId).ExecuteUpdateAsync(s => s.SetProperty(d => d.FrameworkIds, fw).SetProperty(d => d.ControlIds, ctl), ct);
         if (n > 0) await indexer.ReindexAsync(documentId, ct);
+    }
+}
+
+/// <summary>
+/// After a search failure, skip search for a short while (per process) so requests fall back at once instead of each waiting
+/// for the client timeout, and writes go straight to the backlog.
+/// </summary>
+internal sealed class SearchCircuit(Epms.Kernel.Time.IClock clock)
+{
+    internal static readonly TimeSpan OpenFor = TimeSpan.FromSeconds(30);
+    private long _openUntilTicks;
+
+    public bool IsOpen => clock.UtcNow.UtcTicks < Interlocked.Read(ref _openUntilTicks);
+    public void Trip() => Interlocked.Exchange(ref _openUntilTicks, (clock.UtcNow + OpenFor).UtcTicks);
+    public void Reset() => Interlocked.Exchange(ref _openUntilTicks, 0);
+}
+
+/// <summary>
+/// Every 5 minutes per tenant: when search is reachable, re-index the documents queued while it wasn't; when the tenant's
+/// index is gone (search reset), rebuild it from the database. Does nothing while search is down.
+/// </summary>
+internal sealed class LibSearchCatchUpJob(LibDbContext db, LibSearchIndex index, LibIndexer indexer, SearchCircuit circuit,
+    ILogger<LibSearchCatchUpJob> log) : Epms.Kernel.Events.ITenantJob
+{
+    public async Task RunAsync(Epms.Kernel.Events.TenantJobContext context, CancellationToken ct)
+    {
+        var probe = await index.ProbeAsync(ct);
+        if (probe == LibSearchIndex.Probe.Down) return;
+        circuit.Reset();
+        if (probe == LibSearchIndex.Probe.Missing)
+        {
+            await indexer.EnsureAsync(ct); // recreated and filled from the database
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM lib.search_backlog", ct);
+            log.LogInformation("Library index was missing and has been rebuilt");
+            return;
+        }
+        var done = 0;
+        while (true)
+        {
+            var batch = await db.Database.SqlQueryRaw<Guid>("SELECT document_id AS \"Value\" FROM lib.search_backlog ORDER BY queued_at LIMIT 200").ToListAsync(ct);
+            if (batch.Count == 0) break;
+            foreach (var id in batch)
+            {
+                try { await indexer.ReindexOrThrowAsync(id, ct); }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    circuit.Trip();
+                    log.LogWarning(e, "Search dropped again during catch-up; {Done} re-indexed, the rest waits for the next run", done);
+                    return;
+                }
+                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM lib.search_backlog WHERE document_id = {id}", ct);
+                done++;
+            }
+        }
+        if (done > 0) log.LogInformation("Search caught up: {Count} queued documents re-indexed", done);
     }
 }

@@ -1432,6 +1432,7 @@
   "lib.search.start.d": "Type a word, a phrase or a document ID. Arabic and English both work.",
   "lib.search.start.t": "Search the library",
   "lib.search.unavailable": "Search is temporarily unavailable. Try again in a moment, or browse the library.",
+  "lib.search.degraded": "Full-text search is temporarily limited: showing matches in titles, summaries and IDs only.",
   "lib.showingOf": "Showing {{shown}} of {{total}}",
   "lib.sort": "Sort",
   "lib.sort.code": "ID",

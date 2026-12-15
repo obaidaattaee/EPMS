@@ -1,6 +1,15 @@
-# EPMS — full local development stack (SDC-16: everything offline after the first image pull).
+# EPMS — local development stack (SDC-16: everything offline after the first image pull).
 #   cp .env.example .env
-#   docker compose up -d --build
+#   docker compose up -d --build                    # core only: postgres, valkey, seaweedfs, migrate, api, worker, collab, web
+#   docker compose --profile full up -d --build     # everything
+# Optional parts, by profile (combine with several --profile flags):
+#   search         opensearch   full-text search; without it search falls back to titles and IDs in Postgres
+#   antivirus      clamav       virus scan of uploads; without it uploads stay "scanning" and can't be used
+#   auth           keycloak     real sign-in, invitations, MFA (the dev identity switcher works without it)
+#   docs           gotenberg    PDF/Word export and previews
+#   mail           mailpit      catches outgoing e-mail
+#   observability  otel-lgtm    Grafana: logs, traces, metrics
+#   ocr            tika         reserved for attachment OCR (not used yet)
 # Open http://nour.localhost:5173  ·  API docs http://nour.localhost:8080/docs  ·  Keycloak http://localhost:8081
 # Mailpit http://localhost:8025  ·  Grafana http://localhost:3000
 # Production: compose.prod.yaml (same .env file, production values).
@@ -67,6 +76,7 @@ services:
 
   opensearch:
     image: opensearchproject/opensearch:2
+    profiles: [search, full]
     environment:
       discovery.type: single-node
       DISABLE_SECURITY_PLUGIN: "true"
@@ -102,6 +112,7 @@ services:
   clamav:
     # The Debian variant of the official image is multi-arch (amd64 + arm64); clamav/clamav:stable is amd64 only.
     image: clamav/clamav-debian:stable
+    profiles: [antivirus, full]
     ports: ["3310:3310"]
     volumes: [clamdb:/var/lib/clamav]
     healthcheck:
@@ -112,6 +123,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
+    profiles: [auth, full]
     # Realm "epms" (BFF client, mappers, dev accounts) and the "okta-test" IdP realm are code: deploy/keycloak/realms.
     command: start-dev --import-realm --http-port=8080 --health-enabled=true
     environment:
@@ -132,6 +144,7 @@ services:
 
   gotenberg:
     image: gotenberg/gotenberg:8
+    profiles: [docs, full]
     ports: ["3002:3000"]
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://127.0.0.1:3000/health"]
@@ -140,6 +153,7 @@ services:
 
   tika:
     image: apache/tika:latest
+    profiles: [ocr, full]
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9998/tika || exit 1"]
       interval: 10s
@@ -162,6 +176,7 @@ services:
 
   otel-lgtm:
     image: grafana/otel-lgtm:latest
+    profiles: [observability, full]
     ports: ["3000:3000", "4317:4317", "4318:4318"]
     volumes:
       - ./deploy/grafana/dashboards:/otel-lgtm/epms-dashboards:ro
@@ -173,6 +188,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
+    profiles: [mail, full]
     ports: ["1025:1025", "8025:8025"]
 
   migrate:
@@ -196,7 +212,6 @@ services:
     ports: ["8080:8080"]
     depends_on:
       migrate: { condition: service_completed_successfully }
-      opensearch: { condition: service_healthy }
       seaweedfs: { condition: service_started }
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/live || exit 1"]

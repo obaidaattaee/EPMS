@@ -39,7 +39,8 @@ export interface SearchHit {
   clause: { number: string; stableKey: string } | null; attachmentName: string | null; relevance: number;
 }
 export interface FacetBucket { key: string; count: number }
-export interface SearchResult { items: SearchHit[]; nextCursor: string | null; total: number; facets: Record<string, FacetBucket[]> }
+/** `degraded`: full-text search was down; these are title, summary and ID matches from the database (no facets or snippets). */
+export interface SearchResult { items: SearchHit[]; nextCursor: string | null; total: number; facets: Record<string, FacetBucket[]>; degraded?: boolean }
 export interface Suggestion { id: string; code: string; titleEn: string | null; titleAr: string | null; status: LifecycleStatus }
 
 export interface SavedView { id: string; screen: string; name: string; query: Record<string, string>; isDefault: boolean; createdAt: string }

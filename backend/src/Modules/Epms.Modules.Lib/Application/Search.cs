@@ -13,14 +13,17 @@ public sealed record ClauseHit(string Number, string StableKey);
 public sealed record SearchHit(Guid Id, string Code, string TypeCode, string? TitleEn, string? TitleAr, string? TitleHtml, string Status,
     string? VersionLabel, string DepartmentCode, CategoryRef? Category, string? SnippetHtml, ClauseHit? Clause, string? AttachmentName, double Relevance);
 public sealed record FacetBucket(string Key, long Count);
-public sealed record SearchResult(IReadOnlyList<SearchHit> Items, string? NextCursor, long Total, IReadOnlyDictionary<string, IReadOnlyList<FacetBucket>> Facets);
+/// <param name="Degraded">Full-text search was unavailable: these are title, summary and ID matches from the database (no facets, snippets or clause hits).</param>
+public sealed record SearchResult(IReadOnlyList<SearchHit> Items, string? NextCursor, long Total, IReadOnlyDictionary<string, IReadOnlyList<FacetBucket>> Facets,
+    bool Degraded = false);
 public sealed record Suggestion(Guid Id, string Code, string? TitleEn, string? TitleAr, string Status);
 
 /// <summary>
 /// Full-text search over the tenant's library index (M03 §5.5). The visibility rule is a mandatory filter of every query, so invisible
 /// documents never reach hits, facet counts or suggestions (BR-11). Highlights come from the original text; matching uses the analyzers.
 /// </summary>
-internal sealed class SearchService(LibSearchIndex index, LibIndexer indexer, ViewerService viewers, ITaxonomy taxonomy, ILogger<SearchService> log)
+internal sealed class SearchService(LibSearchIndex index, LibIndexer indexer, ViewerService viewers, ITaxonomy taxonomy, DocumentService documents,
+    SearchCircuit circuit, ILogger<SearchService> log)
 {
     private static readonly (string Facet, string Field)[] Facets =
     [
@@ -118,6 +121,7 @@ internal sealed class SearchService(LibSearchIndex index, LibIndexer indexer, Vi
 
     public async Task<SearchResult> SearchAsync(SearchQuery q, CancellationToken ct)
     {
+        if (circuit.IsOpen) return await FallbackAsync(q, ct);
         var text = (q.Q ?? "").Trim();
         var selected = Selected(q);
         var offset = Cursor.Decode<OffsetCursor>(q.Cursor)?.O ?? 0;
@@ -161,8 +165,9 @@ internal sealed class SearchService(LibSearchIndex index, LibIndexer indexer, Vi
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            log.LogWarning(e, "Library search failed");
-            throw new EpmsProblemException(503, "search_unavailable");
+            circuit.Trip();
+            log.LogWarning(e, "Full-text search unavailable; answering from the database");
+            return await FallbackAsync(q, ct);
         }
 
         var cats = (await taxonomy.CategoriesAsync(ct)).ToDictionary(c => c.Id.ToString(), c => new CategoryRef(c.Id, c.Key, c.NameEn, c.NameAr, c.Icon, c.Tone));
@@ -218,6 +223,7 @@ internal sealed class SearchService(LibSearchIndex index, LibIndexer indexer, Vi
     {
         var text = (q ?? "").Trim();
         if (text.Length == 0) return [];
+        if (circuit.IsOpen) return await SuggestFallbackAsync(text, ct);
         var body = new JsonObject
         {
             ["size"] = 8,
@@ -248,8 +254,27 @@ internal sealed class SearchService(LibSearchIndex index, LibIndexer indexer, Vi
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            log.LogWarning(e, "Suggestions failed");
-            return [];
+            circuit.Trip();
+            log.LogWarning(e, "Suggestions from search unavailable; answering from the database");
+            return await SuggestFallbackAsync(text, ct);
         }
     }
+
+    private static string? Csv(string[]? v) => Clean(v) is { Length: > 0 } a ? string.Join(',', a) : null;
+
+    /// <summary>Search is optional: the library list query (title, summary and ID, Arabic-normalised; the same visibility rule)
+    /// answers while it is down. Published-side documents only, never more than the full-text search would show.</summary>
+    private async Task<SearchResult> FallbackAsync(SearchQuery q, CancellationToken ct)
+    {
+        var page = await documents.ListAsync(new DocumentQuery(View: "library", Q: q.Q, Type: Csv(q.Type), Category: Csv(q.Cat), Lang: Csv(q.Lang),
+            Status: Csv(q.Status), Cursor: q.Cursor, Limit: q.Limit), ct);
+        var items = page.Items.Select(d => new SearchHit(d.Id, d.Code, d.TypeCode, d.TitleEn, d.TitleAr, null, d.Status, d.VersionLabel, d.DepartmentCode,
+            d.Category, (d.SummaryEn ?? d.SummaryAr) is { } s ? Escape(s) : null, null, null, 0)).ToList();
+        var facets = Facets.ToDictionary(f => f.Facet, _ => (IReadOnlyList<FacetBucket>)[]);
+        return new SearchResult(items, page.NextCursor, page.Total ?? items.Count, facets, Degraded: true);
+    }
+
+    private async Task<IReadOnlyList<Suggestion>> SuggestFallbackAsync(string text, CancellationToken ct) =>
+        (await documents.ListAsync(new DocumentQuery(View: "library", Q: text, Sort: "code", Limit: 8), ct)).Items
+            .Select(d => new Suggestion(d.Id, d.Code, d.TitleEn, d.TitleAr, d.Status)).ToList();
 }

@@ -113,6 +113,8 @@ services:
       interval: 10s
       retries: 20
 
+  # Full-text search. Not a hard dependency: while it is down, search falls back to titles and IDs in Postgres
+  # and documents changed meanwhile are re-indexed when it is back.
   opensearch:
     <<: *defaults
     image: opensearchproject/opensearch:2
@@ -248,7 +250,6 @@ services:
       EPMS_ROLE: api
     depends_on:
       migrate: { condition: service_completed_successfully }
-      opensearch: { condition: service_healthy }
       seaweedfs: { condition: service_healthy }
       clamav: { condition: service_healthy }
       keycloak: { condition: service_healthy }
@@ -266,7 +267,6 @@ services:
       EPMS_ROLE: worker
     depends_on:
       migrate: { condition: service_completed_successfully }
-      opensearch: { condition: service_healthy }
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health/live || exit 1"]
       interval: 10s

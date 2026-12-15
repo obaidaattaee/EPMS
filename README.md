@@ -20,22 +20,31 @@ Enterprise Policy Management System: a bilingual (English / Arabic), multi-tenan
 
 ## Development
 
-Needs Docker with about 8 GB of memory for the stack.
-
 ```bash
 cp .env.example .env
-docker compose up -d --build
+docker compose up -d --build                  # core: postgres, valkey, seaweedfs, migrate, api, worker, collab, web
+docker compose --profile full up -d --build   # everything (about 8 GB of Docker memory)
 ```
 
-The first run pulls the images and builds the backend, web and collab images; `migrate` then creates the schema and two demo tenants (`nour`, `test-b`).
+The first run pulls the images and builds the backend, web and collab images; `migrate` then creates the schema and two demo tenants (`nour`, `test-b`). Optional parts start with their profile, e.g. `docker compose --profile search --profile mail up -d`:
+
+| Profile | Container | Without it |
+|---|---|---|
+| `search` | opensearch | Search falls back to titles and IDs in Postgres |
+| `antivirus` | clamav | Uploads stay "scanning" and can't be used |
+| `auth` | keycloak | Real sign-in, invitations and MFA are off; the dev identity switcher still works |
+| `docs` | gotenberg | No PDF/Word export or preview |
+| `mail` | mailpit | E-mails aren't delivered anywhere |
+| `observability` | otel-lgtm | No Grafana |
+| `ocr` | tika | (not used yet) |
 
 | URL | |
 |---|---|
 | http://nour.localhost:5173 | The app (demo tenant; the dev switcher signs you in as any seeded user) |
 | http://nour.localhost:8080/docs | API reference |
-| http://localhost:8081 | Keycloak (admin / `KEYCLOAK_ADMIN_PASSWORD`) |
-| http://localhost:8025 | Mailpit: every e-mail the stack sends |
-| http://localhost:3000 | Grafana: logs, traces, metrics |
+| http://localhost:8081 | Keycloak, profile `auth` (admin / `KEYCLOAK_ADMIN_PASSWORD`) |
+| http://localhost:8025 | Mailpit, profile `mail`: every e-mail the stack sends |
+| http://localhost:3000 | Grafana, profile `observability`: logs, traces, metrics |
 
 `*.localhost` works in browsers without setup; command-line tools need `127.0.0.1 nour.localhost test-b.localhost` in the hosts file.
 
@@ -43,7 +52,7 @@ The first run pulls the images and builds the backend, web and collab images; `m
 docker compose ps                         # status
 docker compose logs -f api worker         # backend logs
 docker compose up -d --build api worker web   # rebuild after a change
-docker compose down                       # stop (add -v to delete the data and re-seed)
+docker compose --profile full down       # stop everything (add -v to delete the data and re-seed)
 ```
 
 ## Production (single host)

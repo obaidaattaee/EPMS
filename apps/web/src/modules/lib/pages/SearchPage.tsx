@@ -90,6 +90,7 @@ export function SearchPage() {
             : hits.length === 0 ? <Card><ScreenState kind="empty" title={t('lib.search.noRes.t')} description={t('lib.search.noRes.d')} /></Card>
             : (
               <>
+                {first?.degraded && <Callout icon={<Search />} className="mb-3"><span data-testid="search-degraded">{t('lib.search.degraded')}</span></Callout>}
                 <p className="text-[13px] text-2 mb-3" data-testid="search-count">{t('lib.search.results', { count: first?.total ?? hits.length, q })}</p>
                 <Card>
                   <ul className="divide-y divide-[var(--border)]" data-testid="search-results">

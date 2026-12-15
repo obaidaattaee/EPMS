@@ -44,6 +44,8 @@ public sealed class LibModule : IModule
         services.AddScoped<IDocumentCommands>(sp => sp.GetRequiredService<DocumentService>());
         services.AddScoped<IDocumentLifecycle>(sp => sp.GetRequiredService<DocumentService>());
         services.AddScoped<LibReindexJob>();
+        services.AddSingleton<SearchCircuit>();
+        services.AddScoped<LibSearchCatchUpJob>();
         services.AddScoped<SearchService>();
         services.AddScoped<PersonalService>();
         services.AddScoped<CatalogService>();
@@ -62,7 +64,11 @@ public sealed class LibModule : IModule
         registry.AddHandler(typeof(UserReactivated), typeof(OwnerStatusHandler));
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => LibEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        LibEndpoints.Map(app);
+        app.ServiceProvider.GetRequiredService<IJobScheduler>().RecurringPerTenant<LibSearchCatchUpJob>("lib.search-catch-up", "*/5 * * * *");
+    }
 
     public async Task SeedAsync(IServiceProvider services, TenantInfo tenant, CancellationToken ct)
     {

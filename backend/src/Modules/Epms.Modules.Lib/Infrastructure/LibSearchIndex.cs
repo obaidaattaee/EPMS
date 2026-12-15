@@ -134,6 +134,21 @@ internal sealed class LibSearchIndex(IOpenSearchClient client, ITenantContext te
         return JsonNode.Parse(res.Body)!;
     }
 
+    public enum Probe { Up, Missing, Down }
+
+    /// <summary>Whether search is reachable and the tenant's index exists. A missing index (search reset or a new volume) is
+    /// forgotten here, so the next <see cref="EnsureAsync"/> recreates it and fills it from the database.</summary>
+    public async Task<Probe> ProbeAsync(CancellationToken ct)
+    {
+        try
+        {
+            var exists = await client.LowLevel.Indices.ExistsAsync<VoidResponse>(Name, ctx: ct);
+            if (exists.HttpStatusCode == 404) { Ready.TryRemove(Name, out _); return Probe.Missing; }
+            return exists.Success ? Probe.Up : Probe.Down;
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { return Probe.Down; }
+    }
+
     /// <summary>Drops the index (rebuilt on next use). Used after seeding changes and by tests.</summary>
     public async Task DropAsync(CancellationToken ct)
     {

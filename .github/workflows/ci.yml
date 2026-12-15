@@ -97,14 +97,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cp .env.example .env
-      - run: docker compose pull --ignore-buildable --quiet
-      - run: docker compose build
+      - run: docker compose --profile full pull --ignore-buildable --quiet
+      - run: docker compose --profile full build
       - name: Up, all services healthy within 180 s
-        run: timeout 180 docker compose up -d --wait
+        run: timeout 180 docker compose --profile full up -d --wait
       - run: curl -fs -H "Host:nour.localhost" http://127.0.0.1:5173/tasks > /dev/null
       - run: curl -fs -H "Host:nour.localhost" http://127.0.0.1:8080/health/ready
       - if: failure()
-        run: docker compose ps -a && docker compose logs --tail 50
+        run: docker compose --profile full ps -a && docker compose --profile full logs --tail 50
 
   security:
     runs-on: ubuntu-latest
