@@ -29,7 +29,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M01-1 | An invited user can never sign in: invite writes the DB row only (no Keycloak user, no invitation e-mail). D3 is closable now that M07 exists. | `Iam/Application/Users.cs` InviteAsync | fixed (uncommitted): Keycloak account + `execute-actions-email` (password, verify e-mail, TOTP per policy) inside the invite transaction; import option "Send invitations" → `InvitationJob` per new local user; realm SMTP → Mailpit; adapter unit tests + integration test written | |
 | G-M01-2 | "Reset MFA" flips a local flag; the Keycloak OTP credential is not removed. | `Users.cs` ResetMfaAsync, `IIdentityAdmin` | fixed (uncommitted): OTP credentials removed, `CONFIGURE_TOTP` required, Keycloak + EPMS sessions ended; SSO users → 422 `mfa_managed_by_idp`; tests written | |
 | G-M02-1 | Tenant branding (logo, primary colour, font) is never applied in the shell or on the login page; `/adm/branding/public` has no caller. | `shell/Sidebar.tsx`, `LoginPage.tsx` | fixed (uncommitted): `useTenantBranding` applies colour (light/dark) and fonts as CSS variables; logo in sidebar and sign-in; Branding save refreshes it; unit test. Fonts other than Figtree/Almarai still need their @fontsource packages (G-M02-5, needs network) | |
-| G-X-1 | SDC-24 "every data type importable": no importer in Authoring (doc templates), Notifications (templates, preferences), Versions (legacy history), Loc (translations), Workflow (templates, delegations), Pub (scheduled publications), Rev (schedules, legal holds), Vio (categories); missing in Adm (holidays, document types, metadata fields), Cmp (equivalences), Trn (learning aids). | module registrations | open |
+| G-X-1 | SDC-24 "every data type importable": no importer in Authoring (doc templates), Notifications (templates, preferences), Versions (legacy history), Loc (translations), Workflow (templates, delegations), Pub (scheduled publications), Rev (schedules, legal holds), Vio (categories); missing in Adm (holidays, document types, metadata fields), Cmp (equivalences), Trn (learning aids). | module registrations | fixed 31907c1: 14 importers (`adm.holidays`, `adm.document_types`, `adm.metadata_fields`, `aut.templates`, `ntf.templates`, `ntf.preferences`, `loc.translations`, `wf.templates` (as drafts), `wf.delegations`, `rev.schedules`, `rev.legal_holds`, `vio.categories`, `cmp.equivalences`, `trn.learning_aids`); `ImporterCoverageTests` (13 tests: dry-run errors, commit, unchanged re-run). Legacy version history and scheduled publications: won't fix (docs/15 F1, F2) |
 | G-M04-1 | "From a framework template" still hard-disabled though M15 is done (AUT-09). | `NewDocumentPage.tsx`, `Drafts.cs` 409 `option_unavailable` | open |
 | G-M03-1 | Word/PDF attachments and bulk-imported documents are not text-indexed although M04 has OpenXML/PdfPig extraction (LIB-05). OCR of scanned PDFs stays with M23 (Tika image). | `Lib/Application/Importer.cs` ExtractText | open |
 
@@ -54,7 +54,7 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M06-2 | Translation grid is a plain textarea → inline marks (bold, links, footnotes) lost in translations. | open |
 | G-M07-1 | 13-month delivery retention not enforced (no purge job). | open |
 | G-M07-2 | SPF/DKIM verification is a configured-domain stand-in (no DNS lookup). | open |
-| G-M08-1 | (in G-X-1) workflow templates and delegations importers. | open |
+| G-M08-1 | (in G-X-1) workflow templates and delegations importers. | fixed 31907c1 (`Workflow_templates_import_as_drafts_and_never_publish`, `Delegations_import_with_the_screen_rules`) |
 | G-M08-2 | Designer can't set "chain" escalation or "reassign on escalation" (backend supports both). | open |
 | G-M08-3 | R-M08-1 / R-M11-1: decision bursts p95 1.9 s / 11.3 s on the serialized per-tenant audit chain. | open |
 | G-M09-2 | External-portal branding override (logo/accent) missing. | open |
@@ -113,9 +113,9 @@ Severity: **High** = a user-visible feature or security property the module prom
 | G-M13-5 | Documents list: amber next-review marker, attestation column hard-coded "—". | open |
 | G-M14-3 | Exception detail: "Request information", draft save/edit in UI. | open |
 | G-M14-4 | Exception settings/routing not in config history (ADM-10). | open |
-| G-M15-2 | Equivalences importer (part of G-X-1). | open |
+| G-M15-2 | Equivalences importer (part of G-X-1). | fixed 31907c1 (`Equivalences_import_as_unordered_pairs_and_recompute_coverage`) |
 | G-M15-3 | 5,000-document coverage performance check not run. | open |
-| G-M16-3 | Vio categories importer (part of G-X-1). | open |
+| G-M16-3 | Vio categories importer (part of G-X-1). | fixed 31907c1 (`Speak_up_categories_import_by_english_name`) |
 | G-M16-4 | No investigator `ITaskSource` ("new cases to triage"). | open |
 | G-E2E-1 | att/trn/prt/rev/exc specs need a fresh seed; make each spec create its own data. | open |
 | G-DOC-1 | Root `README.md` still says "no backend and no database" and only explains the mockup; it has no dev-stack instructions. | fixed (uncommitted): README rewritten (layout, development, single-host production) |
