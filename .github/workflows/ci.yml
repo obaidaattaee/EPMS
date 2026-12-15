@@ -59,7 +59,7 @@ jobs:
         run: node --test packages/config/eslint/plugin.test.mjs
       - run: pnpm run build
       - name: Licence allowlist (no GPL/AGPL in shipped dependencies)
-        run: npx --yes license-checker-rseidelsohn --production --excludePrivatePackages --failOn "GPL-2.0;GPL-3.0;AGPL-3.0;SSPL-1.0" --summary
+        run: npx --yes license-checker-rseidelsohn --production --excludePrivatePackages --failOn "GPL-2.0;GPL-3.0;AGPL-3.0;SSPL-1.0;BUSL-1.1;Elastic-2.0" --summary
 
   e2e:
     needs: [backend, frontend]
@@ -139,9 +139,20 @@ jobs:
       - run: docker build -f backend/Dockerfile -t epms-backend:ci .
       - run: docker build -f apps/web/Dockerfile -t epms-web:ci .
       - run: docker build -f apps/collab/Dockerfile -t epms-collab:ci .
-      - name: Trivy (images)
+      # G-M00-4: every shipped image is scanned, not only the backend.
+      - name: Trivy (backend image)
         uses: aquasecurity/trivy-action@0.28.0
         with: { image-ref: "epms-backend:ci", severity: "CRITICAL", exit-code: "1", ignore-unfixed: true }
+      - name: Trivy (web image)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "epms-web:ci", severity: "CRITICAL", exit-code: "1", ignore-unfixed: true }
+      - name: Trivy (collab image)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "epms-collab:ci", severity: "CRITICAL", exit-code: "1", ignore-unfixed: true }
+      # G-M00-4: NuGet licences too (the npm gate above covers only JavaScript). Trivy reads the licences of the .NET packages in the image.
+      - name: Licence gate (NuGet and OS packages in the backend image)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "epms-backend:ci", scanners: "license", severity: "CRITICAL,HIGH", exit-code: "1" }
 
   helm:
     runs-on: ubuntu-latest
