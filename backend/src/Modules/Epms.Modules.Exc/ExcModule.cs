@@ -38,6 +38,8 @@ public sealed class ExcModule : IModule
         services.AddScoped<ExpirySweep>();
         services.AddScoped<ExcExpirySweepJob>();
         services.AddScoped<IApprovalSubject, ExceptionSubject>();
+        // Titles and per-recipient visibility of exception notifications (NTF-04, FS-M07-2).
+        services.AddScoped<Epms.Modules.Notifications.Contracts.INotificationObjectSource, ExceptionObjectSource>();
         services.AddScoped<IApprovalInboxSource, ExceptionInboxSource>();
         services.AddScoped<Epms.Kernel.Tasks.ITaskSource, ExceptionTaskSource>();
         services.AddScoped<IImporter, ExceptionImporter>();

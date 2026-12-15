@@ -41,10 +41,8 @@ internal sealed class ExcNotifier(INotifier notifier, IUserDirectory users, ITen
             var lang = group.Key;
             var placeholders = new Dictionary<string, string>
             {
-                ["exception.id"] = e.Code, ["document.id"] = e.DocumentCode,
-                ["document.title"] = lang == "ar" ? documentTitleAr ?? documentTitleEn : documentTitleEn,
-                // The exception object has no title source in M07: the templates' {{document.title}} is the document it is about (FS-M07-2).
-                ["subject.title_en"] = documentTitleEn, ["subject.title_ar"] = documentTitleAr ?? documentTitleEn,
+                // The title and document id come from the exception's notification source, per recipient (NTF-04).
+                ["exception.id"] = e.Code,
             };
             if (extra is not null) foreach (var (k, v) in extra(lang)) placeholders[k] = v;
             await notifier.RaiseAsync(new NotificationRequest(eventKey, group.ToList(), new NotificationObject("exception", e.Code, null), placeholders,

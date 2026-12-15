@@ -12,6 +12,7 @@
     <ProjectReference Include="..\Epms.Modules.Versions\Epms.Modules.Versions.csproj" />
     <ProjectReference Include="..\Epms.Modules.Workflow\Epms.Modules.Workflow.csproj" />
     <ProjectReference Include="..\Epms.Modules.Pub\Epms.Modules.Pub.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Notifications\Epms.Modules.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>

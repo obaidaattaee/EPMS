@@ -97,8 +97,7 @@ internal sealed class NotificationFanOut(NtfDbContext db, IUnitOfWork uow, IUser
         var dedup = evt.DedupKey ?? $"evt:{evt.EventId:N}";
         var look = await render.LookAsync(ct);
         var source = render.Source(evt.ObjectType);
-        // Objects without a source (exceptions, campaigns…): the raising module names them (FS-M07-2) instead of the generic sentence.
-        var info = source is null ? MessageRenderer.CallerSubject(evt.Placeholders) : evt.ObjectId is null ? null : await source.GetAsync(evt.ObjectId, ct);
+        var info = source is null || evt.ObjectId is null ? null : await source.GetAsync(evt.ObjectId, ct);
         var link = render.Link(evt.ObjectType, evt.ObjectId, evt.ObjectAction);
         var inapp = await render.TemplateAsync(def.Key, NotificationChannels.InApp, ct);
         var enabled = await render.EnabledChannelsAsync(ct);
@@ -120,7 +119,7 @@ internal sealed class NotificationFanOut(NtfDbContext db, IUnitOfWork uow, IUser
                 foreach (var u in recipients)
                 {
                     var lang = RecipientLanguage.Resolve(u.PreferredLanguage, render.DefaultLanguage);
-                    var canSee = source is null ? info is not null : visible.Contains(u.Id);
+                    var canSee = visible.Contains(u.Id);
                     var recipient = new NotificationRecipient(u.Id, u.NameEn, u.Email, lang);
                     string Title(string l) => Placeholders.RenderText(l == "ar" ? inapp.SubjectAr : inapp.SubjectEn,
                         MessageRenderer.Values(def, recipient with { Name = l == "ar" ? u.NameAr ?? u.NameEn : u.NameEn }, l, look, link, info, canSee, evt.Placeholders)).Trim();
@@ -212,9 +211,7 @@ internal sealed class SendDeliveriesJob(NtfDbContext db, IUnitOfWork uow, IOutbo
             var def = NotificationEventCatalog.Find(d.EventKey);
             if (def is null) continue;
             var recipient = new NotificationRecipient(u.Id, d.Language == "ar" ? u.NameAr ?? u.NameEn : u.NameEn, u.Email, d.Language);
-            var canSee = render.Source(n.ObjectType) is null
-                ? MessageRenderer.CallerSubject(Extra(n)) is not null
-                : n.ObjectType is not null && n.ObjectId is not null && visibleByObject.TryGetValue((n.ObjectType, n.ObjectId), out var vis) && vis.Contains(d.UserId);
+            var canSee = n.ObjectType is not null && n.ObjectId is not null && visibleByObject.TryGetValue((n.ObjectType, n.ObjectId), out var vis) && vis.Contains(d.UserId);
             var message = await RenderAsync(def, n, recipient, look, canSee, ct);
             var result = await channel.SendAsync(d.Id, message, recipient, ct);
             d.Attempts++;
@@ -252,7 +249,7 @@ internal sealed class SendDeliveriesJob(NtfDbContext db, IUnitOfWork uow, IOutbo
         CancellationToken ct)
     {
         var source = render.Source(n.ObjectType);
-        var info = source is null ? MessageRenderer.CallerSubject(Extra(n)) : n.ObjectId is null ? null : await ObjectInfoAsync(source, n.ObjectId, ct);
+        var info = source is null || n.ObjectId is null ? null : await ObjectInfoAsync(source, n.ObjectId, ct);
         var template = await render.TemplateAsync(def.Key, NotificationChannels.Email, ct);
         var values = MessageRenderer.Values(def, recipient, recipient.Language, look, n.DeepLink, info, canSee, Extra(n));
         return MessageRenderer.Render(def, template, recipient.Language, values, look);

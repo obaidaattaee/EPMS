@@ -126,6 +126,41 @@ public sealed class ExcTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Exception_notifications_name_the_exception_only_for_people_who_may_see_it()
+    {
+        // FS-M07-2 / NTF-04: the approver gets "Approval needed: EXC-… <title>"; someone outside the exception gets the generic sentence.
+        var d = await RequestAsync(Sara, Body("POL-IT-0012", "3.4", 1, 2, "2026-12-20", 3, "Notification title check"));
+        var code = Code(d);
+        var dispatcher = Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<Epms.Kernel.Events.OutboxDispatcher>(f.Services);
+        async Task FlushAsync()
+        {
+            for (var i = 0; i < 3; i++) { while (await dispatcher.DispatchTenantAsync(f.Nour.Id, default) > 0) { } await f.DrainJobsAsync(); }
+        }
+        await FlushAsync();
+        static IEnumerable<JsonElement> Items(JsonElement inbox, string code) =>
+            inbox.GetProperty("items").EnumerateArray().Where(i => i.GetProperty("deepLink").GetString()!.EndsWith($"/exceptions/{code}", StringComparison.Ordinal));
+
+        var approver = Items(await Json(await C(Noura).GetAsync("/api/v1/ntf/inbox")), code).ToList();
+        Assert.Contains(approver, i => i.GetProperty("titleEn").GetString() == $"Approval needed: {code} Notification title check");
+        Assert.DoesNotContain(approver, i => i.GetProperty("titleEn").GetString()!.Contains("A document requires your attention", StringComparison.Ordinal));
+
+        // Waleed can't open the exception; a notice about it (e.g. a reassigned task) must not reveal its title.
+        await Problem(await C(Waleed).GetAsync($"{Exc}/{code}"), HttpStatusCode.NotFound);
+        var waleed = (await C(Waleed).GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("userId").GetGuid();
+        await using (var scope = await f.TenantScope(f.Nour))
+        {
+            var sp = scope.ServiceProvider;
+            await sp.GetRequiredService<Epms.Kernel.Data.IUnitOfWork>().ExecuteAsync(c => sp.GetRequiredService<Epms.Kernel.Notifications.INotifier>().RaiseAsync(
+                new Epms.Kernel.Notifications.NotificationRequest("workflow.task.assigned", [waleed], new Epms.Kernel.Notifications.NotificationObject("exception", code),
+                    new Dictionary<string, string> { ["version"] = "" }, $"it:{Guid.NewGuid():N}"), c));
+        }
+        await FlushAsync();
+        var hidden = Assert.Single(Items(await Json(await C(Waleed).GetAsync("/api/v1/ntf/inbox")), code));
+        Assert.DoesNotContain("Notification title check", hidden.GetProperty("titleEn").GetString());
+        Assert.Contains("A document requires your attention", hidden.GetProperty("titleEn").GetString());
+    }
+
+    [Fact]
     public async Task Requests_are_validated()
     {
         var p = await Problem(await C(Sara).SendAsync(Create(Body("POL-IT-0012", "3.4", 1, 1, "2026-12-15", 13))), HttpStatusCode.BadRequest);

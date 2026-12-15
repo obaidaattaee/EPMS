@@ -25,12 +25,6 @@ internal sealed class WfNotifier(INotifier notifier, IUserDirectory users, ITena
         {
             var values = placeholders(group.Key);
             values.TryAdd("version", facts.Label ?? "");
-            // A subject that isn't a document (an exception) has no title source in M07: name it here, "EXC-0048 Business class…" (FS-M07-2).
-            if (facts.NotificationObjectType != "document")
-            {
-                values["subject.title_en"] = $"{facts.DisplayId} {facts.TitleEn}".Trim();
-                values["subject.title_ar"] = $"{facts.DisplayId} {(string.IsNullOrWhiteSpace(facts.TitleAr) ? facts.TitleEn : facts.TitleAr)}".Trim();
-            }
             await notifier.RaiseAsync(new NotificationRequest(eventKey, group.ToList(), obj, values, dedupKey), ct);
         }
     }

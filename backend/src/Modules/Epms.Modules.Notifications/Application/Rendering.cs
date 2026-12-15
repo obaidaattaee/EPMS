@@ -124,25 +124,10 @@ public static class MessageRenderer
     public static readonly IReadOnlySet<string> Reserved = new HashSet<string>(StringComparer.Ordinal)
         { "user.first_name", "user.name", "tenant.name", "deep_link", "document.title", "document.id" };
 
-    /// <summary>
-    /// The title of an object no module registered a source for (an exception, a campaign…), given by the module that raised the event
-    /// (FS-M07-2). Used only for such objects: a document's title always comes from its source and is redacted per recipient (NTF-04).
-    /// </summary>
-    public const string SubjectTitleEn = "subject.title_en", SubjectTitleAr = "subject.title_ar";
-
-    /// <summary>The caller's values that the event allows and the platform doesn't fill itself (plus the subject title, see above).</summary>
+    /// <summary>The caller's values that the event allows and the platform doesn't fill itself.</summary>
     public static Dictionary<string, string> CallerValues(NotificationEventDefinition def, IReadOnlyDictionary<string, string>? values) =>
-        (values ?? new Dictionary<string, string>())
-            .Where(kv => (def.Placeholders.Contains(kv.Key) && !Reserved.Contains(kv.Key)) || kv.Key is SubjectTitleEn or SubjectTitleAr)
+        (values ?? new Dictionary<string, string>()).Where(kv => def.Placeholders.Contains(kv.Key) && !Reserved.Contains(kv.Key))
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-
-    /// <summary>The caller's subject title as object info, for an object type without a source; null when the caller gave none.</summary>
-    public static NotificationObjectInfo? CallerSubject(IReadOnlyDictionary<string, string>? values)
-    {
-        if (values is null || !values.TryGetValue(SubjectTitleEn, out var en) || string.IsNullOrWhiteSpace(en)) return null;
-        var ar = values.TryGetValue(SubjectTitleAr, out var a) && !string.IsNullOrWhiteSpace(a) ? a : en;
-        return new NotificationObjectInfo(en.Trim(), ar.Trim(), new Dictionary<string, string>());
-    }
 
     public static Dictionary<string, string> Values(NotificationEventDefinition def, NotificationRecipient recipient, string lang, TenantLook tenant,
         string deepLink, NotificationObjectInfo? obj, bool canSeeTitle, IReadOnlyDictionary<string, string>? callerValues)
