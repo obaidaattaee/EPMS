@@ -159,6 +159,7 @@ services:
       start_period: 60s
 
   keycloak:
+    restart: unless-stopped
     image: quay.io/keycloak/keycloak:26.0
     # Realm "epms" (BFF client, mappers, dev accounts) and the "okta-test" IdP realm are code: deploy/keycloak/realms.
     command: start-dev --import-realm --http-port=8080 --health-enabled=true
@@ -204,6 +205,7 @@ services:
     restart: "no"
 
   collab:
+    restart: unless-stopped
     <<: *node
     working_dir: /repo/apps/collab
     command: ["sh", "-c", "corepack enable && exec pnpm dev"]
@@ -259,11 +261,13 @@ services:
     restart: "no"
 
   api:
+    restart: unless-stopped
     <<: *dotnet
     command: ["dotnet", "watch", "--non-interactive", "--project", "src/Epms.Host", "run", "--no-launch-profile"]
     environment:
       <<: [*backend-env, *dotnet-env]
-      EPMS_ROLE: api
+      # EPMS_API_ROLE=all runs the background jobs in this process too (then leave the worker stopped): saves ~1 GB on a small Docker VM.
+      EPMS_ROLE: ${EPMS_API_ROLE:-api}
     volumes:
       - .:/repo
       - nuget:/root/.nuget/packages
@@ -279,6 +283,7 @@ services:
       start_period: 600s
 
   worker:
+    restart: unless-stopped
     <<: *dotnet
     command: ["dotnet", "watch", "--non-interactive", "--project", "src/Epms.Host", "run", "--no-launch-profile"]
     environment:
@@ -297,6 +302,7 @@ services:
       start_period: 600s
 
   web:
+    restart: unless-stopped
     <<: *node
     working_dir: /repo/apps/web
     command: ["sh", "-c", "corepack enable && exec pnpm exec vite --host 0.0.0.0 --port 5173"]
