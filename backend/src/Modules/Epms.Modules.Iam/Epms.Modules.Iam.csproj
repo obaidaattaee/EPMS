@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Seed\*.json" LogicalName="Epms.Modules.Iam.Seed.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\..\packages\permissions\catalogue.json" LogicalName="Epms.Modules.Iam.catalogue.json" />
     <EmbeddedResource Include="..\..\..\..\packages\permissions\role-templates.json" LogicalName="Epms.Modules.Iam.role-templates.json" />
+    <EmbeddedResource Include="..\..\..\..\packages\permissions\template-upgrades.json" LogicalName="Epms.Modules.Iam.template-upgrades.json" />
   </ItemGroup>
 
   <ItemGroup>

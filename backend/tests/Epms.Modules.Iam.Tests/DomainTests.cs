@@ -152,3 +152,67 @@ public sealed class SeedDataTests
         });
     }
 }
+
+/// <summary>FS-M17-1: existing tenants' template roles receive grants a template gained later (additive only).</summary>
+public sealed class TemplateUpgradeTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 16, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Every_upgrade_grant_is_in_its_template_and_the_last_upgrade_is_the_current_version()
+    {
+        var data = TemplateData.Load();
+        Assert.NotEmpty(data.Upgrades);
+        Assert.Equal(data.Version, data.Upgrades.Max(u => u.Version));
+        Assert.Equal(data.Upgrades.Count, data.Upgrades.Select(u => u.Version).Distinct().Count());
+        Assert.All(data.Upgrades, u => Assert.True(u.Version > 1));
+        foreach (var u in data.Upgrades)
+            foreach (var (template, grants) in u.Grants)
+                foreach (var (key, scope) in grants)
+                    Assert.True(data.Templates[template].TryGetValue(key, out var s) && s == scope, $"v{u.Version} {template}: {key}={scope}");
+    }
+
+    [Fact]
+    public void Report_building_reaches_policy_admin_and_compliance_roles_seeded_at_version_1()
+    {
+        var data = TemplateData.Load();
+        foreach (var template in new[] { "policy_admin", "compliance" })
+        {
+            var v1 = data.Templates[template].Where(g => g.Key is not "rpt.build" and not "rpt.schedule").ToDictionary();
+            var missing = data.MissingGrants(template, 1, v1);
+            Assert.Equal("all", missing["rpt.build"]);
+            Assert.Equal("all", missing["rpt.schedule"]);
+            Assert.Empty(data.MissingGrants(template, data.Version, v1));
+        }
+        Assert.Empty(data.MissingGrants("employee", 1, data.Templates["employee"]));
+    }
+
+    [Fact]
+    public void Upgrade_is_additive_keeps_tenant_scopes_and_removals_and_bumps_the_version()
+    {
+        var data = new TemplateData
+        {
+            Version = 3,
+            Templates = new Dictionary<string, IReadOnlyDictionary<string, string>>(),
+            Metas = new Dictionary<string, TemplateData.Meta>(),
+            JitTemplate = "x", ExternalTemplate = "x", BaselineTemplate = "x",
+            Upgrades =
+            [
+                new(2, new Dictionary<string, IReadOnlyDictionary<string, string>> { ["t"] = new Dictionary<string, string> { ["a.new"] = "all", ["b.kept"] = "all" } }),
+                new(3, new Dictionary<string, IReadOnlyDictionary<string, string>> { ["t"] = new Dictionary<string, string> { ["c.later"] = "team" } }),
+            ],
+        };
+        // The tenant narrowed b.kept to "own", added a custom key and removed a version-1 key (not in any upgrade).
+        var role = Role.Create("t", "T", "ت", null, null, new Dictionary<string, string> { ["b.kept"] = "own", ["custom.extra"] = "all" }, Now, "t", 1);
+        var added = role.UpgradeTemplate(data.MissingGrants("t", role.TemplateVersion, role.Grants), data.Version, Now);
+
+        Assert.Equal(new Dictionary<string, string> { ["a.new"] = "all", ["c.later"] = "team" }, added);
+        Assert.Equal("own", role.Grants["b.kept"]);
+        Assert.Equal("all", role.Grants["custom.extra"]);
+        Assert.Equal(3, role.TemplateVersion);
+        Assert.Equal(2, role.Version);
+        // A role already at version 2 only gets version 3's grants; a current role gets nothing.
+        Assert.Equal(["c.later"], data.MissingGrants("t", 2, new Dictionary<string, string>()).Keys);
+        Assert.Empty(data.MissingGrants("t", 3, new Dictionary<string, string>()));
+    }
+}

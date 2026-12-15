@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Epms.Kernel.Tests.Integration;
 
@@ -271,5 +272,47 @@ public sealed class IamTests(EpmsFixture f)
         var id2 = await StartUserImportAsync(admin, "email,name_en,org_unit_code\nimp.rule3@nour.example,Rule Three,FIN\n");
         await admin.PutAsJsonAsync($"/api/v1/kernel/imports/{id2}/options", new { defaultRoles = new[] { "no_such_role" } });
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/v1/kernel/imports/{id2}/dry-run", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Seeding_upgrades_older_template_roles_additively_and_audits_it()
+    {
+        // FS-M17-1: simulate a tenant seeded before template version 2 (no rpt.build / rpt.schedule) whose admin removed audit.view.
+        var t = f.TestB.Id;
+        await f.ScalarAsync("""
+            WITH r AS (SELECT id FROM iam.role WHERE template_key = 'compliance')
+            DELETE FROM iam.role_permission WHERE role_id IN (SELECT id FROM r) AND permission_key IN ('rpt.build', 'rpt.schedule', 'audit.view');
+            UPDATE iam.role SET template_version = 1 WHERE template_key = 'compliance';
+            SELECT 1
+            """, t, f.AppConnectionString);
+        try
+        {
+            await using (var scope = await f.TenantScope(f.TestB))
+                await scope.ServiceProvider.GetRequiredService<IReadOnlyList<Epms.Kernel.Modules.IModule>>()
+                    .Single(m => m.GetType().Name == "IamModule").SeedAsync(scope.ServiceProvider, f.TestB, default);
+
+            static string Has(string key) =>
+                $"SELECT count(*) FROM iam.role_permission p JOIN iam.role r ON r.id = p.role_id WHERE r.template_key = 'compliance' AND p.permission_key = '{key}'";
+            Assert.Equal(1, await f.ScalarAsync(Has("rpt.build"), t, f.AppConnectionString));
+            Assert.Equal(1, await f.ScalarAsync(Has("rpt.schedule"), t, f.AppConnectionString));
+            Assert.Equal(0, await f.ScalarAsync(Has("audit.view"), t, f.AppConnectionString));
+            Assert.Equal(2, await f.ScalarAsync("SELECT template_version FROM iam.role WHERE template_key = 'compliance'", t, f.AppConnectionString));
+            Assert.True(await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'iam.role.template_upgraded'", t, f.AppConnectionString) >= 1);
+
+            // Idempotent: a second run changes nothing.
+            var events = await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'iam.role.template_upgraded'", t, f.AppConnectionString);
+            await using (var scope = await f.TenantScope(f.TestB))
+                await scope.ServiceProvider.GetRequiredService<IReadOnlyList<Epms.Kernel.Modules.IModule>>()
+                    .Single(m => m.GetType().Name == "IamModule").SeedAsync(scope.ServiceProvider, f.TestB, default);
+            Assert.Equal(events, await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'iam.role.template_upgraded'", t, f.AppConnectionString));
+        }
+        finally
+        {
+            await f.ScalarAsync("""
+                INSERT INTO iam.role_permission (tenant_id, role_id, permission_key, scope)
+                SELECT tenant_id, id, 'audit.view', 'all' FROM iam.role WHERE template_key = 'compliance' ON CONFLICT DO NOTHING;
+                SELECT 1
+                """, t, f.AppConnectionString);
+        }
     }
 }

@@ -71,6 +71,27 @@ public sealed class Role : ITenantOwned
         return true;
     }
 
+    /// <summary>
+    /// Brings a template-based role up to <paramref name="templateVersion"/> by adding the grants the template gained (additive only:
+    /// existing grants and their scopes stay as the tenant set them). Returns the grants actually added.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> UpgradeTemplate(IReadOnlyDictionary<string, string> added, int templateVersion, DateTimeOffset now)
+    {
+        var applied = new Dictionary<string, string>();
+        foreach (var (key, scope) in added)
+            if (Permissions.All(p => p.PermissionKey != key))
+            {
+                Permissions.Add(new RolePermission { RoleId = Id, PermissionKey = key, Scope = scope });
+                applied[key] = scope;
+            }
+        TemplateVersion = templateVersion;
+        Touch(now);
+        return applied;
+    }
+
+    /// <summary>Reset to template: the role now matches the current template version.</summary>
+    public void MarkTemplateVersion(int templateVersion) => TemplateVersion = templateVersion;
+
     private void ReplaceGrants(IReadOnlyDictionary<string, string> grants)
     {
         Permissions.RemoveAll(p => !grants.ContainsKey(p.PermissionKey));

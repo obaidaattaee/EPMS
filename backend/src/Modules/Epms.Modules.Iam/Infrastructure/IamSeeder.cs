@@ -2,10 +2,12 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
+using Epms.Kernel.Events;
 using Epms.Kernel.Security;
 using Epms.Kernel.Tenancy;
 using Epms.Kernel.Time;
 using Epms.Modules.Iam.Application;
+using Epms.Modules.Iam.Contracts;
 using Epms.Modules.Iam.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +32,7 @@ internal static class IamSeeder
         var db = sp.GetRequiredService<IamDbContext>();
         var uow = sp.GetRequiredService<IUnitOfWork>();
         var audit = sp.GetRequiredService<IAuditWriter>();
+        var outbox = sp.GetRequiredService<IOutbox>();
         var templates = sp.GetRequiredService<TemplateData>();
         var now = sp.GetRequiredService<IClock>().UtcNow;
 
@@ -44,6 +47,19 @@ internal static class IamSeeder
                     sortOrder: meta.Order);
                 db.Roles.Add(role);
                 audit.Record("iam.role.seeded", "iam.role", role.Id.ToString(), after: new { role.Key, templates.Version });
+            }
+            // Template upgrades (FS-M17-1): roles copied from an older template version get the grants the template gained since,
+            // additively — keys the tenant already holds keep its scope and nothing is removed. Audited per role.
+            var outdated = await db.Roles.Include(r => r.Permissions)
+                .Where(r => r.TemplateKey != null && (r.TemplateVersion == null || r.TemplateVersion < templates.Version)).ToListAsync(c);
+            foreach (var role in outdated)
+            {
+                var from = role.TemplateVersion;
+                var added = role.UpgradeTemplate(templates.MissingGrants(role.TemplateKey!, from, role.Grants), templates.Version, now);
+                audit.Record("iam.role.template_upgraded", "iam.role", role.Id.ToString(), before: new { role.Key, TemplateVersion = from },
+                    after: new { role.Key, TemplateVersion = templates.Version, Added = added });
+                if (added.Count > 0)
+                    outbox.Publish(new RolesChanged(await db.UserRoles.Where(ur => ur.RoleId == role.Id).Select(ur => ur.UserId).ToListAsync(c), [role.Id]));
             }
             if (!await db.SodPolicies.AnyAsync(c)) db.SodPolicies.Add(new SodPolicy());
             if (!await db.SecurityPolicies.AnyAsync(c)) db.SecurityPolicies.Add(new SecurityPolicy());

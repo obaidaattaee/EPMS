@@ -127,7 +127,15 @@ public sealed class RoleHandlers(
         if (r.TemplateKey is null || !templates.Templates.TryGetValue(r.TemplateKey, out var grants))
             throw new EpmsProblemException(409, "conflict");
         var m = templates.Metas[r.TemplateKey];
-        return await UpdateAsync(id, new SaveRoleRequest(m.NameEn, m.NameAr, m.DescriptionEn, m.DescriptionAr, grants), ct);
+        var reset = await UpdateAsync(id, new SaveRoleRequest(m.NameEn, m.NameAr, m.DescriptionEn, m.DescriptionAr, grants), ct);
+        // The role now equals the current template, so later template upgrades start from this version.
+        if (r.TemplateVersion != templates.Version)
+            await uow.ExecuteAsync(async c =>
+            {
+                var tracked = await db.Roles.FirstAsync(x => x.Id == id, c);
+                tracked.MarkTemplateVersion(templates.Version);
+            }, ct);
+        return reset;
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct)

@@ -208,7 +208,7 @@
       "ai.qa": "asg"
     }
   },
-  "templateVersion": 1,
+  "templateVersion": 2,
   "templateMeta": {
     "tenant_admin": {
       "nameEn": "Tenant Administrator",

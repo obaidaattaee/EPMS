@@ -1,0 +1,13 @@
+{
+  "$comment": "Grants a role template gained after release, per template version. Existing tenants' roles created from a template (iam.role.template_key) whose template_version is older receive these grants on the next seed run: additive only, a key the role already holds keeps the tenant's scope, nothing is removed. Every entry must equal the grant in role-templates.json, and the highest version must equal its templateVersion. When you add a grant to a template, bump templateVersion and add an entry here.",
+  "upgrades": [
+    {
+      "version": 2,
+      "reason": "M17 saved reports and schedules (D-M17-1)",
+      "grants": {
+        "policy_admin": { "rpt.build": "all", "rpt.schedule": "all" },
+        "compliance": { "rpt.build": "all", "rpt.schedule": "all" }
+      }
+    }
+  ]
+}
