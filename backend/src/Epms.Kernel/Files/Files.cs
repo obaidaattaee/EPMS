@@ -402,15 +402,15 @@ public sealed class FileScanJob(
     {
         var fileId = context.ArgsAs<Args>()!.FileId;
         var tenantId = tenant.TenantId;
-        string status, ownerModule;
+        string status, ownerModule, name;
         string? ownerRef;
         var conn = await session.OpenAsync(ct);
-        await using (var cmd = new NpgsqlCommand("SELECT status, owner_module, owner_ref FROM kernel.file_object WHERE id = $1", conn))
+        await using (var cmd = new NpgsqlCommand("SELECT status, owner_module, owner_ref, name FROM kernel.file_object WHERE id = $1", conn))
         {
             cmd.Parameters.Add(new NpgsqlParameter { Value = fileId });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (!await r.ReadAsync(ct)) return;
-            (status, ownerModule, ownerRef) = (r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2));
+            (status, ownerModule, ownerRef, name) = (r.GetString(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetString(3));
         }
         if (status != FileStatus.Quarantined) return; // already decided (idempotent)
 
@@ -433,6 +433,7 @@ public sealed class FileScanJob(
 
         var stored = raw;
         string? scrubbed = null;
+        (string Name, string Type)? retype = null;
         if (options.Value.Files.ScrubModules.Contains(ownerModule))
         {
             var result = scrubber.Scrub(raw);
@@ -445,15 +446,36 @@ public sealed class FileScanJob(
                 return;
             }
             (stored, scrubbed) = (result.Content, result.Outcome);
+            // Accepted text is stored and served as text, so no app can open it as a document and hide part of it.
+            if (result.Format == "text") retype = AsPlainText(name);
         }
 
         await uow.ExecuteAsync(async c =>
         {
             var (keyId, key) = await keyring.CurrentAsync(c);
             await store.PutAsync(FileService.StorageKey(tenantId, fileId), Crypto.Encrypt(key, stored), c);
+            if (retype is { } t)
+            {
+                await using var rename = new NpgsqlCommand("UPDATE kernel.file_object SET name = $2, content_type = $3 WHERE id = $1 AND status = 'quarantined'",
+                    session.Connection, session.Transaction);
+                rename.Parameters.Add(new NpgsqlParameter { Value = fileId });
+                rename.Parameters.Add(new NpgsqlParameter { Value = t.Name });
+                rename.Parameters.Add(new NpgsqlParameter { Value = t.Type });
+                await rename.ExecuteNonQueryAsync(c);
+            }
             await DecideCoreAsync(fileId, true, null, keyId, SHA256.HashData(stored), stored.LongLength, scrubbed, ownerModule, ownerRef, c);
         }, ct);
         await store.DeleteAsync(qKey, ct);
+    }
+
+    /// <summary>.csv stays CSV; anything else is plain text with a .txt name (max 255 characters).</summary>
+    internal static (string Name, string Type) AsPlainText(string name)
+    {
+        var ext = Path.GetExtension(name).ToLowerInvariant();
+        if (ext == ".csv") return (name, "text/csv; charset=utf-8");
+        if (ext == ".txt") return (name, "text/plain; charset=utf-8");
+        var renamed = name.Length > 251 ? name[..251] + ".txt" : name + ".txt";
+        return (renamed, "text/plain; charset=utf-8");
     }
 
     private Task DecideAsync(Guid fileId, bool clean, string? reason, Guid? keyId, byte[]? sha, long? size, string? scrubbed,

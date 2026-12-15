@@ -333,6 +333,39 @@ public sealed class MetadataScrubberTests
         Assert.True(r.MayIdentify);
     }
 
+    [Theory]
+    [InlineData("<?xml version=\"1.0\"?><office:document><office:meta><meta:initial-creator>Sara</meta:initial-creator></office:meta></office:document>")] // flat ODF
+    [InlineData("  \n<svg xmlns=\"http://www.w3.org/2000/svg\"><metadata>Sara</metadata></svg>")]   // SVG after whitespace
+    [InlineData("<!doctype html><html><head><meta name=\"author\" content=\"Sara\"></head></html>")]
+    [InlineData("\r\n {\\rtf1 {\\info{\\author Sara}}}")]                                         // RTF after whitespace
+    [InlineData("BEGIN:VCARD\nFN:Sara Al-Qahtani\nEND:VCARD")]
+    [InlineData("Received: from mail.nour.example\nFrom: sara@nour.example\nSubject: invoices\n\nbody")] // exported e-mail
+    public void Text_encoded_documents_are_not_plain_text(string content)
+    {
+        var r = _scrubber.Scrub(Encoding.UTF8.GetBytes(content));
+        Assert.Equal("other", r.Format);
+        Assert.True(r.MayIdentify);
+    }
+
+    [Theory]
+    [InlineData("I saw the purchase orders being split to stay under the approval limit.")]
+    [InlineData("date,amount,supplier\n2026-11-02,49000,Al Noor Trading")]
+    [InlineData("رأيت أوامر الشراء تُقسَّم لتبقى تحت حد الاعتماد.\nSubject of concern: procurement")]   // one header-like line is fine
+    public void Ordinary_notes_and_data_stay_plain_text(string content)
+    {
+        var r = _scrubber.Scrub(Encoding.UTF8.GetBytes(content));
+        Assert.Equal(("text", ScrubOutcome.Unchanged), (r.Format, r.Outcome));
+        Assert.False(r.MayIdentify);
+    }
+
+    [Theory]
+    [InlineData("notes.txt", "notes.txt", "text/plain; charset=utf-8")]
+    [InlineData("orders.CSV", "orders.CSV", "text/csv; charset=utf-8")]
+    [InlineData("page.html", "page.html.txt", "text/plain; charset=utf-8")]
+    [InlineData("README", "README.txt", "text/plain; charset=utf-8")]
+    public void Accepted_text_is_stored_as_plain_text(string name, string stored, string type) =>
+        Assert.Equal((stored, type), FileScanJob.AsPlainText(name));
+
     [Fact]
     public void Format_comes_from_the_content_not_the_name()
     {

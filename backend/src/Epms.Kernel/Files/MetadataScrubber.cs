@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using UglyToad.PdfPig;
@@ -85,17 +86,30 @@ public sealed class MetadataScrubber : IMetadataScrubber
         return "other";
     }
 
-    /// <summary>UTF-8 without a NUL or control characters other than tab/CR/LF/FF, and not RTF (which carries \author/\operator).</summary>
+    /// <summary>
+    /// Plain text with nothing an application could hide: UTF-8 without NUL or control characters (other than tab/CR/LF/FF),
+    /// and not a text-encoded document — markup (XML, HTML, SVG, flat ODF), RTF (\author, \operator), vCard/vCalendar or an
+    /// exported e-mail (headers) — all of which open in an app that shows the body and hides who made it.
+    /// </summary>
     internal static bool IsPlainText(byte[] b)
     {
         if (b.Length == 0) return false;
         var span = b.AsSpan();
         if (span.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF])) span = span[3..];
-        if (span.StartsWith("{\\rtf"u8)) return false;
         foreach (var c in span) if (c < 0x20 && c is not (0x09 or 0x0A or 0x0D or 0x0C)) return false;
-        try { _ = new UTF8Encoding(false, throwOnInvalidBytes: true).GetCharCount(span); return true; }
+        string text;
+        try { text = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(span); }
         catch (DecoderFallbackException) { return false; }
+        var start = text.TrimStart();
+        if (start.StartsWith('<') || start.StartsWith("{\\rtf", StringComparison.OrdinalIgnoreCase)) return false;
+        var head = text.Length > 8192 ? text[..8192] : text;
+        if (StructuredLine.IsMatch(head)) return false;
+        return MailHeader.Matches(head).Select(m => m.Groups[1].Value.ToLowerInvariant()).Distinct().Count() < 2;
     }
+
+    private static readonly Regex StructuredLine = new(@"^\s*BEGIN:(VCARD|VCALENDAR|VEVENT)\b", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex MailHeader = new(@"^(From|To|Cc|Bcc|Date|Subject|Received|Return-Path|Message-ID|MIME-Version|Content-Type|Reply-To|X-[A-Za-z-]+):[ \t]",
+        RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private static string Ascii(byte[] b, int offset, int count) => Encoding.ASCII.GetString(b, offset, count);
 
