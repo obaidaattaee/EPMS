@@ -8,6 +8,7 @@ import { REAL_SIGN_IN, useDisplayName, useRoleNames, useSession } from '../lib/s
 import type { ThemePref } from '../lib/theme';
 import { devTools } from '../lib/env';
 import { NotificationBell } from '../modules/ntf/components';
+import { useTenantSwitchSection } from '../modules/ten/TenantSwitch';
 
 export interface HeaderProps {
   title: string;
@@ -27,6 +28,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
   const showSearch = can(perm('doc.view_published'));
   const showAi = flags['ai.assistant'] === true && can(perm('ai.qa'));
   const isDev = devTools;
+  const orgSwitch = useTenantSwitchSection();
 
   const themeItems = ([['light', Sun, 'hdr.themeLight'], ['dark', Moon, 'hdr.themeDark'], ['system', Monitor, 'hdr.themeSystem']] as const)
     .map(([id, Icon, key]) => ({ id, label: t(key), icon: <Icon />, checked: theme.pref === id, onSelect: () => theme.setPref(id) }));
@@ -85,6 +87,7 @@ export function Header({ title, onMenu, onOpenPalette, theme }: HeaderProps) {
               onSelect: () => setDevUser(REAL_SIGN_IN),
             }],
           }] : []),
+          ...(orgSwitch ? [orgSwitch] : []),
           { items: [
             { id: 'profile', label: t('hdr.profile'), icon: <User />, onSelect: () => void navigate({ to: '/$page', params: { page: 'profile' } }) },
             { id: 'signout', label: t('hdr.signout'), icon: <LogOut className="flip-rtl" />, danger: true, onSelect: () => void signOut() },

@@ -8,6 +8,7 @@ import { devTools } from './env';
 import { applyTheme, type ThemePref } from './theme';
 import type { CalendarPref } from './dates';
 import { LandingPage } from '../pages/LandingPage';
+import { SuspendedPage } from '../modules/ten/SuspendedPage';
 
 const PREFS_APPLIED_KEY = 'epms.prefsApplied';
 
@@ -136,6 +137,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // No organization in the address (localhost, the bare product domain) or an unknown one: the landing page asks which.
   if (q.error?.code === 'tenant_required') return <LandingPage />;
   if (q.error?.code === 'tenant_not_found') return <LandingPage unknownTenant />;
+  // M19 §7.2 k: a suspended organization shows one full-page state to everyone (data untouched).
+  if (q.error?.code === 'tenant_suspended') return <SuspendedPage />;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

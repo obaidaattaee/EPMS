@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, Globe, Headset, KeyRound, Lock, PenLine, Plus, ShieldCheck, Trash2, UserRound, X } from 'lucide-react';
+import { Globe, Headset, KeyRound, Lock, PenLine, Plus, ShieldCheck, Trash2, UserRound, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, ApiError, useApiQuery } from '@epms/api-client';
 import {
   Button, Callout, Card, CardHeader, Chip, Field, IconButton, Input, Modal, RadioCards, ScreenState, Select, Stepper, Switch, TableSkeleton, Textarea, toast, cn,
 } from '@epms/ui';
 import { Page } from '../../../pages/system';
+import { perm } from '@epms/permissions';
+import { useSession } from '../../../lib/session';
+import { OperatorAccessSection } from '../../ten/OperatorAccessSection';
 import { policyErrorText, policyFieldErrors, policyServerErrors, useApiErrorToast, useBilingual, type PolicyNumericField } from '../lib';
 import type { GroupRoleMapping, IdpDto, RoleDto, SaveIdpRequest, SaveSecurityPolicyRequest, SecurityPolicyDto } from '../types';
 
@@ -23,14 +26,16 @@ export function SecurityPage() {
   const { t } = useTranslation();
   const search = useSearch({ strict: false }) as { section?: string };
   const navigate = useNavigate();
-  const section: Section = (SECTIONS.find((s) => s.id === search.section)?.id ?? 'idp');
+  const { can } = useSession();
+  const visible = SECTIONS.filter((s) => s.id !== 'op' || can(perm('operator_access.approve')));
+  const section: Section = (visible.find((s) => s.id === search.section)?.id ?? 'idp');
   const go = (id: Section) => void navigate({ to: '/$page', params: { page: 'security' }, search: { section: id }, replace: true });
 
   return (
     <Page title={t('sec.title')} subtitle={t('sec.sub')}>
       <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4">
         <nav className="secmenu" aria-label={t('sec.menu')}>
-          {SECTIONS.map((s) => {
+          {visible.map((s) => {
             const Icon = s.icon;
             return (
               <a key={s.id} href={`?section=${s.id}`} className={cn(section === s.id && 'on')} aria-current={section === s.id ? 'page' : undefined}
@@ -44,13 +49,7 @@ export function SecurityPage() {
         <div className="min-w-0">
           {section === 'idp' && <IdpSection />}
           {(section === 'mfa' || section === 'sess') && <PolicySection section={section} />}
-          {section === 'op' && (
-            <Card>
-              <CardHeader icon={<Headset />} title={t('sec.op.title')} />
-              <ScreenState kind="empty" title={t('sec.op.empty')} />
-              <div className="p-4 text-[12px] muted flex gap-2"><Eye className="ic" aria-hidden /><span>{t('sec.op.note')}</span></div>
-            </Card>
-          )}
+          {section === 'op' && (can(perm('operator_access.approve')) ? <OperatorAccessSection /> : <Card><ScreenState kind="forbidden" homeHref="/tasks" /></Card>)}
         </div>
       </div>
     </Page>

@@ -11,6 +11,7 @@ import {
 } from '@epms/ui';
 import { Page } from '../../../pages/system';
 import { useSession } from '../../../lib/session';
+import { useQuotaBlocked } from '../../ten/lib';
 import { STATUS_TONE, useApiErrorToast, useBilingual, useLastActive } from '../lib';
 import type {
   EffectivePermission, InviteUserRequest, PermissionCatalogueDto, RoleDto, UnitDto, UpdateUserRequest, UserDto, UserStatsDto,
@@ -76,12 +77,14 @@ export function UsersPage() {
 
   const labels = { search: t('users.search'), filters: t('common.filters'), columns: t('common.columns'), previous: t('common.previous'), next: t('common.next'), showing: () => t('users.range', { from: users.length ? 1 : 0, to: users.length, total }), actions: t('common.actions') };
   const anyFilter = Object.values(filters).some(Boolean);
+  // TEN-05: at 100 % of the user quota inviting is blocked (the API answers 402); everything else on this page keeps working.
+  const usersBlocked = useQuotaBlocked('users');
 
   return (
     <Page title={t('users.title')} subtitle={t('users.sub')} actions={<>
       {can(perm('roles.manage')) && <Link to="/$page" params={{ page: 'roles' }} className="btn btn-secondary"><KeyRound className="ic" aria-hidden />{t('users.rolesLink')}</Link>}
       {can(perm('users.import')) && <Link to="/$page" params={{ page: 'user-import' }} className="btn btn-secondary"><Upload className="ic" aria-hidden />{t('users.import')}</Link>}
-      <Button variant="primary" icon={<UserPlus />} onClick={() => setEditing('new')} data-testid="invite-user">{t('users.invite')}</Button>
+      <Button variant="primary" icon={<UserPlus />} onClick={() => setEditing('new')} disabled={usersBlocked} title={usersBlocked ? t('ten.quota.blockedTip') : undefined} data-testid="invite-user">{t('users.invite')}</Button>
     </>}>
       {stats.isPending ? <div className="grid grid-cols-2 lg:grid-cols-4 gap-4"><KpiSkeleton /><KpiSkeleton /><KpiSkeleton /><KpiSkeleton /></div> : stats.data && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="user-kpis">
