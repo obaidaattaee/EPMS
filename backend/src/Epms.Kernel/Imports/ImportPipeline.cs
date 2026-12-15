@@ -324,6 +324,7 @@ internal sealed class ImportPipeline(
         IImporter imp, ImportJobDto job, CancellationToken ct)
     {
         context.Options = job.Options;
+        context.StartedBy = job.StartedBy;
         var (header, rows) = await ParseAsync(imp, job.FileId!.Value, job.Mapping, ct);
         var mapping = job.Mapping ?? SuggestMapping(imp, header);
         var valid = new List<ImportRow>();

@@ -16,13 +16,15 @@ and provable.
 | Offline check | `backend/tools/Epms.Verify` (`epms-verify pack.zip [--cert] [--anchor]`), see `docs/evidence-verification.md` |
 
 ## Permissions (SDC-23)
-`audit.view` (scopes `all`, `config_events`), `audit.verify`, `audit.export`, `audit.cases`, `audit.reads_logged` (kernel middleware audits every
-successful GET of the holder as `auditor.read` with `actor_role = auditor`), `evidence.export` (`all` packs; personal evidence needs only
+`audit.view` (scopes `all`, `config_events`), `audit.verify`, `audit.export`, `audit.cases`, `audit.import`, `audit.reads_logged` (kernel
+middleware audits every successful GET of a routed API endpoint by the holder as `auditor.read` with `actor_role = auditor`, decided from the
+endpoint and its `ReadAuditMetadata`, not the raw path), `evidence.export` (`all` packs; personal evidence needs only
 `self.service`), `elevated.request`, `elevated.approve`.
 
 ## Importers (SDC-24)
-`aud.elevated_access` (history and pending requests; never active grants), `aud.legacy_events` (a previous system's trail, appended to the chain as
-`legacy.*` with its original time).
+`aud.elevated_access` (history and pending requests; never active grants; `elevated.approve`), `aud.legacy_events` (break-glass `audit.import`,
+granted by no template: a previous system's trail appended at the end of the chain with action and object type prefixed `legacy.`, actor type
+`system` and no EPMS user id — the legacy actor is a payload label next to `imported_by`; times later than now are refused).
 
 ## Signing key (SDC-17)
 `IEvidenceSigner`. The dev / on-prem signer keeps one ECDSA P-384 key per tenant, wrapped with the tenant DEK (`aud.signing_key`); production

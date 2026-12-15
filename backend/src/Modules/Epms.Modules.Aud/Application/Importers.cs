@@ -20,7 +20,7 @@ namespace Epms.Modules.Aud.Application;
 /// SDC-24 <c>aud.elevated_access</c>: elevated-access history from a previous system (expired / revoked / rejected grants) and pending requests.
 /// Active grants are never imported: access is only ever given through the approval step (IAM-06, SDC-06).
 /// </summary>
-internal sealed class ElevatedAccessImporter(AudDbContext db, IUserDirectory users, IDocumentCatalogue documents, AudAccess access, IAuditWriter audit, IUnitOfWork uow)
+internal sealed class ElevatedAccessImporter(AudDbContext db, IUserDirectory users, IDocumentCatalogue documents, ImportContext context, IAuditWriter audit, IUnitOfWork uow)
     : IImporter
 {
     public static readonly string[] Statuses = [ElevatedStatus.Pending, ElevatedStatus.Expired, ElevatedStatus.Revoked, ElevatedStatus.Rejected];
@@ -96,33 +96,38 @@ internal sealed class ElevatedAccessImporter(AudDbContext db, IUserDirectory use
             db.Grants.Add(new ElevatedAccess
             {
                 Id = Guid.CreateVersion7(), GranteeId = grantee, ClassificationCeiling = r.Get("classification")!, OrgUnits = [.. ImportValues.List(r.Get("org_units"))],
-                DocumentIds = [.. docs], Reason = r.Get("reason")!, RequestedBy = access.Me, Status = status, DurationDays = days,
+                DocumentIds = [.. docs], Reason = r.Get("reason")!,
+                RequestedBy = Guid.TryParse(context.StartedBy, out var by) ? by : throw new Epms.Kernel.Api.EpmsProblemException(422, "importer_unknown"), Status = status, DurationDays = days,
                 StartsAt = status == ElevatedStatus.Pending ? null : start, EndsAt = status == ElevatedStatus.Pending ? null : start?.AddDays(days),
                 RequestedAt = start ?? DateTimeOffset.UtcNow,
             });
             created++;
         }
         await db.SaveChangesAsync(c);
-        audit.Record("elevated.imported", "elevated_access", Key, after: new { created, unchanged });
+        audit.Record("elevated.imported", "elevated_access", Key, after: new { created, unchanged, imported_by = context.StartedBy });
         return new ImportApplyResult(created, 0, unchanged);
     }, ct);
 }
 
 /// <summary>
-/// SDC-24 <c>aud.legacy_events</c>: an audit trail exported from a previous system. Rows are appended to this tenant's hash chain with their
-/// original time and the action prefixed <c>legacy.</c>, so they are tamper-evident from import on and never mistaken for EPMS actions.
+/// SDC-24 <c>aud.legacy_events</c>: an audit trail exported from a previous system. Break-glass only: it needs <c>audit.import</c>, which no
+/// template grants. Rows are appended at the end of this tenant's hash chain (never inserted before existing rows), with their original time,
+/// the action and object type prefixed <c>legacy.</c>, actor type <c>system</c> and no EPMS user id: the legacy actor stays a label in the
+/// payload, next to the importing user and the import job. Times later than now are refused.
 /// </summary>
-internal sealed class LegacyAuditImporter(IAuditBackfill backfill, IUserDirectory users, AuditSql sql, IAuditWriter audit, IUnitOfWork uow) : IImporter
+internal sealed class LegacyAuditImporter(IAuditBackfill backfill, AuditSql sql, IAuditWriter audit, IUnitOfWork uow, ImportContext context,
+    Epms.Kernel.Time.IClock clock) : IImporter
 {
+    public const string Prefix = "legacy.";
     public string Key => "aud.legacy_events";
     public string LabelEn => "Legacy audit trail";
     public string LabelAr => "سجل تدقيق من نظام سابق";
-    public string Permission => AudPermissions.Verify;
+    public string Permission => AudPermissions.Import;
 
     public ImportSchema Schema { get; } = new(
     [
         new ImportField("at", "Time (ISO 8601, UTC)", "الوقت (ISO 8601، بتوقيت UTC)", true, ImportFieldType.Text, "2025-06-30T09:15:00Z", 40),
-        new ImportField("actor_email", "Actor e-mail", "البريد الإلكتروني للمنفّذ", false, ImportFieldType.Email, "reem.aldosari@nour.example", 200),
+        new ImportField("actor", "Actor (as recorded by the previous system)", "المنفّذ (كما سجّله النظام السابق)", false, ImportFieldType.Text, "reem.aldosari@nour.example", 200),
         new ImportField("action", "Action", "الإجراء", true, ImportFieldType.Text, "document.published", 100),
         new ImportField("object_type", "Object type", "نوع العنصر", true, ImportFieldType.Text, "document", 60),
         new ImportField("object_id", "Object ID", "معرّف العنصر", true, ImportFieldType.Text, "POL-IT-0012", 200),
@@ -130,22 +135,24 @@ internal sealed class LegacyAuditImporter(IAuditBackfill backfill, IUserDirector
         new ImportField("ip", "IP address", "عنوان IP", false, ImportFieldType.Text, "10.20.1.40", 45),
     ]);
 
-    private static DateTimeOffset? At(ImportRow r) =>
+    internal static DateTimeOffset? At(ImportRow r) =>
         DateTimeOffset.TryParse(r.Get("at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var t) ? t : null;
 
     public IReadOnlyList<RowError> Validate(ImportRow row)
     {
         var errors = new List<RowError>();
-        if (At(row) is not { } at || at > DateTimeOffset.UtcNow.AddMinutes(5)) errors.Add(new RowError("at", "at_invalid", "Give a past ISO 8601 time.", "أدخل وقتًا سابقًا بصيغة ISO 8601."));
-        if (row.Get("action") is { } a && !a.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-'))
-            errors.Add(new RowError("action", "action_invalid", "Use letters, digits, dots and underscores.", "استخدم الحروف والأرقام والنقاط والشرطات السفلية."));
+        if (At(row) is not { } at || at > clock.UtcNow) errors.Add(new RowError("at", "at_invalid", "Give a past ISO 8601 time (not later than now).", "أدخل وقتًا سابقًا بصيغة ISO 8601 (ليس بعد الآن)."));
+        foreach (var col in new[] { "action", "object_type" })
+            if (row.Get(col) is { } a && !a.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-'))
+                errors.Add(new RowError(col, col + "_invalid", "Use letters, digits, dots, dashes and underscores.", "استخدم الحروف والأرقام والنقاط والشرطات."));
         if (row.Get("ip") is { } ip && !IPAddress.TryParse(ip, out _)) errors.Add(new RowError("ip", "ip_invalid", "Give a valid IP address.", "أدخل عنوان IP صالحًا."));
         return errors;
     }
 
-    private static string Action(ImportRow r) => "legacy." + r.Get("action");
+    internal static string Action(ImportRow r) => Prefix + r.Get("action");
+    internal static string ObjectType(ImportRow r) => Prefix + r.Get("object_type");
 
-    public string NaturalKey(ImportRow row) => $"{At(row)?.UtcTicks}|{Action(row)}|{row.Get("object_type")}|{row.Get("object_id")}";
+    public string NaturalKey(ImportRow row) => $"{At(row)?.UtcTicks}|{Action(row)}|{ObjectType(row)}|{row.Get("object_id")}";
 
     public async Task<IReadOnlyDictionary<string, RowOutcome>> ClassifyAsync(IReadOnlyList<ImportRow> rows, CancellationToken ct)
     {
@@ -158,28 +165,30 @@ internal sealed class LegacyAuditImporter(IAuditBackfill backfill, IUserDirector
     {
         await using var cmd = await sql.CommandAsync("""
             SELECT 1 FROM kernel.audit_event WHERE tenant_id = kernel.current_tenant() AND action = $1 AND object_type = $2 AND object_id = $3 AND at = $4 LIMIT 1
-            """, [new NpgsqlParameter { Value = Action(r) }, new NpgsqlParameter { Value = r.Get("object_type")! }, new NpgsqlParameter { Value = r.Get("object_id")! },
-                new NpgsqlParameter { Value = AuditHasherTruncate(At(r)!.Value), NpgsqlDbType = NpgsqlDbType.TimestampTz }], ct);
+            """, [new NpgsqlParameter { Value = Action(r) }, new NpgsqlParameter { Value = ObjectType(r) }, new NpgsqlParameter { Value = r.Get("object_id")! },
+                new NpgsqlParameter { Value = Truncate(At(r)!.Value), NpgsqlDbType = NpgsqlDbType.TimestampTz }], ct);
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
-    private static DateTimeOffset AuditHasherTruncate(DateTimeOffset t) => new(t.UtcTicks - t.UtcTicks % 10, TimeSpan.Zero);
+    private static DateTimeOffset Truncate(DateTimeOffset t) => new(t.UtcTicks - t.UtcTicks % 10, TimeSpan.Zero);
 
     public Task<ImportApplyResult> ApplyAsync(IReadOnlyList<ImportRow> chunk, CancellationToken ct) => uow.ExecuteAsync(async c =>
     {
         int created = 0, unchanged = 0;
         var seen = new HashSet<string>();
+        var importer = context.StartedBy;
+        var now = clock.UtcNow;
         foreach (var r in chunk)
         {
+            // Re-checked at commit: the clock moves between dry run and commit.
+            if (At(r) is not { } at || at > now) throw new Epms.Kernel.Api.EpmsProblemException(422, "at_invalid");
             if (!seen.Add(NaturalKey(r)) || await ExistsAsync(r, c)) { unchanged++; continue; }
-            string? actor = null;
-            if (r.Get("actor_email") is { } email && (await users.FindAsync(email, 5, c)).FirstOrDefault(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)) is { } u)
-                actor = u.Id.ToString();
-            backfill.RecordAt(At(r)!.Value, actor, actor is null ? "system" : "user", Action(r), r.Get("object_type")!, r.Get("object_id")!, null,
-                new { code = r.Get("label"), source = "legacy_import" }, r.Get("ip"), null);
+            backfill.RecordAt(at, null, "system", Action(r), ObjectType(r), r.Get("object_id")!, null,
+                new { legacy = true, source = "legacy_import", legacy_actor = r.Get("actor"), code = r.Get("label"), imported_by = importer, imported_at = now },
+                r.Get("ip"), null);
             created++;
         }
-        audit.Record("audit.legacy_imported", "audit_log", Key, after: new { created, unchanged });
+        audit.Record("audit.legacy_imported", "audit_log", Key, after: new { created, unchanged, imported_by = importer });
         return new ImportApplyResult(created, 0, unchanged);
     }, ct);
 }

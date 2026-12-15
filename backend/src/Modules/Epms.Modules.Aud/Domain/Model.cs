@@ -157,6 +157,7 @@ public static class ActionFamily
         ("integration.", "integration"),
         ("operator.", "operator"),
         ("security.", "security"), ("iam.security_policy.", "security"), ("iam.sod_policy.", "security"), ("iam.session.", "security"),
+        ("legacy.", "legacy"),
         ("audit.", "audit"), ("auditor.", "audit"), ("elevated.", "audit"),
         ("export.", "export"),
         ("case.", "case"),

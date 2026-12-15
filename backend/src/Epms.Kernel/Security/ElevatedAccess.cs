@@ -27,14 +27,23 @@ internal sealed class NoElevatedAccess : IElevatedAccessService
 }
 
 /// <summary>
+/// Endpoint metadata for the AUD-04 read log. <see cref="RecordsOwn"/>: the endpoint writes its own read event (the audit explorer's first page
+/// and drawer), so the middleware doesn't add a second one — unless the request carries <see cref="UnlessQuery"/> (e.g. a paging cursor).
+/// <see cref="Skip"/>: polling plumbing that isn't a read of content (the elevated-access banner).
+/// </summary>
+public sealed record ReadAuditMetadata(bool RecordsOwn, bool Skip = false, string? UnlessQuery = null)
+{
+    public static readonly ReadAuditMetadata Polling = new(false, Skip: true);
+}
+
+/// <summary>
 /// AUD-04: every successful read by a caller holding <c>audit.reads_logged</c> (the Auditor template) is written to the audit trail with
-/// <c>actor_role = auditor</c> in its payload. Runs after the response, in its own transaction; a failure is logged, never surfaced.
+/// <c>actor_role = auditor</c> in its payload. Decided from the matched endpoint after routing (method, route pattern and metadata), never from
+/// the raw path, so casing or encoding variants that still route are logged. Runs after the response, in its own transaction; a failure is logged,
+/// never surfaced.
 /// </summary>
 internal sealed class ReadAuditMiddleware(RequestDelegate next)
 {
-    // Session plumbing and polling are not "reads of content"; the audit explorer records its own reads (audit.viewed / audit.event_viewed).
-    private static readonly string[] Skip = ["/api/v1/session", "/api/v1/me/badges", "/api/v1/ntf/inbox", "/api/v1/kernel/health", "/api/v1/audit/events"];
-
     public const string Action = "auditor.read";
     /// <summary>A label in the payload (AUD-04 "actor_role = auditor"), derived from the action key; never used for a check (SDC-23).</summary>
     private static readonly string ActorRole = Action[..Action.IndexOf('.')];
@@ -42,16 +51,17 @@ internal sealed class ReadAuditMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext ctx, ICurrentUser user, ITenantContext tenant, IUnitOfWork uow, IAuditWriter audit, ILogger<ReadAuditMiddleware> log)
     {
         await next(ctx);
+        if (!ShouldLog(ctx, user, tenant)) return;
         var path = ctx.Request.Path.Value ?? "";
-        if (!HttpMethods.IsGet(ctx.Request.Method) || !path.StartsWith("/api/v1/", StringComparison.Ordinal) || ctx.Response.StatusCode >= 400
-            || !tenant.HasTenant || !user.IsAuthenticated || !user.Permissions.ContainsKey(KernelPermissions.ReadsLogged)
-            || Skip.Any(s => path.StartsWith(s, StringComparison.Ordinal)))
-            return;
         try
         {
             await uow.ExecuteAsync(_ =>
             {
-                audit.Record(Action, "api_resource", Trim(path), after: new { actor_role = ActorRole, method = "GET", status = ctx.Response.StatusCode });
+                audit.Record(Action, "api_resource", Trim(path), after: new
+                {
+                    actor_role = ActorRole, method = "GET", status = ctx.Response.StatusCode,
+                    route = (ctx.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint)?.RoutePattern.RawText,
+                });
                 return Task.CompletedTask;
             }, CancellationToken.None);
         }
@@ -59,6 +69,22 @@ internal sealed class ReadAuditMiddleware(RequestDelegate next)
         {
             log.LogWarning(e, "Could not record an auditor read of {Path}", path);
         }
+    }
+
+    internal static bool ShouldLog(HttpContext ctx, ICurrentUser user, ITenantContext tenant)
+    {
+        if (!HttpMethods.IsGet(ctx.Request.Method) || ctx.Response.StatusCode >= 400 || !tenant.HasTenant || !user.IsAuthenticated
+            || !user.Permissions.ContainsKey(KernelPermissions.ReadsLogged))
+            return false;
+        // Only matched API endpoints (whatever the request's casing); the pattern is the one declared in code.
+        if (ctx.GetEndpoint() is not Microsoft.AspNetCore.Routing.RouteEndpoint endpoint
+            || endpoint.RoutePattern.RawText is not { } pattern || !pattern.TrimStart('/').StartsWith("api/v1/", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var meta = endpoint.Metadata.GetMetadata<ReadAuditMetadata>();
+        if (meta is null) return true;
+        if (meta.Skip) return false;
+        if (meta.RecordsOwn) return meta.UnlessQuery is { } q && ctx.Request.Query.ContainsKey(q) && !string.IsNullOrEmpty(ctx.Request.Query[q]);
+        return true;
     }
 
     /// <summary>The path only (never the query string, which can hold search terms), ids kept, length capped.</summary>

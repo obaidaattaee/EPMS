@@ -35,6 +35,8 @@ public sealed class ImportContext
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public JsonElement? Options { get; internal set; }
+    /// <summary>The user who started the import job (also in the background commit, where the scope has no user).</summary>
+    public string? StartedBy { get; internal set; }
     public T? OptionsAs<T>() where T : class =>
         Options is { ValueKind: JsonValueKind.Object } o ? o.Deserialize<T>(Json) : null;
 }

@@ -138,6 +138,8 @@ extensions:
     cells: ["–", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
   - key: audit.reads_logged       # M18 (AUD-04): every read of the holder is audited with actor_role = auditor
     cells: ["–", "–", "–", "–", "–", "–", "–", "Y", "–", "–"]
+  - key: audit.import             # M18 security review: break-glass legacy audit-trail import (aud.legacy_events); no template
+    cells: ["–", "–", "–", "–", "–", "–", "–", "–", "–", "–"]
   - key: elevated.request         # M18 (IAM-06): request time-boxed elevated access
     cells: ["–", "–", "Y", "–", "–", "–", "–", "Y", "–", "–"]
   - key: elevated.approve         # M18 (IAM-06): approve / reject / revoke (Tenant Admin or Compliance; never the requester)

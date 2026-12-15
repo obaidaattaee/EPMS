@@ -47,6 +47,7 @@ public sealed class AuditRuleTests
     [InlineData("wf.decision.recorded", "workflow")]
     [InlineData("audit.viewed", "audit")]
     [InlineData("mapping.added", "other")]
+    [InlineData("legacy.document.published", "legacy")]
     public void Actions_fall_into_families(string action, string family) => Assert.Equal(family, ActionFamily.Of(action));
 
     [Fact]
@@ -308,6 +309,37 @@ public sealed class AuditRuleTests
         var r = EpmsVerify.Verifier.VerifyPack(Pack(cert, f => f["extra.txt"] = [1]), null, null);
         Assert.False(r.Ok);
         Assert.Contains("extra.txt", r.FailedFiles);
+    }
+
+    private static string CraftedZip(params (string Name, byte[] Content)[] entries)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"crafted-{Guid.NewGuid():N}.zip");
+        using var z = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (var (name, content) in entries) { using var s = z.CreateEntry(name).Open(); s.Write(content); }
+        return path;
+    }
+
+    [Fact]
+    public void Epms_verify_rejects_duplicate_and_unsafe_entry_names()
+    {
+        using var cert = TestCert();
+        // A valid pack plus a second manifest.json: refused before anything is trusted.
+        var valid = Pack(cert);
+        var entries = new List<(string, byte[])>();
+        using (var z = ZipFile.OpenRead(valid))
+            foreach (var e in z.Entries) { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); entries.Add((e.FullName, ms.ToArray())); }
+        var dup = EpmsVerify.Verifier.VerifyPack(CraftedZip([.. entries, ("manifest.json", "{}"u8.ToArray())]), null, null);
+        Assert.False(dup.Ok);
+        Assert.Contains("manifest.json", dup.FailedFiles);
+        Assert.Contains(dup.Messages, m => m.Contains("duplicate", StringComparison.Ordinal));
+        // Case-only and "./" variants collide too.
+        Assert.False(EpmsVerify.Verifier.VerifyPack(CraftedZip([.. entries, ("CSV/attestations.csv", [1])]), null, null).Ok);
+        Assert.False(EpmsVerify.Verifier.VerifyPack(CraftedZip([.. entries, ("./report.pdf", [1])]), null, null).Ok);
+
+        var problems = EpmsVerify.Verifier.CheckEntryNames(["a.csv", "A.CSV", "./b.csv", "c\\d.csv", "/etc/passwd", "x/../y", "C:/w", "ok/fine.csv", "dir/"]);
+        var bad = problems.Select(p => p.Name).ToHashSet();
+        Assert.Equal(new HashSet<string> { "A.CSV", "./b.csv", "c\\d.csv", "/etc/passwd", "x/../y", "C:/w" }, bad);
+        Assert.Empty(EpmsVerify.Verifier.CheckEntryNames(["manifest.json", "csv/a.csv", "documents/POL-IT-0012/v3.1.pdf"]));
     }
 
     [Fact]

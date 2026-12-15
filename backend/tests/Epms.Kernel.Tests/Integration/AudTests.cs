@@ -478,6 +478,65 @@ public sealed class AudTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Legacy_audit_import_is_break_glass_labelled_appended_and_never_resolves_people()
+    {
+        var future = DateTimeOffset.UtcNow.AddDays(2).ToString("O");
+        var csv = "at,actor,action,object_type,object_id,label,ip\n" +
+                  "2024-03-01T09:00:00Z,omar.alzahrani@nour.example,document.published,document,POL-LEGACY-1,Legacy policy v1,10.1.1.1\n" +
+                  $"{future},someone@old.example,document.published,document,POL-LEGACY-2,Future,\n";
+        // Compliance (audit.verify) can't run it; only the dedicated audit.import grant (no template has it) can.
+        var compliance = C(Omar);
+        var fileId = await FilePipelineTests.UploadAsync(f, compliance, "legacy.csv", Encoding.UTF8.GetBytes(csv), "text/csv");
+        Assert.Equal(HttpStatusCode.Forbidden, (await compliance.PostAsJsonAsync("/api/v1/kernel/imports", new { importerKey = "aud.legacy_events", fileId })).StatusCode);
+
+        var breakGlass = f.Client(user: Abdullah);
+        breakGlass.DefaultRequestHeaders.Add("X-Dev-Permissions", "audit.import");
+        var importer = (await UserId(Abdullah)).ToString();
+        fileId = await FilePipelineTests.UploadAsync(f, breakGlass, "legacy.csv", Encoding.UTF8.GetBytes(csv), "text/csv");
+        var job = await Json(await breakGlass.PostAsJsonAsync("/api/v1/kernel/imports", new { importerKey = "aud.legacy_events", fileId }));
+        var id = job.GetProperty("id").GetString();
+        var dry = await Json(await breakGlass.PostAsync($"/api/v1/kernel/imports/{id}/dry-run", null));
+        Assert.Equal(1, dry.GetProperty("counts").GetProperty("create").GetInt32());
+        Assert.Equal(1, dry.GetProperty("counts").GetProperty("error").GetInt32()); // the future time
+        var head = await Count("SELECT max(seq) FROM kernel.audit_event WHERE tenant_id = {T}");
+        Assert.Equal(HttpStatusCode.Accepted, (await breakGlass.PostAsync($"/api/v1/kernel/imports/{id}/commit", null)).StatusCode);
+        await f.DrainJobsAsync();
+
+        // Appended after the existing head (never spliced in), marked legacy, no EPMS actor, importer recorded; the chain still verifies.
+        Assert.True(await Count("SELECT min(seq) FROM kernel.audit_event WHERE tenant_id = {T} AND action = 'legacy.document.published'") > head);
+        Assert.Equal(1, await Count($$"""
+            SELECT count(*) FROM kernel.audit_event WHERE tenant_id = {T} AND action = 'legacy.document.published' AND object_type = 'legacy.document'
+              AND object_id = 'POL-LEGACY-1' AND actor_id IS NULL AND actor_type = 'system' AND after->>'legacy' = 'true'
+              AND after->>'legacy_actor' = 'omar.alzahrani@nour.example' AND after->>'imported_by' = '{{importer}}'
+            """));
+        Assert.Equal(0, await Count("SELECT count(*) FROM kernel.audit_event WHERE tenant_id = {T} AND object_id = 'POL-LEGACY-2'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE tenant_id = {{T}} AND action = 'audit.legacy_imported' AND after->>'imported_by' = '{importer}'"));
+        var legacy = await Json(await C(Omar).GetAsync($"{A}/events?objectId=POL-LEGACY-1"));
+        Assert.Equal("legacy", legacy.GetProperty("items")[0].GetProperty("family").GetString());
+        Assert.True((await Json(await C(Omar).PostAsync($"{A}/verify", null))).GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Auditor_reads_are_logged_whatever_the_path_casing_and_on_later_explorer_pages()
+    {
+        var lina = C(Lina);
+        var me = (await UserId(Lina)).ToString();
+        async Task<long> Reads() => await Count($"SELECT count(*) FROM kernel.audit_event WHERE tenant_id = {{T}} AND action = 'auditor.read' AND actor_id = '{me}'");
+        var before = await Reads();
+        Assert.True((await lina.GetAsync("/API/V1/AUDIT/STATUS")).IsSuccessStatusCode);
+        Assert.True((await lina.GetAsync("/Api/V1/Lib/Documents/POL-IT-0012")).IsSuccessStatusCode);
+        Assert.Equal(before + 2, await Reads());
+        // The explorer's first page and the drawer write their own events; page 2+ (cursor) is logged by the middleware.
+        var page1 = await Json(await lina.GetAsync($"{A}/events?limit=5"));
+        Assert.Equal(before + 2, await Reads());
+        Assert.True((await lina.GetAsync($"{A}/events?limit=5&cursor={page1.GetProperty("nextCursor").GetString()}")).IsSuccessStatusCode);
+        Assert.Equal(before + 3, await Reads());
+        // The banner poll isn't a content read.
+        await lina.GetAsync($"{A}/elevated-access/active");
+        Assert.Equal(before + 3, await Reads());
+    }
+
+    [Fact]
     public async Task Another_tenant_never_sees_these_events_packs_or_grants()
     {
         var marker = $"cross-tenant-{Guid.NewGuid():N}";

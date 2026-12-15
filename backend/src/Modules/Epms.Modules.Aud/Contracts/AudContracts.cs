@@ -14,6 +14,8 @@ public static class AudPermissions
     /// <summary>Violation-case events in the explorer (default off; protects reporters, M16).</summary>
     public const string Cases = "audit.cases";
     public const string ReadsLogged = Epms.Kernel.Security.KernelPermissions.ReadsLogged;
+    /// <summary>Break-glass: import a previous system's audit trail (aud.legacy_events). No template grants it.</summary>
+    public const string Import = "audit.import";
     /// <summary>Evidence packs: <c>all</c> = any scope, <c>own</c> = personal evidence only (PRT-07, open to everyone via self.service).</summary>
     public const string EvidenceExport = "evidence.export";
     public const string ElevatedRequest = "elevated.request";

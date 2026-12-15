@@ -43,6 +43,7 @@
     "audit.export",
     "audit.cases",
     "audit.reads_logged",
+    "audit.import",
     "elevated.request",
     "elevated.approve",
     "config.documents",

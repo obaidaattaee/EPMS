@@ -35,8 +35,8 @@ internal static class AudEndpoints
         a.MapGet("/events", async (string? action, string? actor, string? objectType, string? objectId, DateTimeOffset? from, DateTimeOffset? to, string? ip, string? q,
                 bool? includeAuditReads, bool? operatorOnly, string? family, string? cursor, int? limit, AuditQueries queries, CancellationToken ct) =>
             Results.Ok(await queries.ExplorerAsync(Filter(action, actor, objectType, objectId, from, to, ip, q, includeAuditReads, operatorOnly, family), cursor, limit ?? 50, ct)))
-            .WithName("SearchAuditEvents");
-        a.MapGet("/events/{id:guid}", async (Guid id, AuditQueries queries, CancellationToken ct) => Results.Ok(await queries.DetailAsync(id, ct))).WithName("GetAuditEvent");
+            .WithName("SearchAuditEvents").WithMetadata(new ReadAuditMetadata(RecordsOwn: true, UnlessQuery: "cursor"));
+        a.MapGet("/events/{id:guid}", async (Guid id, AuditQueries queries, CancellationToken ct) => Results.Ok(await queries.DetailAsync(id, ct))).WithName("GetAuditEvent").WithMetadata(new ReadAuditMetadata(RecordsOwn: true));
         a.MapGet("/actions", async (AuditQueries queries, CancellationToken ct) => Results.Ok(new { items = await queries.ActionsAsync(ct) })).WithName("ListAuditActions");
         a.MapGet("/status", async (AuditQueries queries, CancellationToken ct) => Results.Ok(await queries.StatusAsync(ct))).WithName("GetAuditStatus");
         a.MapGet("/volume", async (int? days, AuditQueries queries, TenantTime time, CancellationToken ct) =>
@@ -118,7 +118,7 @@ internal static class AudEndpoints
         // Elevated access (IAM-06).
         var e = a.MapGroup("/elevated-access");
         e.MapGet("", async (ElevatedService s, CancellationToken ct) => Results.Ok(await s.ListAsync(ct))).WithName("ListElevatedAccess");
-        e.MapGet("/active", async (ElevatedService s, CancellationToken ct) => Results.Ok(await s.MineActiveAsync(ct))).WithName("GetMyActiveElevation");
+        e.MapGet("/active", async (ElevatedService s, CancellationToken ct) => Results.Ok(await s.MineActiveAsync(ct))).WithName("GetMyActiveElevation").WithMetadata(ReadAuditMetadata.Polling);
         e.MapPost("", async (ElevatedRequestBody body, ElevatedService s, CancellationToken ct) =>
         {
             var r = await s.RequestAsync(body, ct);

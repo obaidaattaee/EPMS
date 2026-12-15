@@ -24,6 +24,12 @@ public static class Verifier
         var messages = new List<string>();
         var failed = new List<string>();
         using var zip = ZipFile.OpenRead(zipPath);
+        // Entry names must be safe and unique: a second "manifest.json" or "csv/A.csv" vs "./csv/a.csv" could make a reader check one copy
+        // while a person opens the other.
+        var nameProblems = CheckEntryNames(zip.Entries.Select(e => e.FullName));
+        if (nameProblems.Count > 0)
+            return new VerifyResult(false, false, 0, nameProblems.Select(p => p.Name).Distinct().ToList(), null, null, null, null, null,
+                [.. nameProblems.Select(p => $"UNSAFE ENTRY: {p.Name} ({p.Reason})")]);
         byte[]? Read(string name)
         {
             var e = zip.GetEntry(name);
@@ -117,6 +123,29 @@ public static class Verifier
 
         var allOk = signatureValid && failed.Count == 0 && anchorMatches != false;
         return new VerifyResult(allOk, signatureValid, ok, failed, signer?.Subject, fingerprint, anchorDate, anchorHash, anchorMatches, messages);
+    }
+
+    /// <summary>
+    /// Rejects absolute names, backslashes, "." or ".." segments, a leading "./", empty segments, and names that collide once normalised
+    /// (case-insensitive). Returns every offending name with the reason.
+    /// </summary>
+    public static IReadOnlyList<(string Name, string Reason)> CheckEntryNames(IEnumerable<string> names)
+    {
+        var problems = new List<(string, string)>();
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names)
+        {
+            if (name.EndsWith('/')) continue; // directory entries
+            if (name.Contains('\\')) problems.Add((name, "backslash"));
+            var normalised = name.Replace('\\', '/');
+            while (normalised.StartsWith("./", StringComparison.Ordinal)) normalised = normalised[2..];
+            if (name.StartsWith("./", StringComparison.Ordinal)) problems.Add((name, "relative prefix"));
+            if (normalised.StartsWith('/') || (normalised.Length > 1 && normalised[1] == ':')) problems.Add((name, "absolute path"));
+            var segments = normalised.Split('/');
+            if (segments.Any(x => x is ".." or "." or "")) problems.Add((name, "dot or empty segment"));
+            if (!seen.TryAdd(normalised, name)) problems.Add((name, $"duplicate of {seen[normalised]}"));
+        }
+        return problems;
     }
 
     /// <summary>The canonical anchor body: keys sorted, no whitespace, the signature fields left out (same rule as the server).</summary>
