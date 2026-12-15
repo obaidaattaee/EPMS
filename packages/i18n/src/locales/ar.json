@@ -4445,5 +4445,6 @@
   "exc.att.scanning": "جارٍ الفحص…",
   "exc.reg.anyRisk": "أي مستوى خطورة",
   "exc.reg.anyDepartment": "أي إدارة",
-  "exc.reg.documentCode": "رقم المستند"
+  "exc.reg.documentCode": "رقم المستند",
+  "cmp.search.title": "الضوابط"
 }

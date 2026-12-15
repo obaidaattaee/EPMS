@@ -4253,5 +4253,6 @@
   "exc.att.scanning": "Scanning…",
   "exc.reg.anyRisk": "Any risk",
   "exc.reg.anyDepartment": "Any department",
-  "exc.reg.documentCode": "Document ID"
+  "exc.reg.documentCode": "Document ID",
+  "cmp.search.title": "Controls"
 }

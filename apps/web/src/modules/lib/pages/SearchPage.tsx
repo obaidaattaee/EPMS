@@ -9,6 +9,7 @@ import { CategoryTile, qs, useCatalog, useLabels } from '../lib';
 import { useDebounced } from '../components';
 import { Highlighted } from '../highlight';
 import type { SearchHit, SearchParams, SearchResult } from '../types';
+import { ControlResults } from '../../cmp/search';
 
 
 const FACETS = [['type', 'type', 'lib.facet.type'], ['category', 'cat', 'lib.facet.category'], ['language', 'lang', 'lib.facet.language']] as const;
@@ -83,6 +84,7 @@ export function SearchPage() {
         </aside>
 
         <section aria-live="polite">
+          {q && <ControlResults q={q} />}
           {!q ? <Card><ScreenState kind="empty" title={t('lib.search.start.t')} description={t('lib.search.start.d')} /></Card>
             : unavailable ? <Callout icon={<Search />}><span role="alert">{t('lib.search.unavailable')}</span> <Link to="/$page" params={{ page: 'library' }} className="link">{t('lib.search.browse')}</Link></Callout>
             : list.isPending ? <Card><TableSkeleton rows={5} cols={2} /></Card>

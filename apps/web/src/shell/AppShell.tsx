@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { FileText } from 'lucide-react';
+import { FileText, ShieldCheck } from 'lucide-react';
 import { perm } from '@epms/permissions';
 import { useApiQuery } from '@epms/api-client';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
@@ -12,6 +12,7 @@ import { Sidebar } from './Sidebar';
 import { ModalHost } from './modals';
 import { useNotFoundShown } from '../pages/system';
 import { itemForPage, pageKeyForPath, visibleNav } from './nav';
+import { controlLabel, useControlSearch } from '../modules/cmp/search';
 
 const SYSTEM_TITLES: Record<string, string> = { 'user-import': 'uimp.title', '403': 'state.noaccess.t', search: 'nav.search', profile: 'nav.profile', notifications: 'nav.notifications' };
 
@@ -78,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** ⌘K document suggestions (code + title) from /lib/search/suggest, debounced; only for people who can read documents. */
+/** ⌘K document suggestions (code + title) from /lib/search/suggest, debounced; only for people who can read documents. Plus matching controls. */
 function useDocumentSuggestions(open: boolean) {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
@@ -90,11 +91,19 @@ function useDocumentSuggestions(open: boolean) {
   const res = useApiQuery<{ id: string; code: string; titleEn: string | null; titleAr: string | null }[]>(
     ['lib', 'suggest', debounced], `/lib/search/suggest?q=${encodeURIComponent(debounced)}`, { enabled, staleTime: 30_000 });
   const ar = i18n.language === 'ar';
-  const items = useMemo(() => (enabled ? res.data ?? [] : []).map((d) => ({
-    id: d.code,
-    label: `${d.code} · ${(ar ? d.titleAr ?? d.titleEn : d.titleEn ?? d.titleAr) ?? ''}`,
-    icon: <FileText />,
-    onSelect: () => void navigate({ to: '/documents/$code', params: { code: d.code } }),
-  })), [enabled, res.data, ar, navigate]);
+  // Controls too (G-M15-1): a control code typed in ⌘K opens its page, for people who can see control pages.
+  const controls = useControlSearch(debounced, 5, open);
+  const items = useMemo(() => [
+    ...(enabled ? res.data ?? [] : []).map((d) => ({
+      id: d.code,
+      label: `${d.code} · ${(ar ? d.titleAr ?? d.titleEn : d.titleEn ?? d.titleAr) ?? ''}`,
+      icon: <FileText />,
+      onSelect: () => void navigate({ to: '/documents/$code', params: { code: d.code } }),
+    })),
+    ...controls.map((c) => ({
+      id: `control:${c.id}`, label: controlLabel(c, i18n.language), icon: <ShieldCheck />,
+      onSelect: () => void navigate({ to: '/controls/$code', params: { code: c.id } }),
+    })),
+  ], [enabled, res.data, ar, navigate, controls, i18n.language]);
   return { items, setQuery };
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { heatFill, heatInk, hexA, pctOf, tint } from './lib';
+import { evaluate } from '@epms/permissions';
+import { CONTROL_SEARCH_RULE, controlLabel } from './search';
 
 describe('M15 coverage helpers', () => {
   it('turns a hex colour into rgba with a clamped alpha', () => {
@@ -36,5 +38,19 @@ describe('M15 coverage helpers', () => {
     expect(pctOf(39, 54)).toBe(72);
     expect(pctOf(1, 3)).toBe(33);
     expect(pctOf(3, 0)).toBe(0);
+  });
+});
+
+describe('controls in global search (G-M15-1)', () => {
+  it('labels a control with code, title in the UI language and framework', () => {
+    const c = { code: 'A.8.24', titleEn: 'Use of cryptography', titleAr: 'استخدام التشفير', frameworkShort: 'ISO 27001' };
+    expect(controlLabel(c, 'en')).toBe('A.8.24 · Use of cryptography (ISO 27001)');
+    expect(controlLabel(c, 'ar')).toBe('A.8.24 · استخدام التشفير (ISO 27001)');
+    expect(controlLabel({ ...c, titleAr: null }, 'ar')).toBe('A.8.24 · Use of cryptography (ISO 27001)');
+  });
+  it('is offered to the people who can open control pages', () => {
+    expect(evaluate({ 'cmp.manage_mapping': ['view'] }, CONTROL_SEARCH_RULE)).toBe(true);
+    expect(evaluate({ 'cmp.manage_mapping': ['own_docs'] }, CONTROL_SEARCH_RULE)).toBe(false);
+    expect(evaluate({ 'doc.view_published': ['all'] }, CONTROL_SEARCH_RULE)).toBe(false);
   });
 });
