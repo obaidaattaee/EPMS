@@ -59,6 +59,9 @@ export function KeyBox({ value }: { value: string }) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 interface UploadState { status: 'pending' | 'quarantined' | 'clean' | 'rejected'; rejectReason: string | null }
+/** What the speak-up channel can strip of identifying metadata (the server refuses everything else: metadata_not_removable). */
+export const EVIDENCE_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.pptx,.txt,.csv,image/jpeg,image/png,image/webp,application/pdf,text/plain,text/csv';
+
 export class EvidenceRejected extends Error {
   constructor(readonly reason: string) { super(reason); this.name = 'EvidenceRejected'; }
 }
@@ -67,10 +70,10 @@ export class EvidenceRejected extends Error {
  * Evidence upload through the module's own private path (no uploader recorded, no IP kept) and wait for the malware scan.
  * `base` is `/api/v1/violations` in the app or `/api/v1/public/speak-up` on the public pages (which send no identity at all).
  */
-export async function uploadEvidence(file: File, base: string, isPublic: boolean): Promise<string> {
+export async function uploadEvidence(file: File, base: string, isPublic: boolean, purpose?: 'team'): Promise<string> {
   const type = file.type || 'application/octet-stream';
   const call = isPublic ? publicFetch : appFetch;
-  const begin = await call<{ fileId: string; uploadUrl: string }>(`${base}/uploads`, 'POST', { name: file.name, contentType: type, size: file.size });
+  const begin = await call<{ fileId: string; uploadUrl: string }>(`${base}/uploads`, 'POST', { name: file.name, contentType: type, size: file.size, purpose });
   const put = await fetch(begin.uploadUrl, { method: 'PUT', body: file, credentials: 'same-origin', headers: { ...(isPublic ? {} : headersFor({ method: 'PUT' })), 'Content-Type': type } });
   if (!put.ok) throw new Error(`upload ${put.status}`);
   await call(`${base}/uploads/${begin.fileId}/complete`, 'POST');

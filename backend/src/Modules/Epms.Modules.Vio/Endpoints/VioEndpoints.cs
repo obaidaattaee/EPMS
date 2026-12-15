@@ -54,8 +54,9 @@ internal static class VioEndpoints
         });
         g.MapPost("/uploads", async (UploadBegin b, VioAccess a, ReportService s, CancellationToken ct) =>
         {
-            if (!a.CanManage) a.RequireReport();
-            return Results.Ok(await s.BeginUploadAsync(b, Api + "/uploads", ct));
+            var team = b.Purpose == "team";
+            if (team) a.RequireManage(); else if (!a.CanManage) a.RequireReport();
+            return Results.Ok(await s.BeginUploadAsync(b, Api + "/uploads", ct, team));
         });
         g.MapPost("/uploads/{id:guid}/complete", async (Guid id, VioAccess a, ReportService s, CancellationToken ct) =>
         {
@@ -149,7 +150,7 @@ internal static class VioEndpoints
         if (!await flags.IsEnabledAsync(VioFlags.Violations, ct)) throw new NotFoundException();
         privacy.MakeAnonymous();
         if (signer.Validate("upload", tenant.TenantId, id, exp, sig) is { } err) throw new EpmsProblemException(403, err);
-        if (await files.GetAsync(id, ct) is not { OwnerModule: "vio", OwnerRef: null }) throw new NotFoundException();
+        if (await files.GetAsync(id, ct) is not { OwnerRef: null } f || !VioUploads.IsChannel(f.OwnerModule)) throw new NotFoundException();
         await files.ReceiveAsync(id, req.Body, ct);
         return Results.NoContent();
     }

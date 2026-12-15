@@ -266,8 +266,12 @@ public sealed class MetadataScrubberTests
         var truncatedJpeg = IdentifyingFiles.Jpeg(true)[..30];
         Assert.Equal(ScrubOutcome.Failed, _scrubber.Scrub(truncatedJpeg).Outcome);
 
-        var text = Encoding.UTF8.GetBytes("plain notes");
-        Assert.Equal((ScrubOutcome.Unsupported, "other"), (_scrubber.Scrub(text).Outcome, _scrubber.Scrub(text).Format));
+        var unknown = new byte[] { 0x00, 0x01, 0x02, 0xFE, 0xFF };
+        Assert.Equal((ScrubOutcome.Unsupported, "other"), (_scrubber.Scrub(unknown).Outcome, _scrubber.Scrub(unknown).Format));
+
+        var text = Encoding.UTF8.GetBytes("plain notes · ملاحظات");
+        var t = _scrubber.Scrub(text);
+        Assert.Equal((ScrubOutcome.Unchanged, "text", text), (t.Outcome, t.Format, t.Content));
     }
 
     [Fact]
@@ -281,6 +285,15 @@ public sealed class MetadataScrubberTests
         Assert.True(_scrubber.Scrub(Encoding.ASCII.GetBytes("%PDF-1.7\nbroken")).MayIdentify);                // failed rewrite
         Assert.False(_scrubber.Scrub(Encoding.UTF8.GetBytes("name,amount\nx,1")).MayIdentify);               // plain data
         Assert.False(_scrubber.Scrub(IdentifyingFiles.Jpeg(true)).MayIdentify);
+        Assert.False(_scrubber.Scrub(IdentifyingFiles.Docx()).MayIdentify);
+
+        // Allowlist: anything the scrubber can't clean is refused, known or not.
+        Assert.True(_scrubber.Scrub(Encoding.ASCII.GetBytes("{\\rtf1 {\\info{\\author Sara}}}")).MayIdentify);              // RTF
+        Assert.True(_scrubber.Scrub([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0]).MayIdentify);                 // legacy .doc/.xls
+        Assert.True(_scrubber.Scrub([.. "GIF89a"u8.ToArray(), 1, 0, 1, 0, 0, 0, 0]).MayIdentify);                          // GIF
+        Assert.True(_scrubber.Scrub(IdentifyingFiles.Zip(("mimetype", "application/vnd.oasis.opendocument.text"),
+            ("meta.xml", "<office:document-meta><meta:initial-creator>Sara</meta:initial-creator></office:document-meta>"))).MayIdentify); // ODF
+        Assert.True(_scrubber.Scrub(IdentifyingFiles.Zip(("IMG_0042.jpg", "photo"))).MayIdentify);                        // archive
     }
 
     [Fact]

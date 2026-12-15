@@ -17,7 +17,16 @@ public sealed record ReportInput(bool Anonymous, Guid? CategoryId, Guid? Documen
 public sealed record ReportReceipt(string Key, string KeyHint, bool Anonymous);
 public sealed record CategoryDto(Guid Id, string Key, string NameEn, string NameAr, string Name, bool Active, int Sort);
 public sealed record DocumentOption(Guid Id, string Code, string Title);
-public sealed record UploadBegin(string Name, string? ContentType, long Size);
+/// <param name="Purpose"><c>team</c>: investigator evidence (case managers only), kept as uploaded; anything else: reporter evidence.</param>
+public sealed record UploadBegin(string Name, string? ContentType, long Size, string? Purpose = null);
+
+/// <summary>Owner modules of channel uploads. Only reporter evidence is stripped of identifying metadata and limited to
+/// formats that can be cleaned (kernel <c>Files:ScrubMetadataModules</c>, default "vio"); the team's evidence is kept intact.</summary>
+public static class VioUploads
+{
+    public const string Reporter = "vio", Team = "vio.team";
+    internal static bool IsChannel(string owner) => owner is Reporter or Team;
+}
 public sealed record UploadTicket(Guid FileId, string UploadUrl, DateTimeOffset ExpiresAt);
 public sealed record UploadState(Guid FileId, string Name, long Size, string Status, string? RejectReason);
 
@@ -109,15 +118,15 @@ internal sealed class ReportService(VioDbContext db, VioScope scope, CaseCipher 
         return new ReportReceipt(key, CaseKeys.Hint(key), input.Anonymous);
     }
 
-    /// <summary>Evidence must be an upload of this channel (no uploader, not on a case yet) and clean (SDC-12).</summary>
-    internal async Task CheckUploadsAsync(IReadOnlyList<Guid> fileIds, CancellationToken ct)
+    /// <summary>Evidence must be an upload of this channel for the same side (no uploader, not on a case yet) and clean (SDC-12).</summary>
+    internal async Task CheckUploadsAsync(IReadOnlyList<Guid> fileIds, CancellationToken ct, string owner = VioUploads.Reporter)
     {
         if (fileIds.Count == 0) return;
         var used = await scope.AsSystemAsync(c => db.Evidence.AsNoTracking().Where(e => fileIds.Contains(e.FileId)).AnyAsync(c), ct);
         foreach (var id in fileIds)
         {
             var f = await files.GetAsync(id, ct);
-            if (f is null || f.OwnerModule != "vio" || f.OwnerRef is not null || used)
+            if (f is null || f.OwnerModule != owner || f.OwnerRef is not null || used)
                 throw new ValidationFailedException(new Dictionary<string, string[]> { ["evidenceFileIds"] = ["An attachment wasn't found."] });
             if (f.Status == "rejected") throw new EpmsProblemException(422, "evidence_rejected");
             if (f.Status != "clean") throw new EpmsProblemException(409, "evidence_not_ready");
@@ -134,10 +143,10 @@ internal sealed class ReportService(VioDbContext db, VioScope scope, CaseCipher 
 
     // ── Uploads for reports and the reporter's follow-up: no uploader recorded, served from a private path (no IP, no user agent) ──
 
-    public async Task<UploadTicket> BeginUploadAsync(UploadBegin body, string basePath, CancellationToken ct)
+    public async Task<UploadTicket> BeginUploadAsync(UploadBegin body, string basePath, CancellationToken ct, bool team = false)
     {
         privacy.MakeAnonymous();
-        var t = await files.BeginUploadAsync(new BeginUploadRequest("vio", null, body.Name, body.ContentType ?? "application/octet-stream", body.Size), ct);
+        var t = await files.BeginUploadAsync(new BeginUploadRequest(team ? VioUploads.Team : VioUploads.Reporter, null, body.Name, body.ContentType ?? "application/octet-stream", body.Size), ct);
         var query = t.UploadUrl[(t.UploadUrl.IndexOf('?') + 1)..];
         return new UploadTicket(t.FileId, $"{basePath}/{t.FileId}/content?{query}", t.ExpiresAt);
     }
@@ -146,7 +155,7 @@ internal sealed class ReportService(VioDbContext db, VioScope scope, CaseCipher 
     {
         privacy.MakeAnonymous();
         var f = await files.GetAsync(fileId, ct);
-        if (f is null || f.OwnerModule != "vio" || f.OwnerRef is not null) throw new NotFoundException();
+        if (f is null || !VioUploads.IsChannel(f.OwnerModule) || f.OwnerRef is not null) throw new NotFoundException();
         await files.CompleteAsync(fileId, ct);
     }
 
@@ -156,7 +165,7 @@ internal sealed class ReportService(VioDbContext db, VioScope scope, CaseCipher 
     public async Task<UploadState> UploadStateAsync(Guid fileId, CancellationToken ct)
     {
         var f = await files.GetAsync(fileId, ct);
-        if (f is null || f.OwnerModule != "vio" || f.OwnerRef is not null) throw new NotFoundException();
+        if (f is null || !VioUploads.IsChannel(f.OwnerModule) || f.OwnerRef is not null) throw new NotFoundException();
         return new UploadState(f.Id, f.Name, f.Size, f.Status, f.RejectReason);
     }
 }

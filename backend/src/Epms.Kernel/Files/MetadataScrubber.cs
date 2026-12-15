@@ -22,9 +22,10 @@ public static class ScrubOutcome
 
 public sealed record ScrubResult(byte[] Content, string Outcome, string Format)
 {
-    /// <summary>Formats that routinely carry camera, location or author data the scrubber can't remove (HEIC/HEIF, TIFF, video).
-    /// An opted-in module must refuse these, or a failed rewrite, rather than store them as uploaded (fail closed).</summary>
-    public bool MayIdentify => Outcome == ScrubOutcome.Failed || (Outcome == ScrubOutcome.Unsupported && MetadataScrubber.RiskyFormats.Contains(Format));
+    /// <summary>Allowlist, fail closed: only formats the scrubber cleaned (JPEG, PNG, WebP, PDF, Office Open XML) or plain text
+    /// (no hidden fields) are safe. Anything else (HEIC, TIFF, video, legacy .doc, ODF, RTF, archives, unknown binaries) or a
+    /// failed rewrite may still name or locate its author, so an opted-in module must refuse it.</summary>
+    public bool MayIdentify => Outcome is ScrubOutcome.Failed or ScrubOutcome.Unsupported;
 }
 
 /// <summary>
@@ -39,7 +40,6 @@ public interface IMetadataScrubber
 
 public sealed class MetadataScrubber : IMetadataScrubber
 {
-    internal static readonly HashSet<string> RiskyFormats = ["heif", "tiff", "isobmff"];
 
     public ScrubResult Scrub(byte[] content)
     {
@@ -53,6 +53,7 @@ public sealed class MetadataScrubber : IMetadataScrubber
                 "webp" => WebP.Scrub(content),
                 "ooxml" => Ooxml.Scrub(content),
                 "pdf" => Pdf.Scrub(content),
+                "text" => content, // plain UTF-8 text has no hidden fields: what you see is all there is
                 _ => null,
             };
             if (cleaned is null) return new ScrubResult(content, ScrubOutcome.Unsupported, format);
@@ -80,7 +81,20 @@ public sealed class MetadataScrubber : IMetadataScrubber
             return brand is "heic" or "heix" or "hevc" or "hevx" or "heim" or "heis" or "mif1" or "msf1" or "avif" ? "heif" : "isobmff"; // phone video (mp4/mov)
         }
         if (b.Length >= 8 && Ascii(b, 4, 4) is "moov" or "mdat" or "wide" or "free") return "isobmff"; // older QuickTime
+        if (IsPlainText(b)) return "text";
         return "other";
+    }
+
+    /// <summary>UTF-8 without a NUL or control characters other than tab/CR/LF/FF, and not RTF (which carries \author/\operator).</summary>
+    internal static bool IsPlainText(byte[] b)
+    {
+        if (b.Length == 0) return false;
+        var span = b.AsSpan();
+        if (span.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF])) span = span[3..];
+        if (span.StartsWith("{\\rtf"u8)) return false;
+        foreach (var c in span) if (c < 0x20 && c is not (0x09 or 0x0A or 0x0D or 0x0C)) return false;
+        try { _ = new UTF8Encoding(false, throwOnInvalidBytes: true).GetCharCount(span); return true; }
+        catch (DecoderFallbackException) { return false; }
     }
 
     private static string Ascii(byte[] b, int offset, int count) => Encoding.ASCII.GetString(b, offset, count);

@@ -294,7 +294,7 @@ internal sealed class CaseService(VioDbContext db, VioScope scope, VioAccess acc
         access.RequireManage();
         var ids = (body.FileIds ?? []).Distinct().ToList();
         if (ids.Count is 0 or > 10) throw new ValidationFailedException(new Dictionary<string, string[]> { ["fileIds"] = ["Attach 1 to 10 files."] });
-        await reports.CheckUploadsAsync(ids, ct);
+        await reports.CheckUploadsAsync(ids, ct, VioUploads.Team);
         await scope.AsUserAsync(access.Me, async c =>
         {
             var x = await FindAsync(reference, c);

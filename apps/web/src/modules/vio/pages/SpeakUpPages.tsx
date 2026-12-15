@@ -4,7 +4,7 @@ import { useTranslation } from '@epms/i18n';
 import { Button, Card, Field, Input, PillTabs, ScreenState, Textarea, toast } from '@epms/ui';
 import { useTheme } from '../../../lib/theme';
 import { useFmt } from '../../adm/components';
-import { CaseStatusChip, CaseStepper, EvidenceRejected, PublicApiError, publicFetch, uploadEvidence } from '../lib';
+import { CaseStatusChip, CaseStepper, EVIDENCE_ACCEPT, EvidenceRejected, PublicApiError, publicFetch, uploadEvidence } from '../lib';
 import { ReportForm } from '../ReportForm';
 import { ReceiptView } from '../ReportModal';
 import type { Receipt, ReporterCase, SpeakUpInfo } from '../types';
@@ -151,7 +151,7 @@ export function FollowUpPage() {
                   <Button size="sm" variant="primary" disabled={busy || !message.trim()} onClick={() => void send()} data-testid="vio-pub-send">{t('vio.case.send')}</Button>
                 </div>
                 <p className="text-[12px] muted">{t('vio.form.evidenceHelp')}</p>
-                <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden data-testid="vio-pub-file" onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
+                <input ref={fileInput} type="file" multiple accept={EVIDENCE_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden data-testid="vio-pub-file" onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
               </div>
             )}
           </Card>

@@ -55,7 +55,7 @@ export function CasePage() {
     if (list.length === 0) return;
     void run(async () => {
       const ids = [];
-      for (const f of list) ids.push(await uploadEvidence(f, '/api/v1/violations', false));
+      for (const f of list) ids.push(await uploadEvidence(f, '/api/v1/violations', false, 'team')); // kept intact (not the reporter channel)
       await api.post(`${base}/evidence`, { fileIds: ids });
     }, t('vio.case.evidenceAdded'));
   };

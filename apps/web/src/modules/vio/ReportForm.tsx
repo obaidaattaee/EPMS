@@ -4,7 +4,7 @@ import { FileText, Loader2, Send, ShieldAlert, Upload, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { ApiError, api } from '@epms/api-client';
 import { Button, Field, Select, Switch, Textarea, cn } from '@epms/ui';
-import { EvidenceRejected, PublicApiError, VIO_KEY, publicFetch, uploadEvidence } from './lib';
+import { EVIDENCE_ACCEPT, EvidenceRejected, PublicApiError, VIO_KEY, publicFetch, uploadEvidence } from './lib';
 import type { Category, DocumentOption, Receipt } from './types';
 
 const DESC_MAX = 10_000;
@@ -104,7 +104,7 @@ export function ReportForm({ isPublic, initialDoc, forceAnonymous, onCancel, onD
               className="w-full border-2 border-dashed border-[var(--border-strong)] rounded-xl p-5 text-center text-[13px] muted hover:border-[var(--brand)]">
               <Upload className="ic mx-auto mb-1" aria-hidden />{t('vio.form.drop')}
             </button>
-            <input ref={fileInput} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden data-testid="vio-file" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+            <input ref={fileInput} type="file" multiple accept={EVIDENCE_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden data-testid="vio-file" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
             {uploads.length > 0 && (
               <ul className="flex flex-wrap gap-2 mt-3" aria-live="polite">
                 {uploads.map((u) => (

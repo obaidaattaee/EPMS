@@ -218,6 +218,46 @@ public sealed class VioTests(EpmsFixture f)
         Assert.Equal(0, await Count($"SELECT count(*) FROM vio.case_member WHERE user_id = '{omar}'"));
     }
 
+    /// <summary>Begins, sends and completes an in-app channel upload, then runs the scan job; returns the file id.</summary>
+    private async Task<(HttpStatusCode Status, Guid Id)> UploadAsync(string user, string name, byte[] content, string? purpose = null)
+    {
+        var c = C(user);
+        var begin = await c.PostAsJsonAsync($"{Api}/uploads", new { name, contentType = "application/octet-stream", size = content.Length, purpose });
+        if (!begin.IsSuccessStatusCode) return (begin.StatusCode, Guid.Empty);
+        var t = await Json(begin);
+        var id = t.GetProperty("fileId").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsync(t.GetProperty("uploadUrl").GetString(), new ByteArrayContent(content))).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await c.PostAsync($"{Api}/uploads/{id}/complete", null)).StatusCode);
+        await f.DrainJobsAsync();
+        return (HttpStatusCode.OK, id);
+    }
+
+    [Fact]
+    public async Task Team_evidence_is_kept_intact_and_never_mixes_with_reporter_uploads()
+    {
+        var receipt = await ReportAsync(Sara, false, $"Team evidence probe {Guid.NewGuid():N}");
+        var reference = await RefOfAsync(receipt.GetProperty("key").GetString()!);
+        var heic = Unit.IdentifyingFiles.Heic();
+
+        // Only case managers may upload team evidence; theirs is not limited to cleanable formats.
+        Assert.Equal(HttpStatusCode.Forbidden, (await UploadAsync(Sara, "x.heic", heic, "team")).Status);
+        var (_, team) = await UploadAsync(Majed, "site-visit.heic", heic, "team");
+        Assert.Equal("clean", (await Json(await C(Majed).GetAsync($"{Api}/uploads/{team}"))).GetProperty("status").GetString());
+
+        // The same photo from a reporter is refused: it may still carry the reporter's location.
+        var (_, fromReporter) = await UploadAsync(Sara, "IMG_0044.heic", heic);
+        var state = await Json(await C(Sara).GetAsync($"{Api}/uploads/{fromReporter}"));
+        Assert.Equal(("rejected", "metadata_not_removable"), (state.GetProperty("status").GetString(), state.GetProperty("rejectReason").GetString()));
+
+        // A reporter upload can't be passed off as team evidence, nor the other way round.
+        var (_, reporterJpeg) = await UploadAsync(Sara, "IMG_0042.jpg", Unit.IdentifyingFiles.Jpeg(true));
+        await Problem(await C(Majed).PostAsJsonAsync($"{Api}/cases/{reference}/evidence", new { fileIds = new[] { reporterJpeg } }), HttpStatusCode.BadRequest);
+        await Problem(await C(Sara).SendAsync(Post($"{Api}/reports", new { anonymous = false, categoryId = await CategoryAsync(), description = "x team file", evidenceFileIds = new[] { team } })), HttpStatusCode.BadRequest);
+
+        (await C(Majed).PostAsJsonAsync($"{Api}/cases/{reference}/evidence", new { fileIds = new[] { team } })).EnsureSuccessStatusCode();
+        await DispatchAsync();
+    }
+
     [Fact]
     public async Task Follow_up_shows_messages_but_never_team_notes()
     {
