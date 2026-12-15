@@ -21,9 +21,17 @@ internal static class AttachmentTexts
         Path.GetExtension(name).ToLowerInvariant() switch
         {
             ".docx" or ".pdf" => extractor.Extract(name, bytes),
-            ".txt" or ".md" => Encoding.UTF8.GetString(bytes),
+            ".txt" or ".md" => PlainText(bytes),
             _ => "",
         };
+
+    /// <summary>Same cap as the Word/PDF extractor: at most MaxChars characters, decoding only the bytes needed for them.</summary>
+    internal const int MaxChars = 1_000_000;
+    internal static string PlainText(byte[] bytes)
+    {
+        var text = Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, MaxChars * 4));
+        return text.Length > MaxChars ? text[..MaxChars] : text;
+    }
 }
 
 /// <summary>
