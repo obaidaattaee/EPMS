@@ -214,19 +214,77 @@ public sealed class TenRuleTests
     [InlineData("سياسات.example", "xn--mgbaj7ab0l.example")]
     public void Custom_domains_are_compared_in_canonical_form(string input, string expected) => Assert.Equal(expected, CustomDomainRules.Normalize(input));
 
-    [Fact]
-    public void Dns_txt_answer_is_parsed_and_mismatched_ids_ignored()
+    private const string Challenge = "_epms-challenge.policies.nour.example";
+
+    private static byte[] Name(string name)
     {
-        var q = DnsWire.TxtQuery(0x1234, "_epms-challenge.policies.nour.example");
-        // Response = the query with QR set and one TXT answer (name by compression pointer to offset 12), split over two strings.
-        var answer = new List<byte>(q);
-        answer[2] = 0x81; answer[3] = 0x80; answer[7] = 1;
-        var rdata = new List<byte> { 7 }; rdata.AddRange(System.Text.Encoding.ASCII.GetBytes("epms-ve")); rdata.Add(10); rdata.AddRange(System.Text.Encoding.ASCII.GetBytes("rify=token"));
-        answer.AddRange([0xC0, 0x0C, 0, 16, 0, 1, 0, 0, 0, 60, 0, (byte)rdata.Count]);
-        answer.AddRange(rdata);
-        Assert.Equal(["epms-verify=token"], DnsWire.ParseTxt([.. answer], 0x1234));
-        Assert.Empty(DnsWire.ParseTxt([.. answer], 0x9999));
-        var nx = answer.ToArray(); nx[3] = 0x83; // NXDOMAIN
-        Assert.Empty(DnsWire.ParseTxt(nx, 0x1234));
+        var b = new List<byte>();
+        foreach (var l in name.Split('.')) { b.Add((byte)l.Length); b.AddRange(System.Text.Encoding.ASCII.GetBytes(l)); }
+        b.Add(0);
+        return [.. b];
+    }
+
+    private static byte[] Rr(byte[] owner, ushort type, byte[] rdata, ushort cls = 1) =>
+        [.. owner, (byte)(type >> 8), (byte)type, (byte)(cls >> 8), (byte)cls, 0, 0, 0, 60, (byte)(rdata.Length >> 8), (byte)rdata.Length, .. rdata];
+
+    private static byte[] Txt(params string[] parts) =>
+        [.. parts.SelectMany(p => new[] { (byte)p.Length }.Concat(System.Text.Encoding.ASCII.GetBytes(p)))];
+
+    /// <summary>A response: header (id, flags, 1 question, n answers), the question, then the answer records.</summary>
+    private static byte[] Response(ushort id, string question, ushort qtype = 16, ushort flags = 0x8180, params byte[][] answers) =>
+        [(byte)(id >> 8), (byte)id, (byte)(flags >> 8), (byte)flags, 0, 1, 0, (byte)answers.Length, 0, 0, 0, 0,
+         .. Name(question), (byte)(qtype >> 8), (byte)qtype, 0, 1, .. answers.SelectMany(x => x)];
+
+    private static readonly byte[] Ptr = [0xC0, 0x0C]; // compression pointer to the question name
+
+    [Fact]
+    public void Dns_txt_answer_for_the_question_is_read_joined_and_compressed_names_followed()
+    {
+        var q = DnsWire.TxtQuery(0x1234, Challenge);
+        Assert.Equal(0x12, q[0]);
+        var msg = Response(0x1234, Challenge, answers: Rr(Ptr, 16, Txt("epms-ve", "rify=token")));
+        Assert.Equal(["epms-verify=token"], DnsWire.ParseTxt(msg, 0x1234, Challenge.ToUpperInvariant() + "."));
+    }
+
+    [Fact]
+    public void Dns_packets_with_another_id_flags_or_question_are_ignored()
+    {
+        var ok = Rr(Ptr, 16, Txt("epms-verify=token"));
+        Assert.Null(DnsWire.ParseTxt(Response(0x1234, Challenge, answers: ok), 0x9999, Challenge));               // wrong id
+        Assert.Null(DnsWire.ParseTxt(Response(0x1234, Challenge, flags: 0x0100, answers: ok), 0x1234, Challenge)); // not a response
+        Assert.Null(DnsWire.ParseTxt(Response(0x1234, Challenge, flags: 0x8380, answers: ok), 0x1234, Challenge)); // truncated (TC)
+        Assert.Null(DnsWire.ParseTxt(Response(0x1234, "_epms-challenge.evil.example", answers: ok), 0x1234, Challenge)); // other name
+        Assert.Null(DnsWire.ParseTxt(Response(0x1234, Challenge, qtype: 1, answers: ok), 0x1234, Challenge));     // type A, not TXT
+        Assert.Null(DnsWire.ParseTxt([.. Response(0x1234, Challenge, answers: ok)[..^3]], 0x1234, Challenge));    // cut short
+        Assert.Empty(DnsWire.ParseTxt(Response(0x1234, Challenge, flags: 0x8183), 0x1234, Challenge)!);            // NXDOMAIN: no records
+    }
+
+    [Fact]
+    public void Dns_answers_owned_by_other_names_are_dropped_but_the_cname_chain_is_followed()
+    {
+        // A record for another owner name in the answer section is not this domain's proof.
+        var foreign = Rr(Name("_epms-challenge.evil.example"), 16, Txt("epms-verify=token"));
+        Assert.Empty(DnsWire.ParseTxt(Response(0x1234, Challenge, answers: foreign), 0x1234, Challenge)!);
+        // challenge → CNAME → verify.provider.example, which owns the TXT: accepted.
+        var cname = Rr(Ptr, 5, Name("verify.provider.example"));
+        var target = Rr(Name("verify.provider.example"), 16, Txt("epms-verify=token"));
+        Assert.Equal(["epms-verify=token"], DnsWire.ParseTxt(Response(0x1234, Challenge, answers: [cname, target]), 0x1234, Challenge));
+        // A TXT for a name the chain never reached stays out, even next to a CNAME.
+        Assert.Empty(DnsWire.ParseTxt(Response(0x1234, Challenge, answers: [cname, foreign]), 0x1234, Challenge)!);
+        // Wrong class (CH) is ignored.
+        Assert.Empty(DnsWire.ParseTxt(Response(0x1234, Challenge, answers: Rr(Ptr, 16, Txt("epms-verify=token"), cls: 3)), 0x1234, Challenge)!);
+    }
+
+    [Fact]
+    public void Dns_answers_only_from_the_queried_server_and_two_lookups_must_agree()
+    {
+        var server = System.Net.IPAddress.Parse("10.0.0.53");
+        Assert.True(DnsWire.FromServer(new System.Net.IPEndPoint(server, 53), server));
+        Assert.True(DnsWire.FromServer(new System.Net.IPEndPoint(server.MapToIPv6(), 53), server));
+        Assert.False(DnsWire.FromServer(new System.Net.IPEndPoint(System.Net.IPAddress.Parse("10.0.0.66"), 53), server)); // spoofed source
+        Assert.False(DnsWire.FromServer(new System.Net.IPEndPoint(server, 5353), server));                                // wrong port
+        Assert.True(DnsWire.Consistent(["a", "b"], ["b", "a"]));
+        Assert.False(DnsWire.Consistent(["epms-verify=token"], ["epms-verify=other"]));
+        Assert.False(DnsWire.Consistent(["a"], ["a", "b"]));
     }
 }

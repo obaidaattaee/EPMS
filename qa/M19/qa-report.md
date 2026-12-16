@@ -71,3 +71,9 @@
 | O5 | AI token metering reads 0 until M22 (`IAiUsage`). HR sync status for onboarding "Organization data" comes with M20 (manual tick or skip until then). |
 | O6 | Production compose (`compose.prod.yaml`) and the production realm don't include the operator realm yet. On Helm it is configured through `operatorConsole.*`. |
 | O7 | `Ten.TenantPurged` is recorded in the platform audit log only: the tenant outbox is purged with the tenant. |
+
+## 6. Post-tag security fixes
+
+| # | Severity | Issue | Fix |
+|---|---|---|---|
+| P1 | High (security review) | The UDP TXT lookup behind custom-domain verification accepted any packet with the matching transaction id. An off-path attacker could race a forged answer and verify a domain they don't control. | `UdpDnsResolver` now accepts a packet only if it comes from the queried server on port 53 and is a non-truncated response to exactly the question asked (name, TXT, IN). Only records owned by the queried name or by a name in its CNAME chain within the same answer count. Mismatched or malformed packets are ignored and the resolver keeps waiting until the 3 s timeout. Two independent lookups (each with a fresh socket, source port and id) must agree before a TXT answer counts; otherwise the domain is not verified. Unit tests use crafted packets: wrong id, not a response, truncated, other question name, type A, cut short, NXDOMAIN, foreign owner name, CNAME chain followed, record not reached by the chain, wrong class, spoofed source address and wrong port, and inconsistent lookups. |
