@@ -1,0 +1,11 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+# G-M00-5: parked jobs, queue backlog and outbox lag alerts (same rules as deploy/prometheus/epms-alerts.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-alerts
+  labels: {{- include "epms.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.prometheusRule.labels }}{{ toYaml . | nindent 4 }}{{- end }}
+spec:
+{{ .Files.Get "files/epms-alerts.yaml" | indent 2 }}
+{{- end }}

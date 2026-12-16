@@ -1,0 +1,38 @@
+# EPMS alert rules (G-M00-5, doc 12 §8): Prometheus rule-file format. The Helm chart ships the same groups as a PrometheusRule
+# (monitoring.prometheusRule.enabled); a plain Prometheus or Grafana Mimir loads this file directly.
+# Metric names are the OpenTelemetry instruments of the "Epms" meter (Epms.Kernel/Telemetry/KernelMetrics.cs) after the
+# Prometheus naming conversion: epms.jobs.failed -> epms_jobs_failed, epms.outbox.lag (s) -> epms_outbox_lag_seconds.
+groups:
+  - name: epms-pipeline
+    rules:
+      - alert: EpmsJobsParked
+        # Jobs that used up their retries (SDC-07) stay parked until someone looks; any parked job is worth a look.
+        expr: max(epms_jobs_failed) > 0
+        for: 5m
+        labels: { severity: warning, service: epms }
+        annotations:
+          summary: "{{ $value }} EPMS background job(s) parked after their retries"
+          description: "Open the worker's job dashboard (failed jobs), fix the cause and requeue. Notifications, imports or sweeps may be stuck."
+      - alert: EpmsJobQueueBacklog
+        expr: max(epms_jobs_enqueued) > 1000
+        for: 15m
+        labels: { severity: warning, service: epms }
+        annotations:
+          summary: "EPMS job queue has {{ $value }} waiting jobs for 15 minutes"
+          description: "The worker is not keeping up (or is down). Check worker replicas and database load."
+      - alert: EpmsOutboxLagHigh
+        # p95 time from an event's commit to its dispatch (integration events between modules).
+        expr: histogram_quantile(0.95, sum by (le) (rate(epms_outbox_lag_seconds_bucket[10m]))) > 60
+        for: 10m
+        labels: { severity: warning, service: epms }
+        annotations:
+          summary: "EPMS outbox p95 lag is {{ $value | humanizeDuration }}"
+          description: "Events between modules (publishing, attestation, notifications) are delayed. Check the worker and the outbox backlog."
+      - alert: EpmsJobStorageUnreachable
+        # The gauges report -1 when the job storage can't be read.
+        expr: min(epms_jobs_failed) < 0
+        for: 5m
+        labels: { severity: critical, service: epms }
+        annotations:
+          summary: "EPMS worker can't read its job storage"
+          description: "The worker's readiness also fails; check the database connection."

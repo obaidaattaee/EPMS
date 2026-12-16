@@ -49,5 +49,10 @@ external:
 secrets:
   existingSecret: epms-secrets
 
+# Alert rules for parked jobs, job backlog and outbox lag (G-M00-5). Needs the Prometheus Operator CRDs; extra labels let the
+# Prometheus instance select the rule.
+monitoring:
+  prometheusRule: { enabled: false, labels: {} }
+
 # Dev identity headers. Must stay false: the chart refuses to render with it on, and CI checks every values file.
 devAuth: false

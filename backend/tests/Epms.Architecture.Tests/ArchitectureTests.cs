@@ -165,6 +165,20 @@ public sealed class ArchitectureTests
         Assert.Matches(table, "SELECT 1 FROM att.attestation a"); // the pattern still catches what it exists for
     }
 
+    [Fact]
+    public void Alert_rules_cover_parked_jobs_and_outbox_lag()
+    {
+        // G-M00-5: the Prometheus rules and the Helm chart's copy are the same file and use the kernel's metric names.
+        var root = FindRepoRoot();
+        var rules = File.ReadAllText(Path.Combine(root, "deploy", "prometheus", "epms-alerts.yaml"));
+        Assert.Equal(rules, File.ReadAllText(Path.Combine(root, "deploy", "helm", "epms", "files", "epms-alerts.yaml")));
+        Assert.Contains("epms_jobs_failed", rules);
+        Assert.Contains("epms_outbox_lag_seconds_bucket", rules);
+        var metrics = File.ReadAllText(Path.Combine(root, "backend", "src", "Epms.Kernel", "Telemetry", "KernelMetrics.cs"));
+        Assert.Contains("\"epms.jobs.failed\"", metrics);
+        Assert.Contains("\"epms.outbox.lag\"", metrics);
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
