@@ -135,6 +135,7 @@ internal sealed class PublicationReader(PubDbContext db, IPermissionService perm
             affected,
             canPublish = hasApproved && scheduled is null,
             canRetire = canPublish && d.Status == DocumentStatuses.Published && (retirement is null || retirement.State == "retired"),
+            canCancelRetirement = canPublish && retirement?.State == "scheduled",
             canWithdraw = hasApproved,
             publicLink = link is null ? null : new { link.Slug, url = $"/public/{tenant.Tenant?.Slug}/docs/{link.Slug}" },
             publicAllowed = canPublish && d.Classification == Classifications.Public && d.Status == DocumentStatuses.Published,

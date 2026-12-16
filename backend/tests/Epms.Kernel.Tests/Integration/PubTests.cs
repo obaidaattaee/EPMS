@@ -51,6 +51,14 @@ public sealed class PubTests(EpmsFixture f)
         Assert.True(actual == expected, $"expected {expected}, got {actual}: {sql}");
     }
 
+    private async Task<string?> Scalar(string sql)
+    {
+        await using var conn = new NpgsqlConnection(f.SuperConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        return (await cmd.ExecuteScalarAsync())?.ToString();
+    }
+
     private async Task ExecSuperAsync(string sql)
     {
         await using var conn = new NpgsqlConnection(f.SuperConnectionString);
@@ -458,6 +466,72 @@ public sealed class PubTests(EpmsFixture f)
         await Expect(1, $"SELECT count(*) FROM kernel.audit_event WHERE action = 'pub.document.retired' AND object_id = '{code}'");
         // Still searchable for reference.
         Assert.Equal(HttpStatusCode.OK, (await C(Employee).GetAsync($"/api/v1/lib/documents/{code}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_scheduled_retirement_can_be_cancelled_after_the_undo_window()
+    {
+        // QA gap: once the 10-minute undo window has passed, a retirement waiting for its effective day can still be cancelled
+        // (pub.publish_retire, reason required, audited); the effective-day commit then leaves the document in force.
+        var (code, docId, versionId) = await ApprovedAsync("Publishing Cancel Retire Policy");
+        await Json(await C(Reem).PostAsJsonAsync($"{Pub}/publications", Body(versionId, [Unit("LEG")])));
+        var effective = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        var r = await Json(await C(Reem).PostAsJsonAsync($"{Pub}/documents/{docId}/retire", new { reason = "Superseded next month", effectiveOn = effective }));
+        var id = r.GetProperty("retirementId").GetGuid();
+        // While the undo window is open, cancel points to undo.
+        Assert.Equal("retirement_undo_instead", Code(await Problem(await C(Reem).PostAsJsonAsync($"{Pub}/retirements/{id}/cancel", new { reason = "Changed plan" }), HttpStatusCode.Conflict)));
+        (await C(Reem).PostAsync($"{Pub}/dev/retirements/{id}/expire", null)).EnsureSuccessStatusCode();
+        var status = await Json(await C(Reem).GetAsync($"{Pub}/documents/{docId}/status"));
+        Assert.Equal("scheduled", status.GetProperty("retirement").GetProperty("state").GetString());
+        Assert.True(status.GetProperty("canCancelRetirement").GetBoolean());
+        Assert.Equal("undo_window_closed", Code(await Problem(await C(Reem).PostAsync($"{Pub}/retirements/{id}/undo", null), HttpStatusCode.Conflict)));
+
+        await Problem(await C(Author).PostAsJsonAsync($"{Pub}/retirements/{id}/cancel", new { reason = "Changed plan" }), HttpStatusCode.Forbidden);
+        Assert.Equal("reason_missing", Code(await Problem(await C(Reem).PostAsJsonAsync($"{Pub}/retirements/{id}/cancel", new { reason = " " }), (HttpStatusCode)422)));
+        Assert.Equal(HttpStatusCode.NoContent, (await C(Reem).PostAsJsonAsync($"{Pub}/retirements/{id}/cancel", new { reason = "Changed plan" })).StatusCode);
+        await Expect(1, $"SELECT count(*) FROM kernel.outbox_message WHERE type = 'Pub.RetireUndone' AND payload->>'retirementId' = '{id}'");
+        await Expect(1, $"SELECT count(*) FROM kernel.audit_event WHERE action = 'pub.retirement.cancelled' AND object_id = '{code}' AND after->>'reason' = 'Changed plan'");
+        Assert.Equal("retirement_not_scheduled", Code(await Problem(await C(Reem).PostAsJsonAsync($"{Pub}/retirements/{id}/cancel", new { reason = "Again" }), HttpStatusCode.Conflict)));
+
+        // The effective-day commit finds it cancelled: the document stays published and can be retired again.
+        f.Clock.Offset = TimeSpan.FromDays(31);
+        try { (await C(Reem).PostAsync($"{Pub}/dev/retirements/{id}/expire", null)).EnsureSuccessStatusCode(); } finally { f.Clock.Offset = TimeSpan.Zero; }
+        Assert.Equal("published", await VersionStatusAsync(versionId));
+        var after = await Json(await C(Reem).GetAsync($"{Pub}/documents/{docId}/status"));
+        Assert.True(after.GetProperty("canRetire").GetBoolean());
+        Assert.False(after.GetProperty("canCancelRetirement").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Moving_a_unit_under_a_targeted_unit_moves_its_people_into_dynamic_audiences()
+    {
+        // G-M09-5: Adm.OrgUnitChanged ("moved") re-evaluates the people of the moved subtree; moving it back takes them out again.
+        var (_, docId, versionId) = await ApprovedAsync("Publishing Unit Move Policy");
+        var pub = await Json(await C(Reem).PostAsJsonAsync($"{Pub}/publications", Body(versionId, [Unit("LEG")])));
+        var pid = pub.GetProperty("publicationId").GetGuid();
+        var rsk = Guid.Parse((await Scalar($"SELECT id::text FROM adm.org_unit WHERE tenant_id = '{f.Nour.Id}' AND code = 'RSK'"))!);
+        var people = (int)await Count($"SELECT count(*) FROM iam.\"user\" WHERE tenant_id = '{f.Nour.Id}' AND org_unit_code = 'RSK' AND status = 'active'");
+        Assert.True(people > 0);
+        async Task Changed()
+        {
+            await using var scope = await f.TenantScope(f.Nour);
+            var h = Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<Epms.Modules.Pub.Application.OrgUnitMovedHandler>(scope.ServiceProvider);
+            await h.HandleAsync(new Epms.Modules.Adm.Contracts.OrgUnitChanged(rsk, "RSK", "moved"), default);
+        }
+        var leg = (await Scalar($"SELECT id::text FROM adm.org_unit WHERE tenant_id = '{f.Nour.Id}' AND code = 'LEG'"))!;
+        await ExecSuperAsync($"UPDATE adm.org_unit SET parent_id = '{leg}' WHERE id = '{rsk}'");
+        try
+        {
+            await Changed();
+            var joined = await Count($"SELECT count(*) FROM pub.audience_member m JOIN iam.\"user\" u ON u.id = m.user_id WHERE m.publication_id = '{pid}' AND m.removed_at IS NULL AND u.org_unit_code = 'RSK' AND m.reason = 'mover'");
+            Assert.InRange(joined, 1, people);
+        }
+        finally
+        {
+            await ExecSuperAsync($"UPDATE adm.org_unit SET parent_id = NULL WHERE id = '{rsk}'");
+            await Changed();
+        }
+        await Expect(0, $"SELECT count(*) FROM pub.audience_member m JOIN iam.\"user\" u ON u.id = m.user_id WHERE m.publication_id = '{pid}' AND m.removed_at IS NULL AND u.org_unit_code = 'RSK'");
     }
 
     // ── Public link ───────────────────────────────────────────────────────────────────────────────────────────────────

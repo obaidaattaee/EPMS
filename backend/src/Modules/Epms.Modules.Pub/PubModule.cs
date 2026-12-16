@@ -46,6 +46,7 @@ public sealed class PubModule : IModule
         services.AddScoped<MoverHandler>();
         services.AddScoped<LeaverHandler>();
         services.AddScoped<GroupMembershipHandler>();
+        services.AddScoped<OrgUnitMovedHandler>();
     }
 
     private static void RegisterErrors()
@@ -88,6 +89,7 @@ public sealed class PubModule : IModule
         registry.AddHandler(typeof(UserUpdated), typeof(MoverHandler));
         registry.AddHandler(typeof(UserDeactivated), typeof(LeaverHandler));
         registry.AddHandler(typeof(OrgMembershipChanged), typeof(GroupMembershipHandler));
+        registry.AddHandler(typeof(OrgUnitChanged), typeof(OrgUnitMovedHandler));
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app) => PubEndpoints.Map(app);

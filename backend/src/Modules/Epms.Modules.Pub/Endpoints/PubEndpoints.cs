@@ -17,6 +17,7 @@ namespace Epms.Modules.Pub.Endpoints;
 
 public sealed record AudiencePreviewRequest(IReadOnlyList<AudienceLine> Rules, bool Dynamic = true, Guid? DocumentId = null);
 public sealed record RetireRequest(string Reason, DateOnly? EffectiveOn, int? MassConfirm);
+public sealed record CancelRetirementRequest(string? Reason);
 public sealed record PublicLinkRequest(string? Slug);
 
 /// <summary>Publishing endpoints under /api/v1/pub (M09 §6) and the public page API (PUB-07).</summary>
@@ -64,6 +65,11 @@ internal static class PubEndpoints
             await s.UndoRetireAsync(id, ct);
             return Results.NoContent();
         }).WithName("UndoRetirement");
+        pub.MapPost("/retirements/{id:guid}/cancel", async (Guid id, CancelRetirementRequest body, RetirementService s, CancellationToken ct) =>
+        {
+            await s.CancelScheduledAsync(id, body.Reason, ct);
+            return Results.NoContent();
+        }).WithName("CancelScheduledRetirement");
         pub.MapPost("/documents/{docId:guid}/withdraw", async (Guid docId, WithdrawRequest body, PublishingService s, CancellationToken ct) =>
         {
             await s.WithdrawAsync(docId, body, ct);

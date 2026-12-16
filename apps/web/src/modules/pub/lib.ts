@@ -49,3 +49,10 @@ export function nextDay(day: string): string {
 
 /** "PRC-IT-0014" stays left-to-right inside Arabic text. */
 export const ltr = (s: string) => `⁦${s}⁩`;
+
+/** "v1.4" → "1.4": the label strings add their own prefix ("v1.4" in English, "الإصدار 1.4" in Arabic), as in the document header (G-M09-3). */
+export const bareVersion = (label: string) => label.replace(/^v(?=\d)/i, '');
+
+/** People who re-attest after approval (G-M08-7): the audience in force, only for a major change; null when nothing to show. */
+export const reattestCount = (changeClass: string | null | undefined, audience: number | undefined): number | null =>
+  changeClass === 'major' && audience && audience > 0 ? audience : null;

@@ -9,7 +9,7 @@ import { useApiErrorToast } from '../iam/lib';
 import { absoluteTime } from '../ntf/lib';
 import { useSession } from '../../lib/session';
 import type { DocumentDetail } from '../lib/types';
-import { MASS_THRESHOLD, PUB_KEY, useNum } from './lib';
+import { MASS_THRESHOLD, PUB_KEY, bareVersion, reattestCount, useNum } from './lib';
 import type { DocumentPubStatus, RetireResult } from './types';
 
 const statusKey = (id: string) => [...PUB_KEY, 'status', id] as const;
@@ -30,6 +30,7 @@ export function PublicationActions({ detail }: { detail: DocumentDetail }) {
   const status = useApiQuery<DocumentPubStatus>(statusKey(id), `/pub/documents/${id}/status`, { retry: false });
   const [retiring, setRetiring] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const s = status.data;
   const pending = s?.retirement && (s.retirement.state === 'pending' || s.retirement.state === 'scheduled') ? s.retirement : null;
   const open = pending?.state === 'pending' && new Date(pending.undoUntil) > new Date();
@@ -63,7 +64,10 @@ export function PublicationActions({ detail }: { detail: DocumentDetail }) {
             : t('pub.r.scheduled', { date: new Date(`${pending.effectiveOn}T00:00:00`).toLocaleDateString(i18n.language === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { dateStyle: 'medium' }) })}
         </Chip>
       )}
-      {s.scheduled && <Chip tone="sky" icon={<CalendarClock />} data-testid="pub-scheduled">{t('pub.r.scheduledPub', { v: s.scheduled.versionLabel, when: absoluteTime(s.scheduled.effectiveAt, i18n.language, me?.tenant.timeZone) })}</Chip>}
+      {pending?.state === 'scheduled' && s.canCancelRetirement && (
+        <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={() => setCancelling(true)} data-testid="retire-cancel">{t('pub.r.cancel')}</Button>
+      )}
+      {s.scheduled && <Chip tone="sky" icon={<CalendarClock />} data-testid="pub-scheduled">{t('pub.r.scheduledPub', { v: bareVersion(s.scheduled.versionLabel), when: absoluteTime(s.scheduled.effectiveAt, i18n.language, me?.tenant.timeZone) })}</Chip>}
       {s.canPublish && (
         <Link to="/documents/$code/publish" params={{ code: detail.document.code }} className="btn btn-primary btn-sm" data-testid="publish-btn">
           <Send className="ic flip-rtl" aria-hidden />{t('pub.publish')}
@@ -81,6 +85,8 @@ export function PublicationActions({ detail }: { detail: DocumentDetail }) {
         await refresh();
         toast.info(t('pub.r.toast'), { duration: 9000, undo: { label: t('pub.r.undo'), onUndo: () => void undo(r.retirementId) } });
       }} />}
+      {cancelling && pending && <CancelRetirementModal retirementId={pending.id} onClose={() => setCancelling(false)}
+        onDone={async () => { setCancelling(false); toast.success(t('pub.r.cancelled')); await refresh(); }} />}
       {withdrawing && <WithdrawModal detail={detail} onClose={() => setWithdrawing(false)} onDone={async () => { setWithdrawing(false); toast.success(t('pub.wd.done')); await refresh(); }} />}
     </>
   );
@@ -123,6 +129,32 @@ function RetireModal({ detail, affected, onClose, onDone }: { detail: DocumentDe
               <span>{t('pub.r.affected', { count: affected, n: num(affected) })}</span>
             </div>}
         {mass && <Checkbox className="text-[13px] font-semibold" label={t('pub.r.massC', { n: num(affected) })} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} data-testid="retire-mass" />}
+      </div>
+    </Modal>
+  );
+}
+
+/** Cancels a retirement already committed for a later effective day (the undo window is over); the reason is audited. */
+function CancelRetirementModal({ retirementId, onClose, onDone }: { retirementId: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const onError = useApiErrorToast();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async () => {
+    setBusy(true); setErr(null);
+    try { await api.post(`/pub/retirements/${retirementId}/cancel`, { reason: reason.trim() }); await onDone(); }
+    catch (e) {
+      if (e instanceof ApiError && (e.status === 422 || e.status === 409)) setErr(t(`pub.err.${e.code}`, { defaultValue: e.message }));
+      else onError(e);
+    } finally { setBusy(false); }
+  };
+  return (
+    <Modal open onOpenChange={(o) => !o && onClose()} title={t('pub.r.cancelT')} description={t('pub.r.cancelD')} closeLabel={t('common.cancel')}
+      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={!reason.trim()} onClick={() => void submit()} data-testid="retire-cancel-confirm">{t('pub.r.cancel')}</Button></>}>
+      <div className="flex flex-col gap-4" data-testid="retire-cancel-modal">
+        {err && <Callout icon={<AlertTriangle className="c-danger" />}>{err}</Callout>}
+        <Field label={t('pub.r.reason')} required>{(id) => <Textarea id={id} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="retire-cancel-reason" />}</Field>
       </div>
     </Modal>
   );
@@ -192,6 +224,25 @@ export function PublicLinkPanel({ detail }: { detail: DocumentDetail }) {
       ) : (
         <Button size="sm" variant="secondary" icon={<Globe />} loading={busy} onClick={() => void act(() => api.post(`/pub/documents/${id}/public-link`, {}))} data-testid="public-create">{t('pub.pl.create')}</Button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Approval task context (G-M08-7, M08 §7.4): "2,480 people to re-attest" for a major change, from the audience of the publication in force.
+ * Hidden for minor changes, unpublished documents and people who can't read the publication status.
+ */
+export function ReattestContext({ documentId, changeClass }: { documentId: string; changeClass?: string | null }) {
+  const { t } = useTranslation();
+  const num = useNum();
+  const major = changeClass === 'major';
+  const q = useApiQuery<DocumentPubStatus>(statusKey(documentId), `/pub/documents/${documentId}/status`, { retry: false, enabled: major });
+  const n = reattestCount(changeClass, q.data?.current?.audience);
+  if (n === null) return null;
+  return (
+    <div className="mt-4 p-4 rounded-2xl border border-[var(--border)] inline-block min-w-[200px]" data-testid="reattest">
+      <div className="text-[24px] font-bold num c-violet">{num(n)}</div>
+      <div className="text-[12px] muted">{t('pub.reattest', { count: n })}</div>
     </div>
   );
 }

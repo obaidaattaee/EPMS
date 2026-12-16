@@ -60,3 +60,30 @@ describe('timing', () => {
     expect(ltr('PRC-IT-0014')).toBe('⁦PRC-IT-0014⁩');
   });
 });
+
+describe('scheduled chip label (G-M09-3)', () => {
+  it('drops the v so the Arabic string does not repeat the version word', async () => {
+    const { bareVersion } = await import('./lib');
+    expect(bareVersion('v1.4')).toBe('1.4');
+    expect(bareVersion('1.4')).toBe('1.4');
+    expect(bareVersion('v0.1 draft')).toBe('0.1 draft');
+  });
+});
+
+describe('done screen schedule time (G-M09-4)', () => {
+  it('shows the scheduled time in the tenant time zone, not the browser one', async () => {
+    const { absoluteTime } = await import('../ntf/lib');
+    expect(absoluteTime('2026-12-01T21:30:00Z', 'en', 'Asia/Riyadh')).toBe('2 Dec 2026, 00:30');
+    expect(absoluteTime('2026-12-01T21:30:00Z', 'en', 'UTC')).toBe('1 Dec 2026, 21:30');
+  });
+});
+
+describe('re-attest count on approval (G-M08-7)', () => {
+  it('shows the audience in force only for a major change', async () => {
+    const { reattestCount } = await import('./lib');
+    expect(reattestCount('major', 2480)).toBe(2480);
+    expect(reattestCount('minor', 2480)).toBeNull();
+    expect(reattestCount('major', 0)).toBeNull();
+    expect(reattestCount(null, undefined)).toBeNull();
+  });
+});

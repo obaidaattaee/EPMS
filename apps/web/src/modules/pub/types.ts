@@ -56,6 +56,8 @@ export interface DocumentPubStatus {
   scheduled: { id: string; versionLabel: string; effectiveAt: string } | null;
   retirement: { id: string; state: 'pending' | 'scheduled' | 'retired' | 'undone'; undoUntil: string; effectiveOn: string; reason: string; retiredAt: string | null } | null;
   affected: number; canPublish: boolean; canRetire: boolean; canWithdraw: boolean;
+  /** A committed retirement waiting for its effective day can still be cancelled (pub.publish_retire). */
+  canCancelRetirement?: boolean;
   publicLink: { slug: string; url: string } | null; publicAllowed: boolean;
 }
 export interface RetireResult { retirementId: string; undoUntil: string; affectedPeople: number }

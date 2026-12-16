@@ -91,3 +91,20 @@ internal sealed class GroupMembershipHandler(DynamicAudience dyn) : IIntegration
     public Task HandleAsync(OrgMembershipChanged evt, CancellationToken ct) =>
         dyn.ReevaluateAsync(evt.Added.Concat(evt.Removed).Distinct().ToList(), "rule_change", "rule_change", ct);
 }
+
+/// <summary>
+/// G-M09-5: a unit moved under another parent (or was deactivated or restored). Rules on a unit include its sub-units, so everyone in the
+/// unit's subtree may now match other publications: they are re-evaluated like movers. Renames and head changes change nobody's audience.
+/// </summary>
+internal sealed class OrgUnitMovedHandler(DynamicAudience dyn, IOrgDirectory org, IUserDirectory users) : IIntegrationEventHandler<OrgUnitChanged>
+{
+    private static readonly string[] Relevant = ["moved", "deactivated", "activated", "restored", "deleted"];
+
+    public async Task HandleAsync(OrgUnitChanged evt, CancellationToken ct)
+    {
+        if (!Relevant.Contains(evt.Change)) return;
+        var codes = (await org.DescendantsAsync(evt.Code, ct)).Select(u => u.Code).Append(evt.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var people = (await users.PeopleAsync(null, ct)).Where(p => p.OrgUnitCode is { } c && codes.Contains(c)).Select(p => p.Id).ToList();
+        if (people.Count > 0) await dyn.ReevaluateAsync(people, "mover", "mover", ct);
+    }
+}

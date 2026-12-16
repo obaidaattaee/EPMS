@@ -17,6 +17,7 @@ import { useBilingual, useApiErrorToast } from '../../iam/lib';
 import { useFmt } from '../../adm/components';
 import type { DocumentDetail } from '../../lib/types';
 import { RuleRow } from '../audience';
+import { absoluteTime } from '../../ntf/lib';
 import { FREQUENCIES, MASS_THRESHOLD, PUB_KEY, RESTRICTED_ATTRS, emptyLine, lineComplete, ltr, nextDay, useNum } from '../lib';
 import type { AudienceLine, AudiencePreview, PublicationInfo, PublishDraft, PublishResponse, ValidationResult } from '../types';
 
@@ -416,7 +417,8 @@ function CountPanel({ preview, loading }: { preview: AudiencePreview | undefined
 
 /** Done state: superseded, audit, notifications (polls the publication until materialisation and the announcement finish). */
 function Done({ d, done, count }: { d: PublishDraft; done: PublishResponse; count: number }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { me } = useSession();
   const num = useNum();
   const scheduled = done.status === 'scheduled';
   const pub = useApiQuery<PublicationInfo>([...PUB_KEY, 'publication', done.publicationId], `/pub/publications/${done.publicationId}`, {
@@ -425,7 +427,7 @@ function Done({ d, done, count }: { d: PublishDraft; done: PublishResponse; coun
   });
   const sent = scheduled || (!!pub.data && !pub.data.materialising && pub.data.status === 'published');
   const tiles = scheduled
-    ? [{ ok: true, label: t('pub.d.scheduledFor', { when: new Date(done.effectiveAt).toLocaleString() }) }, { ok: true, label: t('pub.d.audit') }, { ok: true, label: t('pub.d.cancellable') }]
+    ? [{ ok: true, label: t('pub.d.scheduledFor', { when: absoluteTime(done.effectiveAt, i18n.language, me?.tenant.timeZone) }) }, { ok: true, label: t('pub.d.audit') }, { ok: true, label: t('pub.d.cancellable') }]
     : [{ ok: true, label: done.supersededLabel ? t('pub.d.superseded', { v: done.supersededLabel }) : t('pub.d.first') }, { ok: true, label: t('pub.d.audit') },
       { ok: sent, label: sent ? t('pub.d.sent') : t('pub.d.sending') }];
   return (

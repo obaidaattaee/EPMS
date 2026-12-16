@@ -110,6 +110,30 @@ internal sealed class RetirementService(PubDbContext db, IUnitOfWork uow, IPermi
     }
 
     /// <summary>
+    /// Cancels a retirement that is already committed and waiting for its effective day (state "scheduled"): the undo window is over, but
+    /// the document is still in force. Needs pub.publish_retire and a reason; audited. The effective-day job then finds it cancelled and
+    /// does nothing; M13 reopens a review that chose "retire" (Pub.RetireUndone).
+    /// </summary>
+    public async Task CancelScheduledAsync(Guid retirementId, string? reason, CancellationToken ct)
+    {
+        permissions.Require(PubPermissions.PublishRetire);
+        if (string.IsNullOrWhiteSpace(reason)) throw new EpmsProblemException(422, "reason_missing");
+        if (reason.Length > 1000) throw new EpmsProblemException(422, "reason_too_long");
+        await uow.ExecuteAsync(async c =>
+        {
+            var r = await db.Retirements.FromSqlRaw("SELECT * FROM pub.retirement WHERE id = {0} FOR UPDATE", retirementId).FirstOrDefaultAsync(c)
+                ?? throw new NotFoundException("retirement_not_found");
+            if (r.State != "scheduled") throw new EpmsProblemException(409, r.State == "pending" ? "retirement_undo_instead" : "retirement_not_scheduled");
+            r.UndoneAt = clock.UtcNow;
+            await db.SaveChangesAsync(c);
+            var d = await docs.GetAsync(r.DocumentId, c);
+            outbox.Publish(new RetireUndone(r.DocumentId, r.Id));
+            audit.Record("pub.retirement.cancelled", "lib.document", d?.Code ?? r.DocumentId.ToString(),
+                new { state = "scheduled", retirement = r.Id, r.EffectiveOn }, new { state = "cancelled", reason = reason.Trim() });
+        }, ct);
+    }
+
+    /// <summary>
     /// Ends the undo window (the job at undo_until). The version is retired now, or on its effective day when that is later
     /// (then the retirement waits as "scheduled"). Idempotent: an undone or finished retirement is left alone.
     /// </summary>
