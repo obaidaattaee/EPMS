@@ -1,5 +1,5 @@
 /** Employee portal API shapes (/api/v1/prt, M12 §6). */
-export type TaskType = 'attest' | 'approve' | 'review' | 'exc' | 'publish' | 'info_request';
+export type TaskType = 'attest' | 'approve' | 'review' | 'exc' | 'publish' | 'info_request' | 'case';
 export type TaskStatus = 'open' | 'due_soon' | 'overdue' | 'paused';
 
 export interface TaskItem {

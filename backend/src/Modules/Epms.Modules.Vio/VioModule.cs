@@ -38,6 +38,7 @@ public sealed class VioModule : IModule
         services.AddScoped<ReportService>();
         services.AddScoped<IMyReportsQuery, MyReportsQuery>();
         services.AddScoped<CaseService>();
+        services.AddScoped<Epms.Kernel.Tasks.ITaskSource, CaseTaskSource>();
         services.AddScoped<FollowUpService>();
         services.AddScoped<SpeakUpSession>();
         services.AddScoped<SettingsService>();

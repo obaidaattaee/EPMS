@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CalendarClock, CircleCheck, Clock, Flag, FileWarning, Hourglass, Inbox, PenLine, RefreshCcw, Send, Stamp, type LucideIcon } from 'lucide-react';
+import { CalendarClock, CircleCheck, Clock, Flag, FileWarning, Hourglass, Inbox, PenLine, RefreshCcw, Send, ShieldAlert, Stamp, type LucideIcon } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { useApiQuery } from '@epms/api-client';
 import { Chip, cn, type ChipTone } from '@epms/ui';
@@ -8,7 +8,7 @@ import type { AckState, AckStateKey, TaskItem, TaskStatus } from './types';
 export const PRT_KEY = ['prt'] as const;
 
 /** Task type → icon (tabs, rows) and tag tone. */
-export const TASK_ICONS: Record<string, LucideIcon> = { attest: PenLine, approve: Stamp, review: RefreshCcw, exc: FileWarning, publish: Send, info_request: Inbox };
+export const TASK_ICONS: Record<string, LucideIcon> = { attest: PenLine, approve: Stamp, review: RefreshCcw, exc: FileWarning, publish: Send, info_request: Inbox, case: ShieldAlert };
 export const taskIcon = (type: string): LucideIcon => TASK_ICONS[type] ?? Inbox;
 
 /** My acknowledgment per document (library column, header flag). One shared query: cheap and cached for a minute. */

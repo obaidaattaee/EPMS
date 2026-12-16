@@ -13,7 +13,7 @@ import type { DocumentListItem } from '../../lib/types';
 import { PRT_KEY, TaskDue, TaskStatusChip, heroDateLine, taskIcon } from '../lib';
 import type { HomeResult, TaskItem, TasksResult, UserCampaign } from '../types';
 
-const TAB_ORDER = ['all', 'attest', 'approve', 'review', 'exc', 'publish', 'info_request'];
+const TAB_ORDER = ['all', 'attest', 'approve', 'review', 'exc', 'publish', 'info_request', 'case'];
 
 /** My Tasks, the home of every tenant role (M12 §7.1): hero, the merged task feed, my campaigns, the assistant entry and recent updates. */
 export function TasksPage() {

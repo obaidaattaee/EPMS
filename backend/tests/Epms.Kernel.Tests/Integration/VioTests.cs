@@ -92,6 +92,22 @@ public sealed class VioTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task New_cases_appear_in_the_investigators_my_tasks()
+    {
+        // G-M16-4: a new case is a "Cases" task for the intake team (case lead), never for the reporter; no case text in the feed.
+        var marker = $"task-marker-{Guid.NewGuid():N}";
+        var receipt = await ReportAsync(Sara, false, $"Shared passwords on the team wiki {marker}");
+        var reference = await RefOfAsync(receipt.GetProperty("key").GetString()!);
+        var feed = await Json(await C(Majed).GetAsync("/api/v1/prt/tasks"));
+        var item = feed.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("code").GetString() == reference);
+        Assert.Equal("case", item.GetProperty("type").GetString());
+        Assert.Equal($"/cases/{reference}", item.GetProperty("href").GetString());
+        Assert.DoesNotContain(marker, feed.GetRawText());
+        var sara = await Json(await C(Sara).GetAsync("/api/v1/prt/tasks"));
+        Assert.DoesNotContain(sara.GetProperty("items").EnumerateArray(), i => i.GetProperty("type").GetString() == "case");
+    }
+
+    [Fact]
     public async Task Anonymous_report_keeps_no_identity_anywhere()
     {
         var sara = await UserIdAsync(Sara);

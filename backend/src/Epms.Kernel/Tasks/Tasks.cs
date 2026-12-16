@@ -10,9 +10,10 @@ namespace Epms.Kernel.Tasks;
 /// <summary>Task types of the unified My Tasks feed (M12 §2). M13, M14 and M16 add theirs.</summary>
 public static class TaskTypes
 {
-    public const string Attest = "attest", Approve = "approve", Review = "review", Exception = "exc", Publish = "publish", InfoRequest = "info_request";
+    public const string Attest = "attest", Approve = "approve", Review = "review", Exception = "exc", Publish = "publish", InfoRequest = "info_request",
+        Case = "case";
     /// <summary>Tab order on My Tasks.</summary>
-    public static readonly string[] Order = [Attest, Approve, Review, Exception, Publish, InfoRequest];
+    public static readonly string[] Order = [Attest, Approve, Review, Exception, Publish, InfoRequest, Case];
 }
 
 /// <summary>Task state shown in the Status column; <c>overdue</c> sorts first.</summary>
