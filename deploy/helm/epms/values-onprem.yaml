@@ -1,0 +1,4 @@
+# On-premises install (customer data centre, one or a few tenants). SDC-16: the operator console is off by default; turn it on only
+# to manage the local tenant(s) from this cluster.
+deployment: { mode: dedicated }
+operatorConsole: { enabled: false }

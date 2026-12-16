@@ -3,6 +3,7 @@ using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
 using Epms.Kernel.Events;
 using Epms.Kernel.Security;
+using Epms.Kernel.Tenancy;
 using Epms.Kernel.Time;
 using Epms.Modules.Iam.Contracts;
 using Epms.Modules.Iam.Domain;
@@ -173,8 +174,16 @@ internal sealed class UserDirectory(IamDbContext db) : IUserDirectory
 
 /// <summary>Write side for SCIM / HR / directory sync and the users importer. Idempotent by email.</summary>
 internal sealed class UserProvisioning(IamDbContext db, IAuditWriter audit, IOutbox outbox, IClock clock, TemplateData templates,
-    IamCache cache, SessionService sessions) : IUserProvisioning
+    IamCache cache, SessionService sessions, IIdentityAdmin identity, ITenantContext tenant) : IUserProvisioning
 {
+    public async Task SendInvitationAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw new Epms.Kernel.Api.NotFoundException();
+        if (user.Status != UserStatus.Invited || user.AuthSource != AuthSource.Local) return;
+        await identity.InviteAsync(await Invitations.BuildAsync(db, user, tenant, ct), ct);
+        audit.Record("iam.user.invitation_sent", "iam.user", user.Id.ToString(), after: new { source = "operator" });
+    }
+
     /// <summary>Must run inside the caller's unit of work (importer chunk or sync batch).</summary>
     public async Task<ProvisionResult> UpsertAsync(ProvisionedUser p, CancellationToken ct)
     {

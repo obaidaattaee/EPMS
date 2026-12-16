@@ -39,7 +39,12 @@ public interface ITenantDirectoryReader
 {
     Task<TenantInfo?> FindBySlugAsync(string slug, CancellationToken ct);
     Task<TenantInfo?> FindByIdAsync(Guid id, CancellationToken ct);
+    /// <summary>Tenants that serve requests and run jobs (active and trial; suspended, terminating and purged ones are left out).</summary>
     Task<IReadOnlyList<TenantInfo>> ListActiveAsync(CancellationToken ct);
+    /// <summary>The tenant whose verified custom domain (TEN-07) is this host name, if any.</summary>
+    Task<TenantInfo?> FindByCustomDomainAsync(string host, CancellationToken ct) => Task.FromResult<TenantInfo?>(null);
+    /// <summary>Drops this process's cached lookups (after a lifecycle change); other instances refresh within the 30 s TTL.</summary>
+    void Invalidate() { }
 }
 
 internal sealed class TenantDirectoryReader(ResolverDataSource source) : ITenantDirectoryReader
@@ -77,9 +82,19 @@ internal sealed class TenantDirectoryReader(ResolverDataSource source) : ITenant
         (await QueryAsync($"SELECT {Columns} FROM kernel.tenant WHERE id = $1", ct, id)).FirstOrDefault();
 
     public Task<IReadOnlyList<TenantInfo>> ListActiveAsync(CancellationToken ct) =>
-        QueryAsync($"SELECT {Columns} FROM kernel.tenant WHERE status = 'active' ORDER BY slug", ct);
+        QueryAsync($"SELECT {Columns} FROM kernel.tenant WHERE status IN ('active', 'trial') ORDER BY slug", ct);
+
+    public async Task<TenantInfo?> FindByCustomDomainAsync(string host, CancellationToken ct)
+    {
+        var key = "host:" + host.ToLowerInvariant();
+        if (Cache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < Ttl) return hit.Tenant;
+        var tenant = (await QueryAsync($"SELECT {Columns} FROM kernel.tenant WHERE custom_domain = $1", ct, host.ToLowerInvariant())).FirstOrDefault();
+        Cache[key] = (tenant, DateTime.UtcNow);
+        return tenant;
+    }
 
     internal static void ClearCache() { Cache.Clear(); Refreshing.Clear(); }
+    public void Invalidate() => ClearCache();
     internal static void SetCached(string slug, TenantInfo? tenant, DateTime at) => Cache[slug] = (tenant, at);
 
     private async Task<IReadOnlyList<TenantInfo>> QueryAsync(string sql, CancellationToken ct, params object[] args)
@@ -103,6 +118,16 @@ public sealed class ResolverDataSource(NpgsqlDataSource dataSource)
 /// <summary>Maps a request host to a tenant slug: "{slug}.{baseDomain}[:port]".</summary>
 public static class TenantHostParser
 {
+    /// <summary>The bare host name (lower case, no port), or null for empty and IPv6 literals.</summary>
+    public static string? HostName(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return null;
+        var h = host.Trim().ToLowerInvariant();
+        if (h.StartsWith('[')) return null;
+        var colon = h.LastIndexOf(':');
+        return colon > 0 ? h[..colon] : h;
+    }
+
     public static string? SlugFromHost(string? host, IReadOnlyCollection<string> baseDomains)
     {
         if (string.IsNullOrWhiteSpace(host)) return null;

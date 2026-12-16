@@ -97,6 +97,9 @@ public static class NotificationEventCatalog
         Add("report.export_ready", NotificationCategories.System, "download", "t-green", "M17", ["report.name"]);
         Add("report.attention_reminder", NotificationCategories.Review, "bell-ring", "t-amber", "M17", ["count"]);
         Add("owner.transferred", NotificationCategories.System, "user-round-check", "t-teal", "M03", [.. Doc, "previous_owner.name"]);
+        // M19 platform: TEN-09 operator access requests and TEN-05 quota thresholds (tenant admins; no content).
+        Add("operator.access_requested", NotificationCategories.System, "headset", "t-violet", "M19", ["operator.name", "reason", "window_hours"]);
+        Add("quota.threshold", NotificationCategories.System, "gauge", "t-amber", "M19", ["quota.kind", "pct"]);
         // M18 audit and evidence: no document content; the pack name and dates only (the files are behind the signed link).
         Add("audit.chain_broken", NotificationCategories.System, "link-2-off", "t-red", "M18", ["seq"]);
         Add("evidence.pack_ready", NotificationCategories.System, "package-check", "t-green", "M18", ["pack.name"]);

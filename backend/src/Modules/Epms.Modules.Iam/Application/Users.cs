@@ -39,7 +39,7 @@ internal sealed record UserCursor(string Name, Guid Id);
 public sealed class UserHandlers(
     IamDbContext db, IUnitOfWork uow, IAuditWriter audit, IOutbox outbox, IPermissionService permissions, ICurrentUser me,
     IClock clock, IamCache cache, TemplateData templates, SessionService sessions, IEnumerable<IOrgUnitSource> orgUnits,
-    IIdentityAdmin identity, ITenantContext tenant)
+    IIdentityAdmin identity, ITenantContext tenant, IPlanEntitlements entitlements)
 {
     internal static readonly string[] AdminKeys = [IamPermissions.ConfigOrg, IamPermissions.UsersManage];
 
@@ -119,6 +119,7 @@ public sealed class UserHandlers(
     public async Task<UserDto> InviteAsync(InviteUserRequest req, CancellationToken ct)
     {
         Guard.RequireAny(permissions, AdminKeys);
+        await entitlements.CheckCanCreateAsync(QuotaKinds.Users, 1, ct); // TEN-05: at 100% inviting is refused (402); sign-in still works
         await new InviteUserValidator().ValidateAndThrowAsync(req, ct);
         var result = await uow.ExecuteAsync(async c =>
         {

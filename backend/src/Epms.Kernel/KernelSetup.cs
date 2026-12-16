@@ -63,6 +63,10 @@ public static class KernelSetup
         services.TryAddScoped<IPrincipalResolver, TemplatePrincipalResolver>(); // replaced by the identity module
         services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
         services.AddScoped<IPermissionService, PermissionService>();
+        // M19 replaces these: plan quotas, TEN-09 grants and operator principals (kernel defaults: unlimited, no operator access).
+        services.TryAddScoped<IPlanEntitlements, UnlimitedEntitlements>();
+        services.TryAddScoped<IOperatorAccessGrant, NoOperatorGrants>();
+        services.TryAddScoped<IOperatorPrincipalResolver, NoOperatorPrincipals>();
         services.TryAddScoped<IElevatedAccessService, NoElevatedAccess>(); // replaced by M18
 
         // Audit & outbox (both are pre-commit hooks of the unit of work)

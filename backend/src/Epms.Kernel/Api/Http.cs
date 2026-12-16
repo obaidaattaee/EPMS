@@ -88,7 +88,9 @@ internal static class TenantlessPaths
         p.StartsWithSegments("/health") || p.StartsWithSegments("/openapi") || p.StartsWithSegments("/docs") ||
         p.StartsWithSegments("/scalar") || p.StartsWithSegments("/hangfire") || p == "/" || p.StartsWithSegments("/favicon.ico") ||
         // Provider webhooks (M07): signed, and the payload names its tenant.
-        p.StartsWithSegments("/hooks");
+        p.StartsWithSegments("/hooks") ||
+        // Operator plane (M19): platform staff, no tenant; its own identity, MFA and audit (doc 12 §3.5).
+        p.StartsWithSegments("/api/v1/operator") || p.StartsWithSegments("/operator-bff");
 }
 
 /// <summary>
@@ -102,16 +104,23 @@ internal sealed class TenantResolutionMiddleware(RequestDelegate next, IOptions<
         if (TenantlessPaths.Match(ctx.Request.Path)) { await next(ctx); return; }
         var lang = RequestLanguage.Of(ctx);
         var slug = TenantHostParser.SlugFromHost(ctx.Request.Host.Value, options.Value.BaseDomains);
-        if (slug is null) { await ProblemExceptionHandler.WriteAsync(ctx, 400, "tenant_required", lang); return; }
-
-        var tenant = await directory.FindBySlugAsync(slug, ctx.RequestAborted);
-        if (tenant is null) { await ProblemExceptionHandler.WriteAsync(ctx, 404, "tenant_not_found", lang); return; }
+        TenantInfo? tenant;
+        if (slug is not null) tenant = await directory.FindBySlugAsync(slug, ctx.RequestAborted);
+        else
+        {
+            // TEN-07: a verified customer-owned domain maps to its tenant; anything else needs a tenant subdomain.
+            var host = TenantHostParser.HostName(ctx.Request.Host.Value);
+            tenant = host is null ? null : await directory.FindByCustomDomainAsync(host, ctx.RequestAborted);
+            if (tenant is null) { await ProblemExceptionHandler.WriteAsync(ctx, 400, "tenant_required", lang); return; }
+        }
+        if (tenant is null || tenant.Status is TenantStatuses.Purged) { await ProblemExceptionHandler.WriteAsync(ctx, 404, "tenant_not_found", lang); return; }
         if (user.Organization is { } org && !string.Equals(org, tenant.Slug, StringComparison.OrdinalIgnoreCase))
         {
             await ProblemExceptionHandler.WriteAsync(ctx, 403, "tenant_mismatch", lang);
             return;
         }
-        if (tenant.Status != "active") { await ProblemExceptionHandler.WriteAsync(ctx, 403, "tenant_suspended", lang); return; }
+        // Suspended, terminating or still provisioning: no tenant data is served (M19 §5); data is untouched.
+        if (!TenantStatuses.Usable(tenant.Status)) { await ProblemExceptionHandler.WriteAsync(ctx, 403, "tenant_suspended", lang); return; }
 
         tenantContext.Set(tenant);
         Activity.Current?.SetTag("tenant.id", tenant.Id.ToString());

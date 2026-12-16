@@ -201,8 +201,7 @@ public sealed class BffService(OidcClient oidc, IConnectionMultiplexer redis, IT
     private static string CallbackUri(HttpContext http) => $"{http.Request.Scheme}://{http.Request.Host}/bff/callback";
 
     /// <summary>Only same-origin paths ("/x"), never "//host" or "/\host" (open-redirect guard).</summary>
-    internal static string SafeReturnUrl(string? url) =>
-        !string.IsNullOrEmpty(url) && url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\')) ? url : "/";
+    internal static string SafeReturnUrl(string? url) => LocalUrl.Safe(url);
 }
 
 /// <summary>Turns the session cookie into an identity claim before tenant resolution (kernel <see cref="IIdentitySource"/>).</summary>

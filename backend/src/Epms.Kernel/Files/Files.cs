@@ -215,7 +215,8 @@ public sealed class UrlSigner(IOptions<KernelOptions> options, IClock clock)
 
 internal sealed class FileService(
     DbSession session, IUnitOfWork uow, ITenantContext tenant, ICurrentUser user, IObjectStore store,
-    ITenantKeyring keyring, UrlSigner signer, IJobScheduler jobs, IAuditWriter audit, IOptions<KernelOptions> options, PrivacyScope privacy)
+    ITenantKeyring keyring, UrlSigner signer, IJobScheduler jobs, IAuditWriter audit, IOptions<KernelOptions> options, PrivacyScope privacy,
+    IPlanEntitlements entitlements)
     : IFileService
 {
     private static readonly HashSet<string> BlockedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -235,6 +236,9 @@ internal sealed class FileService(
         if (errors.Count > 0) throw new ValidationFailedException(errors);
         if (r.Size > O.MaxUploadBytes) throw new EpmsProblemException(413, "file_too_large");
         if (BlockedExtensions.Contains(Path.GetExtension(r.Name))) throw new EpmsProblemException(415, "file_type_not_allowed");
+        // TEN-05: at 100% storage new uploads are refused (402). Anonymous speak-up evidence is never blocked; generated files
+        // (exports, receipts, evidence packs) don't come through here, so reads and exports keep working.
+        if (!privacy.Anonymous) await entitlements.CheckCanCreateAsync(QuotaKinds.Storage, r.Size, ct);
 
         var id = Guid.CreateVersion7();
         var tenantId = tenant.TenantId;

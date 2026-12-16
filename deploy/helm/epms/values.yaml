@@ -49,6 +49,12 @@ external:
 secrets:
   existingSecret: epms-secrets
 
+# M19 operator console (separate realm with mandatory MFA). SDC-16: values-onprem.yaml ships it disabled; when enabled on-prem it
+# manages only the local tenant(s). Its client secret is KEYCLOAK_OPERATOR_SECRET in secrets.existingSecret.
+operatorConsole:
+  enabled: true
+  oidc: { authority: http://keycloak:8080/realms/epms-operator, clientId: epms-operator-console }
+
 # Alert rules for parked jobs, job backlog and outbox lag (G-M00-5). Needs the Prometheus Operator CRDs; extra labels let the
 # Prometheus instance select the rule.
 monitoring:

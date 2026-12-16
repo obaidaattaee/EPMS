@@ -54,6 +54,10 @@ public static class Migrator
             GRANT USAGE ON SCHEMA public TO epms_app;
             """, conn))
             await grants.ExecuteNonQueryAsync(ct);
+        // M19 tenant purge (TEN-08): kernel.purge_tenant runs as the owner with triggers in replica mode, so immutability guards don't block
+        // deleting a terminated tenant's rows. Production DBAs grant the same (docs/runbooks/tenant-purge.md).
+        await using (var purge = new NpgsqlCommand("GRANT SET ON PARAMETER session_replication_role TO epms_migrator", conn))
+            await purge.ExecuteNonQueryAsync(ct);
         log.LogInformation("Database roles ensured");
     }
 

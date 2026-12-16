@@ -79,6 +79,8 @@ internal static class IamSeeder
             await db.SaveChangesAsync(c);
 
             if (await db.Users.AnyAsync(c)) return;
+            // A tenant created in the operator console (M19) starts with its invited first administrator only, never dev identities.
+            if (tenant.Status == Epms.Kernel.Tenancy.TenantStatuses.Provisioning) return;
             var users = tenant.Slug == "nour" ? WithWorkforce(LoadNour(), templates) : DevUsers(sp.GetRequiredService<RoleTemplates>(), templates, tenant.Slug);
             var roles = await db.Roles.Where(r => r.TemplateKey != null).ToDictionaryAsync(r => r.TemplateKey!, r => r.Id, c);
             var byHandle = new Dictionary<string, User>();

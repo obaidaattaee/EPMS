@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Epms.Modules.Ten</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Epms.Kernel\Epms.Kernel.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Iam\Epms.Modules.Iam.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Adm\Epms.Modules.Adm.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Lib\Epms.Modules.Lib.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Cmp\Epms.Modules.Cmp.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Rev\Epms.Modules.Rev.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Notifications\Epms.Modules.Notifications.csproj" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\*.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Epms.Kernel.Tests" />
+    <InternalsVisibleTo Include="Epms.Modules.Ten.Tests" />
+  </ItemGroup>
+
+</Project>

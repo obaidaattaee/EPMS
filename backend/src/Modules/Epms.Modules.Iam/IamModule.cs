@@ -31,6 +31,7 @@ public sealed class IamModule : IModule
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<IUserOrgCache, UserOrgCache>();
         services.AddScoped<IUserProvisioning, UserProvisioning>();
+        services.AddScoped<IIdentityProviderStatus, IdentityProviderStatus>();
         services.AddScoped<ISeparationOfDuties, SeparationOfDuties>();
         services.AddScoped<IScopeEvaluator, ScopeEvaluator>();
         // Real Keycloak sync when the admin service account is configured; the no-op otherwise (tests, dev headers only).

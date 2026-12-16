@@ -334,11 +334,19 @@ public sealed class TenantJobRunner(ITenantScopeFactory scopes, IClock clock, IL
 
     /// <summary>Entry point for per-tenant recurring jobs; the key is the job id + the tenant-local minute.</summary>
     [AutomaticRetry(Attempts = 3)]
-    public Task RunRecurringAsync(string jobTypeName, Guid tenantId, string jobId, string timeZone, CancellationToken ct)
+    public async Task RunRecurringAsync(string jobTypeName, Guid tenantId, string jobId, string timeZone, CancellationToken ct)
     {
+        // M19: a suspended (or terminating) tenant's recurring jobs are skipped, not queued: after reactivation the next run continues and
+        // missed reminders never fire in bulk (SDC-07).
+        await using (var probe = await scopes.CreateAsync(tenantId, "recurring-probe", ct))
+            if (probe.ServiceProvider.GetRequiredService<ITenantContext>().Tenant is { } t && !TenantStatuses.Usable(t.Status))
+            {
+                logger.LogInformation("Recurring job {Job} skipped: tenant is {Status}", jobId, t.Status);
+                return;
+            }
         var tz = TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var z) ? z : TimeZoneInfo.Utc;
         var local = TimeZoneInfo.ConvertTime(clock.UtcNow, tz);
-        return RunAsync(jobTypeName, tenantId, $"{jobId}:{local:yyyy-MM-ddTHH:mm}", null, ct);
+        await RunAsync(jobTypeName, tenantId, $"{jobId}:{local:yyyy-MM-ddTHH:mm}", null, ct);
     }
 
     internal static Guid DeterministicGuid(string key)

@@ -87,7 +87,7 @@ public sealed class CurrentUser : ICurrentUser
 
     public void SignIn(ResolvedPrincipal p, IdentityClaim claim)
     {
-        SignIn(p.UserId, p.NameEn, claim.Organization, p.Permissions, p.RoleLabels);
+        SignIn(p.UserId, p.NameEn, claim.Organization, p.Permissions, p.RoleLabels, p.ActorType);
         (DisplayNameAr, RoleIds, PreferredLanguage, CalendarPref, IsExternal, AuthMethod, SessionId) =
             (p.NameAr, p.RoleIds, p.PreferredLanguage, p.CalendarPref, p.IsExternal, claim.AuthMethod, claim.SessionId);
     }

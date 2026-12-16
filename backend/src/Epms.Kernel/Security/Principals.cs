@@ -1,6 +1,7 @@
 using Epms.Kernel.Api;
 using Epms.Kernel.Tenancy;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Epms.Kernel.Security;
 
@@ -11,6 +12,8 @@ public enum PrincipalRefKind
     Handle,
     /// <summary>EPMS user id (from the BFF session or a bearer token).</summary>
     UserId,
+    /// <summary>A platform operator inside a tenant under a TEN-09 grant: "{operatorId}:{requestId}" (M19). Resolved by <see cref="IOperatorPrincipalResolver"/>.</summary>
+    Operator,
 }
 
 public sealed record PrincipalRef(PrincipalRefKind Kind, string Value);
@@ -27,7 +30,8 @@ public sealed record ResolvedPrincipal(
     IReadOnlyList<string> RoleLabels,
     string PreferredLanguage = "en",
     string CalendarPref = "gregorian",
-    string AuthSource = "sso");
+    string AuthSource = "sso",
+    ActorType ActorType = ActorType.User);
 
 /// <summary>
 /// Resolves a claimed identity to a user and effective permissions within the current tenant. The identity module
@@ -45,6 +49,20 @@ public interface IPrincipalResolver
             if (await ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, id.ToString()), ct) is { } p) result[id] = p;
         return result;
     }
+}
+
+/// <summary>
+/// Resolves an operator claim (TEN-09) to a read-only principal while the grant runs, or null (then 403 operator_access_required).
+/// Implemented by M19, which also audits every refusal in both the platform and the tenant log.
+/// </summary>
+public interface IOperatorPrincipalResolver
+{
+    Task<ResolvedPrincipal?> ResolveAsync(PrincipalRef subject, CancellationToken ct);
+}
+
+internal sealed class NoOperatorPrincipals : IOperatorPrincipalResolver
+{
+    public Task<ResolvedPrincipal?> ResolveAsync(PrincipalRef subject, CancellationToken ct) => Task.FromResult<ResolvedPrincipal?>(null);
 }
 
 /// <summary>Kernel default (no identity module): dev handles get the permissions of their seed templates.</summary>
@@ -69,6 +87,19 @@ internal sealed class PrincipalMiddleware(RequestDelegate next, RoleTemplates te
     {
         if (user.Claimed is not { } claim || !tenant.HasTenant) { await next(ctx); return; }
         var lang = RequestLanguage.Of(ctx);
+        if (claim.Subject.Kind == PrincipalRefKind.Operator)
+        {
+            // TEN-09: an operator is let in only while an approved grant runs, read-only (doc 12 §3.5). Dev overrides never apply.
+            var op = await ctx.RequestServices.GetRequiredService<IOperatorPrincipalResolver>().ResolveAsync(claim.Subject, ctx.RequestAborted);
+            if (op is null || op.ActorType != ActorType.Operator)
+            {
+                await ProblemExceptionHandler.WriteAsync(ctx, 403, "operator_access_required", lang);
+                return;
+            }
+            user.SignIn(op, claim with { OverrideBundles = null, ExtraPermissions = null });
+            await next(ctx);
+            return;
+        }
         var p = await resolver.ResolveAsync(claim.Subject, ctx.RequestAborted);
 
         if (claim.OverrideBundles is null && claim.ExtraPermissions is null)

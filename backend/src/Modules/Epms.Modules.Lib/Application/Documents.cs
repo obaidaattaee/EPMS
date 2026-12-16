@@ -70,7 +70,7 @@ internal static class Preconditions
 internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerService viewers, IPermissionService permissions, IApplicabilityRule applicability,
     IUserDirectory users, ITaxonomy taxonomy, IDocumentTypeCatalogue types, IDocumentCodeGenerator codes, IMetadataSchema schema, IOrgDirectory org,
     IAuditWriter audit, IOutbox outbox, IClock clock, ICalendar calendar, LibIndexer indexer, IPublishedContentProvider content,
-    Kernel.Events.IJobScheduler jobs, Kernel.Tenancy.ITenantContext tenant)
+    Kernel.Events.IJobScheduler jobs, Kernel.Tenancy.ITenantContext tenant, Kernel.Tenancy.IPlanEntitlements entitlements)
     : IDocumentCatalogue, IDocumentCommands, IDocumentLifecycle
 {
     private Dictionary<Guid, CategoryRef>? _categories;
@@ -402,6 +402,7 @@ internal sealed class DocumentService(LibDbContext db, IUnitOfWork uow, ViewerSe
     {
         if (r.CategoryId is null) throw new ValidationFailedException(Err("categoryId", "required"));
         if (string.IsNullOrWhiteSpace(r.DepartmentCode)) throw new ValidationFailedException(Err("departmentCode", "required"));
+        await entitlements.CheckCanCreateAsync(Kernel.Tenancy.QuotaKinds.Documents, 1, ct); // TEN-05: creation only
         return await CreateDraftDocumentAsync(new CreateDocumentMeta(r.TypeCode, r.TitleEn, r.TitleAr, r.CategoryId.Value, r.DepartmentCode!,
             r.OwnerId ?? Me, r.Classification ?? Classifications.Internal, r.MasterLanguage ?? "en", r.ReviewFrequencyMonths, r.FrameworkIds, r.Custom,
             r.ParentId, r.SummaryEn, r.SummaryAr, r.Tags, r.AttestationRequired, r.RestrictedUserIds, r.RestrictedGroupIds), ct);

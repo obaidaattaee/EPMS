@@ -109,6 +109,14 @@ public interface IUserProvisioning
     Task<ProvisionResult> UpsertAsync(ProvisionedUser user, CancellationToken ct);
     Task DeactivateAsync(Guid userId, string reason, CancellationToken ct);
     Task ReactivateAsync(Guid userId, CancellationToken ct);
+    /// <summary>Sends the set-up e-mail to an invited local user (M19 first administrator). Runs inside the caller's unit of work.</summary>
+    Task SendInvitationAsync(Guid userId, CancellationToken ct);
+}
+
+/// <summary>Single sign-on status for the M19 onboarding checklist ("Single sign-on" is done once an IdP is linked, TEN-06).</summary>
+public interface IIdentityProviderStatus
+{
+    Task<int> ActiveCountAsync(CancellationToken ct);
 }
 
 public sealed record SodCheck(bool Allowed, string Reason);

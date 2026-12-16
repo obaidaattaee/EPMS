@@ -29,6 +29,13 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.external.otlp.endpoint | quote }} }
 - { name: Epms__Aut__GotenbergUrl, value: {{ .Values.external.gotenberg.url | quote }} }
 - { name: Epms__Aut__CollabUrl, value: "/collab" }
+- { name: Epms__Ten__OperatorConsoleEnabled, value: {{ .Values.operatorConsole.enabled | quote }} }
+{{- if .Values.operatorConsole.enabled }}
+- { name: Epms__OperatorOidc__Authority, value: {{ .Values.operatorConsole.oidc.authority | quote }} }
+- { name: Epms__OperatorOidc__ClientId, value: {{ .Values.operatorConsole.oidc.clientId | quote }} }
+- name: Epms__OperatorOidc__ClientSecret
+  valueFrom: { secretKeyRef: { name: {{ .Values.secrets.existingSecret }}, key: KEYCLOAK_OPERATOR_SECRET, optional: true } }
+{{- end }}
 - { name: ConnectionStrings__Valkey, value: {{ .Values.external.valkey.host | quote }} }
 {{- $pg := .Values.external.postgres }}
 {{- $s := .Values.secrets.existingSecret }}
