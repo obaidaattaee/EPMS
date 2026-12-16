@@ -100,6 +100,16 @@ public static class SsrfRules
         return Verdict.Ok;
     }
 
+    /// <summary>An on-prem proxy may be private, but never loopback, link-local (cloud metadata), multicast or unspecified.</summary>
+    public static bool ProxyAddressAllowed(IPAddress ip)
+    {
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any) || ip.Equals(IPAddress.Broadcast)) return false;
+        if (ip.AddressFamily == AddressFamily.InterNetwork)
+            return !InRange(ip, IPAddress.Parse("169.254.0.0"), 16) && !InRange(ip, IPAddress.Parse("224.0.0.0"), 4) && !InRange(ip, IPAddress.Parse("0.0.0.0"), 8);
+        return !InRange(ip, IPAddress.Parse("fe80::"), 10) && !InRange(ip, IPAddress.Parse("ff00::"), 8);
+    }
+
     /// <summary>Checks one resolved address of <paramref name="host"/>.</summary>
     public static Verdict CheckAddress(IPAddress ip, string host, OutboundPolicy policy)
     {

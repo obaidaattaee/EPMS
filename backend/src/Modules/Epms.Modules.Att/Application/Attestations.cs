@@ -70,6 +70,14 @@ internal sealed class AttestationService(AttDbContext db, IUnitOfWork uow, ICurr
         return a is null ? null : await BuildPanelAsync(a, ct);
     }
 
+    /// <summary>The panel of one of my requests (M20 chat cards); null when it isn't mine.</summary>
+    internal async Task<AttestationPanel?> PanelForAsync(Guid attestationId, CancellationToken ct)
+    {
+        var uid = me.Id();
+        var a = await db.Attestations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == attestationId && x.UserId == uid, ct);
+        return a is null ? null : await BuildPanelAsync(a, ct);
+    }
+
     private async Task<AttestationPanel> BuildPanelAsync(Attestation a, CancellationToken ct)
     {
         var d = await docs.GetAsync(a.DocumentId, ct) ?? throw new NotFoundException("document_not_found");

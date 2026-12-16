@@ -24,6 +24,21 @@ public sealed class IntApiTests(EpmsFixture f)
 
     private HttpClient C(string user, string tenant = "nour") => f.Client(tenant: tenant, user: user);
 
+    /// <summary>The tenant admin who also holds what the test clients carry (an admin can only give a client access they hold themselves).</summary>
+    private HttpClient GrantingAdmin()
+    {
+        var c = C(Admin);
+        c.DefaultRequestHeaders.Add("X-Dev-Permissions", "doc.view_published,doc.edit,cmp.manage_mapping,exc.view,exc.request");
+        return c;
+    }
+
+    private HttpClient WithOnly(string user, string permissions)
+    {
+        var c = f.Client(user: user, roles: "employee");
+        c.DefaultRequestHeaders.Add("X-Dev-Permissions", permissions);
+        return c;
+    }
+
     private static async Task<JsonElement> Json(HttpResponseMessage r)
     {
         var text = await r.Content.ReadAsStringAsync();
@@ -47,7 +62,7 @@ public sealed class IntApiTests(EpmsFixture f)
 
     private async Task<(string ClientId, string Secret, Guid Id)> NewClientAsync(string name, params string[] scopes)
     {
-        var r = await Json(await C(Admin).PostAsJsonAsync("/api/v1/int/api-clients", new { name, scopes }));
+        var r = await Json(await GrantingAdmin().PostAsJsonAsync("/api/v1/int/api-clients", new { name, scopes }));
         return (r.GetProperty("client").GetProperty("clientId").GetString()!, r.GetProperty("secret").GetString()!, r.GetProperty("client").GetProperty("id").GetGuid());
     }
 
@@ -109,7 +124,7 @@ public sealed class IntApiTests(EpmsFixture f)
         var oldToken = await AccessTokenAsync(clientId, secret);
         Assert.Equal(HttpStatusCode.OK, (await Bearer(oldToken).GetAsync("/api/v1/lib/documents?limit=1")).StatusCode);
 
-        var rotated = await Json(await C(Admin).PostAsync($"/api/v1/int/api-clients/{id}/rotate", null));
+        var rotated = await Json(await GrantingAdmin().PostAsync($"/api/v1/int/api-clients/{id}/rotate", null));
         var newSecret = rotated.GetProperty("secret").GetString()!;
         Assert.NotEqual(secret, newSecret);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Bearer(oldToken).GetAsync("/api/v1/lib/documents?limit=1")).StatusCode);
@@ -132,6 +147,15 @@ public sealed class IntApiTests(EpmsFixture f)
         await Problem(await C(Sara).GetAsync("/api/v1/int/api-clients"), HttpStatusCode.Forbidden);
         await Problem(await C(Sara).PostAsJsonAsync("/api/v1/int/webhooks", new { url = "https://receiver.test/x", events = new[] { "*" } }), HttpStatusCode.Forbidden);
         await Problem(await C(Sara).GetAsync("/api/v1/int/scim-tokens"), HttpStatusCode.Forbidden);
+        // config.org alone no longer manages integrations; SCIM tokens also need a user-provisioning key.
+        await Problem(await WithOnly(Sara, "config.org").GetAsync("/api/v1/int/api-clients"), HttpStatusCode.Forbidden);
+        await Problem(await WithOnly(Sara, "integrations.manage").PostAsJsonAsync("/api/v1/int/scim-tokens", new { name = "x" }), HttpStatusCode.Forbidden);
+        // No privilege escalation through a client: the plain tenant admin doesn't read documents, so can't create a documents.read client.
+        var esc = await Problem(await C(Admin).PostAsJsonAsync("/api/v1/int/api-clients", new { name = "Escalate", scopes = new[] { "documents.read" } }), HttpStatusCode.Forbidden);
+        Assert.Equal("scope_not_grantable", esc.GetProperty("code").GetString());
+        // A custom outbound proxy is on-prem only.
+        var proxy = await Problem(await C(Admin).PutAsJsonAsync("/api/v1/int/proxy", new { proxyUrl = "http://proxy.corp.example:3128", allowList = Array.Empty<string>() }), HttpStatusCode.BadRequest);
+        Assert.Equal("proxy_not_allowed", proxy.GetProperty("errors").GetProperty("proxyUrl")[0].GetString());
         var bad = await Problem(await C(Admin).PostAsJsonAsync("/api/v1/int/api-clients", new { name = "x", scopes = new[] { "root.all" } }), HttpStatusCode.BadRequest);
         Assert.True(bad.GetProperty("errors").TryGetProperty("scopes", out _));
     }
@@ -318,8 +342,83 @@ public sealed class IntApiTests(EpmsFixture f)
         Assert.Equal(HttpStatusCode.Unauthorized, (await scim.GetAsync("/scim/v2/Users")).StatusCode);
 
         var list = await Json(await C(Admin).GetAsync("/api/v1/int/scim-tokens"));
+        Assert.False(list.GetProperty("items").EnumerateArray().First().GetProperty("allowAdoption").GetBoolean());
         Assert.EndsWith("/scim/v2", list.GetProperty("baseUrl").GetString());
         Assert.DoesNotContain(token, list.GetRawText());
+    }
+
+    [Fact]
+    public async Task Scim_never_takes_over_existing_people_or_groups()
+    {
+        var token = (await Json(await C(Admin).PostAsJsonAsync("/api/v1/int/scim-tokens", new { name = "No adoption" }))).GetProperty("secret").GetString()!;
+        var scim = ScimClient(token);
+        var sara = (await Json(await C(Sara).GetAsync("/api/v1/me"))).GetProperty("user").GetProperty("email").GetString()!;
+        var admin = (await Json(await C(Admin).GetAsync("/api/v1/me"))).GetProperty("user").GetProperty("email").GetString()!;
+
+        // A read never links anyone.
+        var found = await Json(await scim.GetAsync($"/scim/v2/Users?filter={Uri.EscapeDataString($"userName eq \"{sara}\"")}"));
+        Assert.Equal(0, found.GetProperty("totalResults").GetInt32());
+        Assert.Equal(0, await f.ScalarAsync($"SELECT count(*) FROM int.scim_user WHERE lower(user_name) = lower('{sara}')", f.Nour.Id));
+        // Creating an existing person without the admin's opt-in is a conflict.
+        Assert.Equal(HttpStatusCode.Conflict, (await scim.PostAsync("/scim/v2/Users", ScimBody(new { userName = sara }))).StatusCode);
+        // Even with the opt-in, an administrator account is never taken over.
+        var adopting = ScimClient((await Json(await C(Admin).PostAsJsonAsync("/api/v1/int/scim-tokens", new { name = "Adoption", allowAdoption = true }))).GetProperty("secret").GetString()!);
+        Assert.Equal(HttpStatusCode.Conflict, (await adopting.PostAsync("/scim/v2/Users", ScimBody(new { userName = admin }))).StatusCode);
+
+        // A group name already used by an EPMS group SCIM didn't create: 409, and that group's members are untouched.
+        const string name = "Finance approvers"; // a seeded M02 group (D-M03-1)
+        Assert.Equal(1, await f.ScalarAsync($"SELECT count(*) FROM adm.\"group\" WHERE name_en = '{name}'", f.Nour.Id));
+        var before = await f.ScalarAsync("SELECT count(*) FROM adm.group_member", f.Nour.Id);
+        Assert.Equal(HttpStatusCode.Conflict, (await scim.PostAsync("/scim/v2/Groups", ScimBody(new { displayName = name, members = Array.Empty<object>() }))).StatusCode);
+        Assert.Equal(before, await f.ScalarAsync("SELECT count(*) FROM adm.group_member", f.Nour.Id));
+    }
+
+    [Fact]
+    public async Task Delegated_authorization_needs_explicit_consent_bound_to_the_user()
+    {
+        const string redirect = "https://grc.receiver.test/callback";
+        var created = await Json(await GrantingAdmin().PostAsJsonAsync("/api/v1/int/api-clients",
+            new { name = $"Delegated {Guid.NewGuid():N}"[..20], scopes = new[] { "documents.read", "exceptions.read" }, redirectUris = new[] { redirect } }));
+        var clientId = created.GetProperty("client").GetProperty("clientId").GetString()!;
+        var secret = created.GetProperty("secret").GetString()!;
+        const string verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+        string Url(string scope, string? redir = null, string method = "S256") =>
+            $"/oauth/authorize?response_type=code&client_id={clientId}&redirect_uri={Uri.EscapeDataString(redir ?? redirect)}&scope={Uri.EscapeDataString(scope)}&state=xyz&code_challenge={challenge}&code_challenge_method={method}";
+        var sara = C(Sara);
+
+        // Unregistered redirect: shown as an error, never redirected. Plain PKCE and a scope Sara doesn't hold (exc.view): error redirects.
+        Assert.Equal(HttpStatusCode.BadRequest, (await sara.GetAsync(Url("documents.read", "https://evil.example/cb"))).StatusCode);
+        Assert.Contains("error=invalid_request", (await sara.GetAsync(Url("documents.read", method: "plain"))).Headers.Location!.ToString());
+        Assert.Contains("error=invalid_scope", (await sara.GetAsync(Url("exceptions.read"))).Headers.Location!.ToString());
+
+        // GET shows the consent page and issues nothing.
+        var page = await sara.GetAsync(Url("documents.read"));
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("grc.receiver.test", html);
+        Assert.Contains("documents.read", html);
+        var consent = System.Text.RegularExpressions.Regex.Match(html, "name=\"consent\" value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.NotEmpty(consent);
+
+        // The consent token is bound to the person who saw the page.
+        var stolen = await C(Admin).PostAsync("/oauth/authorize", new FormUrlEncodedContent(new Dictionary<string, string> { ["consent"] = consent, ["decision"] = "approve" }));
+        Assert.Equal(HttpStatusCode.BadRequest, stolen.StatusCode);
+        // It was consumed by that attempt (single use): Sara starts again.
+        html = await (await sara.GetAsync(Url("documents.read"))).Content.ReadAsStringAsync();
+        consent = System.Text.RegularExpressions.Regex.Match(html, "name=\"consent\" value=\"([^\"]+)\"").Groups[1].Value;
+        var approved = await sara.PostAsync("/oauth/authorize", new FormUrlEncodedContent(new Dictionary<string, string> { ["consent"] = consent, ["decision"] = "approve" }));
+        var location = approved.Headers.Location!.ToString();
+        Assert.StartsWith(redirect + "?code=", location);
+        Assert.Equal(HttpStatusCode.BadRequest, (await sara.PostAsync("/oauth/authorize",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["consent"] = consent, ["decision"] = "approve" }))).StatusCode);
+        var code = Uri.UnescapeDataString(System.Text.RegularExpressions.Regex.Match(location, "code=([^&]+)").Groups[1].Value);
+
+        var token = await Json(await f.Client(user: null).PostAsync("/api/v1/oauth/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code", ["client_id"] = clientId, ["client_secret"] = secret, ["code"] = code, ["redirect_uri"] = redirect, ["code_verifier"] = verifier,
+        })));
+        Assert.Equal(HttpStatusCode.OK, (await Bearer(token.GetProperty("access_token").GetString()!).GetAsync("/api/v1/lib/documents?limit=1")).StatusCode);
+        Assert.True(await f.ScalarAsync("SELECT count(*) FROM kernel.audit_event WHERE action = 'int.api_client.authorized'", f.Nour.Id) >= 1);
     }
 
     [Fact]

@@ -202,6 +202,18 @@ public sealed class CoreRuleTests
         Assert.False(SsrfRules.CheckAddress(IPAddress.Parse("10.1.2.3"), "itsm.corp.local", saas).Allowed);
     }
 
+    [Theory]
+    [InlineData("10.1.2.3", true)]
+    [InlineData("192.168.10.5", true)]
+    [InlineData("127.0.0.1", false)]
+    [InlineData("169.254.169.254", false)]
+    [InlineData("0.0.0.0", false)]
+    [InlineData("::1", false)]
+    [InlineData("fe80::1", false)]
+    [InlineData("::ffff:169.254.169.254", false)]
+    public void An_on_prem_proxy_may_be_private_but_never_loopback_or_metadata(string ip, bool allowed) =>
+        Assert.Equal(allowed, SsrfRules.ProxyAddressAllowed(IPAddress.Parse(ip)));
+
     [Fact]
     public async Task Guard_handler_checks_the_resolved_addresses_before_sending()
     {

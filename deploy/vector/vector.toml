@@ -1,0 +1,36 @@
+# EPMS SIEM relay (M20, INT-11 / AUD-06). EPMS ships RFC 5424 audit events over TLS (octet-counting) to this Vector, which buffers them on
+# disk while the SIEM is unreachable and forwards them in order once it is back. In development the sink is the container log and a file
+# (the "syslog-sink"); in production replace the sinks with the customer's SIEM (syslog/TLS, Splunk HEC, Elastic, …).
+data_dir = "/var/lib/vector"
+
+[sources.epms_syslog]
+type = "syslog"
+mode = "tcp"
+address = "0.0.0.0:6514"
+tls.enabled = true
+tls.crt_file = "/etc/vector/tls/server.crt"
+tls.key_file = "/etc/vector/tls/server.key"
+
+[transforms.epms_audit]
+type = "remap"
+inputs = ["epms_syslog"]
+# The MSG part is the JSON event (tenant, actor, action, object, time, hash); keep it structured.
+source = '''
+parsed, err = parse_json(.message)
+if err == null { .audit = parsed }
+'''
+
+[sinks.syslog_sink_console]
+type = "console"
+inputs = ["epms_audit"]
+encoding.codec = "json"
+
+[sinks.syslog_sink_file]
+type = "file"
+inputs = ["epms_audit"]
+path = "/var/log/epms-siem/audit-%Y-%m-%d.log"
+encoding.codec = "json"
+# Disk buffer: events survive a sink outage and a Vector restart, and are delivered in order afterwards.
+buffer.type = "disk"
+buffer.max_size = 268435488
+buffer.when_full = "block"

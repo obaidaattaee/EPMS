@@ -45,6 +45,24 @@ public interface IAttestationReader
     Task<IReadOnlyList<AttestationStatusRow>> ListForReportingAsync(Guid? documentId, IReadOnlyCollection<Guid>? attestationIds, CancellationToken ct);
 }
 
+/// <summary>An attestation as a chat card sees it (M20): whether it can be acknowledged without reading in EPMS, and the statement per language.</summary>
+public sealed record ChannelAttestation(Guid Id, Guid DocumentId, string Status, bool CanAcknowledge, bool NeedsReading,
+    IReadOnlyList<ChannelStatement> Statements);
+
+public sealed record ChannelStatement(string Language, string Text, string Hash);
+
+/// <summary>
+/// Attest from chat (M20, INT-04): the current user's own request only, the same checks as the acknowledge endpoint. A request with read-proof,
+/// a quiz or outstanding training is never acknowledgeable here (the card shows "Open to read" instead).
+/// </summary>
+public interface IChannelAttestation
+{
+    Task<ChannelAttestation?> GetAsync(Guid attestationId, CancellationToken ct);
+    /// <summary>The latest open request of the current user for the document (attestation notifications name the document).</summary>
+    Task<ChannelAttestation?> ForDocumentAsync(Guid documentId, CancellationToken ct);
+    Task AcknowledgeAsync(Guid attestationId, string language, string statementHash, string channel, CancellationToken ct);
+}
+
 public static class EvidenceScopes
 {
     public const string Document = "document", Version = "version", Campaign = "campaign", OrgUnit = "org_unit", User = "user";

@@ -35,7 +35,8 @@ test.describe('API clients and webhooks', () => {
     const name = `E2E client ${Date.now()}`;
     await page.getByTestId('int-api-new').click();
     await page.getByTestId('int-api-name').fill(name);
-    await page.getByTestId('int-scope-documents.read').check();
+    // The plain tenant admin can only give a client access they hold (users.manage → directory.read); documents.read would be refused.
+    await page.getByTestId('int-scope-directory.read').check();
     await page.getByTestId('int-api-create').click();
     const secret = (await page.getByTestId('int-secret-value').textContent())!.trim();
     expect(secret.length).toBeGreaterThan(8);

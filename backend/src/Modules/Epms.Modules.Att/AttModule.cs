@@ -37,6 +37,7 @@ public sealed class AttModule : IModule
         services.AddScoped<ITrainingGate, NoTrainingGate>(); // M11 registers the real one after this module
         services.AddScoped<AssignmentService>();
         services.AddScoped<AttestationService>();
+        services.AddScoped<Contracts.IChannelAttestation, ChannelAttestationService>();
         services.AddScoped<DisciplinaryService>();
         services.AddScoped<DisciplinaryWebhookJob>();
         services.AddScoped<TeamService>();

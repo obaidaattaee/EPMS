@@ -11,6 +11,7 @@ using Epms.Modules.Int.Domain;
 using Epms.Modules.Int.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Epms.Kernel.Security;
 using StackExchange.Redis;
 
 namespace Epms.Modules.Int.Application;
@@ -50,6 +51,8 @@ internal sealed class ApiClientService(IntDbContext db, IntAccess access, IUnitO
         if (name.Length is < 1 or > 120) errors["name"] = ["required"];
         var scopes = ApiScopeCatalogue.Normalise(body.Scopes);
         if (scopes is null) errors["scopes"] = ["invalid_scope"];
+        else if (access.NotGrantable(scopes) is { Count: > 0 } denied)
+            throw new EpmsProblemException(403, "scope_not_grantable", new Dictionary<string, string[]> { ["scopes"] = [.. denied] });
         var redirects = (body.RedirectUris ?? []).Select(u => u.Trim()).Where(u => u.Length > 0).Distinct().ToList();
         if (redirects.Any(u => !Uri.TryCreate(u, UriKind.Absolute, out var r) || (r.Scheme != Uri.UriSchemeHttps && r.Host != "localhost") || r.Fragment.Length > 0))
             errors["redirectUris"] = ["url_invalid"];
@@ -78,6 +81,9 @@ internal sealed class ApiClientService(IntDbContext db, IntAccess access, IUnitO
         {
             var x = await db.ApiClients.FirstOrDefaultAsync(a => a.Id == id, c) ?? throw new NotFoundException("api_client_not_found");
             if (x.RevokedAt is not null) throw new ConflictException("api_client_revoked");
+            // A new secret is a new credential: the admin rotating it must hold every grant the client carries.
+            if (access.NotGrantable(x.Scopes) is { Count: > 0 } denied)
+                throw new EpmsProblemException(403, "scope_not_grantable", new Dictionary<string, string[]> { ["scopes"] = [.. denied] });
             x.SecretHash = Credentials.Hash(secret);
             x.SecretLast4 = Credentials.Last4(secret);
             x.SecretGeneration++;
@@ -242,35 +248,90 @@ internal sealed class TokenService(IntDbContext db, ITenantContext tenant, IFeat
 public sealed record AuthorizeRequest(string? ResponseType, string? ClientId, string? RedirectUri, string? Scope, string? State, string? CodeChallenge,
     string? CodeChallengeMethod);
 
+/// <summary>What the consent page shows: the client, the scopes and where the browser goes next. <see cref="ConsentToken"/> is the anti-CSRF token.</summary>
+public sealed record ConsentView(string ClientName, string ClientId, IReadOnlyList<string> Scopes, string RedirectHost, string ConsentToken);
+
+public sealed record PendingConsent(Guid TenantId, Guid UserId, string? SessionId, Guid ClientRowId, string[] Scopes, string RedirectUri, string Challenge,
+    string? State);
+
+/// <summary>Result of a consent step: a redirect (code or error) or the page to show.</summary>
+public sealed record AuthorizeOutcome(string? Redirect, ConsentView? Consent);
+
 /// <summary>
-/// Authorization code + PKCE (user-delegated tokens). The signed-in user authorises an API client the tenant admin registered (first-party: no
-/// separate consent screen, D-M20-5); the code lives 60 s and is single use.
+/// Authorization code + PKCE (user-delegated tokens), with explicit consent (security review, D-M20-5). GET validates the request (registered
+/// client, exact redirect URI, PKCE S256, scopes the user holds) and shows a consent page; the code is issued only by POST with the single-use
+/// consent token bound to the user and the browser session. The code lives 60 s and is single use. Every authorization is audited.
 /// </summary>
-internal sealed class AuthorizeService(IntDbContext db, ITenantContext tenant, IntAccess access, IFeatureFlags flags, ApiTokenStore store, IAuditWriter audit,
-    IUnitOfWork uow)
+internal sealed class AuthorizeService(IntDbContext db, ITenantContext tenant, IntAccess access, ICurrentUser me, IFeatureFlags flags, ApiTokenStore store,
+    IAuditWriter audit, IUnitOfWork uow, IConnectionMultiplexer redis, Epms.Kernel.Notifications.INotifier notifier)
 {
-    public async Task<string> AuthorizeAsync(AuthorizeRequest r, CancellationToken ct)
+    private static string ConsentKey(string token) => $"int:consent:{Convert.ToHexStringLower(Credentials.Hash(token))}";
+
+    private static string With(string redirect, string query) => $"{redirect}{(redirect.Contains('?') ? '&' : '?')}{query}";
+
+    public async Task<AuthorizeOutcome> BeginAsync(AuthorizeRequest r, CancellationToken ct)
     {
-        var me = access.Me;
+        var user = access.Me;
         if (!await flags.IsEnabledAsync(IntFlags.ApiPublic, ct)) throw new EpmsProblemException(403, "api_not_in_plan");
         var client = await db.ApiClients.AsNoTracking().FirstOrDefaultAsync(c => c.ClientId == r.ClientId && c.RevokedAt == null, ct)
                      ?? throw new EpmsProblemException(400, "invalid_client");
-        // Never redirect to an unregistered URI (open redirect): errors before this point are shown, not redirected.
-        if (r.RedirectUri is null || !client.RedirectUris.Contains(r.RedirectUri)) throw new EpmsProblemException(400, "invalid_redirect_uri");
-        string Fail(string error) => $"{r.RedirectUri}{(r.RedirectUri.Contains('?') ? '&' : '?')}error={error}&state={Uri.EscapeDataString(r.State ?? "")}";
-        if (r.ResponseType != "code") return Fail("unsupported_response_type");
-        if (r.CodeChallengeMethod != "S256" || string.IsNullOrEmpty(r.CodeChallenge) || r.CodeChallenge.Length is < 43 or > 128) return Fail("invalid_request");
+        // Never redirect to an unregistered URI (open redirect): errors before this point are shown, not redirected. Exact match only.
+        if (r.RedirectUri is null || !client.RedirectUris.Contains(r.RedirectUri, StringComparer.Ordinal)) throw new EpmsProblemException(400, "invalid_redirect_uri");
+        string Fail(string error) => With(r.RedirectUri, $"error={error}&state={Uri.EscapeDataString(r.State ?? "")}");
+        if (r.ResponseType != "code") return new(Fail("unsupported_response_type"), null);
+        if (r.CodeChallengeMethod != "S256" || string.IsNullOrEmpty(r.CodeChallenge) || r.CodeChallenge.Length is < 43 or > 128) return new(Fail("invalid_request"), null);
         var scopes = string.IsNullOrWhiteSpace(r.Scope) ? client.Scopes
             : r.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToArray();
-        if (scopes.Any(s => !client.Scopes.Contains(s))) return Fail("invalid_scope");
+        // Only scopes the client has and the user could use themselves.
+        if (scopes.Any(s => !client.Scopes.Contains(s)) || access.NotDelegable(scopes).Count > 0) return new(Fail("invalid_scope"), null);
 
+        var token = Credentials.NewSecret("", 24);
+        await redis.GetDatabase().StringSetAsync(ConsentKey(token), JsonSerializer.Serialize(new PendingConsent(tenant.TenantId, user, me.SessionId, client.Id, scopes,
+            r.RedirectUri, r.CodeChallenge, r.State)), TimeSpan.FromMinutes(10));
+        return new(null, new ConsentView(client.Name, client.ClientId, scopes, new Uri(r.RedirectUri).Host, token));
+    }
+
+    public async Task<string> DecideAsync(string? consentToken, bool approve, CancellationToken ct)
+    {
+        var user = access.Me;
+        var raw = string.IsNullOrEmpty(consentToken) ? RedisValue.Null : await redis.GetDatabase().StringGetDeleteAsync(ConsentKey(consentToken));
+        var p = raw.IsNullOrEmpty ? null : JsonSerializer.Deserialize<PendingConsent>(raw.ToString());
+        // Single use, same tenant, same person and the same browser session that saw the page (anti-CSRF).
+        if (p is null || p.TenantId != tenant.TenantId || p.UserId != user || p.SessionId != me.SessionId) throw new EpmsProblemException(400, "consent_invalid");
+        var client = await db.ApiClients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == p.ClientRowId && c.RevokedAt == null, ct)
+                     ?? throw new EpmsProblemException(400, "invalid_client");
+        if (!approve) return With(p.RedirectUri, $"error=access_denied&state={Uri.EscapeDataString(p.State ?? "")}");
         var code = Credentials.NewSecret("", 24);
-        await store.StoreCodeAsync(code, new AuthorizationCode(tenant.TenantId, client.Id, me, scopes, r.RedirectUri, r.CodeChallenge));
-        await uow.ExecuteAsync(_ =>
+        await store.StoreCodeAsync(code, new AuthorizationCode(tenant.TenantId, client.Id, user, p.Scopes, p.RedirectUri, p.Challenge));
+        await uow.ExecuteAsync(async c =>
         {
-            audit.Record("int.api_client.authorized", "int.api_client", client.Id.ToString(), after: new { client.ClientId, scopes });
-            return Task.CompletedTask;
+            audit.Record("int.api_client.authorized", "int.api_client", client.Id.ToString(), after: new { client.ClientId, scopes = p.Scopes, user });
+            await notifier.RaiseAsync(new Epms.Kernel.Notifications.NotificationRequest(IntNotifications.AppAuthorized, [user],
+                new Epms.Kernel.Notifications.NotificationObject(IntNotifications.ProfileObject, user.ToString()),
+                new Dictionary<string, string> { ["client.name"] = client.Name, ["scopes"] = string.Join(", ", p.Scopes) }), c);
         }, ct);
-        return $"{r.RedirectUri}{(r.RedirectUri.Contains('?') ? '&' : '?')}code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(r.State ?? "")}";
+        return With(p.RedirectUri, $"code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(p.State ?? "")}");
+    }
+
+    /// <summary>The consent page (server-rendered, no script; every value HTML-encoded).</summary>
+    public static string Page(ConsentView v, string lang)
+    {
+        static string E(string x) => System.Net.WebUtility.HtmlEncode(x);
+        var ar = lang == "ar";
+        var scopes = string.Join("", v.Scopes.Select(s => $"<li dir=\"ltr\"><code>{E(s)}</code></li>"));
+        return $$"""
+            <!doctype html><html lang="{{(ar ? "ar" : "en")}}" dir="{{(ar ? "rtl" : "ltr")}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>{{(ar ? "تفويض تطبيق" : "Authorize an app")}}</title>
+            <style>body{font-family:Figtree,Almarai,system-ui,sans-serif;max-width:480px;margin:48px auto;padding:0 16px;color:#001e2b}
+            .card{border:1px solid #d9e0e3;border-radius:16px;padding:24px}button{border-radius:999px;padding:10px 20px;border:1px solid #00684a;margin-inline-end:8px;font:inherit}
+            .primary{background:#00ed64;color:#001e2b}.ghost{background:#fff}</style></head><body><div class="card">
+            <h1>{{(ar ? "السماح لـ" : "Allow")}} <span dir="auto">{{E(v.ClientName)}}</span>{{(ar ? "؟" : "?")}}</h1>
+            <p>{{(ar ? "سيتمكن هذا التطبيق من استخدام EPMS باسمك وبصلاحياتك، ضمن هذه النطاقات فقط:" : "This app will be able to use EPMS as you, with your permissions, for these scopes only:")}}</p>
+            <ul>{{scopes}}</ul>
+            <p>{{(ar ? "ستعود بعد ذلك إلى" : "You will then return to")}} <strong dir="ltr">{{E(v.RedirectHost)}}</strong>.</p>
+            <form method="post" action="/oauth/authorize"><input type="hidden" name="consent" value="{{E(v.ConsentToken)}}">
+            <button class="primary" type="submit" name="decision" value="approve">{{(ar ? "سماح" : "Allow")}}</button>
+            <button class="ghost" type="submit" name="decision" value="deny">{{(ar ? "رفض" : "Deny")}}</button></form></div></body></html>
+            """;
     }
 }

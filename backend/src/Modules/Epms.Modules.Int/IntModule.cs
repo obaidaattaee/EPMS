@@ -40,6 +40,8 @@ public sealed class IntModule : IModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         RegisterErrors();
+        IntNotifications.Register();
+        services.AddScoped<Epms.Modules.Notifications.Contracts.INotificationObjectSource, ProfileObjectSource>();
         services.Configure<IntOptions>(configuration.GetSection("Integrations"));
         services.AddDbContext<IntDbContext>((sp, o) => Epms.Kernel.Data.ModuleDbContextOptions.Configure(o, sp));
         services.AddScoped<IntAccess>();
@@ -116,6 +118,9 @@ public sealed class IntModule : IModule
         E("scim_token_not_found", "We couldn't find that SCIM token.", "تعذّر العثور على رمز SCIM هذا.");
         E("connector_not_connected", "This app isn't connected.", "هذا التطبيق غير متصل.");
         E("connector_kind_unknown", "Unknown integration.", "تكامل غير معروف.");
+        E("consent_invalid", "This approval page has expired or was already used. Start again from the app.", "انتهت صلاحية صفحة الموافقة هذه أو استُخدمت. ابدأ من جديد من التطبيق.");
+        E("proxy_not_allowed", "A custom outbound proxy can only be set in an on-premises deployment.", "لا يمكن ضبط وكيل خروج مخصص إلا في النشر المحلي.");
+        E("scope_not_grantable", "You can't give a client access you don't have yourself.", "لا يمكنك منح عميل صلاحيات لا تملكها.");
         E("dataset_not_found", "We couldn't find that dataset.", "تعذّر العثور على مجموعة البيانات هذه.");
     }
 

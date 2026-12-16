@@ -16,8 +16,8 @@
 #   mail           mailpit      catches outgoing e-mail
 #   observability  otel-lgtm    Grafana: logs, traces, metrics
 #   ocr            tika         reserved for attachment OCR (not used yet)
-# Open http://nour.localhost:5173  ·  API docs http://nour.localhost:8080/docs  ·  Keycloak http://localhost:8081
 #   operator       operator     M19 operator console on http://operator.localhost:5174
+# Open http://nour.localhost:5173  ·  API docs http://nour.localhost:8080/docs  ·  Keycloak http://localhost:8081
 # Mailpit http://localhost:8025  ·  Grafana http://localhost:3000
 # Production: compose.prod.yaml (built images; same .env file, production values).
 name: epms
@@ -73,11 +73,11 @@ x-backend-env: &backend-env
   Epms__KeycloakAdmin__Url: http://keycloak:8080
   Epms__KeycloakAdmin__ClientSecret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
   Epms__KeycloakAdmin__InviteRedirectUrl: http://{tenant}.localhost:5173/login
-  Epms__Oidc__SecureCookies: "false"
   # M19 operator console: its own realm (epms-operator, OTP on every sign-in) and cookie.
   Epms__OperatorOidc__Authority: http://keycloak:8080/realms/epms-operator
   Epms__OperatorOidc__ClientSecret: ${KEYCLOAK_OPERATOR_SECRET:-dev-operator-secret}
   Epms__OperatorOidc__SecureCookies: "false"
+  Epms__Oidc__SecureCookies: "false"
   Epms__Files__S3Endpoint: http://seaweedfs:8333
   Epms__Files__S3AccessKey: ${S3_ACCESS_KEY}
   Epms__Files__S3SecretKey: ${S3_SECRET_KEY}
@@ -265,14 +265,26 @@ services:
     environment: { HTTP_PORT: "8080", HTTPS_PORT: "8443", LOG_WITHOUT_NEWLINE: "true" }
     ports: ["8090:8080"]
 
+  # Self-signed development certificate for Vector's TLS syslog source (generated, never committed). Paste server.crt into the
+  # SIEM connector's "CA certificate" field to trust it.
+  vector-tls:
+    image: alpine/openssl:latest
+    profiles: [integrations, full]
+    entrypoint: ["sh", "-c", "[ -s /tls/server.crt ] || openssl req -x509 -newkey rsa:2048 -nodes -keyout /tls/server.key -out /tls/server.crt -days 825 -subj /CN=vector -addext subjectAltName=DNS:vector,DNS:localhost"]
+    volumes:
+      - vector-tls:/tls
+
   vector:
     image: timberio/vector:0.46.1-alpine
     profiles: [integrations, full]
     command: ["--config", "/etc/vector/vector.toml"]
     volumes:
       - ./deploy/vector:/etc/vector:ro
+      - vector-tls:/etc/vector/tls:ro
       - vector-data:/var/lib/vector
     ports: ["6514:6514"]
+    depends_on:
+      vector-tls: { condition: service_completed_successfully }
 
   migrate:
     <<: *dotnet
@@ -352,8 +364,26 @@ services:
       interval: 5s
       retries: 60
 
+  # M19 operator console (http://operator.localhost:5174): platform staff only, its own Keycloak realm (epms-operator) with OTP.
+  operator:
+    restart: unless-stopped
+    profiles: [operator, full]
+    <<: *node
+    working_dir: /repo/apps/operator
+    command: ["sh", "-c", "corepack enable && exec pnpm exec vite --host 0.0.0.0 --port 5174"]
+    environment:
+      <<: *node-env
+      EPMS_API: http://api:8080
+      VITE_DEV_ROUTES: ${EPMS_DEV_TOOLS:-false}
+      EPMS_WATCH_POLL: ${EPMS_WATCH_POLL:-false}
+    ports: ["5174:5174"]
+    depends_on:
+      node-deps: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+
 volumes:
   vector-data:
+  vector-tls:
   pgdata:
   osdata:
   s3data:
@@ -374,20 +404,3 @@ volumes:
   nm-i18n:
   nm-permissions:
   nm-ui:
-  # M19 operator console (http://operator.localhost:5174): platform staff only, its own Keycloak realm (epms-operator) with OTP.
-  operator:
-    restart: unless-stopped
-    profiles: [operator, full]
-    <<: *node
-    working_dir: /repo/apps/operator
-    command: ["sh", "-c", "corepack enable && exec pnpm exec vite --host 0.0.0.0 --port 5174"]
-    environment:
-      <<: *node-env
-      EPMS_API: http://api:8080
-      VITE_DEV_ROUTES: ${EPMS_DEV_TOOLS:-false}
-      EPMS_WATCH_POLL: ${EPMS_WATCH_POLL:-false}
-    ports: ["5174:5174"]
-    depends_on:
-      node-deps: { condition: service_completed_successfully }
-      api: { condition: service_healthy }
-

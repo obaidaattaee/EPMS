@@ -5,10 +5,11 @@ namespace Epms.Modules.Int.Contracts;
 /// <summary>Permission keys of the integration hub (SDC-23: keys, never roles).</summary>
 public static class IntPermissions
 {
-    /// <summary>Connectors, API clients, webhooks, SCIM tokens, HR sync and directory connectors (M20 §6.2). `config.org` is accepted too.</summary>
+    /// <summary>Connectors, API clients, webhooks, SCIM tokens, HR sync and directory connectors (M20 §6.2).</summary>
     public const string Manage = "integrations.manage";
     public const string ConfigOrg = "config.org";
     public const string UsersImport = "users.import";
+    public const string UsersManage = "users.manage";
 }
 
 /// <summary>Plan flags M20 checks (owned by M19's plans; read through the kernel feature flags).</summary>

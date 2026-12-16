@@ -24,6 +24,8 @@ describe('integration helpers', () => {
     expect(effectText('onboarding_assigned', { count: 14, days: 14 }, null, has)).toEqual({ key: 'int.hr.effect.onboarding_assigned', params: { count: 14, days: 14 } });
     expect(effectText('manager_not_found', {}, 'manager_not_found', has)).toEqual({ key: 'int.hr.effect.manager_not_found', params: { count: 0 } });
     expect(effectText(null, {}, 'org_unit_not_found', has).key).toBe('int.hr.effect.org_unit_not_found');
+    expect(effectText('access_removed', {}, null, (k) => k === 'int.hr.effect.access_removed' || k === 'int.hr.effect.access_removed_plain').key).toBe('int.hr.effect.access_removed_plain');
+    expect(effectText('access_removed', { count: 2 }, null, (k) => k.startsWith('int.hr.effect.access_removed')).key).toBe('int.hr.effect.access_removed');
     expect(effectText('something_new', {}, null, has)).toEqual({ key: 'int.hr.effect.other', params: { code: 'something_new' } });
     expect(effectText(null, {}, null, has)).toEqual({ key: 'int.hr.effect.other', params: { code: '—' } });
   });

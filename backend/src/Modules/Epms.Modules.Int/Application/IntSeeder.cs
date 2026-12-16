@@ -12,7 +12,8 @@ using Npgsql;
 namespace Epms.Modules.Int.Application;
 
 /// <summary>
-/// M20 seed (§11), idempotent. Every seeded tenant: the plan flags `api.public` and `siem.streaming` on (until M19's plans write them).
+/// M20 seed (§11), idempotent. Every seeded tenant: the flags `api.public` and `siem.streaming` on before M19 records plans (the Int module
+/// seeds before Ten, which keeps flags that existed before plans as overrides).
 /// Nour: the three API clients of the mockup with synthetic 30-day call counts (their secrets are random and never shown: demo step 2 creates
 /// its own client), and the two webhooks with 14 days of delivery history for the chart.
 /// </summary>
@@ -22,7 +23,11 @@ internal static class IntSeeder
     {
         var session = sp.GetRequiredService<DbSession>();
         var conn = await session.OpenAsync(ct);
-        foreach (var key in new[] { IntFlags.ApiPublic, IntFlags.SiemStreaming })
+        // Only tenants seeded before plans existed (they already carry flags): a tenant provisioned on a plan gets its flags from the plan alone.
+        bool preplan;
+        await using (var any = new NpgsqlCommand("SELECT count(*) FROM kernel.feature_flag", conn))
+            preplan = (long)(await any.ExecuteScalarAsync(ct))! > 0;
+        foreach (var key in preplan ? new[] { IntFlags.ApiPublic, IntFlags.SiemStreaming } : [])
         {
             await using var cmd = new NpgsqlCommand("""
                 INSERT INTO kernel.feature_flag (tenant_id, key, enabled, source) VALUES ($1, $2, true, 'override')

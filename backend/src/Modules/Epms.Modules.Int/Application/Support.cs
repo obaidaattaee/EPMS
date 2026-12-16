@@ -35,13 +35,18 @@ public sealed class IntOptions
     public string ApiFor(string slug) => (ApiUrl ?? WebUrl).Replace("{tenant}", slug, StringComparison.Ordinal).TrimEnd('/');
 }
 
-/// <summary>The caller and their integration permissions (SDC-23: keys only).</summary>
+/// <summary>
+/// The caller and their integration permissions (SDC-23: keys only). Managing integrations needs `integrations.manage` (config.org alone is not
+/// enough, D-M20-2). SCIM tokens and directory connectors provision people, so they also need `users.manage` or `users.import`; an API client
+/// may only carry scopes whose grants the creating admin holds (no privilege escalation through a client).
+/// </summary>
 internal sealed class IntAccess(ICurrentUser me, IPermissionService permissions)
 {
     public Guid? MeOrNull => Guid.TryParse(me.UserId, out var id) ? id : null;
     public Guid Me => MeOrNull ?? throw new EpmsProblemException(401, "unauthenticated");
-    public bool CanManage => permissions.Has(IntPermissions.Manage) || permissions.Has(IntPermissions.ConfigOrg);
-    public bool CanManageDirectories => permissions.Has(IntPermissions.Manage) && permissions.Has(IntPermissions.UsersImport);
+    public bool CanManage => permissions.Has(IntPermissions.Manage);
+    public bool CanProvision => CanManage && (permissions.Has(IntPermissions.UsersManage) || permissions.Has(IntPermissions.UsersImport));
+    public bool CanManageDirectories => CanManage && permissions.Has(IntPermissions.UsersImport);
 
     public void RequireManage()
     {
@@ -49,11 +54,28 @@ internal sealed class IntAccess(ICurrentUser me, IPermissionService permissions)
         if (!CanManage) throw new ForbiddenException();
     }
 
+    public void RequireProvisioning()
+    {
+        RequireManage();
+        if (!CanProvision) throw new ForbiddenException();
+    }
+
     public void RequireDirectories()
     {
-        if (!me.IsAuthenticated) throw new EpmsProblemException(401, "unauthenticated");
+        RequireManage();
         if (!CanManageDirectories) throw new ForbiddenException();
     }
+
+    /// <summary>True when the caller holds the grant itself (the same scope or `all`).</summary>
+    public bool Holds(string permission, string scope) => permissions.HasAnyScope(permission, scope, Scope.All);
+
+    /// <summary>Scopes a person can't delegate: they don't hold one of the scope's permissions at all (a delegated token keeps their own scopes).</summary>
+    public IReadOnlyList<string> NotDelegable(IEnumerable<string> scopes) =>
+        scopes.Where(s => ApiScopeCatalogue.Find(s) is not { } d || d.Grants.Keys.Any(k => !permissions.Has(k))).ToList();
+
+    /// <summary>Scopes whose grants the caller doesn't hold (they can't be put on a client).</summary>
+    public IReadOnlyList<string> NotGrantable(IEnumerable<string> scopes) =>
+        scopes.Where(s => ApiScopeCatalogue.Find(s) is { } d && d.Grants.Any(g => !Holds(g.Key, g.Value))).ToList();
 }
 
 /// <summary>
@@ -142,8 +164,10 @@ internal sealed class SocketsOutboundHandlerFactory : IOutboundHandlerFactory
                 {
                     var host = ctx.DnsEndPoint.Host;
                     var addresses = IPAddress.TryParse(host, out var lit) ? [lit] : await Dns.GetHostAddressesAsync(host, ct);
-                    // The configured proxy is the admin's own choice; every other address is checked again here.
-                    var allowed = host == proxyHost ? addresses : addresses.Where(a => SsrfRules.CheckAddress(a, host, policy).Allowed).ToArray();
+                    // Every dialled address is checked here, the proxy's too: a proxy is on-prem only and may not sit on a link-local or metadata address.
+                    var allowed = host == proxyHost
+                        ? (policy.OnPrem ? addresses.Where(SsrfRules.ProxyAddressAllowed).ToArray() : [])
+                        : addresses.Where(a => SsrfRules.CheckAddress(a, host, policy).Allowed).ToArray();
                     if (allowed.Length == 0) throw new OutboundBlockedException("url_not_allowed");
                     var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
                     try
@@ -207,7 +231,8 @@ internal sealed class OutboundHttp(IntDbContext db, IOptions<IntOptions> options
     {
         if (_policy is not null) return _policy;
         var p = await db.Proxy.AsNoTracking().FirstOrDefaultAsync(ct);
-        return _policy = new OutboundPolicy(options.Value.OnPrem, options.Value.AirGapped, p?.AllowList ?? [], p?.ProxyUrl, p?.NoProxy ?? []);
+        // A custom proxy applies on-prem only; in SaaS a stored value is ignored.
+        return _policy = new OutboundPolicy(options.Value.OnPrem, options.Value.AirGapped, p?.AllowList ?? [], options.Value.OnPrem ? p?.ProxyUrl : null, p?.NoProxy ?? []);
     }
 
     public async Task<HttpClient> ClientAsync(CancellationToken ct, TimeSpan? timeout = null)

@@ -246,8 +246,18 @@ public sealed record ProxyDto(string? ProxyUrl, IReadOnlyList<string> AllowList,
 public sealed record ProxyRequest(string? ProxyUrl, IReadOnlyList<string>? AllowList, IReadOnlyList<string>? NoProxy);
 
 /// <summary>COM-03: outbound proxy and allow-list. On-prem only lets allow-listed hosts reach private addresses; SaaS keeps the SSRF guard.</summary>
-internal sealed class ProxyService(IntDbContext db, IntAccess access, IUnitOfWork uow, IAuditWriter audit, IClock clock, IOptions<IntOptions> options)
+internal sealed class ProxyService(IntDbContext db, IntAccess access, IUnitOfWork uow, IAuditWriter audit, IClock clock, IOptions<IntOptions> options,
+    IDnsResolver dns)
 {
+    private async Task<string?> ProxyAddressErrorAsync(string host, CancellationToken ct)
+    {
+        System.Net.IPAddress[] addresses;
+        try { addresses = System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var lit) ? [lit] : await dns.ResolveAsync(host, ct); }
+        catch (System.Net.Sockets.SocketException) { return "dns_failed"; }
+        if (addresses.Length == 0) return "dns_failed";
+        return addresses.Any(a => !SsrfRules.ProxyAddressAllowed(a)) ? "url_not_allowed" : null;
+    }
+
     public async Task<ProxyDto> GetAsync(CancellationToken ct)
     {
         access.RequireManage();
@@ -262,6 +272,10 @@ internal sealed class ProxyService(IntDbContext db, IntAccess access, IUnitOfWor
         var url = string.IsNullOrWhiteSpace(body.ProxyUrl) ? null : body.ProxyUrl.Trim();
         if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(u.UserInfo)))
             errors["proxyUrl"] = ["url_invalid"];
+        // A proxy sees every outbound call, so it is an on-prem setting only (SaaS egress is fixed by the platform), and its address is checked
+        // like any target: private addresses are fine on-prem, link-local / metadata ranges never.
+        else if (url is not null && !options.Value.OnPrem) errors["proxyUrl"] = ["proxy_not_allowed"];
+        else if (url is not null && await ProxyAddressErrorAsync(new Uri(url).IdnHost, ct) is { } bad) errors["proxyUrl"] = [bad];
         static string[] Clean(IReadOnlyList<string>? l) => (l ?? []).Select(x => x.Trim().ToLowerInvariant()).Where(x => x.Length > 0).Distinct().Take(200).ToArray();
         var allow = Clean(body.AllowList);
         var noProxy = Clean(body.NoProxy);

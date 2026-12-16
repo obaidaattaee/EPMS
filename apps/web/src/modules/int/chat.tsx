@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, GraduationCap, Link2, MessagesSquare, Unlink } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { ApiError, api, useApiQuery } from '@epms/api-client';
-import { Button, Card, CardHeader, ScreenState, TableSkeleton, toast } from '@epms/ui';
+import { Button, Card, CardHeader, Field, Input, ScreenState, TableSkeleton, toast } from '@epms/ui';
 import { ConfirmModal } from '../adm/components';
 import { useApiErrorToast } from '../iam/lib';
 import type { DocumentDetail } from '../lib/types';
@@ -12,18 +12,30 @@ import { INT_KEY, launchHref } from './lib';
 import { useIntFmt } from './components';
 
 interface ChatLink { platform: 'teams' | 'slack'; linkedAt: string }
+interface ChatLinkPreview { platform: 'teams' | 'slack'; workspace: string | null; displayName: string | null; externalUserId: string; expiresAt: string }
 const LINKS_KEY = [...INT_KEY, 'chat-links'];
 
-/** `/link-chat?token=` (M20 §7.4): the first Teams/Slack interaction sends the person here to link their chat account to EPMS. */
+/**
+ * `/link-chat?token=` (M20 §7.4): the first Teams/Slack interaction sends the person here. The page shows whose chat account this is and links
+ * only after the person types the code the bot showed in chat and confirms (nothing is linked on load; the token is single use, 15 minutes).
+ */
 export function LinkChatPage() {
   const { t } = useTranslation();
   const { token } = useSearch({ strict: false }) as { token?: string };
+  const preview = useApiQuery<ChatLinkPreview>([...INT_KEY, 'chat-link-preview', token ?? ''], `/int/chat/link?token=${encodeURIComponent(token ?? '')}`,
+    { enabled: !!token, retry: false });
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState<string | undefined>();
   const [state, setState] = useState<{ kind: 'idle' | 'busy' } | { kind: 'done'; link: ChatLink } | { kind: 'invalid' } | { kind: 'error'; traceId?: string }>({ kind: token ? 'idle' : 'invalid' });
   const confirm = async () => {
-    setState({ kind: 'busy' });
-    try { setState({ kind: 'done', link: await api.post<ChatLink>('/int/chat/link', { token }) }); }
-    catch (e) { setState(e instanceof ApiError && (e.code === 'chat_link_invalid' || e.status === 404 || e.status === 410) ? { kind: 'invalid' } : { kind: 'error', traceId: e instanceof ApiError ? e.traceId : undefined }); }
+    setState({ kind: 'busy' }); setCodeError(undefined);
+    try { setState({ kind: 'done', link: await api.post<ChatLink>('/int/chat/link', { token, code: code.trim(), confirm: true }) }); }
+    catch (e) {
+      if (e instanceof ApiError && e.code === 'chat_link_code_invalid') { setCodeError(t('int.chat.codeWrong')); setState({ kind: 'idle' }); return; }
+      setState(e instanceof ApiError && (e.code === 'chat_link_invalid' || e.status === 404 || e.status === 410) ? { kind: 'invalid' } : { kind: 'error', traceId: e instanceof ApiError ? e.traceId : undefined });
+    }
   };
+  const invalid = state.kind === 'invalid' || (preview.error instanceof ApiError && (preview.error.status === 410 || preview.error.status === 404));
   return (
     <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center p-4">
       <Card className="w-full max-w-md p-6" data-testid="link-chat">
@@ -33,17 +45,33 @@ export function LinkChatPage() {
             <h1 className="text-[18px] font-bold">{t('int.chat.linked')}</h1>
             <p className="muted text-[13.5px]" data-testid="link-chat-done">{t('int.chat.linkedD', { platform: t(`int.chat.p.${state.link.platform}`) })}</p>
           </div>
-        ) : state.kind === 'invalid' ? (
+        ) : invalid ? (
           <ScreenState kind="error" title={t('int.chat.invalid')} description={t('int.chat.invalidD')} />
         ) : state.kind === 'error' ? (
           <ScreenState kind="error" traceId={state.traceId} onRetry={() => void confirm()} />
+        ) : preview.isPending ? (
+          <TableSkeleton rows={3} cols={1} />
+        ) : preview.error ? (
+          <ScreenState kind="error" traceId={preview.error.traceId} onRetry={() => void preview.refetch()} />
         ) : (
-          <div className="flex flex-col items-center text-center gap-3">
+          <form className="flex flex-col items-center text-center gap-3" onSubmit={(e) => { e.preventDefault(); if (code.trim().length === 6) void confirm(); }}>
             <span className="tile lg t-violet" aria-hidden><MessagesSquare className="ic" /></span>
             <h1 className="text-[18px] font-bold">{t('int.chat.title')}</h1>
+            <dl className="w-full rounded-xl bg-[var(--surface-2)] p-3 text-start text-[13px] grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-testid="link-chat-preview">
+              <dt className="muted">{t('int.chat.platform')}</dt><dd>{t(`int.chat.p.${preview.data!.platform}`)}</dd>
+              <dt className="muted">{t('int.chat.workspace')}</dt><dd dir="ltr" className="font-mono text-[12px]">{preview.data!.workspace ?? '—'}</dd>
+              <dt className="muted">{t('int.chat.account')}</dt><dd dir="auto">{preview.data!.displayName ?? preview.data!.externalUserId}</dd>
+            </dl>
             <p className="muted text-[13.5px]">{t('int.chat.sub')}</p>
-            <Button variant="primary" icon={<Link2 />} loading={state.kind === 'busy'} onClick={() => void confirm()} data-testid="link-chat-confirm">{t('int.chat.confirm')}</Button>
-          </div>
+            <p className="text-[13px]">{t('int.chat.notYou')}</p>
+            <div className="w-full text-start">
+              <Field label={t('int.chat.code')} error={codeError} help={t('int.chat.codeHelp')}>
+                {(id, describedBy) => <Input id={id} aria-describedby={describedBy} dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+                  value={code} invalid={!!codeError} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setCodeError(undefined); }} data-testid="link-chat-code" />}
+              </Field>
+            </div>
+            <Button type="submit" variant="primary" icon={<Link2 />} loading={state.kind === 'busy'} disabled={code.trim().length !== 6} data-testid="link-chat-confirm">{t('int.chat.confirm')}</Button>
+          </form>
         )}
       </Card>
     </div>

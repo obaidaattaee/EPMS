@@ -82,7 +82,12 @@ export const formatRate = (rate: number | null, loc: string) => (rate == null ? 
 
 /** The sync log's "Effect in EPMS" as an i18n key and its values; unknown effects fall back to the error code, then to a generic text. */
 export function effectText(effectKey: string | null, params: Record<string, string | number>, errorCode: string | null, has: (key: string) => boolean): { key: string; params: Record<string, string | number> } {
-  for (const k of [effectKey, errorCode]) if (k && has(`int.hr.effect.${k}`)) return { key: `int.hr.effect.${k}`, params: 'count' in params ? params : { ...params, count: 0 } };
+  for (const k of [effectKey, errorCode]) {
+    if (!k) continue;
+    // Effects reported at run time carry no count (M10/M13 act on the M01 events afterwards): use the count-free wording when there is one.
+    if (!('count' in params) && has(`int.hr.effect.${k}_plain`)) return { key: `int.hr.effect.${k}_plain`, params };
+    if (has(`int.hr.effect.${k}`)) return { key: `int.hr.effect.${k}`, params: 'count' in params ? params : { ...params, count: 0 } };
+  }
   return { key: 'int.hr.effect.other', params: { code: effectKey ?? errorCode ?? '—' } };
 }
 

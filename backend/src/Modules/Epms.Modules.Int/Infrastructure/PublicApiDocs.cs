@@ -23,8 +23,8 @@ internal static class PublicApiDocs
             2. `POST /api/v1/oauth/token` with `grant_type=client_credentials`, `client_id`, `client_secret` (form or HTTP Basic), optional `scope`.
             3. Call the API on your tenant host with `Authorization: Bearer <access_token>`. Tokens last 60 minutes; rotating or revoking the
                client ends them at once.
-            On behalf of a user: authorization code + PKCE (S256) at `GET /api/v1/oauth/authorize` (redirect URIs registered on the client); the
-            token then carries that user's own permissions.
+            On behalf of a user: authorization code + PKCE (S256) at `GET /oauth/authorize` (exact redirect URIs registered on the client); the
+            person sees a consent page and approves; the token then carries their own permissions.
 
             ### Scopes
             | Scope | Resource | Access |
@@ -88,7 +88,7 @@ internal static class PublicApiDocs
                         ClientCredentials = new OpenApiOAuthFlow { TokenUrl = new Uri("/api/v1/oauth/token", UriKind.Relative) },
                         AuthorizationCode = new OpenApiOAuthFlow
                         {
-                            AuthorizationUrl = new Uri("/api/v1/oauth/authorize", UriKind.Relative),
+                            AuthorizationUrl = new Uri("/oauth/authorize", UriKind.Relative),
                             TokenUrl = new Uri("/api/v1/oauth/token", UriKind.Relative),
                         },
                     },

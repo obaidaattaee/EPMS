@@ -16,13 +16,13 @@ using Microsoft.Extensions.Options;
 namespace Epms.Modules.Int.Application;
 
 public sealed record ScimTokenDto(Guid Id, string Name, string Last4, DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt, DateTimeOffset? RevokedAt,
-    DateTimeOffset? LastUsedAt);
+    DateTimeOffset? LastUsedAt, bool AllowAdoption = false);
 
 public sealed record ScimTokenList(string BaseUrl, DateTimeOffset? LastCallAt, IReadOnlyList<ScimTokenDto> Items);
 
 public sealed record ScimTokenSecret(ScimTokenDto Token, string Secret);
 
-public sealed record CreateScimTokenRequest(string? Name, int? ExpiresInDays);
+public sealed record CreateScimTokenRequest(string? Name, int? ExpiresInDays, bool? AllowAdoption = null);
 
 /// <summary>Security › SCIM provisioning: tenant-scoped bearer tokens (shown once, hash only, revocable, optional expiry).</summary>
 internal sealed class ScimTokenService(IntDbContext db, IntAccess access, IUnitOfWork uow, IAuditWriter audit, IClock clock, ITenantContext tenant,
@@ -30,14 +30,14 @@ internal sealed class ScimTokenService(IntDbContext db, IntAccess access, IUnitO
 {
     public async Task<ScimTokenList> ListAsync(CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var rows = await db.ScimTokens.AsNoTracking().OrderByDescending(t => t.CreatedAt).ToListAsync(ct);
         return new ScimTokenList($"{options.Value.ApiFor(tenant.Tenant!.Slug)}/scim/v2", rows.Max(r => r.LastUsedAt), rows.Select(ToDto).ToList());
     }
 
     public async Task<ScimTokenSecret> CreateAsync(CreateScimTokenRequest body, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var name = body.Name?.Trim() ?? "";
         var errors = new Dictionary<string, string[]>();
         if (name.Length is < 1 or > 120) errors["name"] = ["required"];
@@ -48,12 +48,12 @@ internal sealed class ScimTokenService(IntDbContext db, IntAccess access, IUnitO
         var row = new ScimToken
         {
             Id = Guid.CreateVersion7(), Name = name, Hash = Credentials.Hash(secret), Last4 = Credentials.Last4(secret), CreatedBy = access.MeOrNull,
-            CreatedAt = now, ExpiresAt = body.ExpiresInDays is { } d ? now.AddDays(d) : null,
+            CreatedAt = now, ExpiresAt = body.ExpiresInDays is { } d ? now.AddDays(d) : null, AllowAdoption = body.AllowAdoption == true,
         };
         await uow.ExecuteAsync(_ =>
         {
             db.ScimTokens.Add(row);
-            audit.Record("int.scim_token.created", "int.scim_token", row.Id.ToString(), after: new { row.Name, row.Last4, row.ExpiresAt });
+            audit.Record("int.scim_token.created", "int.scim_token", row.Id.ToString(), after: new { row.Name, row.Last4, row.ExpiresAt, row.AllowAdoption });
             return Task.CompletedTask;
         }, ct);
         return new ScimTokenSecret(ToDto(row), secret);
@@ -61,7 +61,7 @@ internal sealed class ScimTokenService(IntDbContext db, IntAccess access, IUnitO
 
     public async Task<ScimTokenDto> RevokeAsync(Guid id, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var row = await uow.ExecuteAsync(async c =>
         {
             var t = await db.ScimTokens.FirstOrDefaultAsync(x => x.Id == id, c) ?? throw new NotFoundException("scim_token_not_found");
@@ -75,7 +75,7 @@ internal sealed class ScimTokenService(IntDbContext db, IntAccess access, IUnitO
         return ToDto(row);
     }
 
-    private static ScimTokenDto ToDto(ScimToken t) => new(t.Id, t.Name, t.Last4, t.CreatedAt, t.ExpiresAt, t.RevokedAt, t.LastUsedAt);
+    private static ScimTokenDto ToDto(ScimToken t) => new(t.Id, t.Name, t.Last4, t.CreatedAt, t.ExpiresAt, t.RevokedAt, t.LastUsedAt, t.AllowAdoption);
 }
 
 /// <summary>
@@ -84,6 +84,9 @@ internal sealed class ScimTokenService(IntDbContext db, IntAccess access, IUnitO
 /// </summary>
 internal sealed class ScimAuthenticator(IntDbContext db, IClock clock, CurrentUser user)
 {
+    /// <summary>The calling token's admin opt-in to link existing people (see <see cref="ScimService"/>).</summary>
+    public bool AllowAdoption { get; private set; }
+
     public async Task AuthenticateAsync(string? authorization, CancellationToken ct)
     {
         if (authorization is null || !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
@@ -96,6 +99,7 @@ internal sealed class ScimAuthenticator(IntDbContext db, IClock clock, CurrentUs
         if (token is null || token.RevokedAt is not null || token.ExpiresAt is { } e && e <= now) throw new ScimException(401, null, "Invalid token.");
         if (token.LastUsedAt is null || now - token.LastUsedAt > TimeSpan.FromMinutes(1))
             await db.ScimTokens.Where(t => t.Id == token.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.LastUsedAt, now), ct);
+        AllowAdoption = token.AllowAdoption;
         user.AsSystem($"scim:{token.Name}");
     }
 }
@@ -105,8 +109,12 @@ internal sealed class ScimAuthenticator(IntDbContext db, IClock clock, CurrentUs
 /// IOrgDirectoryWriter, which publish Iam.* / Adm.* events; deactivation revokes the person's sessions at once (IAM-03, ≤ 15 min).
 /// </summary>
 internal sealed class ScimService(IntDbContext db, IUnitOfWork uow, IUserProvisioning provisioning, IUserDirectory users, IOrgDirectoryWriter org,
-    IClock clock, ITenantContext tenant, IOptions<IntOptions> options)
+    IOrgDirectory orgDirectory, IPrincipalResolver principals, ScimAuthenticator caller, IClock clock, ITenantContext tenant, IOptions<IntOptions> options)
 {
+    /// <summary>Keys that make an account administrative: such a person is never taken over by SCIM, even with adoption allowed.</summary>
+    internal static readonly string[] PrivilegedKeys =
+        ["config.org", "integrations.manage", "users.manage", "users.import", "roles.manage", "security.manage", "sod.policy.manage", "operator_access.approve"];
+
     private string Base => $"{options.Value.ApiFor(tenant.Tenant!.Slug)}/scim/v2";
 
     /// <summary>The enterprise extension's line-manager attribute. Spelled from the property name: the bare word is a role key, and role keys
@@ -120,7 +128,7 @@ internal sealed class ScimService(IntDbContext db, IUnitOfWork uow, IUserProvisi
         var f = string.IsNullOrWhiteSpace(filter) ? null : ScimFilter.Parse(filter);
         var start = Math.Max(1, startIndex ?? 1);
         var take = Math.Clamp(count ?? 100, 0, 200);
-        // userName eq: an existing EPMS person with that e-mail is adopted, so an IdP can take over accounts created before SCIM was on.
+        // userName eq: SCIM-linked people only. Reads never link anyone (an existing person is adopted only on an explicit POST, opt-in).
         if (f?.SimpleEquality is { } eq && eq.Attribute.Equals("userName", StringComparison.OrdinalIgnoreCase))
         {
             var row = await FindByUserNameAsync(eq.Value, ct);
@@ -146,6 +154,7 @@ internal sealed class ScimService(IntDbContext db, IUnitOfWork uow, IUserProvisi
         {
             if (await db.ScimUsers.AnyAsync(u => u.UserName.ToLower() == input.UserName.ToLower(), c))
                 throw new ScimException(409, "uniqueness", "A user with this userName already exists.");
+            await GuardAdoptionAsync(input.Email, c);
             var result = await provisioning.UpsertAsync(ToProvisioned(input, await ManagerEmailAsync(input.ManagerId, c)), c);
             var now = clock.UtcNow;
             var row = new ScimUser { UserId = result.UserId, UserName = input.UserName, ExternalId = input.ExternalId, CreatedAt = now, UpdatedAt = now };
@@ -215,20 +224,24 @@ internal sealed class ScimService(IntDbContext db, IUnitOfWork uow, IUserProvisi
         else if (active && !isActive) await provisioning.ReactivateAsync(userId, ct);
     }
 
-    private async Task<ScimUser?> FindByUserNameAsync(string userName, CancellationToken ct)
+    private async Task<ScimUser?> FindByUserNameAsync(string userName, CancellationToken ct) =>
+        await db.ScimUsers.AsNoTracking().FirstOrDefaultAsync(u => u.UserName.ToLower() == userName.ToLower(), ct);
+
+    /// <summary>
+    /// Creating a SCIM user whose e-mail already belongs to an EPMS person would hand that account to the IdP. Allowed only when the admin
+    /// opted in on this token, the person is not linked yet, signs in through an identity provider (never a local account) and holds no
+    /// administrative permission; otherwise 409 uniqueness.
+    /// </summary>
+    private async Task GuardAdoptionAsync(string email, CancellationToken ct)
     {
-        var row = await db.ScimUsers.FirstOrDefaultAsync(u => u.UserName.ToLower() == userName.ToLower(), ct);
-        if (row is not null) return row;
-        var person = (await users.FindAsync(userName, 5, ct)).FirstOrDefault(u => u.Email.Equals(userName, StringComparison.OrdinalIgnoreCase));
-        if (person is null || await db.ScimUsers.AnyAsync(u => u.UserId == person.Id, ct)) return null;
-        return await uow.ExecuteAsync(async c =>
-        {
-            var now = clock.UtcNow;
-            var adopted = new ScimUser { UserId = person.Id, UserName = userName, CreatedAt = now, UpdatedAt = now };
-            db.ScimUsers.Add(adopted);
-            await Task.CompletedTask;
-            return adopted;
-        }, ct);
+        var person = (await users.FindAsync(email, 5, ct)).FirstOrDefault(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase));
+        if (person is null) return;
+        if (await db.ScimUsers.AnyAsync(u => u.UserId == person.Id, ct))
+            throw new ScimException(409, "uniqueness", "This person is already provisioned under another userName.");
+        if (!caller.AllowAdoption) throw new ScimException(409, "uniqueness", "A person with this e-mail already exists in EPMS.");
+        var p = await principals.ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, person.Id.ToString()), ct);
+        if (p is null || p.AuthSource is not ("sso" or "scim") || PrivilegedKeys.Any(p.Permissions.ContainsKey))
+            throw new ScimException(409, "uniqueness", "This existing account can't be taken over by SCIM.");
     }
 
     private async Task<ScimUser> FindUserAsync(Guid id, CancellationToken ct) =>
@@ -428,11 +441,19 @@ internal sealed class ScimService(IntDbContext db, IUnitOfWork uow, IUserProvisi
         db.ScimGroups.Remove(g);
     }, ct);
 
+    /// <summary>
+    /// A SCIM group drives exactly one EPMS group that SCIM created. A name already used by any other EPMS group (manual, HR, or another SCIM
+    /// group) is refused with 409, so SCIM can never rewrite the members of a group it doesn't own.
+    /// </summary>
     private async Task SyncGroupAsync(ScimGroup g, CancellationToken ct)
     {
         var known = await db.ScimUsers.Where(u => g.Members.Contains(u.UserId)).Select(u => u.UserId).ToListAsync(ct);
         g.Members = [.. known];
+        var existing = (await orgDirectory.GroupsAsync(ct)).FirstOrDefault(x => x.NameEn.Equals(g.DisplayName, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null && existing.Id != g.EpmsGroupId)
+            throw new ScimException(409, "uniqueness", "An EPMS group with this name exists and isn't managed by SCIM.");
         var up = await org.UpsertGroupAsync(new NamedUpsert(g.DisplayName, g.DisplayName, "import"), ct);
+        if (g.EpmsGroupId is { } previous && previous != up.Id) await org.SetGroupMembersAsync(previous, [], ct); // renamed: the old group empties
         g.EpmsGroupId = up.Id;
         await org.SetGroupMembersAsync(up.Id, known, ct);
         g.UpdatedAt = clock.UtcNow;

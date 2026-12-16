@@ -140,14 +140,27 @@ internal static class IntEndpoints
             }
         }).DisableAntiforgery().WithName("IssueToken");
 
-        // Authorization code + PKCE: the signed-in user (BFF session) authorises a registered client; redirects with the code.
-        o.MapGet("/authorize", async ([Microsoft.AspNetCore.Mvc.FromQuery(Name = "response_type")] string? responseType,
+        // Authorization code + PKCE with explicit consent (outside /api: a server-rendered page and a form post protected by a single-use
+        // consent token bound to the user and the browser session).
+        var consent = app.MapGroup("/oauth").WithTags("oauth").RequireUser().DisableAntiforgery();
+        consent.MapGet("/authorize", async ([Microsoft.AspNetCore.Mvc.FromQuery(Name = "response_type")] string? responseType,
                 [Microsoft.AspNetCore.Mvc.FromQuery(Name = "client_id")] string? clientId,
                 [Microsoft.AspNetCore.Mvc.FromQuery(Name = "redirect_uri")] string? redirectUri, string? scope, string? state,
                 [Microsoft.AspNetCore.Mvc.FromQuery(Name = "code_challenge")] string? codeChallenge,
-                [Microsoft.AspNetCore.Mvc.FromQuery(Name = "code_challenge_method")] string? method, AuthorizeService s, CancellationToken ct) =>
-            Results.Redirect(await s.AuthorizeAsync(new AuthorizeRequest(responseType, clientId, redirectUri, scope, state, codeChallenge, method), ct)))
-            .RequireUser().WithName("AuthorizeClient");
+                [Microsoft.AspNetCore.Mvc.FromQuery(Name = "code_challenge_method")] string? method, HttpContext http, AuthorizeService s, CancellationToken ct) =>
+        {
+            var o = await s.BeginAsync(new AuthorizeRequest(responseType, clientId, redirectUri, scope, state, codeChallenge, method), ct);
+            if (o.Redirect is { } to) return Results.Redirect(to);
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers["X-Frame-Options"] = "DENY";
+            http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'";
+            return Results.Content(AuthorizeService.Page(o.Consent!, RequestLanguage.Of(http)), "text/html; charset=utf-8");
+        }).WithName("AuthorizeClient");
+        consent.MapPost("/authorize", async (HttpContext http, AuthorizeService s, CancellationToken ct) =>
+        {
+            var form = await http.Request.ReadFormAsync(ct);
+            return Results.Redirect(await s.DecideAsync(form["consent"].ToString(), form["decision"].ToString() == "approve", ct));
+        }).WithName("ConsentClient");
     }
 
     private static void MapScim(IEndpointRouteBuilder app)

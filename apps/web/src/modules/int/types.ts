@@ -52,7 +52,7 @@ export interface HrItemDto {
 }
 export interface HrWeeklyDto { weeks: { weekStart: string; joiners: number; movers: number; leavers: number }[] }
 
-export interface ScimTokenDto { id: string; name: string; last4: string; createdAt: string; expiresAt: string | null; revokedAt: string | null; lastUsedAt: string | null }
+export interface ScimTokenDto { id: string; name: string; last4: string; createdAt: string; expiresAt: string | null; revokedAt: string | null; lastUsedAt: string | null; allowAdoption?: boolean }
 export interface ScimTokenListDto { baseUrl: string; lastCallAt: string | null; items: ScimTokenDto[] }
 
 export type DirectoryKind = 'ldap' | 'entra' | 'okta' | 'google';

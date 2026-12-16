@@ -117,6 +117,8 @@ public sealed class ScimToken : ITenantOwned
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public DateTimeOffset? LastUsedAt { get; set; }
+    /// <summary>Admin opt-in: POST/PUT may link an existing IdP-managed, non-admin person with the same e-mail.</summary>
+    public bool AllowAdoption { get; set; }
 }
 
 public sealed class ScimUser : ITenantOwned

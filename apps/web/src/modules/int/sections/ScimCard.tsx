@@ -76,12 +76,13 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
   const onError = useApiErrorToast();
   const [name, setName] = useState('');
   const [days, setDays] = useState('365');
+  const [adopt, setAdopt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const create = async () => {
     setBusy(true);
     try {
-      const r = await api.post<{ token: ScimTokenDto; secret: string }>('/int/scim-tokens', { name: name.trim(), ...(days ? { expiresInDays: Number(days) } : {}) });
+      const r = await api.post<{ token: ScimTokenDto; secret: string }>('/int/scim-tokens', { name: name.trim(), allowAdoption: adopt, ...(days ? { expiresInDays: Number(days) } : {}) });
       setSecret(r.secret); toast.success(t('int.scim.createdT'));
       await qc.invalidateQueries({ queryKey: KEY });
     } catch (e) { onError(e); } finally { setBusy(false); }
@@ -96,6 +97,10 @@ function NewTokenModal({ onClose }: { onClose: () => void }) {
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label={t('int.name')} required>{(id) => <Input id={id} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} data-testid="scim-name" />}</Field>
           <Field label={t('int.scim.expiryDays')} help={t('int.scim.expiryHelp')}>{(id, d) => <Input id={id} aria-describedby={d} type="number" min={1} max={730} dir="ltr" value={days} onChange={(e) => setDays(e.target.value)} data-testid="scim-days" />}</Field>
+          <label className="sm:col-span-2 flex items-start gap-2 text-[13px]">
+            <input type="checkbox" className="mt-0.5" checked={adopt} onChange={(e) => setAdopt(e.target.checked)} data-testid="scim-adopt" />
+            <span><span className="font-semibold">{t('int.scim.adopt')}</span><span className="block muted">{t('int.scim.adoptD')}</span></span>
+          </label>
         </div>
       )}
     </Modal>
