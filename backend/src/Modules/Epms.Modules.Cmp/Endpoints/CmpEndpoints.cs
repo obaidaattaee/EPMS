@@ -14,7 +14,7 @@ internal static class CmpEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var fw = app.MapGroup("/api/v1/frameworks").WithTags("frameworks").RequireUser();
-        fw.MapGet("", async (FrameworkService s, CancellationToken ct) => Results.Ok(await s.ListForUserAsync(ct))).WithName("ListFrameworks");
+        fw.MapGet("", async (FrameworkService s, CancellationToken ct) => Results.Ok(await s.ListForUserAsync(ct))).WithName("ListFrameworks").RequireApiScope("frameworks.read");
         fw.MapPost("", async (FrameworkRequest body, FrameworkService s, CancellationToken ct) =>
         {
             var f = await s.CreateAsync(body, ct);
@@ -34,7 +34,7 @@ internal static class CmpEndpoints
             .WithName("ValidateFrameworkImport");
         fw.MapPost("/imports/{job:guid}/save", async (Guid job, SaveImportRequest? body, ImportService s, CancellationToken ct) =>
             Results.Ok(await s.SaveAsync(job, body ?? new SaveImportRequest(null, null, null, null, null, null, null, null), ct))).WithName("SaveFrameworkImport");
-        fw.MapGet("/{id:guid}", async (Guid id, FrameworkService s, CancellationToken ct) => Results.Ok(await s.DetailAsync(id, ct))).WithName("GetFramework");
+        fw.MapGet("/{id:guid}", async (Guid id, FrameworkService s, CancellationToken ct) => Results.Ok(await s.DetailAsync(id, ct))).WithName("GetFramework").RequireApiScope("frameworks.read");
         fw.MapPatch("/{id:guid}", async (Guid id, FrameworkRequest body, FrameworkService s, CancellationToken ct) => Results.Ok(await s.PatchAsync(id, body, ct)))
             .WithName("PatchFramework");
         fw.MapPost("/{id:guid}/activate", async (Guid id, FrameworkService s, CancellationToken ct) => Results.Ok(await s.SetActiveAsync(id, true, ct)))
@@ -46,7 +46,7 @@ internal static class CmpEndpoints
         fw.MapPost("/{id:guid}/domains", async (Guid id, DomainRequest body, FrameworkService s, CancellationToken ct) => Results.Ok(await s.AddDomainAsync(id, body, ct)))
             .WithName("AddFrameworkDomain");
         fw.MapGet("/{id:guid}/controls", async (Guid id, string? q, Guid? domain, string? coverage, FrameworkService s, CancellationToken ct) =>
-            Results.Ok(new { items = await s.ControlRowsAsync(id, q, domain, coverage, ct) })).WithName("ListFrameworkControls");
+            Results.Ok(new { items = await s.ControlRowsAsync(id, q, domain, coverage, ct) })).WithName("ListFrameworkControls").RequireApiScope("frameworks.read");
         fw.MapPost("/{id:guid}/controls", async (Guid id, ControlRequest body, FrameworkService s, CancellationToken ct) => Results.Ok(await s.AddControlAsync(id, body, ct)))
             .WithName("AddFrameworkControl");
         fw.MapPatch("/{id:guid}/controls/{cid:guid}", async (Guid id, Guid cid, ControlRequest body, FrameworkService s, CancellationToken ct) =>
@@ -68,7 +68,7 @@ internal static class CmpEndpoints
             return Results.Ok(new { items });
         }).WithName("SearchControls");
         ctl.MapGet("/{idOrCode}", async (string idOrCode, CoverageReads s, CancellationToken ct) => Results.Ok(await s.ControlPageAsync(idOrCode, ct)))
-            .WithName("GetControl");
+            .WithName("GetControl").RequireApiScope("frameworks.read");
         ctl.MapGet("/{idOrCode}/evidence.{format}", async (string idOrCode, string format, EvidenceExport s, CancellationToken ct) =>
         {
             if (format is not ("pdf" or "csv")) throw new NotFoundException();
@@ -86,7 +86,7 @@ internal static class CmpEndpoints
                 return Results.Ok(new { items = await s.ForControlAsync(c, ct) });
             }
             throw new ValidationFailedException(new Dictionary<string, string[]> { ["document"] = ["required"] });
-        }).WithName("ListMappings");
+        }).WithName("ListMappings").RequireApiScope("mappings.read");
         map.MapGet("/clauses", async (Guid document, Guid? version, MappingService s, CancellationToken ct) =>
             Results.Ok(new { items = await s.ClauseOptionsAsync(document, version, ct) })).WithName("ListMappableClauses");
         map.MapGet("/impact", async (Guid document, MappingService s, CmpAccess access, Epms.Modules.Lib.Contracts.IDocumentCatalogue docs, CancellationToken ct) =>

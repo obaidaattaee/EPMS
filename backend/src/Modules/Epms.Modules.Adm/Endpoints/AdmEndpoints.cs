@@ -35,7 +35,7 @@ internal static class AdmEndpoints
     {
         adm.MapGet("/org/stats", async (OrgHandlers h, CancellationToken ct) => Results.Ok(await h.StatsAsync(ct))).WithName("GetOrgStats");
         adm.MapGet("/org-units", async (bool? includeInactive, OrgHandlers h, CancellationToken ct) =>
-            Results.Ok(await h.UnitsAsync(includeInactive ?? false, ct))).WithName("ListOrgUnits");
+            Results.Ok(await h.UnitsAsync(includeInactive ?? false, ct))).WithName("ListOrgUnits").RequireApiScope("directory.read");
         adm.MapGet("/org-units/{id:guid}", async (Guid id, HttpContext http, OrgHandlers h, CancellationToken ct) =>
         {
             var d = await h.UnitAsync(id, ct);

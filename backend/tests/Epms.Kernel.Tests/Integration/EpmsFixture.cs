@@ -55,6 +55,8 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public CapturedRequests Webhooks { get; } = new();
     public RecordingIdentityAdmin IdentityAdmin { get; } = new();
     public CapturingMail Mail { get; } = new();
+    /// <summary>M20: outbound integration calls (webhooks, connectors) answered in memory, and a DNS table for the SSRF guard.</summary>
+    public FakeOutbound Outbound { get; } = new();
     public IReadOnlyDictionary<string, string?> Settings { get; private set; } = new Dictionary<string, string?>();
 
     // The throwaway container has no TLS: skip the SSL request, which can stall through Docker Desktop's port proxy on Windows. "localhost"
@@ -162,6 +164,10 @@ public sealed class EpmsFixture : WebApplicationFactory<Program>, IAsyncLifetime
             // M12: a controllable My Tasks source (slow / failing) for the partial-feed tests.
             s.AddScoped<Epms.Kernel.Tasks.ITaskSource, ProbeTaskSource>();
             s.AddHttpClient("att-webhook").ConfigurePrimaryHttpMessageHandler(() => new CapturingHandler(Webhooks));
+            s.RemoveAll<Epms.Modules.Int.Application.IOutboundHandlerFactory>();
+            s.AddSingleton<Epms.Modules.Int.Application.IOutboundHandlerFactory>(Outbound);
+            s.RemoveAll<Epms.Modules.Int.Application.IDnsResolver>();
+            s.AddSingleton<Epms.Modules.Int.Application.IDnsResolver>(Outbound);
         });
     }
 

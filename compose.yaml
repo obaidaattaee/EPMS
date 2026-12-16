@@ -12,6 +12,7 @@
 #   search         opensearch   full-text search; without it search falls back to titles and IDs in Postgres
 #   antivirus      clamav       virus scan of uploads; without it uploads stay "scanning" and can't be used
 #   docs           gotenberg    PDF/Word export and previews
+#   integrations   sftp, webhook-tester, vector  M20 fakes: HR CSV / BI feed over SFTP, a webhook receiver, the SIEM syslog sink
 #   mail           mailpit      catches outgoing e-mail
 #   observability  otel-lgtm    Grafana: logs, traces, metrics
 #   ocr            tika         reserved for attachment OCR (not used yet)
@@ -250,6 +251,29 @@ services:
     profiles: [mail, full]
     ports: ["1025:1025", "8025:8025"]
 
+  # M20 fakes (profile integrations): SFTP for the HR CSV and the BI feed (user epms / ${SFTP_PASSWORD:-dev-sftp}), a webhook receiver that
+  # logs signed deliveries (http://localhost:8090), and Vector as the SIEM syslog-over-TLS sink with a disk buffer (deploy/vector).
+  sftp:
+    image: atmoz/sftp:alpine
+    profiles: [integrations, full]
+    command: ["epms:${SFTP_PASSWORD:-dev-sftp}:::hr,bi"]
+    ports: ["2222:22"]
+
+  webhook-tester:
+    image: mendhak/http-https-echo:35
+    profiles: [integrations, full]
+    environment: { HTTP_PORT: "8080", HTTPS_PORT: "8443", LOG_WITHOUT_NEWLINE: "true" }
+    ports: ["8090:8080"]
+
+  vector:
+    image: timberio/vector:0.46.1-alpine
+    profiles: [integrations, full]
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - ./deploy/vector:/etc/vector:ro
+      - vector-data:/var/lib/vector
+    ports: ["6514:6514"]
+
   migrate:
     <<: *dotnet
     command: ["dotnet", "run", "--project", "src/Epms.Host", "--no-launch-profile", "--", "seed"]
@@ -329,6 +353,7 @@ services:
       retries: 60
 
 volumes:
+  vector-data:
   pgdata:
   osdata:
   s3data:

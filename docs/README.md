@@ -32,6 +32,7 @@ The only separate surface is the **Platform Operator console**. It is for vendor
 | 2026-12-04 | **New visual language**: deep teal + bright green, flat hairline cards, pill buttons, adapted from the MongoDB DESIGN.md ([DESIGN.md](DESIGN.md)). Replaces navy/gold. Fonts: Figtree, Almarai, Source Code Pro. |
 | 2026-12-04 | **Permissions are dynamic** (roles = editable permission bundles; no role-name checks). SoD self-approval block is a tenant policy, default on. **Everything is importable**, including users from Excel, LDAP/AD and Entra ID. (SDC-23, SDC-24) |
 | 2026-12-04 | Delivery: Docker images for everything. Docker Compose for local and CI, Kubernetes + Helm for hosted and on-prem. |
+| 2026-12-16 | **D-SCIM (M20)**: EPMS hosts its own per-tenant SCIM 2.0 endpoint `/scim/v2` (tenant from the host, tenant-scoped bearer token kept as a hash). It writes users through M01's `IUserProvisioning`, which syncs to Keycloak and revokes sessions on deprovisioning. Keycloak's realm-level SCIM is not used (one realm serves every tenant). Revisit if Keycloak gains organization-scoped SCIM. |
 
 ## Documents
 | # | File | What it covers |

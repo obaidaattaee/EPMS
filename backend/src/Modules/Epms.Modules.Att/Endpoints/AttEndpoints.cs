@@ -88,7 +88,7 @@ internal static class AttEndpoints
             .WithName("RemindTeam");
 
         // ── Campaigns ──
-        att.MapGet("/campaigns", async (CampaignService s, CancellationToken ct) => Results.Ok(await s.ListAsync(ct))).WithName("ListCampaigns");
+        att.MapGet("/campaigns", async (CampaignService s, CancellationToken ct) => Results.Ok(await s.ListAsync(ct))).WithName("ListCampaigns").RequireApiScope("attestations.read");
         att.MapPost("/campaigns", async (CampaignCreateRequest body, CampaignService s, CancellationToken ct) =>
         {
             var card = await s.CreateAsync(body, ct);
@@ -124,7 +124,7 @@ internal static class AttEndpoints
             return Results.Ok(await audience.CountAsync(body.Rules ?? [], "internal", ct));
         }).WithName("PreviewCampaignAudience");
         att.MapGet("/campaigns/{id:guid}", async (Guid id, int? page, int? size, CampaignService s, CancellationToken ct) =>
-            Results.Ok(await s.DetailAsync(id, page ?? 1, size ?? 10, ct))).WithName("GetCampaign");
+            Results.Ok(await s.DetailAsync(id, page ?? 1, size ?? 10, ct))).WithName("GetCampaign").RequireApiScope("attestations.read");
         att.MapPost("/campaigns/{id:guid}/remind", async (Guid id, CampaignService s, CancellationToken ct) => Results.Ok(new { sent = await s.RemindAsync(id, ct) }))
             .WithName("RemindCampaign");
         att.MapPost("/campaigns/{id:guid}/escalate", async (Guid id, CampaignService s, CancellationToken ct) => Results.Ok(new { sent = await s.EscalateAsync(id, ct) }))

@@ -24,7 +24,7 @@ internal static class LibEndpoints
 
         // ── Documents ──
         lib.MapGet("/documents", async ([AsParameters] DocumentQuery q, DocumentService s, CancellationToken ct) =>
-            Results.Ok(await s.ListAsync(q, ct))).WithName("ListDocuments");
+            Results.Ok(await s.ListAsync(q, ct))).WithName("ListDocuments").RequireApiScope("documents.read");
         lib.MapGet("/documents/status-counts", async ([AsParameters] DocumentQuery q, DocumentService s, CancellationToken ct) =>
             Results.Ok(await s.StatusCountsAsync(q, ct))).WithName("GetDocumentStatusCounts");
         lib.MapGet("/documents/category-counts", async ([AsParameters] DocumentQuery q, DocumentService s, CancellationToken ct) =>
@@ -34,7 +34,7 @@ internal static class LibEndpoints
             var d = await s.DetailAsync(idOrCode, ct);
             ETags.Set(http, d.Document.Version);
             return Results.Ok(d);
-        }).WithName("GetDocument");
+        }).WithName("GetDocument").RequireApiScope("documents.read");
         lib.MapGet("/documents/{idOrCode}/content", async (string idOrCode, DocumentService s, CancellationToken ct) =>
             Results.Ok(await s.ContentAsync(idOrCode, ct))).WithName("GetDocumentContent");
         lib.MapGet("/documents/{idOrCode}/attachments/{fileId:guid}", async (string idOrCode, Guid fileId, IFileService files, DocumentService s, CancellationToken ct) =>
@@ -43,7 +43,7 @@ internal static class LibEndpoints
         {
             var created = await s.CreateAsync(body, ct);
             return Results.Created($"/api/v1/lib/documents/{created.Code}", created);
-        }).WithName("CreateDocument");
+        }).WithName("CreateDocument").RequireApiScope("documents.write");
         lib.MapPatch("/documents/{id:guid}", async (Guid id, PatchDocumentRequest body, HttpContext http, DocumentService s, CancellationToken ct) =>
         {
             var d = await s.PatchAsync(id, body, http.Request.Headers.IfMatch.ToString(), ct);

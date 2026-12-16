@@ -39,7 +39,7 @@ internal static class IamEndpoints
 
         // ── Users ──
         iam.MapGet("/users", async (string? q, string? orgUnit, string? status, string? source, Guid? role, string? cursor, int? limit,
-            UserHandlers h, CancellationToken ct) => Results.Ok(await h.ListAsync(q, orgUnit, status, source, role, cursor, limit, ct))).WithName("ListUsers");
+            UserHandlers h, CancellationToken ct) => Results.Ok(await h.ListAsync(q, orgUnit, status, source, role, cursor, limit, ct))).WithName("ListUsers").RequireApiScope("directory.read");
         iam.MapGet("/users/stats", async (UserHandlers h, CancellationToken ct) => Results.Ok(await h.StatsAsync(ct))).WithName("GetUserStats");
         iam.MapGet("/users/lookup", async (string? q, MeHandlers h, IUserDirectory d, CancellationToken ct) =>
             Results.Ok(await h.LookupAsync(q, d, ct))).WithName("LookupUsers");

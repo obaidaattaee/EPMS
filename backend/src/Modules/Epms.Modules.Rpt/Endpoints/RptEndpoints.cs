@@ -145,7 +145,7 @@ internal static class RptEndpoints
         {
             if (!a.CanBuild) throw new ForbiddenException();
             return Results.Ok(new { items = await reg.AvailableAsync(ct) });
-        }).WithName("ListReportDatasets");
+        }).WithName("ListReportDatasets").RequireApiScope("reports.read");
 
         // ── Schedules (rpt.schedule) ─────────────────────────────────────────────────────────────────────────────────
         g.MapGet("/schedules", async (Schedules s, CancellationToken ct) => Results.Ok(new { items = await s.ListAsync(ct) })).WithName("ListReportSchedules");

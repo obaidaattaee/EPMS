@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Epms.Modules.Int</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Epms.Kernel\Epms.Kernel.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Iam\Epms.Modules.Iam.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Adm\Epms.Modules.Adm.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Lib\Epms.Modules.Lib.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Notifications\Epms.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Workflow\Epms.Modules.Workflow.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Pub\Epms.Modules.Pub.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Att\Epms.Modules.Att.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Rev\Epms.Modules.Rev.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Exc\Epms.Modules.Exc.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Vio\Epms.Modules.Vio.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Rpt\Epms.Modules.Rpt.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Aud\Epms.Modules.Aud.csproj" />
+    <ProjectReference Include="..\Epms.Modules.Trn\Epms.Modules.Trn.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SSH.NET" />
+    <PackageReference Include="Novell.Directory.Ldap.NETStandard" />
+    <PackageReference Include="AWSSDK.S3" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\*.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Epms.Kernel.Tests" />
+    <InternalsVisibleTo Include="Epms.Modules.Int.Tests" />
+  </ItemGroup>
+
+</Project>
