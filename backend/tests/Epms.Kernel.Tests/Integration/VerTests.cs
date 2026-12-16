@@ -372,6 +372,8 @@ public sealed class VerTests(EpmsFixture f)
         var result = await InScopeAsync(sp => sp.GetRequiredService<HashVerifier>().VerifyAllAsync(default));
         Assert.Contains(v, result.Mismatched);
         Assert.Equal(1, await f.ScalarAsync($"SELECT count(*) FROM kernel.audit_event WHERE action = 'ver.hash_mismatch' AND object_id = '{code}' AND after->>'step' = 'nightly'", f.TestB.Id, f.AppConnectionString));
+        // G-M05-3: the people who watch audit integrity are alerted (a notification, not only the log line), once per tampered version.
+        Assert.Equal(1, await f.ScalarAsync($"SELECT count(*) FROM kernel.outbox_message WHERE payload::text LIKE '%version.hash_mismatch%' AND payload::text LIKE '%{code}%'", f.TestB.Id));
         // Publishing the tampered version is refused.
         Assert.Equal("hash_mismatch", (await RefusedAsync(() => InScopeAsync(sp => sp.GetRequiredService<IVersionLifecycle>().MarkPublishedAsync(v, new DateOnly(2026, 12, 6), default)))).Code);
     }

@@ -50,6 +50,10 @@ public static class NotificationEventCatalog
 
         // M01 IAM-02: a sign-in from a device not seen before (device label, IP and time only).
         Add("auth.new_device", NotificationCategories.System, "monitor-smartphone", "t-amber", "M01", ["device", "ip", "signed_in_at"]);
+        // M05 WF-06 (G-M05-3): the nightly hash check found frozen content that no longer matches its stored hash.
+        Add("version.hash_mismatch", NotificationCategories.System, "shield-alert", "t-red", "M05", [.. Doc, "version"]);
+        // M02 BR-12 (G-M02-3): a unit head left; organisation administrators name a new one (approvals go to the next head up meanwhile).
+        Add("org.head_vacant", NotificationCategories.System, "user-round-x", "t-amber", "M02", ["unit.code", "unit.name", "unit.name_ar", "head.name", "head.name_ar"]);
         Add("attestation.assigned", NotificationCategories.Attestation, "pen-line", "t-navy", "M10", [.. Doc, "due_date"]);
         Add("attestation.reminder", NotificationCategories.Attestation, "alarm-clock", "t-amber", "M10", [.. Doc, "due_date", "days_left"]);
         Add("attestation.overdue_escalation", NotificationCategories.Attestation, "alarm-clock", "t-red", "M10", [.. Doc, "employee.name", "days_overdue"]);

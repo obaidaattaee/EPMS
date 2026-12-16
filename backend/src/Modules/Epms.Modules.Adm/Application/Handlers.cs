@@ -32,19 +32,32 @@ public sealed class ImportCompletedHistoryHandler(ConfigHistory history) : IInte
     }
 }
 
-/// <summary>When a unit head leaves, the unit is marked "head vacant" so approvals route to the next head up (BR-12).</summary>
-public sealed class HeadDeactivatedHandler(AdmDbContext db, IUnitOfWork uow, IAuditWriter audit, IOutbox outbox, IClock clock)
-    : IIntegrationEventHandler<UserDeactivated>
+/// <summary>
+/// When a unit head leaves, the unit is marked "head vacant" so approvals route to the next head up (BR-12), and the organisation
+/// administrators (config.org) are told to name a new head (G-M02-3).
+/// </summary>
+public sealed class HeadDeactivatedHandler(AdmDbContext db, IUnitOfWork uow, IAuditWriter audit, IOutbox outbox, IClock clock, IUserDirectory users,
+    Epms.Kernel.Notifications.INotifier notifier) : IIntegrationEventHandler<UserDeactivated>
 {
     public Task HandleAsync(UserDeactivated evt, CancellationToken ct) => uow.ExecuteAsync(async c =>
     {
         var units = await db.OrgUnits.Where(u => u.HeadUserId == evt.UserId && !u.HeadVacant).ToListAsync(c);
+        if (units.Count == 0) return;
+        var admins = (await users.ListByPermissionAsync(AdmPermissions.ConfigOrg, c)).Select(u => u.Id).Where(id => id != evt.UserId).Distinct().ToList();
+        var head = await users.GetAsync(evt.UserId, c);
         foreach (var u in units)
         {
             (u.HeadVacant, u.UpdatedAt) = (true, clock.UtcNow);
             u.Version++;
             audit.Record("adm.org_unit.head_vacant", "adm.org_unit", u.Id.ToString(), new { head = evt.UserId }, new { headVacant = true, reason = evt.Reason });
             outbox.Publish(new OrgUnitChanged(u.Id, u.Code, "head_vacant"));
+            if (admins.Count > 0)
+                await notifier.RaiseAsync(new Epms.Kernel.Notifications.NotificationRequest("org.head_vacant", admins, new Epms.Kernel.Notifications.NotificationObject("org_unit", u.Code),
+                    new Dictionary<string, string>
+                    {
+                        ["unit.code"] = u.Code, ["unit.name"] = u.NameEn, ["unit.name_ar"] = u.NameAr,
+                        ["head.name"] = head?.NameEn ?? "", ["head.name_ar"] = head?.NameAr ?? head?.NameEn ?? "",
+                    }, $"adm:{u.Id:N}:head_vacant:{evt.UserId:N}"), c);
         }
     }, ct);
 }

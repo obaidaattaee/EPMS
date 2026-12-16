@@ -545,6 +545,11 @@ public sealed class WfTests(EpmsFixture f)
             Assert.Equal(1, await Count($"SELECT count(*) FROM wf.task WHERE instance_id = '{instanceId}' AND status = 'open' AND assignee_id <> '{nawaf}'"));
             // Scoped to this task: other tests in the shared database leave Nawaf (OPS head) other open tasks, each moved once too.
             Assert.Equal(1, await Count($"SELECT count(*) FROM kernel.audit_event WHERE action = 'wf.task.reassigned' AND object_id = '{taskCode}' AND after->>'reason' = 'assignee_left' AND before->>'assignee' = '{nawaf}'"));
+            // G-M02-3: the organisation administrators are told the OPS head left (one notice each, deduplicated). The notice is raised by
+            // Adm's handler job, so its own delivery needs another dispatch round.
+            for (var i = 0; i < 3; i++) { while (await dispatcher.DispatchTenantAsync(f.Nour.Id, default) > 0) { } await f.DrainJobsAsync(); }
+            Assert.True(await Count($"SELECT count(*) FROM ntf.notification n JOIN iam.\"user\" u ON u.id = n.user_id WHERE n.event_key = 'org.head_vacant' AND u.email = 'abdullah.almutairi@nour.example'") >= 1);
+            Assert.Equal(0, await Count($"SELECT count(*) FROM ntf.notification WHERE event_key = 'org.head_vacant' AND user_id = '{nawaf}'"));
         }
         finally
         {
