@@ -19,6 +19,7 @@ internal sealed class DirectoryArea : IIntArea
         E("directory_not_found", "We couldn't find that directory connection.", "تعذّر العثور على اتصال الدليل هذا.");
         E("directory_exists", "This kind of directory is already connected.", "هذا النوع من الأدلة متصل بالفعل.");
         E("role_not_grantable", "A rule would grant a role with permissions you don't hold.", "إحدى القواعد تمنح دورًا بصلاحيات لا تملكها.");
+        E("group_not_owned", "An EPMS group with this name already exists and isn't managed by this directory connector.", "توجد مجموعة بهذا الاسم في النظام ولا يديرها موصل الدليل هذا.");
         E("role_unknown", "A rule names a role that doesn't exist.", "إحدى القواعد تشير إلى دور غير موجود.");
 
         services.TryAddSingleton<ILdapSearcher, NovellLdapSearcher>();

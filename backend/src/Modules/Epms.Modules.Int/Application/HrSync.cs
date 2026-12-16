@@ -56,14 +56,14 @@ internal sealed class HrSourceService(IntDbContext db, IntAccess access, IUnitOf
 
     public async Task<HrSourceDto?> GetAsync(CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var s = await db.HrSources.AsNoTracking().FirstOrDefaultAsync(ct);
         return s is null ? null : ToDto(s);
     }
 
     public async Task<HrSourceDto> PutAsync(HrSourceRequest body, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var errors = new Dictionary<string, string[]>();
         var kind = body.Kind ?? HrSourceKinds.SftpCsv;
         if (!HrSourceKinds.All.Contains(kind)) errors["kind"] = ["invalid"];
@@ -109,7 +109,7 @@ internal sealed class HrSourceService(IntDbContext db, IntAccess access, IUnitOf
 
     public async Task<HrSourceTestResult> TestAsync(CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var s = await db.HrSources.AsNoTracking().FirstOrDefaultAsync(ct) ?? throw new NotFoundException("hr_source_not_configured");
         if (s.Kind == HrSourceKinds.Scim) return new HrSourceTestResult(true, "scim_push", null, null);
         try
@@ -189,7 +189,10 @@ internal sealed class HrFileReader(IFileService files, SecretBox secrets, IOutbo
     private async Task<(string, string?)> SftpAsync(JsonObject config, IReadOnlyDictionary<string, string> secret, CancellationToken ct)
     {
         var host = JsonCfg.Str(config, "host")!;
-        if (await outbound.CheckUrlAsync($"https://{host}/", ct) is { } blocked) throw new HrSourceException(blocked);
+        // Resolved once and checked; the client connects to that vetted address (no second lookup). The host key pin still identifies the server.
+        System.Net.IPAddress address;
+        try { address = await outbound.ResolveVettedAsync(host, ct); }
+        catch (OutboundBlockedException e) { throw new HrSourceException(e.Code); }
         var port = int.TryParse(JsonCfg.Str(config, "port"), out var p) ? p : 22;
         var user = JsonCfg.Str(config, "username") ?? "";
         var pin = JsonCfg.Str(config, "hostKeyFingerprint");
@@ -197,7 +200,7 @@ internal sealed class HrFileReader(IFileService files, SecretBox secrets, IOutbo
             ? new PrivateKeyAuthenticationMethod(user, new PrivateKeyFile(new MemoryStream(Encoding.UTF8.GetBytes(pk))))
             : new PasswordAuthenticationMethod(user, secret.GetValueOrDefault("password") ?? "");
         string? seen = null;
-        using var client = new SftpClient(new ConnectionInfo(host, port, user, auth) { Timeout = TimeSpan.FromSeconds(15) });
+        using var client = new SftpClient(new ConnectionInfo(address.ToString(), port, user, auth) { Timeout = TimeSpan.FromSeconds(15) });
         client.HostKeyReceived += (_, e) =>
         {
             seen = e.FingerPrintSHA256;
@@ -259,7 +262,7 @@ internal sealed class HrSyncService(IntDbContext db, IntAccess access, IUnitOfWo
 {
     public async Task<HrRunDto> StartAsync(HrRunRequest body, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         if (body.FileId is { } fid && await files.GetOwnUploadAsync(fid, ct) is null) throw new NotFoundException("file_not_found");
         return ToDto(await StartRunAsync(body.FileId is null ? "manual" : "upload", body.FileId, access.MeOrNull, ct));
     }
@@ -294,7 +297,7 @@ internal sealed class HrSyncService(IntDbContext db, IntAccess access, IUnitOfWo
 
     public async Task<HrRunDto> ConfirmAsync(Guid id, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var run = await uow.ExecuteAsync(async c =>
         {
             var r = await db.HrRuns.FirstOrDefaultAsync(x => x.Id == id, c) ?? throw new NotFoundException("hr_run_not_found");
@@ -309,7 +312,7 @@ internal sealed class HrSyncService(IntDbContext db, IntAccess access, IUnitOfWo
 
     public async Task<Page<HrRunDto>> RunsAsync(string? cursor, int? limit, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var take = Cursor.Limit(limit);
         var after = Cursor.Decode<RunCursor>(cursor);
         var q = db.HrRuns.AsNoTracking();
@@ -325,7 +328,7 @@ internal sealed class HrSyncService(IntDbContext db, IntAccess access, IUnitOfWo
     public async Task<Page<HrItemDto>> ItemsAsync(Guid? runId, string? evt, string? status, DateOnly? from, DateOnly? to, string? cursor, int? limit,
         CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var take = Cursor.Limit(limit);
         var q = db.HrItems.AsNoTracking();
         if (runId is { } r) q = q.Where(i => i.RunId == r);
@@ -342,7 +345,7 @@ internal sealed class HrSyncService(IntDbContext db, IntAccess access, IUnitOfWo
 
     public async Task<HrItemDto> OverrideAsync(Guid id, HrOverrideRequest body, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var item = await db.HrItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct) ?? throw new NotFoundException("hr_item_not_found");
         if (item.Status != HrItemStatus.Failed) throw new ConflictException("hr_item_not_failed");
         var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -372,7 +375,7 @@ internal sealed class HrSyncService(IntDbContext db, IntAccess access, IUnitOfWo
 
     public async Task<IReadOnlyList<HrWeek>> WeeklyAsync(int? weeks, CancellationToken ct)
     {
-        access.RequireManage();
+        access.RequireProvisioning();
         var n = Math.Clamp(weeks ?? 10, 1, 52);
         var tz = TimeZoneInfo.TryFindSystemTimeZoneById(tenant.Tenant?.TimeZone ?? "UTC", out var z) ? z : TimeZoneInfo.Utc;
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.UtcNow, tz).DateTime);
@@ -423,7 +426,8 @@ public sealed record HrOutcome(string? ErrorCode, Guid? UserId, string EffectKey
 /// Applies one HR change through M01/M02 (joiner: provision; mover/update: provision with the new placement; leaver: deactivate). Each change
 /// is its own transaction, so one bad row never blocks the rest; the snapshot moves on only for applied rows (a failed row is retried next run).
 /// </summary>
-internal sealed class HrEffects(IntDbContext db, IUnitOfWork uow, IUserProvisioning provisioning, IUserDirectory users, IOrgDirectory org, IClock clock)
+internal sealed class HrEffects(IntDbContext db, IUnitOfWork uow, IUserProvisioning provisioning, IUserDirectory users, IOrgDirectory org, IClock clock,
+    ProtectedAccounts protectedAccounts)
 {
     public async Task<HrOutcome> ApplyAsync(HrSyncItem item, IReadOnlyDictionary<string, string> record, CancellationToken ct)
     {
@@ -434,6 +438,7 @@ internal sealed class HrEffects(IntDbContext db, IUnitOfWork uow, IUserProvision
             {
                 var userId = snap?.UserId ?? (record.TryGetValue(HrFields.Email, out var em) ? await FindByEmailAsync(em, ct) : null);
                 if (userId is null) return Fail("user_not_found");
+                if (await protectedAccounts.IsProtectedAsync(userId.Value, ct)) return Fail("protected_account");
                 await uow.ExecuteAsync(async c =>
                 {
                     await provisioning.DeactivateAsync(userId.Value, "hr_leaver", c);
@@ -443,6 +448,8 @@ internal sealed class HrEffects(IntDbContext db, IUnitOfWork uow, IUserProvision
             }
 
             if (!record.ContainsKey(HrFields.Email) || !record.ContainsKey(HrFields.NameEn)) return Fail("invalid_row");
+            // HR never changes a local or administrative account (it may only create people and update ordinary ones).
+            if (await FindByEmailAsync(record[HrFields.Email], ct) is { } existing && await protectedAccounts.IsProtectedAsync(existing, ct)) return Fail("protected_account");
             OrgUnitInfo? unit = null;
             if (record.TryGetValue(HrFields.OrgUnit, out var code) && (unit = await org.GetUnitAsync(code, ct)) is null) return Fail("org_unit_not_found", new() { ["code"] = code });
             string? managerEmail = record.GetValueOrDefault(HrFields.ManagerEmail);

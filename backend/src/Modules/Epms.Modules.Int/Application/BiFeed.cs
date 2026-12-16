@@ -7,6 +7,7 @@ using Amazon.S3.Model;
 using Epms.Kernel.Data;
 using Epms.Kernel.Events;
 using Epms.Kernel.Imports;
+using Epms.Kernel.Security;
 using Epms.Kernel.Tenancy;
 using Epms.Kernel.Time;
 using Epms.Modules.Int.Domain;
@@ -59,12 +60,13 @@ public interface IBiFeedTarget
     Task<ProbeResult> TestAsync(ConnectorSettings settings, CancellationToken ct);
 }
 
-internal sealed class BiFeedTarget : IBiFeedTarget
+internal sealed class BiFeedTarget(IOutboundHttp outbound) : IBiFeedTarget
 {
     public async Task UploadAsync(ConnectorSettings s, IReadOnlyList<(string Name, byte[] Content)> files, CancellationToken ct)
     {
         if (s.Str("target") == "s3")
         {
+            if (s.Str("host") is { Length: > 0 } endpoint && await outbound.CheckUrlAsync($"https://{endpoint}/", ct) is { } blocked) throw new BiFeedException(blocked);
             using var s3 = new AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(s.Str("username") ?? "", s.Secret("password") ?? ""),
                 new AmazonS3Config { ServiceURL = s.Str("host") is { Length: > 0 } h ? $"https://{h}" : null, ForcePathStyle = true });
             foreach (var (name, content) in files)
@@ -74,7 +76,7 @@ internal sealed class BiFeedTarget : IBiFeedTarget
                 }, ct);
             return;
         }
-        using var sftp = Sftp(s);
+        using var sftp = Sftp(s, await outbound.ResolveVettedAsync(s.Str("host"), ct));
         await sftp.ConnectAsync(ct);
         foreach (var (name, content) in files)
         {
@@ -87,17 +89,35 @@ internal sealed class BiFeedTarget : IBiFeedTarget
     public async Task<ProbeResult> TestAsync(ConnectorSettings s, CancellationToken ct)
     {
         if (s.Str("target") == "s3") return new ProbeResult(!string.IsNullOrEmpty(s.Str("bucket")), s.Str("bucket") is null ? "not_configured" : null, null);
-        using var sftp = Sftp(s);
+        using var sftp = Sftp(s, await outbound.ResolveVettedAsync(s.Str("host"), ct));
         await sftp.ConnectAsync(ct);
         var ok = sftp.IsConnected;
         sftp.Disconnect();
         return new ProbeResult(ok, ok ? null : "connection_failed", null);
     }
 
-    internal static SftpClient Sftp(ConnectorSettings s) =>
-        new(s.Str("host") ?? throw new BiFeedException("not_configured"), s.Int("port") ?? 22, s.Str("username") ?? "", s.Secret("password") ?? "");
+    /// <summary>Connects to the vetted address (resolved and SSRF-checked once by the caller), never to the name.</summary>
+    internal static SftpClient Sftp(ConnectorSettings s, System.Net.IPAddress address) =>
+        new(address.ToString(), s.Int("port") ?? 22, s.Str("username") ?? "", s.Secret("password") ?? "");
 
     private static string Combine(string? dir, string name) => string.IsNullOrWhiteSpace(dir) ? name : $"{dir.TrimEnd('/')}/{name}";
+}
+
+/// <summary>
+/// Who may point the BI feed at a run-as account (security review): the feed exports what that account's reporting scope shows, so the admin
+/// who sets it must hold that scope too (the same `rpt.view` scopes, or `all`). The setter is stored and re-checked before every run.
+/// </summary>
+internal static class BiRunAs
+{
+    public const string Permission = "rpt.view", SetByField = "runAsSetBy";
+
+    public static bool Covers(ResolvedPrincipal setter, ResolvedPrincipal runAs)
+    {
+        if (setter.Status != "active") return false;
+        var need = runAs.Permissions.TryGetValue(Permission, out var r) ? r : new HashSet<string>();
+        var have = setter.Permissions.TryGetValue(Permission, out var h) ? h : new HashSet<string>();
+        return need.Count == 0 || have.Contains(Epms.Kernel.Security.Scope.All) || need.All(have.Contains);
+    }
 }
 
 public sealed class BiFeedException(string code) : Exception(code)
@@ -110,7 +130,7 @@ public sealed class BiFeedException(string code) : Exception(code)
 /// service account (its reporting scope applies), written as CSV with a manifest, uploaded to SFTP/S3; a feed_run records the result.
 /// </summary>
 internal sealed class BiFeedJob(IntDbContext db, IConnectorSettingsReader connectors, IntRunAs runAs, IBiFeedTarget target, IUnitOfWork uow, IClock clock,
-    ITenantContext tenant, ILogger<BiFeedJob> logger) : ITenantJob
+    ITenantContext tenant, ILogger<BiFeedJob> logger, IPrincipalResolver principals) : ITenantJob
 {
     public const string Feed = "bi";
 
@@ -132,6 +152,12 @@ internal sealed class BiFeedJob(IntDbContext db, IConnectorSettingsReader connec
         try
         {
             if (!Guid.TryParse(s.Str("runAsUserId"), out var runAs1)) throw new BiFeedException("run_as_missing");
+            // Re-checked every run: the admin who set the run-as account must still be active and still hold its reporting scope.
+            if (!Guid.TryParse(s.Str(BiRunAs.SetByField), out var setBy)
+                || await principals.ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, setBy.ToString()), ct) is not { } setter
+                || await principals.ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, runAs1.ToString()), ct) is not { } runAsPrincipal
+                || !BiRunAs.Covers(setter, runAsPrincipal))
+                throw new BiFeedException("run_as_not_authorized");
             var datasets = (s.Config["datasets"] as JsonArray)?.Select(x => x?.GetValue<string>()).OfType<string>().ToList() ?? [];
             var stamp = local.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
             var (ok, files) = await runAs.ExecuteAsync(runAs1, "bi-feed", async (sp, _) =>

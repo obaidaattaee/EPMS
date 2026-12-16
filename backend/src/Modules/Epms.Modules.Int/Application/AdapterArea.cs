@@ -45,7 +45,7 @@ internal sealed class AdapterArea : IIntArea
         services.AddScoped<LtiKeys>();
         services.AddScoped<LtiService>();
         services.TryAddSingleton<ISyslogTransport, TcpSyslogTransport>();
-        services.TryAddSingleton<IBiFeedTarget, BiFeedTarget>();
+        services.TryAddScoped<IBiFeedTarget, BiFeedTarget>();
         services.AddScoped<DocImportService>();
         // Test connection, one per kind.
         foreach (var t in new[] { typeof(TeamsProbe), typeof(SlackProbe), typeof(SharePointProbe), typeof(GDriveProbe), typeof(ServiceNowProbe), typeof(JiraProbe),
@@ -58,6 +58,7 @@ internal sealed class AdapterArea : IIntArea
         void E(string code, string en, string ar) => ErrorCatalog.Register(code, en, ar);
         E("chat_link_code_invalid", "That code doesn't match. Check the code the bot sent you.", "الرمز غير مطابق. تحقق من الرمز الذي أرسله البوت.");
         E("chat_link_unconfirmed", "Confirm the link to continue.", "أكّد الربط للمتابعة.");
+        E("import_too_large", "The selected files are larger than 200 MB together. Import a smaller folder.", "حجم الملفات المحددة معًا يتجاوز 200 ميغابايت. استورد مجلدًا أصغر.");
         E("chat_link_invalid", "This link has expired or was already used. Ask the bot for a new one.", "انتهت صلاحية هذا الرابط أو استُخدم مسبقًا. اطلب رابطًا جديدًا من البوت.");
         E("itsm_not_configured", "Connect ServiceNow or Jira first.", "اربط ServiceNow أو Jira أولًا.");
         E("lti_not_configured", "Connect the LMS (LTI 1.3) first.", "اربط نظام إدارة التعلم (LTI 1.3) أولًا.");
@@ -212,7 +213,7 @@ internal sealed class AdapterArea : IIntArea
             (ConnectorKinds.BiFeed, new JsonObject
             {
                 ["target"] = "sftp", ["host"] = "sftp", ["port"] = 22, ["path"] = "/upload/bi", ["username"] = "epms", ["hour"] = 6,
-                ["datasets"] = new JsonArray("documents", "attestations", "exceptions", "reviews"), ["runAsUserId"] = biUser?.ToString(),
+                ["datasets"] = new JsonArray("documents", "attestations", "exceptions", "reviews"), ["runAsUserId"] = biUser?.ToString(), [BiRunAs.SetByField] = biUser?.ToString(),
             }, new() { ["password"] = "dev-placeholder-sftp" }),
         };
         var now = clock.UtcNow;

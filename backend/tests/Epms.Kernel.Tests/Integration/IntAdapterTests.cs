@@ -97,6 +97,22 @@ public sealed class IntAdapterTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Five_wrong_chat_link_codes_burn_the_token()
+    {
+        ChatLinkRequest link;
+        await using (var scope = await f.TenantScope(f.Nour))
+            link = await scope.ServiceProvider.GetRequiredService<ChatLinkService>().NewLinkUrlAsync(ChatPlatforms.Slack, "U-BRUTE", "T1", new JsonObject());
+        var token = Uri.UnescapeDataString(link.Url[(link.Url.IndexOf("token=", StringComparison.Ordinal) + 6)..]);
+        var wrong = link.Code == "000000" ? "111111" : "000000";
+        // Concurrent guesses are counted atomically.
+        var guesses = await Task.WhenAll(Enumerable.Range(0, ChatLinkService.MaxAttempts).Select(_ =>
+            C("u01").PostAsJsonAsync("/api/v1/int/chat/link", new { token, code = wrong, confirm = true })));
+        Assert.All(guesses, g => Assert.True(g.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.Gone));
+        Assert.Equal(HttpStatusCode.Gone, (await C("u01").PostAsJsonAsync("/api/v1/int/chat/link", new { token, code = link.Code, confirm = true })).StatusCode);
+        Assert.Equal(0, await f.ScalarAsync("SELECT count(*) FROM int.chat_link WHERE external_user_id = 'U-BRUTE'", f.Nour.Id));
+    }
+
+    [Fact]
     public async Task Expired_chat_link_is_gone_and_links_nothing()
     {
         ChatLinkRequest link;

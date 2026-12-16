@@ -202,6 +202,39 @@ public sealed class CoreRuleTests
         Assert.False(SsrfRules.CheckAddress(IPAddress.Parse("10.1.2.3"), "itsm.corp.local", saas).Allowed);
     }
 
+    [Fact]
+    public async Task Limited_copy_stops_at_the_limit_whatever_the_length_header_says()
+    {
+        using var small = new MemoryStream(new byte[1000]);
+        using var big = new MemoryStream(new byte[300_000]);
+        Assert.Equal(1000, await LimitedCopy.CopyAsync(small, new MemoryStream(), 1000, default));
+        var sink = new MemoryStream();
+        Assert.Equal(-1, await LimitedCopy.CopyAsync(big, sink, 100_000, default));
+        Assert.True(sink.Length <= 100_000);
+    }
+
+    [Fact]
+    public void Teams_token_cache_is_per_tenant_and_secret()
+    {
+        var a = TeamsApi.CacheKey(Guid.NewGuid(), "app", "s1");
+        Assert.NotEqual(a, TeamsApi.CacheKey(Guid.NewGuid(), "app", "s1"));
+        var t = Guid.NewGuid();
+        Assert.NotEqual(TeamsApi.CacheKey(t, "app", "s1"), TeamsApi.CacheKey(t, "app", "s2"));
+        Assert.Equal(TeamsApi.CacheKey(t, "app", "s1"), TeamsApi.CacheKey(t, "app", "s1"));
+        Assert.DoesNotContain("s1", TeamsApi.CacheKey(t, "app", "s1"));
+    }
+
+    [Fact]
+    public void Bi_run_as_needs_the_setters_reporting_scope()
+    {
+        static Epms.Kernel.Security.ResolvedPrincipal P(string status, params string[] scopes) => new("u", "n", "n", status, false,
+            new Dictionary<string, IReadOnlySet<string>> { ["rpt.view"] = scopes.ToHashSet() }, [], []);
+        Assert.True(BiRunAs.Covers(P("active", "all"), P("active", "team")));
+        Assert.True(BiRunAs.Covers(P("active", "team", "own"), P("active", "team")));
+        Assert.False(BiRunAs.Covers(P("active", "team"), P("active", "all")));
+        Assert.False(BiRunAs.Covers(P("deactivated", "all"), P("active", "team")));
+    }
+
     [Theory]
     [InlineData("10.1.2.3", true)]
     [InlineData("192.168.10.5", true)]

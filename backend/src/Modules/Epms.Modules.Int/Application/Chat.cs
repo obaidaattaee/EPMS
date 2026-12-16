@@ -72,6 +72,7 @@ internal sealed class ChatLinkService(IntDbContext db, IConnectionMultiplexer re
     public const int MaxAttempts = 5;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
     private static string Key(string token) => $"int:chatlink:{Convert.ToHexStringLower(Credentials.Hash(token))}";
+    private static string AttemptsKey(string token) => $"int:chatlink-attempts:{Convert.ToHexStringLower(Credentials.Hash(token))}";
 
     public async Task<ChatLinkRequest> NewLinkUrlAsync(string platform, string externalUserId, string? teamId, JsonObject conversationRef, string? displayName = null)
     {
@@ -106,16 +107,19 @@ internal sealed class ChatLinkService(IntDbContext db, IConnectionMultiplexer re
         if (!confirm) throw new EpmsProblemException(422, "chat_link_unconfirmed");
         var t = await ReadAsync(token);
         var dbv = redis.GetDatabase();
+        if ((long?)await dbv.StringGetAsync(AttemptsKey(token!)) >= MaxAttempts) throw new EpmsProblemException(410, "chat_link_invalid");
         if (string.IsNullOrEmpty(code) || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
                 System.Text.Encoding.ASCII.GetBytes(code.Trim()), System.Text.Encoding.ASCII.GetBytes(t.Code)))
         {
-            var left = t with { Attempts = t.Attempts + 1 };
-            if (left.Attempts >= MaxAttempts) await dbv.KeyDeleteAsync(Key(token!));
-            else await dbv.StringSetAsync(Key(token!), JsonSerializer.Serialize(left), left.ExpiresAt - clock.UtcNow);
+            // Atomic: wrong codes are counted with INCR on a separate key that expires with the token; the fifth burns the token.
+            var attempts = await dbv.StringIncrementAsync(AttemptsKey(token!));
+            if (attempts == 1) await dbv.KeyExpireAsync(AttemptsKey(token!), t.ExpiresAt - clock.UtcNow);
+            if (attempts >= MaxAttempts) await dbv.KeyDeleteAsync([Key(token!), AttemptsKey(token!)]);
             throw new EpmsProblemException(422, "chat_link_code_invalid");
         }
         // Single use: whoever deletes the key first links; a replay finds nothing.
         if (!await dbv.KeyDeleteAsync(Key(token!))) throw new EpmsProblemException(410, "chat_link_invalid");
+        await dbv.KeyDeleteAsync(AttemptsKey(token!));
         var now = clock.UtcNow;
         await uow.ExecuteAsync(async c =>
         {
@@ -169,15 +173,20 @@ internal sealed class SlackApi(IOutboundHttp outbound)
 }
 
 /// <summary>Bot Framework connector API (Teams): app token from Entra ID, then activities to the conversation's service URL.</summary>
-internal sealed class TeamsApi(IOutboundHttp outbound, IClock clock)
+internal sealed class TeamsApi(IOutboundHttp outbound, IClock clock, ITenantContext tenant)
 {
+    /// <summary>Cache key: tenant, app id and a hash of the app password, so tenants (or a rotated password) never share a token.</summary>
+    internal static string CacheKey(Guid tenantId, string appId, string? secret) =>
+        $"{tenantId:N}:{appId}:{Convert.ToHexStringLower(Credentials.Hash(secret ?? ""))[..16]}";
+
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Token, DateTimeOffset Until)> Tokens = new();
     public const string LoginUrl = "https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token";
 
     public async Task<string> TokenAsync(ConnectorSettings s, CancellationToken ct)
     {
         var appId = s.Str("appId") ?? throw new ChatSendException("not_configured");
-        if (Tokens.TryGetValue(appId, out var hit) && hit.Until > clock.UtcNow.AddMinutes(2)) return hit.Token;
+        var key = CacheKey(tenant.TenantId, appId, s.Secret("appPassword"));
+        if (Tokens.TryGetValue(key, out var hit) && hit.Until > clock.UtcNow.AddMinutes(2)) return hit.Token;
         using var http = await outbound.ClientAsync(ct);
         var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -189,7 +198,7 @@ internal sealed class TeamsApi(IOutboundHttp outbound, IClock clock)
         var o = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct))!.AsObject();
         var token = o["access_token"]!.GetValue<string>();
         var expires = o["expires_in"] is { } e ? int.Parse(e.ToString(), CultureInfo.InvariantCulture) : 3600;
-        Tokens[appId] = (token, clock.UtcNow.AddSeconds(expires));
+        Tokens[key] = (token, clock.UtcNow.AddSeconds(expires));
         return token;
     }
 

@@ -29,6 +29,7 @@ public sealed class DirectoryTests
 
         public Task<OutboundPolicy> PolicyAsync(CancellationToken ct) => Task.FromResult(OutboundPolicy.SaaS);
         public Task<string?> CheckUrlAsync(string? url, CancellationToken ct) => Task.FromResult<string?>(null);
+        public Task<System.Net.IPAddress> ResolveVettedAsync(string? host, CancellationToken ct) => Task.FromResult(System.Net.IPAddress.Parse("93.184.216.34"));
 
         public Task<HttpClient> ClientAsync(CancellationToken ct, TimeSpan? timeout = null) => Task.FromResult(new HttpClient(new Handler(this)));
 

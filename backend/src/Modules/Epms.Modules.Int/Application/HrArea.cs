@@ -31,6 +31,7 @@ internal sealed class HrArea : IIntArea
         E("hr_item_not_found", "We couldn't find that sync record.", "تعذّر العثور على سجل المزامنة هذا.");
         E("hr_item_not_failed", "Only failed records can be overridden.", "لا يمكن تعديل إلا السجلات الفاشلة.");
         E("manager_not_found", "Manager not found in directory.", "المدير غير موجود في الدليل.");
+        E("protected_account", "This account is local or has administrative permissions, so HR and directory feeds can't change it.", "هذا الحساب محلي أو له صلاحيات إدارية، فلا تغيّره مزامنة الموارد البشرية أو الأدلة.");
         E("org_unit_not_found", "Organization unit not found.", "الوحدة التنظيمية غير موجودة.");
         E("user_not_found", "Person not found in EPMS.", "الشخص غير موجود في النظام.");
         E("file_not_found", "We couldn't find that file.", "تعذّر العثور على هذا الملف.");
@@ -38,6 +39,7 @@ internal sealed class HrArea : IIntArea
         services.AddScoped<HrFileReader>();
         services.AddScoped<HrSourceService>();
         services.AddScoped<HrEffects>();
+        services.AddScoped<ProtectedAccounts>();
         services.AddScoped<HrSyncService>();
         services.AddScoped<IHrSyncStatus>(sp => sp.GetRequiredService<HrSyncService>());
     }

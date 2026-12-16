@@ -120,6 +120,7 @@ public sealed class IntModule : IModule
         E("connector_kind_unknown", "Unknown integration.", "تكامل غير معروف.");
         E("consent_invalid", "This approval page has expired or was already used. Start again from the app.", "انتهت صلاحية صفحة الموافقة هذه أو استُخدمت. ابدأ من جديد من التطبيق.");
         E("proxy_not_allowed", "A custom outbound proxy can only be set in an on-premises deployment.", "لا يمكن ضبط وكيل خروج مخصص إلا في النشر المحلي.");
+        E("run_as_not_grantable", "The feed's account sees reports you can't see yourself. Pick yourself or an account with no wider reporting scope.", "يرى حساب التغذية تقارير لا تراها أنت. اختر نفسك أو حسابًا لا يتجاوز نطاق تقاريرك.");
         E("scope_not_grantable", "You can't give a client access you don't have yourself.", "لا يمكنك منح عميل صلاحيات لا تملكها.");
         E("dataset_not_found", "We couldn't find that dataset.", "تعذّر العثور على مجموعة البيانات هذه.");
     }

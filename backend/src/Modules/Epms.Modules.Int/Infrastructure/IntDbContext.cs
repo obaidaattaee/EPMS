@@ -25,6 +25,7 @@ public sealed class IntDbContext(DbContextOptions<IntDbContext> options, DbSessi
     public DbSet<DirectoryConnectorRow> Directories => Set<DirectoryConnectorRow>();
     public DbSet<DirectoryRun> DirectoryRuns => Set<DirectoryRun>();
     public DbSet<DirectoryMember> DirectoryMembers => Set<DirectoryMember>();
+    public DbSet<DirectoryGroupOwner> DirectoryGroups => Set<DirectoryGroupOwner>();
     public DbSet<ChatLink> ChatLinks => Set<ChatLink>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<ExternalTicket> Tickets => Set<ExternalTicket>();
@@ -66,6 +67,7 @@ public sealed class IntDbContext(DbContextOptions<IntDbContext> options, DbSessi
         });
         b.Entity<DirectoryRun>(e => { e.ToTable("directory_run"); e.HasKey(x => x.Id); e.Property(x => x.Details).HasColumnType("jsonb"); });
         b.Entity<DirectoryMember>(e => { e.ToTable("directory_member"); e.HasKey(x => new { x.TenantId, x.ConnectorId, x.ExternalId }); });
+        b.Entity<DirectoryGroupOwner>(e => { e.ToTable("directory_group"); e.HasKey(x => new { x.TenantId, x.ConnectorId, x.GroupName }); });
         b.Entity<ChatLink>(e => { e.ToTable("chat_link"); e.HasKey(x => new { x.TenantId, x.Platform, x.ExternalUserId }); e.Property(x => x.ConversationRef).HasColumnType("jsonb"); });
         b.Entity<ChatMessage>(e => { e.ToTable("chat_message"); e.HasKey(x => x.Id); e.Property(x => x.ConversationRef).HasColumnType("jsonb"); });
         b.Entity<ExternalTicket>(e => { e.ToTable("external_ticket"); e.HasKey(x => x.Id); });

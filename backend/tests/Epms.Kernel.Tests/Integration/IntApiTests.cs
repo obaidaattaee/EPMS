@@ -422,6 +422,40 @@ public sealed class IntApiTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Post_tag_review_feeds_never_take_over_groups_or_widen_scope()
+    {
+        // Directory rule naming an EPMS group the connector didn't create: refused at save.
+        var dirAdmin = C(Admin);
+        var dir = await dirAdmin.PostAsJsonAsync("/api/v1/int/directories", new
+        {
+            kind = "okta", name = "Okta", config = new { orgUrl = "https://nour.okta.test", groupId = "00g1" }, secrets = new { apiToken = "okta-token-123" },
+            rules = new { groupRoles = Array.Empty<object>(), groupGroups = new[] { new { group = "finance", groupName = "Finance approvers" } }, deactivateOnRemoval = false },
+        });
+        Assert.Equal("group_not_owned", (await Problem(dir, (HttpStatusCode)422)).GetProperty("code").GetString());
+
+        // BI feed run-as: the plain Tenant Admin can't point the feed at an account with a reporting scope they don't hold; themselves is fine.
+        var reem = (await Json(await C("u05").GetAsync("/api/v1/me"))).GetProperty("user").GetProperty("id").GetString();
+        var me = (await Json(await C(Admin).GetAsync("/api/v1/me"))).GetProperty("user").GetProperty("id").GetString();
+        object Bi(string? runAs) => new
+        {
+            config = new { target = "sftp", host = "sftp.bi.test", port = 22, path = "/bi", username = "epms", datasets = new[] { "documents" }, hour = 6, runAsUserId = runAs },
+            secrets = new { password = "bi-sftp-pw-123" },
+        };
+        Assert.Equal("run_as_not_grantable", (await Problem(await C(Admin).PutAsJsonAsync("/api/v1/int/connectors/bi_feed", Bi(reem)), (HttpStatusCode)422)).GetProperty("code").GetString());
+        var saved = await Json(await C(Admin).PutAsJsonAsync("/api/v1/int/connectors/bi_feed", Bi(me)));
+        Assert.Equal(me, saved.GetProperty("config").GetProperty("runAsSetBy").GetString());
+
+        // Non-HTTP targets (SFTP, syslog): one vetted resolution; bad names and private answers are refused.
+        f.Outbound.Dns["sftp.private.test"] = [IPAddress.Parse("10.2.3.4")];
+        await using var scope = await f.TenantScope(f.Nour);
+        var outbound = scope.ServiceProvider.GetRequiredService<IOutboundHttp>();
+        Assert.Equal("host_invalid", (await Assert.ThrowsAsync<OutboundBlockedException>(() => outbound.ResolveVettedAsync("bad host;rm", default))).Code);
+        Assert.Equal("url_not_allowed", (await Assert.ThrowsAsync<OutboundBlockedException>(() => outbound.ResolveVettedAsync("sftp.private.test", default))).Code);
+        Assert.Equal("url_not_allowed", (await Assert.ThrowsAsync<OutboundBlockedException>(() => outbound.ResolveVettedAsync("169.254.169.254", default))).Code);
+        Assert.Equal(IPAddress.Parse("93.184.216.34"), await outbound.ResolveVettedAsync("sftp.ok.test", default));
+    }
+
+    [Fact]
     public async Task Secrets_never_reach_the_logs()
     {
         var (clientId, secret, _) = await NewClientAsync($"Logs {Guid.NewGuid():N}"[..20], "documents.read");

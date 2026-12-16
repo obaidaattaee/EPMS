@@ -52,11 +52,30 @@ public static class DocImportSheet
 /// SharePoint (Graph) and Google Drive import (INT-05, LIB-11): lists a folder through the outbound guard, downloads the files, and hands M03 a
 /// ZIP plus a metadata sheet as a kernel import job (importer lib.documents) stopped at the dry run, so the admin reviews it in the Import center.
 /// </summary>
+/// <summary>Copies at most <c>limit</c> bytes; returns the size, or -1 (and stops reading) when the source is longer.</summary>
+internal static class LimitedCopy
+{
+    public static async Task<long> CopyAsync(Stream source, Stream destination, long limit, CancellationToken ct)
+    {
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = await source.ReadAsync(buffer, ct)) > 0)
+        {
+            if ((total += read) > limit) return -1;
+            await destination.WriteAsync(buffer.AsMemory(0, read), ct);
+        }
+        return total;
+    }
+}
+
 internal sealed class DocImportService(IntAccess access, IConnectorSettingsReader connectors, IOutboundHttp outbound, IFileService files, IImportPipeline pipeline,
     IAuditWriter audit, IUnitOfWork uow, IClock clock, ICurrentUser me)
 {
     private const int MaxFiles = 200;
     private const long MaxBytes = 50L * 1024 * 1024;
+    /// <summary>Cap on the whole ZIP (the kernel stores it in one piece).</summary>
+    internal const long MaxTotalBytes = 200L * 1024 * 1024;
 
     public async Task<ImportJobDto> StartAsync(string kind, DocImportRequest r, CancellationToken ct)
     {
@@ -73,29 +92,57 @@ internal sealed class DocImportService(IntAccess access, IConnectorSettingsReade
             _ => throw new NotFoundException("connector_kind_unknown"),
         };
         if (list.Count == 0) throw new EpmsProblemException(422, "import_source_empty");
-        using var zipStream = new MemoryStream();
-        using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create, true))
+        // Downloads go to temporary files, each through a length-limited copy (a missing or false Content-Length can't exhaust memory or disk):
+        // a file over 50 MB is skipped, and the whole import stops at 200 MB (422 import_too_large).
+        var zipPath = Path.GetTempFileName();
+        var included = new List<SourceFile>();
+        try
         {
-            using var http = await outbound.ClientAsync(ct, TimeSpan.FromMinutes(2));
-            foreach (var f in list.Take(MaxFiles))
+            await using (var zipFile = new FileStream(zipPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous))
+            using (var zip = new ZipArchive(zipFile, ZipArchiveMode.Create, true))
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, f.DownloadUrl);
-                if (f.NeedsAuth) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-                if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength > MaxBytes) continue;
-                var entry = zip.CreateEntry(f.Name, CompressionLevel.Fastest);
-                await using var es = entry.Open();
-                await (await res.Content.ReadAsStreamAsync(ct)).CopyToAsync(es, ct);
+                using var http = await outbound.ClientAsync(ct, TimeSpan.FromMinutes(2));
+                long total = 0;
+                foreach (var f in list.Take(MaxFiles))
+                {
+                    using var req = new HttpRequestMessage(HttpMethod.Get, f.DownloadUrl);
+                    if (f.NeedsAuth) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                    if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength > MaxBytes) continue;
+                    var part = Path.GetTempFileName();
+                    try
+                    {
+                        long size;
+                        await using (var src = await res.Content.ReadAsStreamAsync(ct))
+                        await using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+                            size = await LimitedCopy.CopyAsync(src, dst, MaxBytes, ct);
+                        if (size < 0) continue; // over the per-file limit
+                        if ((total += size) > MaxTotalBytes) throw new EpmsProblemException(422, "import_too_large");
+                        var entry = zip.CreateEntry(f.Name, CompressionLevel.Fastest);
+                        await using (var es = entry.Open())
+                        await using (var fs = File.OpenRead(part))
+                            await fs.CopyToAsync(es, ct);
+                        included.Add(f);
+                    }
+                    finally { File.Delete(part); }
+                }
             }
+            if (included.Count == 0) throw new EpmsProblemException(422, "import_source_empty");
+            var zipId = await files.StoreGeneratedAsync("kernel", null, $"{kind}-import.zip", "application/zip", await File.ReadAllBytesAsync(zipPath, ct), ct);
+            var sheetId = await files.StoreGeneratedAsync("kernel", null, $"{kind}-import.csv", "text/csv", Encoding.UTF8.GetBytes(DocImportSheet.Csv(included, r)), ct);
+            return await StartJobAsync(kind, zipId, sheetId, included.Count, ct);
         }
-        var zipId = await files.StoreGeneratedAsync("kernel", null, $"{kind}-import.zip", "application/zip", zipStream.ToArray(), ct);
-        var sheetId = await files.StoreGeneratedAsync("kernel", null, $"{kind}-import.csv", "text/csv", Encoding.UTF8.GetBytes(DocImportSheet.Csv(list.Take(MaxFiles).ToList(), r)), ct);
+        finally { File.Delete(zipPath); }
+    }
+
+    private async Task<ImportJobDto> StartJobAsync(string kind, Guid zipId, Guid sheetId, int count, CancellationToken ct)
+    {
         var job = await pipeline.UploadAsync("lib.documents", sheetId, me.PreferredLanguage == "ar" ? "ar" : "en", ct);
         await pipeline.SetOptionsAsync(job.Id, JsonSerializer.SerializeToElement(new { zipFileId = zipId }), ct);
         var dry = await pipeline.DryRunAsync(job.Id, ct);
         await uow.ExecuteAsync(_ =>
         {
-            audit.Record("int.import.started", "kernel.import", job.Id.ToString(), after: new { kind, files = Math.Min(list.Count, MaxFiles) });
+            audit.Record("int.import.started", "kernel.import", job.Id.ToString(), after: new { kind, files = count });
             return Task.CompletedTask;
         }, ct);
         return dry;

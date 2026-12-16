@@ -85,3 +85,19 @@ D-M20-1 … D-M20-14 in `PROGRESS.md`; D-SCIM in `docs/README.md`.
 | O8 | SIEM over TLS to the dev Vector needs its generated certificate pasted into the connector (CA field) |
 | O9 | M19's `TenTests.At_100_percent_…` threshold assertion is GUID-sensitive (`LIKE '%80%'`); hand to the M19 owner |
 | O10 | M19 onboarding "Organization data" step can now read `IHrSyncStatus` (M19 wiring) |
+
+## 7. Post-tag security fixes (review of 421e922)
+
+| # | Severity | Finding | Fix | Test |
+|---|---|---|---|---|
+| P1 | High | HR source, runs, confirm and override needed only `integrations.manage`; HR could rename, move or deactivate administrators and local accounts | Every HR endpoint needs `integrations.manage` + `users.manage`/`users.import` (`RequireProvisioning`); `ProtectedAccounts` (shared with SCIM) fails rows for local or administrative accounts with `protected_account` | `Hr_needs_a_provisioning_key_and_never_changes_admin_or_local_accounts` |
+| P2 | Medium | SFTP host checked as a URL, then resolved again by SSH.NET | `IOutboundHttp.ResolveVettedAsync`: host name (`ConnectorSpec.HostName`) or IP literal, resolved once, every address through `SsrfRules`; HR and BI SFTP connect to that vetted address (host-key pin still identifies the server); S3 endpoints URL-checked | `Post_tag_review_…` (invalid name, private answer, metadata IP, public OK) |
+| P3 | Medium | Directory group → EPMS group rules could take over any group of that name | New `int.directory_group` ownership (migration `0005`): a connector writes only groups it created; other names `422 group_not_owned` at rule save and an error at sync | `Post_tag_review_…` (seeded "Finance approvers" refused) |
+| P4 | Medium | BI feed `runAsUserId` could export another account's wider reporting scope | At save the admin must hold the run-as account's `rpt.view` scopes (or be that account), `422 run_as_not_grantable`; the setter is stored server-side (`runAsSetBy`) and re-checked before every run (`run_as_not_authorized`) | `Post_tag_review_…`, `Bi_run_as_needs_the_setters_reporting_scope` |
+| P5 | Medium | Chat link wrong-code counter was a read-modify-write | `INCR` on a separate key expiring with the token; the fifth wrong code deletes both; the token is never written back | `Five_wrong_chat_link_codes_burn_the_token` (concurrent guesses) |
+| P6 | Medium | Teams token cache keyed by app id only (shared across tenants) | Key = tenant id + app id + hash of the app password | `Teams_token_cache_is_per_tenant_and_secret` |
+| P7 | Medium | SharePoint/Drive downloads trusted Content-Length and built the ZIP in memory | Length-limited copy to temp files (50 MB per file, skipped above), 200 MB cap for the whole import (`422 import_too_large`), ZIP streamed to a temp file; only downloaded files go into the import sheet | `Limited_copy_stops_at_the_limit_whatever_the_length_header_says` |
+
+Also found while fixing: deleting a directory connector needed `DELETE` on `int.directory_run` (granted in `0005`).
+
+Retest after the fixes (isolated snapshot of `HEAD` + M20): `Epms.Modules.Int.Tests` **113 / 113**, `IntApiTests` 14 / 14, `IntAdapterTests` 6 / 6, `IntHrTests` 4 / 4, `RlsCoverageTests` (incl. `int.directory_group`) and `Epms.Architecture.Tests` 11 / 11 passed; `migrate` applied `int:0004`/`0005` on the dev DB and `health/ready` is 200.

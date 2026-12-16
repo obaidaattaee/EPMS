@@ -221,6 +221,12 @@ public interface IOutboundHttp
     Task<HttpClient> ClientAsync(CancellationToken ct, TimeSpan? timeout = null);
     /// <summary>Static URL check (save time): null when allowed, else the error code.</summary>
     Task<string?> CheckUrlAsync(string? url, CancellationToken ct);
+
+    /// <summary>
+    /// For non-HTTP protocols (SFTP, syslog): validates the host name (or IP literal), resolves it once and returns an address that passed the
+    /// SSRF / allow-list rules. Connect to that address, never to the name, so a second DNS answer can't redirect the connection.
+    /// </summary>
+    Task<System.Net.IPAddress> ResolveVettedAsync(string? host, CancellationToken ct);
 }
 
 internal sealed class OutboundHttp(IntDbContext db, IOptions<IntOptions> options, IOutboundHandlerFactory handlers, IDnsResolver dns) : IOutboundHttp
@@ -243,6 +249,23 @@ internal sealed class OutboundHttp(IntDbContext db, IOptions<IntOptions> options
         var client = new HttpClient(guard, disposeHandler: false) { Timeout = timeout ?? TimeSpan.FromSeconds(15) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("EPMS-Integrations/1.0");
         return client;
+    }
+
+    public async Task<System.Net.IPAddress> ResolveVettedAsync(string? host, CancellationToken ct)
+    {
+        host = host?.Trim().TrimEnd('.');
+        var literal = IPAddress.TryParse(host?.Trim('[', ']'), out var lit);
+        if (string.IsNullOrEmpty(host) || (!literal && !ConnectorSpec.HostName().IsMatch(host))) throw new OutboundBlockedException("host_invalid");
+        var policy = await PolicyAsync(ct);
+        if (policy.AirGapped && !policy.OnPrem) throw new OutboundBlockedException("unavailable_in_deployment");
+        if (policy.EnforceAllowList && !SsrfRules.HostAllowed(host, policy.AllowList)) throw new OutboundBlockedException("host_not_allowed");
+        IPAddress[] addresses;
+        try { addresses = literal ? [lit!] : await dns.ResolveAsync(host, ct); }
+        catch (SocketException) { throw new OutboundBlockedException("dns_failed"); }
+        if (addresses.Length == 0) throw new OutboundBlockedException("dns_failed");
+        foreach (var a in addresses)
+            if (SsrfRules.CheckAddress(a, host, policy) is { Allowed: false } v) throw new OutboundBlockedException(v.Code!);
+        return addresses[0];
     }
 
     public async Task<string?> CheckUrlAsync(string? url, CancellationToken ct)

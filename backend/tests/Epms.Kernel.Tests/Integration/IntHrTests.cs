@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using Epms.Kernel.Data;
 using Epms.Modules.Adm.Contracts;
+using Epms.Modules.Int.Application;
+using Epms.Modules.Int.Domain;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Epms.Kernel.Tests.Integration;
@@ -142,6 +144,29 @@ public sealed class IntHrTests(EpmsFixture f)
         var weekly = await Json(await Admin().GetAsync("/api/v1/int/hr-sync/weekly?weeks=10"));
         Assert.Equal(10, weekly.GetProperty("weeks").GetArrayLength());
         Assert.True(weekly.GetProperty("weeks")[9].GetProperty("joiners").GetInt32() >= 12);
+    }
+
+    [Fact]
+    public async Task Hr_needs_a_provisioning_key_and_never_changes_admin_or_local_accounts()
+    {
+        // integrations.manage alone isn't enough to run HR sync.
+        var noProvision = f.Client(tenant: "test-b", user: "u01", roles: "employee");
+        noProvision.DefaultRequestHeaders.Add("X-Dev-Permissions", "integrations.manage");
+        Assert.Equal(HttpStatusCode.Forbidden, (await noProvision.PostAsJsonAsync("/api/v1/int/hr-sync/run", new { })).StatusCode);
+
+        // The apply step never changes an administrative or local account: an update and a leave for the tenant admin both fail
+        // with protected_account and the account is untouched.
+        var adminEmail = (await Json(await f.Client(tenant: "test-b", user: "u09").GetAsync("/api/v1/me"))).GetProperty("user").GetProperty("email").GetString()!;
+        await using (var scope = await f.TenantScope(f.TestB))
+        {
+            var effects = scope.ServiceProvider.GetRequiredService<HrEffects>();
+            var record = new Dictionary<string, string> { [HrFields.Email] = adminEmail, [HrFields.NameEn] = "Renamed Admin", [HrFields.EmployeeNo] = "HRADM1" };
+            var update = await effects.ApplyAsync(new HrSyncItem { EmployeeNo = "HRADM1", Event = JmlEvents.Update, Diff = "{}" }, record, default);
+            Assert.Equal("protected_account", update.ErrorCode);
+            var leave = await effects.ApplyAsync(new HrSyncItem { EmployeeNo = "HRADM1", Event = JmlEvents.Leave, Diff = "{}" }, record, default);
+            Assert.Equal("protected_account", leave.ErrorCode);
+        }
+        Assert.Equal(1, await Count($"SELECT count(*) FROM iam.\"user\" WHERE email = '{adminEmail}' AND status = 'active' AND name_en <> 'Renamed Admin'"));
     }
 
     [Fact]

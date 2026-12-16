@@ -271,6 +271,16 @@ public sealed class DirectoryMember : ITenantOwned
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>An EPMS group a directory connector created (the only groups whose members it may write).</summary>
+public sealed class DirectoryGroupOwner : ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    public Guid ConnectorId { get; set; }
+    public string GroupName { get; set; } = "";
+    public Guid EpmsGroupId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 public sealed class ChatLink : ITenantOwned
 {
     public Guid TenantId { get; set; }

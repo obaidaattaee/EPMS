@@ -4,6 +4,7 @@ using Epms.Kernel.Api;
 using Epms.Kernel.Audit;
 using Epms.Kernel.Data;
 using Epms.Kernel.Flags;
+using Epms.Kernel.Security;
 using Epms.Kernel.Time;
 using Epms.Modules.Int.Domain;
 using Epms.Modules.Int.Infrastructure;
@@ -81,7 +82,8 @@ public interface IConnectorSettingsReader
 
 /// <summary>Connected apps (ADM-09, §7.1a): per-kind settings with secrets in the vault substitute, test connection, disconnect.</summary>
 internal sealed class ConnectorService(IntDbContext db, IntAccess access, IUnitOfWork uow, IAuditWriter audit, IClock clock, SecretBox secrets,
-    IOutboundHttp outbound, IFeatureFlags flags, IOptions<IntOptions> options, IEnumerable<IConnectorProbe> probes) : IConnectorSettingsReader
+    IOutboundHttp outbound, IFeatureFlags flags, IOptions<IntOptions> options, IEnumerable<IConnectorProbe> probes, IPrincipalResolver principals)
+    : IConnectorSettingsReader
 {
     public async Task<IReadOnlyList<ConnectorDto>> ListAsync(CancellationToken ct)
     {
@@ -99,6 +101,7 @@ internal sealed class ConnectorService(IntDbContext db, IntAccess access, IUnitO
         if (!Available(kind)) throw new ConflictException("unavailable_in_deployment");
         if (!await InPlanAsync(kind, ct)) throw new EpmsProblemException(403, "not_in_plan");
         var config = await ValidateAsync(spec, body.Config ?? [], ct);
+        if (kind == ConnectorKinds.BiFeed) await CheckRunAsAsync(config, ct);
         var row = await uow.ExecuteAsync(async c =>
         {
             var r = await db.Connectors.FirstOrDefaultAsync(x => x.Kind == kind, c);
@@ -174,6 +177,22 @@ internal sealed class ConnectorService(IntDbContext db, IntAccess access, IUnitO
         else
             await db.Connectors.Where(x => x.Kind == kind && x.Status != ConnectorStatus.Disabled)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, ConnectorStatus.Error).SetProperty(x => x.LastError, msg), ct);
+    }
+
+    /// <summary>BI feed run-as (security review): the caller must hold the run-as account's reporting scope; the setter is recorded server-side.</summary>
+    private async Task CheckRunAsAsync(JsonObject config, CancellationToken ct)
+    {
+        config.Remove(BiRunAs.SetByField);
+        if (!Guid.TryParse(JsonCfg.Str(config, "runAsUserId"), out var runAsId)) return;
+        var me = access.Me;
+        if (runAsId != me)
+        {
+            var runAs = await principals.ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, runAsId.ToString()), ct);
+            var caller = await principals.ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, me.ToString()), ct);
+            if (runAs is null || caller is null || !BiRunAs.Covers(caller, runAs))
+                throw new EpmsProblemException(422, "run_as_not_grantable", new Dictionary<string, string[]> { ["config.runAsUserId"] = ["run_as_not_grantable"] });
+        }
+        config[BiRunAs.SetByField] = me.ToString();
     }
 
     private bool Available(string kind) => !(options.Value.AirGapped && ConnectorKinds.Cloud.Contains(kind));

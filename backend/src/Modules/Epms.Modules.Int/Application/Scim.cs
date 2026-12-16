@@ -111,9 +111,6 @@ internal sealed class ScimAuthenticator(IntDbContext db, IClock clock, CurrentUs
 internal sealed class ScimService(IntDbContext db, IUnitOfWork uow, IUserProvisioning provisioning, IUserDirectory users, IOrgDirectoryWriter org,
     IOrgDirectory orgDirectory, IPrincipalResolver principals, ScimAuthenticator caller, IClock clock, ITenantContext tenant, IOptions<IntOptions> options)
 {
-    /// <summary>Keys that make an account administrative: such a person is never taken over by SCIM, even with adoption allowed.</summary>
-    internal static readonly string[] PrivilegedKeys =
-        ["config.org", "integrations.manage", "users.manage", "users.import", "roles.manage", "security.manage", "sod.policy.manage", "operator_access.approve"];
 
     private string Base => $"{options.Value.ApiFor(tenant.Tenant!.Slug)}/scim/v2";
 
@@ -240,7 +237,7 @@ internal sealed class ScimService(IntDbContext db, IUnitOfWork uow, IUserProvisi
             throw new ScimException(409, "uniqueness", "This person is already provisioned under another userName.");
         if (!caller.AllowAdoption) throw new ScimException(409, "uniqueness", "A person with this e-mail already exists in EPMS.");
         var p = await principals.ResolveAsync(new PrincipalRef(PrincipalRefKind.UserId, person.Id.ToString()), ct);
-        if (p is null || p.AuthSource is not ("sso" or "scim") || PrivilegedKeys.Any(p.Permissions.ContainsKey))
+        if (p is null || p.AuthSource is not ("sso" or "scim") || ProtectedAccounts.PrivilegedKeys.Any(p.Permissions.ContainsKey))
             throw new ScimException(409, "uniqueness", "This existing account can't be taken over by SCIM.");
     }
 

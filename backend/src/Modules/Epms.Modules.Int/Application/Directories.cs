@@ -64,7 +64,7 @@ internal static class DirectorySpec
 /// <summary>Directory connectors (§6.2, §7.2b): settings with secrets in the vault substitute, test, dry run, sync and history.</summary>
 internal sealed class DirectoryService(IntDbContext db, IntAccess access, IUnitOfWork uow, IAuditWriter audit, IClock clock, SecretBox secrets,
     IOutboundHttp outbound, IOptions<IntOptions> options, IEnumerable<IDirectoryConnector> connectors, IPermissionService permissions, RoleTemplates templates,
-    IUserDirectory users, DirectorySync sync)
+    IUserDirectory users, DirectorySync sync, IOrgDirectory orgDirectory)
 {
     public async Task<DirectoryList> ListAsync(CancellationToken ct)
     {
@@ -97,6 +97,7 @@ internal sealed class DirectoryService(IntDbContext db, IntAccess access, IUnitO
         if (!schedule.IsValid) errors["schedule"] = ["invalid"];
         if (errors.Count > 0) throw new ValidationFailedException(errors);
         await CheckGrantableAsync(rulesDto, ct);
+        await CheckGroupsOwnedAsync(existing?.Id, rulesDto, ct);
 
         var row = await uow.ExecuteAsync(async c =>
         {
@@ -125,6 +126,7 @@ internal sealed class DirectoryService(IntDbContext db, IntAccess access, IUnitO
             var r = await db.Directories.FirstOrDefaultAsync(d => d.Id == id, c) ?? throw new NotFoundException("directory_not_found");
             await db.DirectoryMembers.Where(m => m.ConnectorId == id).ExecuteDeleteAsync(c);
             await db.DirectoryRuns.Where(m => m.ConnectorId == id).ExecuteDeleteAsync(c);
+            await db.DirectoryGroups.Where(m => m.ConnectorId == id).ExecuteDeleteAsync(c);
             db.Directories.Remove(r);
             audit.Record("int.directory.deleted", "int.directory", r.Id.ToString(), before: Snapshot(r));
         }, ct);
@@ -171,6 +173,17 @@ internal sealed class DirectoryService(IntDbContext db, IntAccess access, IUnitO
     /// admin holds <c>roles.manage</c> (the same rule M01 applies to role assignment). Role grants are read from the seed templates; a tenant
     /// role that isn't a template needs <c>roles.manage</c>.
     /// </summary>
+    /// <summary>A group → EPMS group rule may only name a new group or one this connector created (security review): never take over a group.</summary>
+    private async Task CheckGroupsOwnedAsync(Guid? connectorId, DirectoryRulesDto rules, CancellationToken ct)
+    {
+        if (rules.GroupGroups.Count == 0) return;
+        var groups = await orgDirectory.GroupsAsync(ct);
+        var owned = connectorId is { } id ? await db.DirectoryGroups.AsNoTracking().Where(g => g.ConnectorId == id).Select(g => g.EpmsGroupId).ToListAsync(ct) : [];
+        var taken = rules.GroupGroups.Select(r => r.GroupName.Trim())
+            .Where(n => groups.FirstOrDefault(g => g.NameEn.Equals(n, StringComparison.OrdinalIgnoreCase)) is { } g && !owned.Contains(g.Id)).ToList();
+        if (taken.Count > 0) throw new EpmsProblemException(422, "group_not_owned", new Dictionary<string, string[]> { ["rules.groupGroups"] = [.. taken] });
+    }
+
     private async Task CheckGrantableAsync(DirectoryRulesDto rules, CancellationToken ct)
     {
         var keys = new DirectoryRules(rules.GroupRoles, rules.GroupGroups, rules.DefaultRoleKey, rules.DeactivateOnRemoval, rules.ScopeFilter).RoleKeys.ToList();
@@ -391,7 +404,13 @@ internal sealed class DirectorySync(IntDbContext db, IUnitOfWork uow, IClock clo
                     .Select(u => userIds[u.ExternalId]).Distinct().ToList();
                 await uow.ExecuteAsync(async c =>
                 {
-                    var g = await orgWriter.UpsertGroupAsync(new NamedUpsert(gr.GroupName, gr.GroupName, "import"), c);
+                    // Only groups this connector created (security review): a name owned by any other EPMS group is an error, never a takeover.
+                    var name = gr.GroupName.Trim();
+                    var owner = await db.DirectoryGroups.FirstOrDefaultAsync(o => o.ConnectorId == row.Id && o.GroupName == name.ToLower(), c);
+                    var existing = (await org.GroupsAsync(c)).FirstOrDefault(x => x.NameEn.Equals(name, StringComparison.OrdinalIgnoreCase));
+                    if (existing is not null && existing.Id != owner?.EpmsGroupId) throw new EpmsProblemException(422, "group_not_owned");
+                    var g = await orgWriter.UpsertGroupAsync(new NamedUpsert(name, name, "import"), c);
+                    if (owner is null) db.DirectoryGroups.Add(new DirectoryGroupOwner { ConnectorId = row.Id, GroupName = name.ToLower(), EpmsGroupId = g.Id, CreatedAt = clock.UtcNow });
                     await orgWriter.SetGroupMembersAsync(g.Id, members, c);
                 }, ct);
             }
