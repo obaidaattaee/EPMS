@@ -172,23 +172,27 @@ export function RoutePreview({ route, name, fast }: { route: SimulationResult; n
   );
 }
 
-/** Profile card (M08 §7.6): my delegations, add and remove. Active ones divert new approval tasks to the delegate. */
-export function DelegationsSection() {
+/**
+ * Profile card (M08 §7.6): my delegations, add and remove. Active ones divert new approval tasks to the delegate.
+ * With `userId` (Users › user drawer, config.org; G-M08-6) an administrator manages that person's delegations.
+ */
+export function DelegationsSection({ userId }: { userId?: string } = {}) {
   const { t } = useTranslation();
   const L = useBilingual();
   const fmt = useFmt();
   const qc = useQueryClient();
   const onError = useApiErrorToast();
   const { me } = useSession();
-  const list = useApiQuery<DelegationView[]>([...WF_KEY, 'delegations'], '/wf/delegations');
+  const subject = userId ?? me?.userId;
+  const list = useApiQuery<DelegationView[]>([...WF_KEY, 'delegations', userId ?? 'me'], `/wf/delegations${userId ? `?userId=${userId}` : ''}`);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<DelegationView | null>(null);
   const remove = async (d: DelegationView) => {
     try { await api.delete(`/wf/delegations/${d.id}`); toast.success(t('wf.dl.removed')); await qc.invalidateQueries({ queryKey: [...WF_KEY, 'delegations'] }); } catch (e) { onError(e); }
     setRemoving(null);
   };
-  const mine = (list.data ?? []).filter((d) => d.from?.id === me?.userId);
-  const toMe = (list.data ?? []).filter((d) => d.to?.id === me?.userId);
+  const mine = (list.data ?? []).filter((d) => d.from?.id === subject);
+  const toMe = (list.data ?? []).filter((d) => d.to?.id === subject);
   return (
     <Card className="mt-4" data-testid="delegations">
       <div className="card-h">
@@ -203,17 +207,17 @@ export function DelegationsSection() {
           {[...mine, ...toMe].map((d) => (
             <li key={d.id} className="flex flex-wrap items-center gap-4 px-5 py-3 border-t border-[var(--border)]" data-testid="dl-row">
               <div className="flex-1 min-w-[220px]">
-                <div className="text-[12px] muted">{d.from?.id === me?.userId ? t('wf.dl.toLabel') : t('wf.dl.fromLabel')}</div>
-                <PersonLine p={d.from?.id === me?.userId ? d.to : d.from} />
+                <div className="text-[12px] muted">{d.from?.id === subject ? t('wf.dl.toLabel') : t('wf.dl.fromLabel')}</div>
+                <PersonLine p={d.from?.id === subject ? d.to : d.from} />
               </div>
               <div className="text-[12.5px]">{t('wf.dl.range', { from: fmt.day(d.startsOn), to: fmt.day(d.endsOn) })}{d.note && <div className="muted">{d.note}</div>}</div>
               <Chip tone={d.active ? 'green' : 'grey'}>{d.active ? t('wf.dl.active') : new Date(`${d.endsOn}T23:59:59`) < new Date() ? t('wf.dl.ended') : t('wf.dl.scheduled')}</Chip>
-              {d.from?.id === me?.userId && <IconButton label={t('wf.dl.remove')} tone="danger" onClick={() => setRemoving(d)} data-testid="dl-remove"><Trash2 /></IconButton>}
+              {d.from?.id === subject && <IconButton label={t('wf.dl.remove')} tone="danger" onClick={() => setRemoving(d)} data-testid="dl-remove"><Trash2 /></IconButton>}
             </li>
           ))}
         </ul>
       )}
-      {adding && <AddDelegation onClose={() => setAdding(false)} />}
+      {adding && <AddDelegation fromUserId={userId} onClose={() => setAdding(false)} />}
       {removing && (
         <Modal open onOpenChange={(o) => !o && setRemoving(null)} title={t('wf.dl.remove')} description={t('wf.dl.removeD', { name: L(removing.to?.nameEn ?? '', removing.to?.nameAr ?? null) })} closeLabel={t('common.cancel')}
           footer={<><Button variant="ghost" onClick={() => setRemoving(null)}>{t('common.cancel')}</Button><Button variant="danger" onClick={() => void remove(removing)} data-testid="dl-remove-confirm">{t('wf.dl.remove')}</Button></>} />
@@ -222,7 +226,7 @@ export function DelegationsSection() {
   );
 }
 
-function AddDelegation({ onClose }: { onClose: () => void }) {
+function AddDelegation({ onClose, fromUserId }: { onClose: () => void; fromUserId?: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const onError = useApiErrorToast();
@@ -236,7 +240,7 @@ function AddDelegation({ onClose }: { onClose: () => void }) {
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      await api.post('/wf/delegations', { toUserId: to!.id, startsOn: from, endsOn: until, note: note.trim() || null });
+      await api.post('/wf/delegations', { fromUserId: fromUserId ?? null, toUserId: to!.id, startsOn: from, endsOn: until, note: note.trim() || null });
       toast.success(t('wf.dl.saved'));
       await qc.invalidateQueries({ queryKey: [...WF_KEY, 'delegations'] });
       onClose();

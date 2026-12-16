@@ -13,6 +13,7 @@ import { Page } from '../../../pages/system';
 import { useSession } from '../../../lib/session';
 import { useQuotaBlocked } from '../../ten/lib';
 import { STATUS_TONE, useApiErrorToast, useBilingual, useLastActive } from '../lib';
+import { useUserSections } from '../slots';
 import type {
   EffectivePermission, InviteUserRequest, PermissionCatalogueDto, RoleDto, UnitDto, UpdateUserRequest, UserDto, UserStatsDto,
 } from '../types';
@@ -213,6 +214,7 @@ function PermissionsDrawer({ user, onClose }: { user: UserDto | null; onClose: (
   const cat = useApiQuery<PermissionCatalogueDto>(['iam', 'permissions'], '/iam/permissions', { enabled: !!user, staleTime: 600_000 });
   const label = useMemo(() => new Map((cat.data?.permissions ?? []).map((p) => [p.key, L(p.labelEn, p.labelAr)])), [cat.data, L]);
   const scopeLabel = (s: string) => { const l = cat.data?.scopeLabels[s]; return l ? L(l[0], l[1]) : s; };
+  const sections = useUserSections();
 
   return (
     <Drawer open={!!user} onOpenChange={(o) => !o && onClose()} closeLabel={t('hdr.close')} title={user ? L(user.nameEn, user.nameAr) : ''}
@@ -243,6 +245,7 @@ function PermissionsDrawer({ user, onClose }: { user: UserDto | null; onClose: (
               </table>
             </div>
           )}
+          {sections.map((S) => <S.component key={S.id} userId={user.id} />)}
         </div>
       )}
     </Drawer>

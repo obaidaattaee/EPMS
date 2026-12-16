@@ -22,3 +22,21 @@ export function useProfileSections() {
   const list = useSyncExternalStore(subscribe, () => snapshot);
   return useMemo(() => list.filter((s) => !s.permission || can(s.permission)), [list, can]);
 }
+
+/** Extra sections in the Users › user drawer (G-M08-6: M08 delegations of that user), hidden without the permission. */
+export interface UserSection { id: string; order: number; permission?: Rule; component: ComponentType<{ userId: string }> }
+
+const userSections = new Map<string, UserSection>();
+let userSnapshot: readonly UserSection[] = [];
+
+export function registerUserSection(s: UserSection) {
+  userSections.set(s.id, s);
+  userSnapshot = [...userSections.values()].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  listeners.forEach((l) => l());
+}
+
+export function useUserSections() {
+  const { can } = useSession();
+  const list = useSyncExternalStore(subscribe, () => userSnapshot);
+  return useMemo(() => list.filter((s) => !s.permission || can(s.permission)), [list, can]);
+}
