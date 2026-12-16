@@ -25,7 +25,9 @@ public sealed class TenOptions
     public string IngressHost { get; set; } = "ingress.epms.localhost";
     /// <summary>Days between termination and purge (TEN-08, configurable; tests and the demo use 0).</summary>
     public int RetentionDays { get; set; } = 30;
-    /// <summary>Dev/test only: custom-domain DNS checks accept these domains as verified (no live DNS resolver here).</summary>
+    /// <summary>DNS server for TXT checks (default: the first nameserver in /etc/resolv.conf).</summary>
+    public string? DnsServer { get; set; }
+    /// <summary>Development only (ignored elsewhere): these domains skip the DNS checks, for the local demo.</summary>
     public List<string> VerifiedCustomDomains { get; set; } = [];
     /// <summary>Optional Prometheus base URL for the health page; without it the page shows the recorded daily status.</summary>
     public string? PrometheusUrl { get; set; }

@@ -6,6 +6,7 @@ using Epms.Kernel.Events;
 using Epms.Kernel.Tenancy;
 using Epms.Modules.Iam.Contracts;
 using Epms.Modules.Ten.Application;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -424,25 +425,91 @@ public sealed class TenTests(EpmsFixture f)
         Assert.True(sso.GetProperty("auto").GetBoolean());
     }
 
-    [Fact]
-    public async Task Custom_domain_shows_dns_records_and_is_unique()
+    private sealed class FakeDns : Epms.Modules.Ten.Infrastructure.IDnsResolver
     {
-        var (_, slug) = await CreateTenantAsync("dom");
-        var admin = TenantAs(slug, "tenant_admin");
+        public System.Collections.Concurrent.ConcurrentDictionary<string, string[]> Txt { get; } = new();
+        public System.Collections.Concurrent.ConcurrentDictionary<string, IPAddress[]> Hosts { get; } = new();
+        public Task<IReadOnlyList<string>> TxtAsync(string name, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(Txt.GetValueOrDefault(name) ?? []);
+        public Task<IReadOnlyList<IPAddress>> AddressesAsync(string host, CancellationToken ct) => Task.FromResult<IReadOnlyList<IPAddress>>(Hosts.GetValueOrDefault(host) ?? []);
+    }
+
+    private sealed class FakeCertificates : Epms.Modules.Ten.Infrastructure.ICertificateIssuer
+    {
+        public System.Collections.Concurrent.ConcurrentDictionary<string, string> Status { get; } = new();
+        public Task RequestAsync(Guid tenantId, string domain, CancellationToken ct) { Status.TryAdd(domain, "pending"); return Task.CompletedTask; }
+        public Task<string> StatusAsync(Guid tenantId, string domain, CancellationToken ct) => Task.FromResult(Status.GetValueOrDefault(domain) ?? "pending");
+    }
+
+    [Fact]
+    public async Task Custom_domain_needs_txt_proof_pointing_and_an_issued_certificate_and_is_unique()
+    {
+        var dns = new FakeDns();
+        var certs = new FakeCertificates();
+        using var app = f.WithWebHostBuilder(b => b.ConfigureServices(s =>
+        {
+            s.AddSingleton<Epms.Modules.Ten.Infrastructure.IDnsResolver>(dns);
+            s.AddSingleton<Epms.Modules.Ten.Infrastructure.ICertificateIssuer>(certs);
+        }));
+        HttpClient As(string slug)
+        {
+            var c = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"http://{slug}.localhost"), AllowAutoRedirect = false });
+            c.DefaultRequestHeaders.Add("X-Dev-User", "x-dom-admin");
+            c.DefaultRequestHeaders.Add("X-Dev-Roles", "tenant_admin");
+            return c;
+        }
+        var (id, slug) = await CreateTenantAsync("dom");
+        var admin = As(slug);
         var d = await Ok(await admin.GetAsync("/api/v1/tenant/domains"));
         Assert.Equal(slug, d.GetProperty("subdomain").GetString());
         Assert.Equal("domain_reserved", await Code(await admin.PutAsJsonAsync("/api/v1/tenant/custom-domain", new { domain = "x.localhost" }), (HttpStatusCode)422));
         Assert.Equal("domain_invalid", await Code(await admin.PutAsJsonAsync("/api/v1/tenant/custom-domain", new { domain = "not a domain" }), (HttpStatusCode)422));
-        var domain = $"policies.{slug}.invalid";
-        d = await Ok(await admin.PutAsJsonAsync("/api/v1/tenant/custom-domain", new { domain }));
+
+        var domain = $"policies.{slug}.example";
+        d = await Ok(await admin.PutAsJsonAsync("/api/v1/tenant/custom-domain", new { domain = domain.ToUpperInvariant() + "." }));
+        Assert.Equal(domain, d.GetProperty("customDomain").GetString()); // canonical form
         Assert.Equal("pending_dns", d.GetProperty("customDomainStatus").GetString());
-        Assert.Equal(["CNAME", "TXT"], d.GetProperty("records").EnumerateArray().Select(r => r.GetProperty("type").GetString()!).ToArray());
+        var txt = d.GetProperty("records").EnumerateArray().First(r => r.GetProperty("type").GetString() == "TXT");
+        Assert.Equal($"_epms-challenge.{domain}", txt.GetProperty("name").GetString());
+        var token = txt.GetProperty("value").GetString()!;
+
+        // Pointing at the ingress alone proves nothing.
+        dns.Hosts["ingress.epms.localhost"] = [IPAddress.Parse("10.0.0.10")];
+        dns.Hosts[domain] = [IPAddress.Parse("10.0.0.10")];
         d = await Ok(await admin.PostAsync("/api/v1/tenant/custom-domain/verify", null));
-        Assert.Equal("failed", d.GetProperty("customDomainStatus").GetString()); // .invalid never resolves
+        Assert.Equal(("failed", "txt_missing"), (d.GetProperty("customDomainStatus").GetString(), d.GetProperty("failureReason").GetString()));
+        dns.Txt[$"_epms-challenge.{domain}"] = ["epms-verify=someone-elses-token"];
+        d = await Ok(await admin.PostAsync("/api/v1/tenant/custom-domain/verify", null));
+        Assert.Equal("txt_mismatch", d.GetProperty("failureReason").GetString());
+        // The right token but not pointing at the ingress: still not verified (both conditions).
+        dns.Txt[$"_epms-challenge.{domain}"] = [token];
+        dns.Hosts[domain] = [IPAddress.Parse("192.0.2.1")];
+        d = await Ok(await admin.PostAsync("/api/v1/tenant/custom-domain/verify", null));
+        Assert.Equal("not_pointing_to_ingress", d.GetProperty("failureReason").GetString());
+
+        dns.Hosts[domain] = [IPAddress.Parse("10.0.0.10")];
+        d = await Ok(await admin.PostAsync("/api/v1/tenant/custom-domain/verify", null));
+        Assert.Equal("issuing", d.GetProperty("customDomainStatus").GetString());
+        d = await Ok(await admin.PostAsync("/api/v1/tenant/custom-domain/verify", null)); // certificate still pending
+        Assert.Equal("issuing", d.GetProperty("customDomainStatus").GetString());
+        Assert.Equal(0, await Super($"SELECT count(*) FROM kernel.tenant WHERE custom_domain = '{domain}'")); // not resolvable yet
+        certs.Status[domain] = "issued";
+        d = await Ok(await admin.PostAsync("/api/v1/tenant/custom-domain/verify", null));
+        Assert.Equal("active", d.GetProperty("customDomainStatus").GetString());
+        Assert.Equal(1, await Super($"SELECT count(*) FROM kernel.tenant WHERE id = '{id}' AND custom_domain = '{domain}'"));
+        // The tenant now resolves on its own domain too; the token/tenant check still applies there.
+        var onDomain = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"http://{domain}"), AllowAutoRedirect = false });
+        onDomain.DefaultRequestHeaders.Add("X-Dev-User", "x-dom-admin");
+        onDomain.DefaultRequestHeaders.Add("X-Dev-Roles", "tenant_admin");
+        Assert.Equal(slug, (await Ok(await onDomain.GetAsync("/api/v1/me"))).GetProperty("tenant").GetProperty("slug").GetString());
+        onDomain.DefaultRequestHeaders.Add("X-Dev-Org", "nour");
+        Assert.Equal("tenant_mismatch", await Code(await onDomain.GetAsync("/api/v1/me"), HttpStatusCode.Forbidden));
+
+        // Another tenant can't claim it (any spelling), even with DNS pointing at the shared ingress and its own TXT.
         var (_, other) = await CreateTenantAsync("dom2");
-        Assert.Equal("domain_taken", await Code(await TenantAs(other, "tenant_admin").PutAsJsonAsync("/api/v1/tenant/custom-domain", new { domain }), HttpStatusCode.Conflict));
+        Assert.Equal("domain_taken", await Code(await As(other).PutAsJsonAsync("/api/v1/tenant/custom-domain", new { domain = domain.ToUpperInvariant() }), HttpStatusCode.Conflict));
         d = await Ok(await admin.DeleteAsync("/api/v1/tenant/custom-domain"));
         Assert.Equal(JsonValueKind.Null, d.GetProperty("customDomain").ValueKind);
+        Assert.Equal(0, await Super($"SELECT count(*) FROM kernel.tenant WHERE custom_domain = '{domain}'"));
         Assert.Equal(HttpStatusCode.Forbidden, (await TenantAs(slug, "employee").GetAsync("/api/v1/tenant/domains")).StatusCode);
     }
 

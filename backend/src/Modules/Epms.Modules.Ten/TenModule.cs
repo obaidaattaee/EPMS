@@ -11,6 +11,7 @@ using Epms.Modules.Ten.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Epms.Modules.Ten;
 
@@ -57,6 +58,8 @@ public sealed class TenModule : IModule
         services.AddScoped<SubscriptionService>();
         services.AddScoped<OnboardingService>();
         services.AddScoped<DomainService>();
+        services.TryAddSingleton<IDnsResolver, UdpDnsResolver>();
+        services.TryAddSingleton<ICertificateIssuer, DevCertificateIssuer>();
         services.AddScoped<TenantSwitchService>();
         services.AddScoped<ITenantDirectory, TenantDirectory>();
         services.AddScoped<ProvisionTenantJob>();

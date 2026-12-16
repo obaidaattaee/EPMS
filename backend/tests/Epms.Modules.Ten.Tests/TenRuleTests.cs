@@ -207,4 +207,26 @@ public sealed class TenRuleTests
     [InlineData("https://evil", false)]
     [InlineData("/\u00a0/evil", false)]
     public void Tenant_bff_return_urls_are_local_paths_only(string url, bool ok) => Assert.Equal(ok, Epms.Kernel.Api.LocalUrl.IsSafe(url));
+
+    [Theory]
+    [InlineData("Policies.Nour.Example.", "policies.nour.example")]
+    [InlineData(" policies.nour.example ", "policies.nour.example")]
+    [InlineData("سياسات.example", "xn--mgbaj7ab0l.example")]
+    public void Custom_domains_are_compared_in_canonical_form(string input, string expected) => Assert.Equal(expected, CustomDomainRules.Normalize(input));
+
+    [Fact]
+    public void Dns_txt_answer_is_parsed_and_mismatched_ids_ignored()
+    {
+        var q = DnsWire.TxtQuery(0x1234, "_epms-challenge.policies.nour.example");
+        // Response = the query with QR set and one TXT answer (name by compression pointer to offset 12), split over two strings.
+        var answer = new List<byte>(q);
+        answer[2] = 0x81; answer[3] = 0x80; answer[7] = 1;
+        var rdata = new List<byte> { 7 }; rdata.AddRange(System.Text.Encoding.ASCII.GetBytes("epms-ve")); rdata.Add(10); rdata.AddRange(System.Text.Encoding.ASCII.GetBytes("rify=token"));
+        answer.AddRange([0xC0, 0x0C, 0, 16, 0, 1, 0, 0, 0, 60, 0, (byte)rdata.Count]);
+        answer.AddRange(rdata);
+        Assert.Equal(["epms-verify=token"], DnsWire.ParseTxt([.. answer], 0x1234));
+        Assert.Empty(DnsWire.ParseTxt([.. answer], 0x9999));
+        var nx = answer.ToArray(); nx[3] = 0x83; // NXDOMAIN
+        Assert.Empty(DnsWire.ParseTxt(nx, 0x1234));
+    }
 }

@@ -53,10 +53,18 @@ public static class CustomDomainRules
 {
     private static readonly Regex Host = new(@"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    /// <summary>Canonical form: trimmed, no trailing dot, IDN to punycode, lower case (so look-alike spellings compare equal).</summary>
+    public static string? Normalize(string? domain)
+    {
+        if (string.IsNullOrWhiteSpace(domain)) return null;
+        try { return new System.Globalization.IdnMapping().GetAscii(domain.Trim().TrimEnd('.')).ToLowerInvariant(); }
+        catch (ArgumentException) { return null; }
+    }
+
     public static string? Check(string? domain, IEnumerable<string> baseDomains)
     {
-        if (string.IsNullOrWhiteSpace(domain)) return "invalid";
-        var d = domain.Trim().TrimEnd('.').ToLowerInvariant();
+        var d = Normalize(domain);
+        if (d is null) return "invalid";
         if (!Host.IsMatch(d)) return "invalid";
         foreach (var b in baseDomains)
         {

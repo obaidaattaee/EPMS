@@ -133,11 +133,17 @@ public sealed class OnboardingService(DbSession session, IUnitOfWork uow, ITenan
     }
 }
 
-/// <summary>TEN-07: the tenant's subdomain and an optional customer-owned domain (DNS records → verify → certificate by cert-manager).</summary>
+/// <summary>
+/// TEN-07: the tenant's subdomain and an optional customer-owned domain. Proof of control is a per-tenant random token published as
+/// TXT <c>_epms-challenge.&lt;domain&gt;</c> = <c>epms-verify=&lt;token&gt;</c> (real DNS lookup) AND the domain pointing at the ingress; then
+/// cert-manager issues the certificate and only an issued certificate makes the domain active (and resolvable to this tenant).
+/// A domain claimed by another tenant is refused (canonical, case-insensitive, IDN-normalised).
+/// </summary>
 public sealed class DomainService(DbSession session, IUnitOfWork uow, ITenantContext tenant, IAuditWriter audit, PlatformDb db, IOptions<TenOptions> options,
-    IOptions<KernelOptions> kernel, ITenantDirectoryReader directory, TenantUrls urls)
+    IOptions<KernelOptions> kernel, ITenantDirectoryReader directory, TenantUrls urls, IDnsResolver dns, ICertificateIssuer certificates,
+    Microsoft.Extensions.Hosting.IHostEnvironment env)
 {
-    private const string ChallengeLabel = "_epms-challenge";
+    public const string ChallengeLabel = "_epms-challenge";
 
     public async Task<DomainsDto> GetAsync(CancellationToken ct)
     {
@@ -156,14 +162,16 @@ public sealed class DomainService(DbSession session, IUnitOfWork uow, ITenantCon
 
     public async Task<DomainsDto> SetAsync(CustomDomainRequest req, CancellationToken ct)
     {
-        var domain = req.Domain?.Trim().TrimEnd('.').ToLowerInvariant();
-        var problem = CustomDomainRules.Check(domain, [.. kernel.Value.BaseDomains, options.Value.PublicDomain]);
+        var problem = CustomDomainRules.Check(req.Domain, [.. kernel.Value.BaseDomains, options.Value.PublicDomain]);
         if (problem is not null) throw new EpmsProblemException(422, "domain_" + problem);
+        var domain = CustomDomainRules.Normalize(req.Domain)!;
+        if (await ClaimedElsewhereAsync(domain, ct)) throw new EpmsProblemException(409, "domain_taken");
         try
         {
             await uow.ExecuteAsync(async c =>
             {
                 var conn = await session.OpenAsync(c);
+                // A new token every time the domain is (re)entered: an old TXT record never proves control of a new claim.
                 await Sql.ExecAsync(conn, session.Transaction, """
                     UPDATE ten.tenant_profile SET custom_domain = $2, custom_domain_status = 'pending_dns', custom_domain_token = $3, custom_domain_error = NULL WHERE tenant_id = $1
                     """, c, tenant.TenantId, domain, OperatorOidcClient.RandomToken());
@@ -178,27 +186,60 @@ public sealed class DomainService(DbSession session, IUnitOfWork uow, ITenantCon
         return await GetAsync(ct);
     }
 
-    /// <summary>
-    /// Checks DNS: the TXT challenge (dev: Epms:Ten:VerifiedCustomDomains stands in for a DNS lookup) or the CNAME/A target reaching the
-    /// ingress. On success cert-manager issues the certificate (issuing → active) and the host starts resolving to this tenant.
-    /// </summary>
+    /// <summary>One step per call: pending_dns/failed → issuing (TXT token AND ingress target) → active (certificate issued).</summary>
     public async Task<DomainsDto> VerifyAsync(CancellationToken ct)
     {
         var current = await GetAsync(ct);
         if (current.CustomDomain is null) throw new EpmsProblemException(409, "domain_not_set");
-        var verified = options.Value.VerifiedCustomDomains.Contains(current.CustomDomain, StringComparer.OrdinalIgnoreCase) || await PointsAtIngressAsync(current.CustomDomain, ct);
-        var next = verified ? current.CustomDomainStatus is "issuing" or "active" ? "active" : "issuing" : "failed";
+        var domain = current.CustomDomain;
+        if (await ClaimedElsewhereAsync(domain, ct)) throw new EpmsProblemException(409, "domain_taken");
+        string next;
+        string? error = null;
+        if (current.CustomDomainStatus is "issuing" or "active")
+        {
+            var cert = await certificates.StatusAsync(tenant.TenantId, domain, ct);
+            (next, error) = cert switch { "issued" => ("active", null), "failed" => ("failed", "certificate_failed"), _ => ("issuing", null) };
+        }
+        else
+        {
+            error = await ProofErrorAsync(domain, current.Records.First(r => r.Type == "TXT").Value, ct);
+            next = error is null ? "issuing" : "failed";
+            if (error is null) await certificates.RequestAsync(tenant.TenantId, domain, ct);
+        }
         await uow.ExecuteAsync(async c =>
         {
             var conn = await session.OpenAsync(c);
             await Sql.ExecAsync(conn, session.Transaction, "UPDATE ten.tenant_profile SET custom_domain_status = $2, custom_domain_error = $3 WHERE tenant_id = $1",
-                c, tenant.TenantId, next, verified ? null : "dns_not_found");
-            audit.Record("tenant.custom_domain_verified", "tenant", tenant.TenantId.ToString(), after: new { domain = current.CustomDomain, status = next });
+                c, tenant.TenantId, next, error);
+            audit.Record("tenant.custom_domain_verified", "tenant", tenant.TenantId.ToString(), after: new { domain, status = next, error });
         }, ct);
-        // The certificate request is handed to cert-manager (Certificate per host in the Helm chart); the host serves once it's issued.
-        if (next == "issuing") return await VerifyAsync(ct);
-        if (next == "active") await SetResolverDomainAsync(current.CustomDomain, ct);
+        if (next == "active") await SetResolverDomainAsync(domain, ct);
         return await GetAsync(ct);
+    }
+
+    /// <summary>null when the tenant proved control: the exact TXT value at the challenge name, and the domain reaching the ingress.</summary>
+    private async Task<string?> ProofErrorAsync(string domain, string expected, CancellationToken ct)
+    {
+        // Development only: listed demo domains skip DNS (never honoured in other environments).
+        if (Microsoft.Extensions.Hosting.HostEnvironmentEnvExtensions.IsDevelopment(env)
+            && options.Value.VerifiedCustomDomains.Any(d => CustomDomainRules.Normalize(d) == domain)) return null;
+        var txt = await dns.TxtAsync($"{ChallengeLabel}.{domain}", ct);
+        if (txt.Count == 0) return "txt_missing";
+        if (!txt.Any(t => System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(t.Trim()), System.Text.Encoding.UTF8.GetBytes(expected)))) return "txt_mismatch";
+        var target = await dns.AddressesAsync(options.Value.IngressHost, ct);
+        var mine = await dns.AddressesAsync(domain, ct);
+        return target.Count > 0 && mine.Any(a => target.Contains(a)) ? null : "not_pointing_to_ingress";
+    }
+
+    /// <summary>Another tenant already claimed (any status) or serves this domain. Checked on the operator plane: the tenant can't see other rows.</summary>
+    private async Task<bool> ClaimedElsewhereAsync(string domain, CancellationToken ct)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        return await Sql.ScalarLongAsync(conn, null, """
+            SELECT (SELECT count(*) FROM ten.tenant_profile WHERE lower(custom_domain) = $1 AND tenant_id <> $2)
+                 + (SELECT count(*) FROM kernel.tenant WHERE lower(custom_domain) = $1 AND id <> $2)
+            """, ct, domain, tenant.TenantId) > 0;
     }
 
     public async Task<DomainsDto> RemoveAsync(CancellationToken ct)
@@ -221,17 +262,6 @@ public sealed class DomainService(DbSession session, IUnitOfWork uow, ITenantCon
         await using var conn = await db.OpenAsync(ct);
         await Sql.ExecAsync(conn, null, "UPDATE kernel.tenant SET custom_domain = $2 WHERE id = $1", ct, tenant.TenantId, domain);
         directory.Invalidate();
-    }
-
-    private async Task<bool> PointsAtIngressAsync(string domain, CancellationToken ct)
-    {
-        try
-        {
-            var target = await System.Net.Dns.GetHostAddressesAsync(options.Value.IngressHost, ct);
-            var mine = await System.Net.Dns.GetHostAddressesAsync(domain, ct);
-            return target.Length > 0 && mine.Any(a => target.Contains(a));
-        }
-        catch (System.Net.Sockets.SocketException) { return false; }
     }
 }
 
