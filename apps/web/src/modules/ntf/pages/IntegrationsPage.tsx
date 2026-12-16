@@ -4,7 +4,6 @@ import { Check, Copy, Mail, RefreshCw, X } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { ApiError, api, useApiQuery } from '@epms/api-client';
 import { Button, Card, Chip, Field, IconButton, Input, ScreenState, TableSkeleton, toast } from '@epms/ui';
-import { SectionMenu, useSection, type SectionDef } from '../../adm/components';
 import { fieldErrorsOf } from '../../adm/lib';
 import { useApiErrorToast } from '../../iam/lib';
 import { NTF_KEY } from '../components';
@@ -12,31 +11,12 @@ import { absoluteTime } from '../lib';
 import { useSession } from '../../../lib/session';
 import type { SenderDomainDto } from '../types';
 
-const SECTIONS = ['email'] as const;
-type Section = (typeof SECTIONS)[number];
-
-/**
- * Integrations (Tenant Admin). M07 adds the "Email" section: the tenant's sender domain (INT-03). Connected apps, API clients and webhooks
- * join this menu in M20.
- */
-export function IntegrationsPage() {
-  const { t } = useTranslation();
-  const [section, go] = useSection<Section>('integrations', SECTIONS);
+/** The "Email" section of Integrations (M07, INT-03): the tenant's sender domain. The page itself belongs to M20 (modules/int). */
+export function EmailSection() {
   const domain = useApiQuery<SenderDomainDto>([...NTF_KEY, 'sender-domain'], '/ntf/sender-domain');
-  const sections: SectionDef<Section>[] = [{ id: 'email', icon: Mail, tone: 't-teal' }];
-  return (
-    <div className="page">
-      <div className="page-h"><div><h2 className="page-title">{t('nav.integrations')}</h2><p className="page-sub">{t('ntf.int.sub')}</p></div></div>
-      <div className="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4 items-start">
-        <SectionMenu sections={sections} value={section} onChange={go} label={t('nav.integrations')} prefix="ntf.int.s" />
-        <div className="min-w-0">
-          {domain.isPending ? <Card><TableSkeleton rows={4} cols={2} /></Card> : domain.error ? (
-            <Card><ScreenState kind="error" traceId={domain.error.traceId} onRetry={() => void domain.refetch()} /></Card>
-          ) : <SenderDomainCard value={domain.data!} />}
-        </div>
-      </div>
-    </div>
-  );
+  return domain.isPending ? <Card><TableSkeleton rows={4} cols={2} /></Card> : domain.error ? (
+    <Card><ScreenState kind="error" traceId={domain.error.traceId} onRetry={() => void domain.refetch()} /></Card>
+  ) : <SenderDomainCard value={domain.data!} />;
 }
 
 function StatusChip({ ok, label }: { ok: boolean; label: string }) {

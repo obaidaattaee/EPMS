@@ -28,10 +28,11 @@ import { CasePage, FollowUpPage, PublicReportPage, vioPages } from './modules/vi
 import { rptPages } from './modules/rpt/routes';
 import { tenPages } from './modules/ten/routes';
 import { audPages } from './modules/aud/routes';
+import { intPages, LinkChatPage } from './modules/int/routes';
 import type { TranslateSearch } from './modules/loc/pages/TranslatePage';
 
 /** Module screens by page id; pages without one show the placeholder until their module lands. */
-const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages, ...vioPages, ...rptPages, ...tenPages, ...audPages };
+const PAGES: Record<string, React.ComponentType> = { ...iamPages, ...admPages, ...libPages, ...autPages, ...ntfPages, ...wfPages, ...attPages, ...prtPages, ...revPages, ...excPages, ...cmpPages, ...vioPages, ...rptPages, ...tenPages, ...audPages, ...intPages };
 
 /** Pages an external person (Partner Portal, PUB-06) sees instead: the library lists only what is assigned to them. */
 const EXTERNAL_PAGES: Record<string, React.ComponentType> = { library: PartnerLibraryPage };
@@ -57,7 +58,7 @@ function Guard({ rule, flag, children }: { rule: Rule; flag?: string; children: 
 
 /** The sign-in page, public documents and the public speak-up pages have no sidebar or header. */
 function RootLayout() {
-  const bare = useRouterState({ select: (st) => st.location.pathname.startsWith('/login') || st.location.pathname.startsWith('/public/') || st.location.pathname.startsWith('/speak-up/') });
+  const bare = useRouterState({ select: (st) => st.location.pathname.startsWith('/login') || st.location.pathname.startsWith('/public/') || st.location.pathname.startsWith('/speak-up/') || st.location.pathname === '/link-chat' });
   return bare ? <BareShell><Outlet /></BareShell> : <AppShell><Outlet /></AppShell>;
 }
 
@@ -203,6 +204,12 @@ const controlRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/controls/$code',
   component: () => <Guard rule={perm('cmp.manage_mapping', 'all', 'view')}><Suspense fallback={<Loading />}><ControlPage /></Suspense></Guard>,
 });
+// Chat account linking (M20 §7.4): the Teams/Slack bot sends the signed-in person here with a one-time token; no sidebar.
+const linkChatRoute = createRoute({
+  getParentRoute: () => rootRoute, path: '/link-chat',
+  validateSearch: (s: Record<string, unknown>): { token?: string } => (typeof s.token === 'string' && s.token.length <= 512 ? { token: s.token } : {}),
+  component: () => <Guard rule={perm('self.service')}><Suspense fallback={<Loading />}><LinkChatPage /></Suspense></Guard>,
+});
 const forbiddenRoute = createRoute({ getParentRoute: () => rootRoute, path: '/403', component: ForbiddenPage });
 
 function ModulePage() {
@@ -247,7 +254,7 @@ const devRoutes = devTools
     ]
   : [];
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, exceptionRoute, frameworkImportRoute, frameworkRoute, controlRoute, workflowRoute, publicRoute, speakUpFollowRoute, speakUpReportRoute, caseRoute, campaignRoute, forbiddenRoute, pageRoute, ...devRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, tasksRoute, ownerQuestionsRoute, searchRoute, documentImportRoute, newDocumentRoute, editorRoute, versionsRoute, translateRoute, publishRoute, quizRoute, documentRoute, approvalRoute, exceptionRoute, frameworkImportRoute, frameworkRoute, controlRoute, workflowRoute, publicRoute, speakUpFollowRoute, speakUpReportRoute, caseRoute, campaignRoute, linkChatRoute, forbiddenRoute, pageRoute, ...devRoutes]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
 

@@ -218,7 +218,7 @@ test.describe('templates and delivery log', () => {
 
   test('sender domain card shows the records and the verified sender', async ({ page }) => {
     await prime(page, { user: 'u09' });
-    await open(page, '/integrations');
+    await open(page, '/integrations?section=email');
     const card = page.getByTestId('sender-domain');
     await expect(card).toBeVisible();
     await page.getByTestId('domain-input').fill('nour.sa');
@@ -256,7 +256,7 @@ test.describe('accessibility', () => {
       await expect(page.getByTestId('delivery-log').locator('tbody tr').first()).toBeVisible();
       await axeClean(page);
       await page.evaluate(() => localStorage.setItem('epms.devUser', 'u09'));
-      await open(page, '/integrations');
+      await open(page, '/integrations?section=email');
       await expect(page.getByTestId('sender-domain')).toBeVisible();
       await axeClean(page);
     });

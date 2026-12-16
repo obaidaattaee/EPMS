@@ -11,6 +11,8 @@ import { Page } from '../../../pages/system';
 import { perm } from '@epms/permissions';
 import { useSession } from '../../../lib/session';
 import { OperatorAccessSection } from '../../ten/OperatorAccessSection';
+import { ScimCard } from '../../int/sections/ScimCard';
+import { manageRule as integrationsRule } from '../../int/lib';
 import { policyErrorText, policyFieldErrors, policyServerErrors, useApiErrorToast, useBilingual, type PolicyNumericField } from '../lib';
 import type { GroupRoleMapping, IdpDto, RoleDto, SaveIdpRequest, SaveSecurityPolicyRequest, SecurityPolicyDto } from '../types';
 
@@ -48,6 +50,7 @@ export function SecurityPage() {
         </nav>
         <div className="min-w-0">
           {section === 'idp' && <IdpSection />}
+          {section === 'idp' && can(integrationsRule) && <ScimCard />}
           {(section === 'mfa' || section === 'sess') && <PolicySection section={section} />}
           {section === 'op' && (can(perm('operator_access.approve')) ? <OperatorAccessSection /> : <Card><ScreenState kind="forbidden" homeHref="/tasks" /></Card>)}
         </div>

@@ -8,7 +8,7 @@ import type { UserDto } from '../iam/types';
 import { useCalendarPref } from '../../lib/session';
 import { formatDay, formatWithCalendar, gregorianLocale } from '../../lib/dates';
 
-export interface SectionDef<T extends string> { id: T; icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>; tone: string; count?: number }
+export interface SectionDef<T extends string> { id: T; icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>; tone: string; count?: number | string }
 
 /** `?section=` state for pages with a side menu, so each section can be deep-linked. */
 export function useSection<T extends string>(page: string, ids: readonly T[]): [T, (id: T) => void] {
