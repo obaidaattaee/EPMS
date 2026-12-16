@@ -111,6 +111,51 @@ public sealed class ImporterCoverageTests(EpmsFixture f)
         Assert.Equal(1, await CountB($"SELECT count(*) FROM adm.holiday WHERE tenant_id = '{{t}}' AND name_en = 'Imported day {t}' AND date_to = '2031-02-23'"));
     }
 
+    [Fact]
+    public async Task Locations_and_job_titles_import_and_rerun_unchanged()
+    {
+        // G-M02-4: commit and an idempotent re-run for the org-structure importers.
+        var c = C("test-b", "u09", "config.org");
+        var t = Tag();
+        List<string?[]> locations = [["name_en", "name_ar", "city", "country", "time_zone"],
+            [$"Site {t}", "موقع", "Jeddah", "SA", "Asia/Riyadh"], [$"Bad {t}", "سيئ", null, null, "Mars/Olympus"]];
+        var run = await DryRunAsync(c, "adm.locations", locations);
+        Assert.Equal((1, 1), (run.Create, run.Error));
+        Assert.Equal(["unknown_time_zone"], run.ErrorCodes);
+        await CommitAsync(c, run);
+        Assert.Equal(1, await CountB($"SELECT count(*) FROM adm.location WHERE tenant_id = '{{t}}' AND name_en = 'Site {t}' AND city = 'Jeddah'"));
+        var again = await DryRunAsync(c, "adm.locations", locations.Take(2));
+        Assert.Equal((0, 0, 1), (again.Create, again.Update, again.Unchanged));
+
+        List<string?[]> titles = [["name_en", "name_ar"], [$"Auditor {t}", "مدقق"], [$"Analyst {t}", "محلل"]];
+        var jt = await DryRunAsync(c, "adm.job_titles", titles);
+        Assert.Equal(2, jt.Create);
+        await CommitAsync(c, jt);
+        Assert.Equal(2, await CountB($"SELECT count(*) FROM adm.job_title WHERE tenant_id = '{{t}}' AND name_en LIKE '% {t}' AND source = 'import'"));
+        var jt2 = await DryRunAsync(c, "adm.job_titles", titles);
+        Assert.Equal((0, 0, 2), (jt2.Create, jt2.Update, jt2.Unchanged));
+        var renamed = await DryRunAsync(c, "adm.job_titles", [["name_en", "name_ar"], [$"Auditor {t}", "مدقق داخلي"]]);
+        Assert.Equal(1, renamed.Update);
+    }
+
+    [Fact]
+    public async Task Categories_and_tags_import_and_rerun_unchanged()
+    {
+        // G-M02-4: the taxonomy importer commits categories and tags and a re-run changes nothing.
+        var c = C("test-b", "u05", "config.documents");
+        var t = Tag();
+        List<string?[]> rows = [["kind", "key", "name_en", "name_ar", "icon", "tone"],
+            ["category", $"imp-{t}", $"Imported {t}", "مستوردة", "shield", "t-navy"], ["tag", $"tag-{t}", null, null, null, null],
+            ["category", $"nameless-{t}", null, null, null, null]];
+        var run = await DryRunAsync(c, "adm.taxonomy", rows);
+        Assert.Equal((2, 1), (run.Create, run.Error));
+        await CommitAsync(c, run);
+        Assert.Equal(1, await CountB($"SELECT count(*) FROM adm.category WHERE tenant_id = '{{t}}' AND key = 'imp-{t}'"));
+        Assert.Equal(1, await CountB($"SELECT count(*) FROM adm.tag WHERE tenant_id = '{{t}}' AND value = 'tag-{t}'"));
+        var again = await DryRunAsync(c, "adm.taxonomy", rows.Take(3));
+        Assert.Equal((0, 0, 2), (again.Create, again.Update, again.Unchanged));
+    }
+
     private async Task<string> ImportTypeAsync(HttpClient c, string code)
     {
         var run = await DryRunAsync(c, "adm.document_types", [["code", "name_en", "name_ar"], [code, $"Type {code}", $"نوع {code}"]]);
