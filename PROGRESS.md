@@ -1,6 +1,6 @@
 # EPMS build progress
-Current: M18 Audit & evidence done (tag M18-done; browser walk-through and aud.spec.ts run by the QA agent). Next: M19 Operator console & subscriptions. gap closure (`qa/gap-audit.md`): round 2 fixed P2 G-M01-5, G-M13-1, G-M14-1, G-M14-2, G-M15-1, G-M12-4, G-M04-2, G-M04-3, G-M04-4, G-M00-2, G-M00-3, G-M01-3 and P3 G-M13-4, G-M04-10, G-M10-3. P2 still open: G-M05-2, G-M06-2, G-M09-2, G-M08-3 (reasons in the audit), plus the network/person/later-module ones. Next: remaining P3.
-Updated: 2026-12-15
+Current: M18 Audit & evidence done (tag M18-done; browser walk-through and aud.spec.ts run by the QA agent). Next: M19 Operator console & subscriptions. gap closure (`qa/gap-audit.md`): round 2 fixed P2 G-M01-5, G-M13-1, G-M14-1, G-M14-2, G-M15-1, G-M12-4, G-M04-2, G-M04-3, G-M04-4, G-M00-2, G-M00-3, G-M01-3 and P3 G-M13-4, G-M04-10, G-M10-3. Round 3 fixed P2 G-M05-2, G-M06-2, G-M09-2, new G-M09-7 (cancel a scheduled retirement), FS-M17-9/10 and P3 G-M00-4, G-M00-5, G-M02-3, G-M02-4, G-M04-6..9, G-M05-3, G-M06-3, G-M08-6, G-M08-7, G-M09-3..5, G-M11-3, G-M11-4, G-M12-2, G-M12-3, G-M12-7, G-M13-5, G-M14-4, G-M16-4; won't fix G-M06-4, G-M07-5, G-M08-4 (docs/15 F4–F7). Still open: P2 G-M08-3 and the network/person/later-module ones; P3 G-M00-6, G-M01-6, G-M07-3, G-M07-4, G-M09-6, G-M10-2, G-M12-5, G-M12-6, G-M13-3, G-M14-3, G-M15-3, G-PROC-1.
+Updated: 2026-12-16
 
 ## Environment
 - Prerequisites: ✅ except free disk (26 GB on C:, 60 GB recommended) — see qa/env-check.txt
