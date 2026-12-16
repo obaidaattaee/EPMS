@@ -58,6 +58,7 @@
   "adm.ch.areaName.security": "الأمان",
   "adm.ch.areaName.taxonomy": "الفئات والوسوم",
   "adm.ch.areaName.workflow": "المسارات",
+  "adm.ch.areaName.exceptions": "الاستثناءات",
   "adm.ch.changedBy": "غيّره {{name}} في {{at}}",
   "adm.ch.changedLines_few": "تغيّرت {{count}} أسطر",
   "adm.ch.changedLines_many": "تغيّر {{count}} سطرًا",

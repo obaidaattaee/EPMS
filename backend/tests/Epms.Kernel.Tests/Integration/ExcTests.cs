@@ -477,6 +477,26 @@ public sealed class ExcTests(EpmsFixture f)
         }
     }
 
+    [Fact]
+    public async Task Exception_settings_and_routing_changes_show_in_the_configuration_history()
+    {
+        // G-M14-4 (ADM-10): both writes record a read-only version in the "exceptions" area, visible to document setup.
+        var before = await Count("SELECT count(*) FROM adm.config_version WHERE area = 'exceptions'");
+        var current = await Json(await C(Reem).GetAsync($"{Exc}/settings"));
+        var days = current.GetProperty("expiryReminderDays").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+        await Json(await C(Reem).PutAsJsonAsync($"{Exc}/settings", new { maxMonths = current.GetProperty("maxMonths").GetInt32(), expiryReminderDays = days, allowRenewal = true }));
+        var rules = (await Json(await C(Reem).GetAsync($"{Exc}/routing-rules"))).GetProperty("rules").EnumerateArray().Select(r => new
+        {
+            documentTypeCode = r.GetProperty("documentTypeCode").GetString(), riskLevel = r.GetProperty("riskLevel").GetString(), templateId = r.GetProperty("templateId").GetGuid(),
+        }).ToList();
+        await Json(await C(Reem).PutAsJsonAsync($"{Exc}/routing-rules", new { rules }));
+        Assert.Equal(before + 2, await Count("SELECT count(*) FROM adm.config_version WHERE area = 'exceptions'"));
+        var areas = await Json(await C(Reem).GetAsync("/api/v1/adm/config-versions/areas"));
+        Assert.Contains("exceptions", areas.EnumerateArray().Select(a => a.GetString()));
+        var list = await Json(await C(Reem).GetAsync("/api/v1/adm/config-versions?area=exceptions"));
+        Assert.Contains(list.GetProperty("items").EnumerateArray(), v => v.GetProperty("objectKey").GetString() == "routing");
+    }
+
     // ── feature flag (TEN-04) ──
 
     [Fact]

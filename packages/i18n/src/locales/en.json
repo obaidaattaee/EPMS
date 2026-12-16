@@ -58,6 +58,7 @@
   "adm.ch.areaName.security": "Security",
   "adm.ch.areaName.taxonomy": "Categories and tags",
   "adm.ch.areaName.workflow": "Workflows",
+  "adm.ch.areaName.exceptions": "Exceptions",
   "adm.ch.changedBy": "Changed by {{name}} on {{at}}",
   "adm.ch.changedLines_few": "{{count}} lines changed",
   "adm.ch.changedLines_many": "{{count}} lines changed",

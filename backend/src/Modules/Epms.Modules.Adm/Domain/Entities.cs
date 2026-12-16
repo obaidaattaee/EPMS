@@ -241,10 +241,10 @@ public sealed class BrandingSettings : ITenantOwned
 public static class ConfigAreas
 {
     public const string Org = "org", DocTypes = "doc_types", Metadata = "metadata", Taxonomy = "taxonomy", Calendar = "calendar",
-        Reminders = "reminders", Branding = "branding", Security = "security", Workflow = "workflow", Ai = "ai";
+        Reminders = "reminders", Branding = "branding", Security = "security", Workflow = "workflow", Ai = "ai", Exceptions = "exceptions";
     /// <summary>Areas a holder of config.documents (without config.org) may see and roll back.</summary>
-    public static readonly string[] DocumentSetup = [DocTypes, Metadata, Taxonomy, Reminders, Calendar];
-    public static readonly string[] All = [Org, DocTypes, Metadata, Taxonomy, Calendar, Reminders, Branding, Security, Workflow, Ai];
+    public static readonly string[] DocumentSetup = [DocTypes, Metadata, Taxonomy, Reminders, Calendar, Exceptions];
+    public static readonly string[] All = [Org, DocTypes, Metadata, Taxonomy, Calendar, Reminders, Branding, Security, Workflow, Ai, Exceptions];
 }
 
 public sealed class ConfigVersion : ITenantOwned

@@ -228,6 +228,8 @@ public interface IConfigHistoryRecorder
 {
     /// <summary>The "Workflow" area of the configuration history (config.org).</summary>
     public const string WorkflowArea = "workflow";
+    /// <summary>The "Exceptions" area (settings and routing table, G-M14-4; config.documents).</summary>
+    public const string ExceptionsArea = "exceptions";
     Task RecordAsync(string area, string objectKey, object snapshot, string summaryEn, string summaryAr, CancellationToken ct);
 }
 

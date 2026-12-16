@@ -25,7 +25,7 @@ public sealed record RulesRequest(List<RuleRequest>? Rules);
 
 /// <summary>Max duration, reminder offsets, renewal and the routing table (EXC-02, EXC-04, ADM-07): config.documents edits, exc.view reads.</summary>
 internal sealed class SettingsService(ExcDbContext db, IUnitOfWork uow, ExcAccess access, SettingsReader reader, IApprovalReader workflows,
-    IDocumentTypeCatalogue types, ISeparationOfDuties sod, IClock clock, IAuditWriter audit)
+    IDocumentTypeCatalogue types, ISeparationOfDuties sod, IClock clock, IAuditWriter audit, IEnumerable<IConfigHistoryRecorder> history)
 {
     public const int MaxReminders = 5, MaxRules = 50;
 
@@ -55,6 +55,10 @@ internal sealed class SettingsService(ExcDbContext db, IUnitOfWork uow, ExcAcces
             await db.SaveChangesAsync(c);
             reader.Forget();
             audit.Record("exc.settings.updated", "exc.settings", "settings", before, new { row.MaxMonths, row.ExpiryReminderDays, row.AllowRenewal });
+            // ADM-10 (G-M14-4): a read-only entry in the configuration history.
+            if (history.LastOrDefault() is { } h)
+                await h.RecordAsync(IConfigHistoryRecorder.ExceptionsArea, "settings", new { row.MaxMonths, row.ExpiryReminderDays, row.AllowRenewal },
+                    "Exception settings updated", "عُدّلت إعدادات الاستثناءات", c);
             return await GetAsync(c);
         }, ct);
     }
@@ -105,8 +109,10 @@ internal sealed class SettingsService(ExcDbContext db, IUnitOfWork uow, ExcAcces
                     RiskLevel = list[i].RiskLevel!, WorkflowTemplateId = list[i].TemplateId!.Value, Priority = i, UpdatedAt = now,
                 });
             await db.SaveChangesAsync(c);
-            audit.Record("exc.routing.updated", "exc.routing", "rules", before,
-                list.Select(x => new { x.DocumentTypeCode, x.RiskLevel, x.TemplateId }).ToList());
+            var after = list.Select(x => new { x.DocumentTypeCode, x.RiskLevel, x.TemplateId }).ToList();
+            audit.Record("exc.routing.updated", "exc.routing", "rules", before, after);
+            if (history.LastOrDefault() is { } h)
+                await h.RecordAsync(IConfigHistoryRecorder.ExceptionsArea, "routing", new { rules = after }, "Exception routing updated", "عُدّل توجيه الاستثناءات", c);
             return await RulesAsync(c);
         }, ct);
     }
