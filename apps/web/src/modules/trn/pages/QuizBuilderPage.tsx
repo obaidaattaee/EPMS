@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, BarChart3, Copy, Eye, Lock, Plus, Settings2, Sparkles, Trash2 } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
-import { AiLabel, Button, Callout, Card, Chip, IconButton, Input, Modal, ScreenState, Select, Skeleton, Switch, Tooltip, cn, toast } from '@epms/ui';
+import { AiLabel, Button, Callout, Card, Chip, IconButton, Input, Modal, ScreenState, Select, Skeleton, Switch, Textarea, Tooltip, cn, toast } from '@epms/ui';
 import { Page } from '../../../pages/system';
 import { useSession } from '../../../lib/session';
 import { useApiErrorToast } from '../../iam/lib';
@@ -13,6 +13,9 @@ import { TRN_KEY, blankQuestion, markCorrect, moveItem, quizErrors, retype, toSa
 import type { BuilderQuestion, QuizBuilder, QuizSettings } from '../types';
 import { QuizModal } from '../runner';
 import { QuizStatsDrawer } from '../stats';
+
+/** A question text field that grows with its text and wraps on a phone (G-M11-3). */
+const QUESTION_FIELD = 'font-semibold resize-none [field-sizing:content] min-h-[40px] max-h-[240px] whitespace-pre-wrap break-words';
 
 const ATTEMPT_CHOICES = ['1', '2', '3', '5', 'unlimited'] as const;
 
@@ -149,10 +152,9 @@ function Builder({ b, code }: { b: QuizBuilder; code: string }) {
           <Chip tone={b.ready ? 'green' : 'amber'} data-testid="quiz-status">{b.ready ? t('trn.b.ready') : t('trn.b.notReady')}</Chip>
           {b.canStats && b.quiz && <Button variant="secondary" size="sm" icon={<BarChart3 />} onClick={() => setStats(true)} data-testid="quiz-stats-open">{t('trn.s.open')}</Button>}
           {b.questions.some((q) => !q.pending) && <Button variant="secondary" size="sm" icon={<Eye />} disabled={dirty} onClick={() => setPreview(true)} data-testid="quiz-preview">{t('trn.b.preview')}</Button>}
-          {editable && (
-            flags['ai.assistant']
-              ? <Button className="ai-glow c-violet" size="sm" icon={<Sparkles />} disabled data-testid="quiz-ai">{t('trn.b.aiGen')}</Button>
-              : <Tooltip content={t('trn.b.aiOff')}><span tabIndex={0}><Button className="ai-glow c-violet" size="sm" icon={<Sparkles />} disabled data-testid="quiz-ai">{t('trn.b.aiGen')}</Button></span></Tooltip>
+          {/* G-M11-4: with the AI flag off the button is hidden, not shown disabled (M22 brings question generation). */}
+          {editable && flags['ai.assistant'] && (
+            <Tooltip content={t('trn.b.aiOff')}><span tabIndex={0}><Button className="ai-glow c-violet" size="sm" icon={<Sparkles />} disabled data-testid="quiz-ai">{t('trn.b.aiGen')}</Button></span></Tooltip>
           )}
         </div>
       </div>
@@ -205,10 +207,11 @@ function Builder({ b, code }: { b: QuizBuilder; code: string }) {
                   </>}
                   {editable && <IconButton label={t('trn.b.delete')} className="danger" onClick={() => setConfirmDelete(qi)} data-testid="quiz-delete"><Trash2 /></IconButton>}
                 </div>
-                <Input className="font-semibold" aria-label={t('trn.b.qText')} placeholder={t('trn.b.qPlaceholder')} value={q.textEn} disabled={!editable} dir="auto"
+                {/* G-M11-3: question texts grow with their content (a long question was cut off in a single-line field on a phone). */}
+                <Textarea rows={1} className={QUESTION_FIELD} aria-label={t('trn.b.qText')} placeholder={t('trn.b.qPlaceholder')} value={q.textEn} disabled={!editable} dir="auto"
                   onChange={(e) => update(qi, (x) => ({ ...x, textEn: e.target.value }))} invalid={errs.includes('text_required')} data-testid="quiz-text" />
                 {arOpen && (
-                  <Input className="font-semibold mt-2" dir="rtl" lang="ar" aria-label={t('trn.b.qTextAr')} placeholder={t('trn.b.qPlaceholderAr')} value={q.textAr ?? ''} disabled={!editable}
+                  <Textarea rows={1} className={`${QUESTION_FIELD} mt-2`} dir="rtl" lang="ar" aria-label={t('trn.b.qTextAr')} placeholder={t('trn.b.qPlaceholderAr')} value={q.textAr ?? ''} disabled={!editable}
                     onChange={(e) => update(qi, (x) => ({ ...x, textAr: e.target.value }))} invalid={errs.includes('missing_translation:ar') && !q.textAr?.trim()} data-testid="quiz-text-ar" />
                 )}
                 <div className="flex flex-col gap-2 mt-3" role={q.type === 'multi' ? 'group' : 'radiogroup'} aria-label={t('trn.b.correctOf', { n: qi + 1 })}>
