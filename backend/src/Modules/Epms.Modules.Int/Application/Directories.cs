@@ -406,11 +406,14 @@ internal sealed class DirectorySync(IntDbContext db, IUnitOfWork uow, IClock clo
                 {
                     // Only groups this connector created (security review): a name owned by any other EPMS group is an error, never a takeover.
                     var name = gr.GroupName.Trim();
-                    var owner = await db.DirectoryGroups.FirstOrDefaultAsync(o => o.ConnectorId == row.Id && o.GroupName == name.ToLower(), c);
+                    var owner = await db.DirectoryGroups.FirstOrDefaultAsync(o => o.ConnectorId == row.Id && o.GroupName == name.ToLowerInvariant(), c);
                     var existing = (await org.GroupsAsync(c)).FirstOrDefault(x => x.NameEn.Equals(name, StringComparison.OrdinalIgnoreCase));
                     if (existing is not null && existing.Id != owner?.EpmsGroupId) throw new EpmsProblemException(422, "group_not_owned");
                     var g = await orgWriter.UpsertGroupAsync(new NamedUpsert(name, name, "import"), c);
-                    if (owner is null) db.DirectoryGroups.Add(new DirectoryGroupOwner { ConnectorId = row.Id, GroupName = name.ToLower(), EpmsGroupId = g.Id, CreatedAt = clock.UtcNow });
+                    // Judge the upsert's own result too (its name matching may differ from the check above): a new owner must have created the
+                    // group, an existing owner must have landed on its own group. Anything else is someone else's group: refuse, roll back.
+                    if (owner is null ? !g.Created : g.Id != owner.EpmsGroupId) throw new EpmsProblemException(422, "group_not_owned");
+                    if (owner is null) db.DirectoryGroups.Add(new DirectoryGroupOwner { ConnectorId = row.Id, GroupName = name.ToLowerInvariant(), EpmsGroupId = g.Id, CreatedAt = clock.UtcNow });
                     await orgWriter.SetGroupMembersAsync(g.Id, members, c);
                 }, ct);
             }

@@ -101,3 +101,11 @@ D-M20-1 … D-M20-14 in `PROGRESS.md`; D-SCIM in `docs/README.md`.
 Also found while fixing: deleting a directory connector needed `DELETE` on `int.directory_run` (granted in `0005`).
 
 Retest after the fixes (isolated snapshot of `HEAD` + M20): `Epms.Modules.Int.Tests` **113 / 113**, `IntApiTests` 14 / 14, `IntAdapterTests` 6 / 6, `IntHrTests` 4 / 4, `RlsCoverageTests` (incl. `int.directory_group`) and `Epms.Architecture.Tests` 11 / 11 passed; `migrate` applied `int:0004`/`0005` on the dev DB and `health/ready` is 200.
+
+### Second post-tag review (fixes after 35bce5d)
+| # | Finding | Fix |
+|---|---|---|
+| R2-1 | BI feed S3 upload: the endpoint was checked once, then the AWS SDK opened its own unguarded connections (DNS rebinding) | The S3 client uses the tenant's guarded HttpClient (`GuardedS3HttpClientFactory`), which re-checks every connected address |
+| R2-2 | Directory group sync: the ownership check and the group upsert matched names differently | The upsert's own result is judged too: a first sync must have created the group, a later one must land on the owned group; otherwise 422 `group_not_owned` and the transaction rolls back. Names normalised with ToLowerInvariant |
+
+Retest: Epms.Modules.Int.Tests 113/113; IntApiTests + IntAdapterTests + IntHrTests 24/24.

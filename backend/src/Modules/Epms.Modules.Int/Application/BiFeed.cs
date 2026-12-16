@@ -67,8 +67,14 @@ internal sealed class BiFeedTarget(IOutboundHttp outbound) : IBiFeedTarget
         if (s.Str("target") == "s3")
         {
             if (s.Str("host") is { Length: > 0 } endpoint && await outbound.CheckUrlAsync($"https://{endpoint}/", ct) is { } blocked) throw new BiFeedException(blocked);
+            // Every S3 connection goes through the tenant's guarded handler, which re-checks the connected address (no DNS rebinding).
+            var guarded = await outbound.ClientAsync(ct);
             using var s3 = new AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(s.Str("username") ?? "", s.Secret("password") ?? ""),
-                new AmazonS3Config { ServiceURL = s.Str("host") is { Length: > 0 } h ? $"https://{h}" : null, ForcePathStyle = true });
+                new AmazonS3Config
+                {
+                    ServiceURL = s.Str("host") is { Length: > 0 } h ? $"https://{h}" : null, ForcePathStyle = true,
+                    HttpClientFactory = new GuardedS3HttpClientFactory(guarded),
+                });
             foreach (var (name, content) in files)
                 await s3.PutObjectAsync(new PutObjectRequest
                 {
@@ -192,4 +198,12 @@ internal sealed class BiFeedJob(IntDbContext db, IConnectorSettingsReader connec
         await uow.ExecuteAsync(_ => { db.FeedRuns.Add(run); return Task.CompletedTask; }, ct);
         return run;
     }
+}
+
+/// <summary>Hands the AWS SDK the tenant's SSRF-guarded HttpClient instead of letting it build its own unguarded one.</summary>
+internal sealed class GuardedS3HttpClientFactory(HttpClient client) : Amazon.Runtime.HttpClientFactory
+{
+    public override HttpClient CreateHttpClient(Amazon.Runtime.IClientConfig clientConfig) => client;
+    public override bool UseSDKHttpClientCaching(Amazon.Runtime.IClientConfig clientConfig) => false;
+    public override bool DisposeHttpClientsAfterUse(Amazon.Runtime.IClientConfig clientConfig) => false;
 }
