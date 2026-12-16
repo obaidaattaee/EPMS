@@ -46,6 +46,13 @@ internal static class RptEndpoints
             var (s, per) = await Ctx(a, r, p, scope, period, from, to, ct);
             return Results.Ok(new { byPerson = s.Kind == ReportScopes.Team, items = await q.DepartmentsAsync(s, per, ct) });
         }).WithName("GetDashboardDepartments");
+        d.MapGet("/document-rates", async (string? ids, string? scope, RptAccess a, ScopeResolver r, Periods p, DashboardQueries q, CancellationToken ct) =>
+        {
+            var (s, per) = await Ctx(a, r, p, scope, null, null, null, ct);
+            var list = (ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => Guid.TryParse(x, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().Take(200).ToList();
+            return Results.Ok(new { items = await q.DocumentRatesAsync(s, per, list, ct) });
+        }).WithName("GetDashboardDocumentRates");
         d.MapGet("/frameworks", async (string? scope, string? period, RptAccess a, ScopeResolver r, Periods p, DashboardQueries q, CancellationToken ct) =>
         {
             var (s, _) = await Ctx(a, r, p, scope, period, null, null, ct);

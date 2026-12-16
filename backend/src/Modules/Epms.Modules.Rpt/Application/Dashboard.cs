@@ -24,6 +24,8 @@ public sealed record TrendSeriesDto(IReadOnlyList<string> Months, IReadOnlyList<
 public sealed record StatusCountDto(string Status, int Count);
 public sealed record DepartmentBarDto(string Key, string Label, int Completed, int InProgress, int Overdue, int Total, decimal CompletedPct, decimal InProgressPct,
     decimal OverduePct);
+/// <summary>Attestation completion of one document (G-M13-5, Documents list).</summary>
+public sealed record DocumentRateDto(Guid DocumentId, int Completed, int Total, int Pct);
 public sealed record DomainShareDto(string Name, int Pct);
 public sealed record FrameworkReadinessDto(Guid Id, string Short, string Name, string Color, int Mapped, int Controls, int Pct, int Gaps, IReadOnlyList<DomainShareDto> Domains);
 public sealed record PipelineDto(int Draft, int InReview, int Approved, int Published, decimal? AvgDaysToApprove, int StepsWithinSlaPct, int FastTrackInFlight,
@@ -295,6 +297,20 @@ internal sealed class DashboardQueries(RptDbContext db, RptSql sql, RptAccess ac
             result.Add(new DepartmentBarDto(key, label, done, prog, over, total, Pc(done), Pc(prog), Pc(over)));
         }
         return result.OrderByDescending(r => r.CompletedPct).ThenBy(r => r.Label, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// G-M13-5: attestation completion per document for the Documents list (current assignments in the caller's dashboard scope), only for the
+    /// documents asked about (one page of the list).
+    /// </summary>
+    public async Task<IReadOnlyList<DocumentRateDto>> DocumentRatesAsync(ReportScope s, ReportPeriod p, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var rows = await sql.ListAsync($"""
+            SELECT a.document_id, count(*) FILTER (WHERE a.status = 'completed'), count(*)
+            FROM rpt.fact_attestation a WHERE a.status IN {RptSql.Current} AND a.document_id = ANY(@ids) AND {RptSql.Att(s)} GROUP BY 1
+            """, r => (r.GetGuid(0), RptSql.Int(r, 1), RptSql.Int(r, 2)), ct, P(s, p, ("ids", ids.ToArray())));
+        return rows.Where(x => x.Item3 > 0).Select(x => new DocumentRateDto(x.Item1, x.Item2, x.Item3, ComplianceIndex.Pct(x.Item2, x.Item3))).ToList();
     }
 
     public async Task<IReadOnlyList<FrameworkReadinessDto>> FrameworksAsync(string lang, CancellationToken ct)

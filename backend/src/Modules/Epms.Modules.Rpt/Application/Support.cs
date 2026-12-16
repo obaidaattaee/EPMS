@@ -25,10 +25,15 @@ internal sealed record ReportScope(string Kind, Guid UserId, Guid[] Team, string
 }
 
 /// <summary>Who may do what in reporting (SDC-23: permissions and scopes, never role names).</summary>
-internal sealed class RptAccess(ICurrentUser me, IPermissionService permissions)
+internal sealed class RptAccess(ICurrentUser me, IPermissionService permissions, Microsoft.AspNetCore.Http.IHttpContextAccessor? http = null)
 {
     public Guid Me => Guid.TryParse(me.UserId, out var id) ? id : throw new EpmsProblemException(401, "unauthenticated");
-    public string Language => me.PreferredLanguage == "ar" ? "ar" : "en";
+    /// <summary>
+    /// The language of report labels (department, person and framework names): the UI language of the request when it sends one
+    /// (FS-M17-10: switching the UI to Arabic must not leave data-driven names in English), else the saved preference (jobs, e-mail).
+    /// </summary>
+    public string Language => http?.HttpContext is { } c && !string.IsNullOrEmpty(c.Request.Headers.AcceptLanguage.ToString())
+        ? RequestLanguage.Of(c) : me.PreferredLanguage == "ar" ? "ar" : "en";
 
     /// <summary>The reporting scopes the user holds, broadest first.</summary>
     public IReadOnlyList<string> Scopes

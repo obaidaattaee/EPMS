@@ -75,3 +75,34 @@ describe('statusFromSearch (FS-M17-3)', () => {
   });
 });
 
+
+describe('document page URL state (G-M12-2, G-M12-3)', () => {
+  it('keeps a valid tab and content language, drops anything else', async () => {
+    const { documentSearch } = await import('./routes');
+    expect(documentSearch({ tab: 'versions', lang: 'ar' })).toEqual({ tab: 'versions', lang: 'ar' });
+    expect(documentSearch({ tab: 'content', lang: 'fr' })).toEqual({});
+    expect(documentSearch({ tab: '<script>', lang: 1 })).toEqual({});
+  });
+});
+
+describe('documents list markers (G-M13-5)', () => {
+  it('marks reviews due within 30 days and colours attestation completion', async () => {
+    const { attestTone, reviewDueSoon } = await import('./lib');
+    const today = new Date('2026-12-16T09:00:00');
+    expect(reviewDueSoon('2026-12-20', today)).toBe(true);
+    expect(reviewDueSoon('2027-01-10', today)).toBe(true);
+    expect(reviewDueSoon('2027-02-20', today)).toBe(false);
+    expect(reviewDueSoon('2026-12-01', today)).toBe(false); // overdue is its own flag
+    expect([attestTone(40), attestTone(70), attestTone(90)]).toEqual(['c-danger', 'c-warning', 'c-success']);
+  });
+});
+
+describe('library export (G-M12-7)', () => {
+  it('writes CSV with a BOM, quoting and formula-injection guard', async () => {
+    const { toCsv } = await import('./lib');
+    const csv = toCsv(['ID', 'Title'], [['POL-1', 'Acceptable, "use"'], ['=CMD()', 'سياسة']]);
+    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv).toContain('POL-1,"Acceptable, ""use"""');
+    expect(csv).toContain("'=CMD(),سياسة");
+  });
+});

@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { LibraryBig } from 'lucide-react';
+import { Download, LibraryBig } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
 import { useApiList, useApiQuery } from '@epms/api-client';
 import { Avatar, Button, Card, CardHeader, PillTabs, ScreenState, StatusChip, Tag, TableSkeleton, cn } from '@epms/ui';
 import { Page } from '../../../pages/system';
 import { useFmt } from '../../adm/components';
-import { CategoryTile, ClassificationChip, DocLink, FavouriteButton, qs, useCatalog, useLabels } from '../lib';
+import { CategoryTile, ClassificationChip, DocLink, FavouriteButton, fetchAllDocuments, qs, toCsv, useCatalog, useLabels } from '../lib';
+import { useSession } from '../../../lib/session';
+import { perm } from '@epms/permissions';
+import { useApiErrorToast } from '../../iam/lib';
 import { FilterSelect, SavedViewsMenu, Toolbar, useDebounced, type Filters } from '../components';
 import type { DocumentListItem } from '../types';
 import { AckStateChip, useAckStates } from '../../prt/lib';
@@ -37,6 +40,25 @@ export function LibraryPage() {
   // My acknowledgment column (M12 §7.3): the latest request per document, from the portal.
   const acks = useAckStates();
 
+  // G-M12-7: export of the filtered list (role-based: people who report on documents).
+  const { can } = useSession();
+  const canExport = can(perm('rpt.view', 'all')) || can(perm('doc.view_drafts'));
+  const onError = useApiErrorToast();
+  const [exporting, setExporting] = useState(false);
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const all = await fetchAllDocuments(path);
+      const csv = toCsv([t('lib.col.id'), t('lib.col.title'), t('lib.col.type'), t('lib.col.department'), t('lib.col.status'), t('lib.col.version'), t('lib.col.effective'), t('lib.col.owner')],
+        all.map((d) => [d.code, lbl.L(d.titleEn ?? d.code, d.titleAr), lbl.type(d.typeCode), lbl.dept(d.departmentCode), t(`status.${d.status}`, { defaultValue: d.status }),
+          d.versionLabel, d.effectiveDate ? fmt.day(d.effectiveDate) : '', d.owner ? lbl.L(d.owner.nameEn, d.owner.nameAr) : '']));
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `library-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { onError(e); } finally { setExporting(false); }
+  };
+
   const open_ = (d: DocumentListItem) => void navigate({ to: '/documents/$code', params: { code: d.code } });
   const apply = (v: Filters) => { setQ(v.q ?? ''); setF({ scope: v.scope ?? 'mine', ...v }); };
 
@@ -63,6 +85,7 @@ export function LibraryPage() {
         <CardHeader title={t('lib.docs')} subtitle={t('lib.docsSub')} icon={<LibraryBig />} count={list.data ? total : undefined} />
         <Toolbar q={q} onQ={setQ} placeholder={t('lib.ph')} filterCount={active} filtersOpen={open} onToggleFilters={() => setOpen(!open)}>
           <SavedViewsMenu screen="library" current={{ ...f, q }} onApply={apply} />
+          {canExport && <Button variant="secondary" size="sm" icon={<Download />} loading={exporting} onClick={() => void exportCsv()} data-testid="library-export">{t('lib.export')}</Button>}
         </Toolbar>
         {open && cat && (
           <div className="filter-panel" data-testid="filter-panel">

@@ -10,7 +10,7 @@ import { ForbiddenPage, NotFoundPage, Page, PlaceholderPage, RouteErrorPage } fr
 import { devTools } from './lib/env';
 import { iamPages } from './modules/iam/routes';
 import { admPages } from './modules/adm/routes';
-import { DocumentPage, libPages, LibSearchPage } from './modules/lib/routes';
+import { DocumentPage, documentSearch, libPages, LibSearchPage } from './modules/lib/routes';
 import type { SearchParams } from './modules/lib/types';
 import { autPages, EditorPage, NewDocumentPage } from './modules/authoring/routes';
 import { VersionsPage } from './modules/versions/routes';
@@ -96,6 +96,8 @@ const searchRoute = createRoute({
 const documentRoute = createRoute({
   getParentRoute: () => rootRoute, path: '/documents/$code',
   component: () => <Guard rule={anyOf(perm('doc.view_published'), perm('doc.view_drafts'))}><Suspense fallback={<Loading />}><DocumentPage /></Suspense></Guard>,
+  // G-M12-2 / G-M12-3: the open tab and the content language are kept in the URL (shareable, survive a reload).
+  validateSearch: documentSearch,
 });
 // New document wizard and editor (M04 §7.1–7.2). The API enforces edit and draft visibility itself.
 const newDocumentRoute = createRoute({

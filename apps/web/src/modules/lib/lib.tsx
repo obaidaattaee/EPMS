@@ -7,7 +7,7 @@ import { api, useApiQuery } from '@epms/api-client';
 import { Chip, IconButton, toast, cn, type ChipTone } from '@epms/ui';
 import { useApiErrorToast, useBilingual } from '../iam/lib';
 import { DynIcon } from '../adm/icons';
-import type { CategoryRef, Classification, DocumentLink, LibCatalog } from './types';
+import type { CategoryRef, Classification, DocumentLink, DocumentListItem, LibCatalog } from './types';
 
 /** Lookups for filters and labels (types, categories, departments, frameworks, owners) in one cached call. */
 export function useCatalog() {
@@ -32,6 +32,39 @@ export function useLabels() {
 export const DOC_STATUSES = ['draft', 'in_review', 'approved', 'published', 'under_revision', 'retired', 'archived'] as const;
 
 /** `?status=` on the Documents workspace (dashboard drill-throughs, FS-M17-3): a known lifecycle status, otherwise no filter. */
+/** RFC 4180 CSV with a UTF-8 BOM (Excel opens Arabic correctly); cells starting with = + - @ are prefixed with ' (formula injection). */
+export function toCsv(header: readonly string[], rows: readonly (readonly (string | number | null | undefined)[])[]): string {
+  const cell = (v: string | number | null | undefined) => {
+    let s = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return '\uFEFF' + [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** Every page of a document list (G-M12-7 export), up to `max` rows. */
+export async function fetchAllDocuments(path: string, max = 5000): Promise<DocumentListItem[]> {
+  const out: DocumentListItem[] = [];
+  let cursor: string | null = null;
+  const sep = path.includes('?') ? '&' : '?';
+  do {
+    const page: { items: DocumentListItem[]; nextCursor: string | null } = await api.get(`${path}${sep}limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor && out.length < max);
+  return out.slice(0, max);
+}
+
+/** G-M13-5: a next review within 30 days (not yet overdue) gets the amber marker in the Documents list. */
+export function reviewDueSoon(day: string, today: Date = new Date(), withinDays = 30): boolean {
+  const due = new Date(`${day}T23:59:59`);
+  const ms = due.getTime() - today.getTime();
+  return ms >= 0 && ms <= withinDays * 86_400_000;
+}
+
+/** Attestation completion colour (M17 thresholds): below 60 red, below 75 amber, else green. */
+export const attestTone = (pct: number) => (pct < 60 ? 'c-danger' : pct < 75 ? 'c-warning' : 'c-success');
+
 export function statusFromSearch(search: { status?: unknown }): string {
   return typeof search.status === 'string' && (DOC_STATUSES as readonly string[]).includes(search.status) ? search.status : '';
 }

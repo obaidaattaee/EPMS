@@ -139,6 +139,34 @@ public sealed class RptTests(EpmsFixture f)
     }
 
     [Fact]
+    public async Task Documents_list_gets_attestation_completion_per_document()
+    {
+        // G-M13-5: the Documents list's attestation column reads completion per document in the caller's scope.
+        await CatchUpAsync();
+        var doc = (await Scalar("SELECT document_id::text FROM rpt.fact_attestation GROUP BY document_id ORDER BY count(*) DESC LIMIT 1"))!;
+        var r = await Get(Omar, $"/dashboard/document-rates?ids={doc},not-a-guid");
+        var item = r.GetProperty("items").EnumerateArray().Single();
+        Assert.Equal(Guid.Parse(doc), item.GetProperty("documentId").GetGuid());
+        var total = item.GetProperty("total").GetInt32();
+        Assert.True(total > 0);
+        Assert.InRange(item.GetProperty("pct").GetInt32(), 0, 100);
+        Assert.Empty((await Get(Omar, "/dashboard/document-rates?ids=")).GetProperty("items").EnumerateArray());
+        await Problem(await C(Sara).GetAsync($"{R}/dashboard/document-rates?ids={doc}"), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Data_driven_names_follow_the_ui_language_of_the_request()
+    {
+        // FS-M17-10: Khalid's saved preference is English; with the UI switched to Arabic the unit name comes back in Arabic.
+        var ar = (await Scalar("SELECT name_ar FROM adm.org_unit WHERE name_en = 'Finance' LIMIT 1"))!;
+        var c = C(Khalid);
+        c.DefaultRequestHeaders.AcceptLanguage.Add(new System.Net.Http.Headers.StringWithQualityHeaderValue("ar"));
+        var s = await Json(await c.GetAsync($"{R}/dashboard/summary"));
+        Assert.Equal(ar, s.GetProperty("scope").GetProperty("unitName").GetString());
+        Assert.Equal("Finance", (await Get(Khalid, "/dashboard/summary")).GetProperty("scope").GetProperty("unitName").GetString());
+    }
+
+    [Fact]
     public async Task Scope_leak_another_departments_data_never_moves_a_managers_numbers()
     {
         var salesPerson = Guid.Parse((await Scalar($"SELECT id::text FROM iam.\"user\" WHERE manager_id = '{await UserId(Rakan)}' LIMIT 1"))!);

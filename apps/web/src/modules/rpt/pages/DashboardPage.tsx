@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   Activity, ArrowDownRight, ArrowUpRight, BadgeCheck, BellRing, Building2, CalendarX, Download, ExternalLink, FileCheck2, FileWarning, Flag, GitPullRequestArrow,
@@ -8,7 +8,7 @@ import { useTranslation } from '@epms/i18n';
 import { api, useApiQuery } from '@epms/api-client';
 import { Avatar, Button, Callout, Card, CardHeader, Chart, Chip, Funnel, Gauge, IconButton, KpiSkeleton, KpiTile, Ring, RiskMatrix, toast, type ChartTheme } from '@epms/ui';
 import { useApiErrorToast } from '../../iam/lib';
-import { C, DataAlt, DrillDrawer, PERIODS, RPT_KEY, STATUS_COLOR, WidgetCard, WidgetState, qs, signedDelta, useExport, useFmt, useReportParams, type DrillTarget } from '../lib';
+import { C, DataAlt, DrillDrawer, OTHERS_KEY, PERIODS, RPT_KEY, STATUS_COLOR, WidgetCard, WidgetState, qs, signedDelta, topBars, useExport, useFmt, useReportParams, type DrillTarget } from '../lib';
 import type { ActivityItem, AttentionRow, DepartmentBar, FrameworkReadiness, KpiDto, Pipeline, RiskMatrixDto, StatusCount, SummaryDto, TrendSeries } from '../types';
 
 const KPI_ICON: Record<string, { icon: React.ReactNode; tone: 'navy' | 'green' | 'red' | 'amber' | 'violet' | 'sky' }> = {
@@ -94,8 +94,12 @@ export function DashboardPage() {
     };
   }, [status.data, t, f]);
 
+  // FS-M17-9: at most 12 bars; the rest fold into "Others" (a manager's team by person can be hundreds of people).
+  // `f` is rebuilt every render; `t` changes with the language, which is all `f.num` depends on.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const deptItems = useMemo(() => (depts.data ? topBars(depts.data.items, 12, (n) => t('rpt.dept.others', { n: f.num(n) })) : []), [depts.data, t]);
   const deptOption = useCallback((th: ChartTheme) => {
-    const items = depts.data!.items;
+    const items = deptItems;
     const bar = (name: string, key: 'completedPct' | 'inProgressPct' | 'overduePct', color: string) =>
       ({ name, type: 'bar', stack: 'a', barWidth: 16, data: items.map((d) => d[key]), itemStyle: { color } });
     return {
@@ -104,12 +108,12 @@ export function DashboardPage() {
       yAxis: { type: 'category', inverse: true, position: th.rtl ? 'right' : 'left', data: items.map((d) => d.label), axisLabel: { color: th.text, width: 140, overflow: 'truncate' }, axisTick: { show: false }, axisLine: { show: false } },
       series: [bar(t('rpt.att.completed'), 'completedPct', C.green), bar(t('rpt.att.inProgress'), 'inProgressPct', C.amber), bar(t('rpt.att.overdue'), 'overduePct', C.red)],
     };
-  }, [depts.data, t]);
+  }, [deptItems, t]);
 
   const onDept = useCallback((p: { dataIndex: number }) => {
-    const d = depts.data?.items[p.dataIndex];
-    if (d) setDrill({ section: 'dashboard', widget: 'departments', key: d.key, title: t('rpt.drill.dept', { name: d.label }) });
-  }, [depts.data, t]);
+    const d = deptItems[p.dataIndex];
+    if (d && d.key !== OTHERS_KEY) setDrill({ section: 'dashboard', widget: 'departments', key: d.key, title: t('rpt.drill.dept', { name: d.label }) });
+  }, [deptItems, t]);
 
   const riskCounts = (r: RiskMatrixDto) => [5, 4, 3, 2, 1].map((l) => [1, 2, 3, 4, 5].map((i) => r.cells.find((c) => c.likelihood === l && c.impact === i)?.count ?? 0));
 
@@ -203,9 +207,9 @@ export function DashboardPage() {
             <span><i className="dot-s bg-danger" />{t('rpt.att.overdue')}</span></div>}>
           <WidgetState query={depts} empty={(d) => d.items.length === 0}>
             {(d) => <>
-              <Chart option={deptOption} height={Math.max(160, d.items.length * 30 + 40)} label={t('rpt.dept.title')} onItemClick={onDept} />
+              <Chart option={deptOption} height={Math.max(160, deptItems.length * 30 + 40)} label={t('rpt.dept.title')} onItemClick={onDept} />
               <div className="flex flex-wrap gap-1 mt-2" aria-label={t('rpt.drill.open')}>
-                {d.items.map((x) => <button key={x.key} type="button" className="chip nodot" data-testid={`rpt-dept-${x.key}`} data-completed={x.completed} data-total={x.total}
+                {deptItems.filter((x) => x.key !== OTHERS_KEY).map((x) => <button key={x.key} type="button" className="chip nodot" data-testid={`rpt-dept-${x.key}`} data-completed={x.completed} data-total={x.total}
                   onClick={() => setDrill({ section: 'dashboard', widget: 'departments', key: x.key, title: t('rpt.drill.dept', { name: x.label }) })}>{x.label}</button>)}
               </div>
               <DataAlt label={t('rpt.dept.title')} columns={[t('rpt.col.department'), t('rpt.att.completed'), t('rpt.att.inProgress'), t('rpt.att.overdue')]}
@@ -222,7 +226,8 @@ export function DashboardPage() {
                   <Link key={fw.id} to={`/frameworks/${fw.id}` as '/'} className="flex items-center gap-4 p-3 rounded-2xl border border-[var(--border)] hover:border-[var(--brand)]">
                     <Ring value={fw.pct} size={62} stroke={7} color={fw.color} label={fw.name} />
                     <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-[13.5px] truncate">{fw.name}</div>
+                      {/* FS-M17-10: data names may be Latin inside the Arabic UI; dir="auto" truncates them at their end, not their start. */}
+                      <div className="font-semibold text-[13.5px] truncate" dir="auto" title={fw.name}>{fw.name}</div>
                       <div className="text-[12px] muted">{t('rpt.fw.mapped', { a: f.num(fw.mapped), b: f.num(fw.controls) })}</div>
                       <div className="flex gap-1 mt-2" aria-hidden>{fw.domains.map((dm) => <div key={dm.name} className="flex-1 h-1.5 rounded-full" title={`${dm.name} ${dm.pct}%`}
                         style={{ background: fw.color, opacity: 0.2 + (0.8 * dm.pct) / 100 }} />)}</div>

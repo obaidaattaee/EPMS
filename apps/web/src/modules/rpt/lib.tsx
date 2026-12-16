@@ -6,7 +6,7 @@ import { api, useApiQuery, type ApiError } from '@epms/api-client';
 import { Button, Card, CardHeader, Drawer, DropdownMenu, ScreenState, Skeleton, TableSkeleton, toast } from '@epms/ui';
 import { download } from '../adm/lib';
 import { useApiErrorToast } from '../iam/lib';
-import type { Cell, DrillDto, ExportJob, PeriodKey, ScopeKind } from './types';
+import type { Cell, DepartmentBar, DrillDto, ExportJob, PeriodKey, ScopeKind } from './types';
 
 export const RPT_KEY = ['rpt'] as const;
 export const PERIODS: readonly PeriodKey[] = ['30d', 'qtr', 'ytd'];
@@ -23,6 +23,26 @@ export const STATUS_COLOR: Record<string, string> = {
 };
 export const RISK_COLOR: Record<string, string> = { low: '#00A35C', medium: '#E9A100', high: '#DB3030', critical: '#970606' };
 export const CLASS_COLOR: Record<string, string> = { public: C.teal, internal: C.greenDark, confidential: C.amber, restricted: C.red };
+
+/** Key of the aggregated "Others" bar (not drillable). */
+export const OTHERS_KEY = '__others';
+
+/**
+ * FS-M17-9: at most `n` bars. A long list (a manager's team by person, many departments) keeps the rows that need attention most
+ * (most overdue, then least completed) and folds the rest into one "Others" bar with the summed counts.
+ */
+export function topBars(items: DepartmentBar[], n: number, othersLabel: (count: number) => string): DepartmentBar[] {
+  if (items.length <= n) return items;
+  const ranked = [...items].sort((a, b) => b.overduePct - a.overduePct || a.completedPct - b.completedPct || a.label.localeCompare(b.label));
+  const keep = ranked.slice(0, n - 1);
+  const rest = ranked.slice(n - 1);
+  const sum = (k: 'completed' | 'inProgress' | 'overdue') => rest.reduce((t, x) => t + x[k], 0);
+  const completed = sum('completed'), inProgress = sum('inProgress'), overdue = sum('overdue');
+  const total = completed + inProgress + overdue;
+  const pct = (v: number) => (total === 0 ? 0 : Math.round((v * 1000) / total) / 10);
+  return [...keep, { key: OTHERS_KEY, label: othersLabel(rest.length), completed, inProgress, overdue, total,
+    completedPct: pct(completed), inProgressPct: pct(inProgress), overduePct: pct(overdue) }];
+}
 
 /** Heatmap / bar colour by attestation %: < 60 red, 60–74 amber, ≥ 75 dark green (mockup `pctColor`). */
 export const pctColor = (v: number) => (v < 60 ? C.red : v < 75 ? C.amber : C.greenDark);

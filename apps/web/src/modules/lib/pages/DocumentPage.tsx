@@ -1,6 +1,6 @@
 import { attachmentBadge, emitAttachmentOpened, setReadingLanguage } from '../reading';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Link, useParams, useRouterState } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, Building2, CalendarClock, CalendarDays, Eye, FileText, GitCommitHorizontal, Link2, Network, Paperclip, Plus, Trash2, Download } from 'lucide-react';
 import { useTranslation } from '@epms/i18n';
@@ -16,6 +16,7 @@ import { CategoryTile, ClassificationChip, DocLink, FavouriteButton, useLabels }
 import { allDocumentPanels, outdatedClauseLink, subscribePanels, useReaderLanguageSlot, type DocumentPanel, type ReaderLanguageState } from '../slots';
 import { ClauseRenderer } from '../../../lib/ClauseRenderer';
 import type { DocumentDetail, DocumentLink, PublishedContent } from '../types';
+import type { DocumentSearch } from '../routes';
 
 const KINDS = ['implements', 'supports', 'references', 'supersedes'] as const;
 
@@ -51,11 +52,17 @@ export function DocumentPage() {
  */
 function DocumentLoaded({ d, uiLang }: { d: DocumentDetail; uiLang: 'en' | 'ar' }) {
   const { t } = useTranslation();
-  const [requested, setRequested] = useState<'en' | 'ar' | null>(null);
+  // G-M12-2 / G-M12-3: tab and content language live in the URL (?tab=, ?lang=) so links and reloads keep them.
+  const search = useSearch({ from: '/documents/$code' }) as DocumentSearch;
+  const navigate = useNavigate();
+  const requested = search.lang ?? null;
+  const setRequested = (l: 'en' | 'ar' | null) => void navigate({ to: '/documents/$code', params: { code: d.document.code }, search: { ...search, lang: l ?? undefined }, replace: true });
   const reader = useReaderLanguageSlot(d, requested);
   const lang = reader?.lang ?? requested ?? uiLang;
-  const [tab, setTab] = useState('content');
   const tabs = usePanels('tab');
+  const known = ['content', 'related', 'attachments', ...tabs.map((p) => p.id)];
+  const tab = search.tab && known.includes(search.tab) ? search.tab : 'content';
+  const setTab = (v: string) => void navigate({ to: '/documents/$code', params: { code: d.document.code }, search: { ...search, tab: v === 'content' ? undefined : v }, replace: true });
   const side = usePanels('side');
   const doc = d.document;
   const tabItems = [

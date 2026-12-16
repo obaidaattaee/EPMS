@@ -6,9 +6,11 @@ import { useTranslation } from '@epms/i18n';
 import { api, useApiList, useApiQuery } from '@epms/api-client';
 import { Button, Card, CardHeader, Chip, IconButton, OverdueFlag, ScreenState, StatusChip, TableSkeleton, Tooltip, cn, toast, type ChipTone, type LifecycleStatus } from '@epms/ui';
 import { Page } from '../../../pages/system';
+import { useSession } from '../../../lib/session';
+import { perm } from '@epms/permissions';
 import { useApiErrorToast } from '../../iam/lib';
 import { ConfirmModal, useFmt } from '../../adm/components';
-import { CategoryTile, DOC_STATUSES, DocLink, qs, statusFromSearch, useCatalog, useLabels } from '../lib';
+import { CategoryTile, DOC_STATUSES, DocLink, attestTone, qs, reviewDueSoon, statusFromSearch, useCatalog, useLabels } from '../lib';
 import { FilterSelect, SavedViewsMenu, Toolbar, useDebounced, type Filters } from '../components';
 import type { DocumentListItem } from '../types';
 
@@ -49,6 +51,13 @@ export function DocumentsPage() {
   const counts = useApiQuery<Record<string, number>>(['lib', 'status-counts', path], `/lib/documents/status-counts${qs({ ...query, status: undefined })}`);
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const total = list.data?.pages[0]?.total ?? 0;
+  // G-M13-5: attestation completion per listed document (M17 facts, the caller's dashboard scope); hidden without a dashboard scope.
+  const { can } = useSession();
+  const seesRates = can(perm('rpt.view', 'all', 'team', 'own_docs'));
+  const rateIds = rows.filter((d) => d.attestationRequired && d.status === 'published').map((d) => d.id).slice(0, 200);
+  const rates = useApiQuery<{ items: { documentId: string; completed: number; total: number; pct: number }[] }>(['rpt', 'doc-rates', rateIds.join(',')],
+    `/reports/dashboard/document-rates?ids=${rateIds.join(',')}`, { enabled: seesRates && rateIds.length > 0, retry: false, staleTime: 60_000 });
+  const rateOf = useMemo(() => new Map((rates.data?.items ?? []).map((r) => [r.documentId, r])), [rates.data]);
   const active = ['type', 'owner', 'translation'].filter((k) => f[k]).length + (f.overdue === 'true' ? 1 : 0) + (f.reviewFrom || f.reviewTo ? 1 : 0);
   const canEdit = !!cat?.abilities.edit;
   const canImport = !!cat?.abilities.import;
@@ -130,8 +139,11 @@ export function DocumentsPage() {
                       <td><StatusChip status={d.status} /></td>
                       <td className="hidden md:table-cell num">{d.versionLabel ? t('lib.versionN', { v: d.versionLabel }) : '—'}</td>
                       <td className="hidden lg:table-cell"><Chip tone={TR_TONE[d.translationStatus] ?? 'grey'} icon={<Languages />} dot={false}>{t(`lib.tr.${d.translationStatus}`, { defaultValue: d.translationStatus })}</Chip></td>
-                      <td className="hidden md:table-cell">{d.overdue ? <span className="flex flex-col"><span>{d.nextReviewDate && fmt.day(d.nextReviewDate)}</span><OverdueFlag /></span> : d.nextReviewDate ? fmt.day(d.nextReviewDate) : '—'}</td>
-                      <td className="hidden lg:table-cell muted">—</td>
+                      <td className="hidden md:table-cell">{d.overdue ? <span className="flex flex-col"><span>{d.nextReviewDate && fmt.day(d.nextReviewDate)}</span><OverdueFlag /></span>
+                        : d.nextReviewDate ? (reviewDueSoon(d.nextReviewDate)
+                          ? <span className="inline-flex items-center gap-1.5 c-warning font-semibold" data-testid="review-soon"><span className="dot-s bg-warning" aria-hidden />{fmt.day(d.nextReviewDate)}<span className="sr-only">{t('lib.ws.reviewSoon')}</span></span>
+                          : fmt.day(d.nextReviewDate)) : '—'}</td>
+                      <td className="hidden lg:table-cell">{rateOf.get(d.id) ? <span className={cn('num font-semibold', attestTone(rateOf.get(d.id)!.pct))} data-testid="att-rate">{`${rateOf.get(d.id)!.pct}%`}</span> : <span className="muted">—</span>}</td>
                       <td className="text-end whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <Tooltip content={t('lib.ws.open', { code: d.code })}><Link to="/documents/$code" params={{ code: d.code }} className="icon-btn" aria-label={t('lib.ws.open', { code: d.code })}><Eye className="ic" aria-hidden /></Link></Tooltip>
                         {d.canDelete && <IconButton label={t('lib.ws.delete', { code: d.code })} tone="danger" onClick={() => setDel(d)} data-testid={`delete-${d.code}`}><Trash2 /></IconButton>}

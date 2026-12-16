@@ -43,3 +43,22 @@ describe('signedDelta (FS-M17-10)', () => {
     expect(signedDelta(0, num)).toBe('⁦0⁩');
   });
 });
+
+describe('department bars top-N (FS-M17-9)', () => {
+  it('keeps the rows that need attention and folds the rest into Others', async () => {
+    const { OTHERS_KEY, topBars } = await import('./lib');
+    const bar = (key: string, completed: number, inProgress: number, overdue: number) => {
+      const total = completed + inProgress + overdue;
+      return { key, label: key, completed, inProgress, overdue, total, completedPct: (completed * 100) / total, inProgressPct: (inProgress * 100) / total, overduePct: (overdue * 100) / total };
+    };
+    const items = Array.from({ length: 185 }, (_, i) => bar(`p${i}`, 10, 0, i % 7 === 0 ? 5 : 0));
+    const out = topBars(items, 12, (n) => `Others (${n})`);
+    expect(out).toHaveLength(12);
+    expect(out.slice(0, 11).every((x) => x.overdue === 5)).toBe(true);
+    const others = out[11]!;
+    expect(others.key).toBe(OTHERS_KEY);
+    expect(others.label).toBe('Others (174)');
+    expect(others.total).toBe(items.reduce((t, x) => t + x.total, 0) - out.slice(0, 11).reduce((t, x) => t + x.total, 0));
+    expect(topBars(items.slice(0, 5), 12, () => '')).toHaveLength(5);
+  });
+});
